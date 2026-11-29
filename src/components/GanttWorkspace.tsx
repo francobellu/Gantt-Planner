@@ -5326,14 +5326,14 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     return list;
   }, [selectedItem, enrichedItemById]);
 
-  // Check if tasks are directly connected to highlight on hover or selection
+  // Check if tasks are directly connected to highlight on selection
   const relatedIds = useMemo(() => {
     const set = new Set<string>();
     if (selectedDepLink) {
       set.add(selectedDepLink.predId);
       set.add(selectedDepLink.succId);
     }
-    const activeId = hoveredId || effectiveSelectedItemId;
+    const activeId = effectiveSelectedItemId;
     if (!activeId) return set;
     set.add(activeId);
     for (const it of items) {
@@ -5345,7 +5345,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       }
     }
     return set;
-  }, [hoveredId, effectiveSelectedItemId, selectedDepLink, items]);
+  }, [effectiveSelectedItemId, selectedDepLink, items]);
 
   // Memoized dependency links with channel separation (multi-lane routing),
   // unified left-anchor entrance, smooth rounded corners (fillet curves), and density/visibility filtering
@@ -8790,7 +8790,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                           className="transition-opacity duration-150"
                           style={{
                             opacity:
-                              hoveredId && !link.isHighlighted ? 0.25 : 0.95,
+                              (effectiveSelectedItemId !== null || selectedDepLink !== null) &&
+                              !link.isHighlighted
+                                ? 0.25
+                                : 0.95,
                           }}
                         />
 
@@ -9411,9 +9414,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                 const isEndConnectSource =
                   isConnectSource && !isStartConnectSource;
                 const isDimmed =
-                  (hoveredId !== null ||
-                    selectedItemId !== null ||
-                    selectedDepLink !== null) &&
+                  (effectiveSelectedItemId !== null || selectedDepLink !== null) &&
                   !relatedIds.has(item.id) &&
                   !isDepDropTarget &&
                   !isConnectSource;

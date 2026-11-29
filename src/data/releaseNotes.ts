@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.22.5',
+    date: '29 Nov 2026',
+    title: 'Atenuar barras no relacionadas solo al seleccionar y no en hover',
+    isLatest: true,
+    features: [
+      'Al pasar el ratón por las filas o barras del Cronograma las demás tareas y flechas mantienen su visibilidad completa',
+      'El atenuado de barras y flechas no relacionadas ahora se activa únicamente al seleccionar una tarea/hito o una flecha de dependencia',
+    ],
+  },
+  {
     version: '1.22.4',
     date: '28 Nov 2026',
     title: 'Desmarcar por defecto la reprogramación automática de sucesoras',
-    isLatest: true,
     features: [
       'La casilla de reprogramación automática de sucesoras aparece desmarcada por defecto tanto en el panel lateral de Detalles como en el modal de edición de tareas',
     ],
