@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.32.0',
+    date: '30 Nov 2026',
+    title: 'Motor único de filtrado jerárquico para Cronograma y Planificación',
+    isLatest: true,
+    features: [
+      'Extraído evaluateTableHierarchyFilter en src/utils/tableFilterEngine.ts como única fuente de verdad para filtrado, propagación de jerarquía, violaciones de release y contadores de barra de estado',
+      'Eliminadas ~440 líneas duplicadas entre GanttWorkspace y ReportsView',
+    ],
+  },
+  {
     version: '1.31.3',
     date: '30 Nov 2026',
     title: 'Paridad exacta de filtros y alertas entre Cronograma y Planificación',
-    isLatest: true,
     features: [
       'Cronograma ahora cuenta solo tareas e hitos que cumplen el filtro activo (excluyendo subtareas ocultas por el filtro) tanto en la barra de estado inferior como en el badge de violaciones de cada Release',
     ],

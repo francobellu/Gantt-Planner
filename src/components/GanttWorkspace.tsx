@@ -144,7 +144,7 @@ import {
   TableRowContextMenuState,
 } from './TableRowContextMenu';
 import { useTableKeyboardNavigation, TableNavRow } from '../hooks/useTableKeyboardNavigation';
-import { matchesItemTextQuery, matchesProjectTextQuery } from '../utils/tableFilterEngine';
+import { evaluateTableHierarchyFilter } from '../utils/tableFilterEngine';
 export type { GanttSearchFieldsConfig };
 export { DEFAULT_GANTT_SEARCH_FIELDS };
 import { ProjectLockedAlertModal } from './ProjectLockedAlertModal';
@@ -3510,133 +3510,98 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     };
   }, [isFocusMode, focusEntity, effectiveItems, projects]);
 
-  const doesProjectMatchQuery = (
-    proj: GanttProject,
-    projectIndex: number | undefined,
-    q: string
-  ): boolean => matchesProjectTextQuery(proj, projectIndex, q, searchFields);
+  const effectiveTablePlatform: 'all' | ProjectPlatform =
+    tablePlatformFilter !== 'all'
+      ? tablePlatformFilter
+      : selectedPlatform && selectedPlatform !== 'all'
+      ? (normalizePlatform(selectedPlatform) as ProjectPlatform) || 'iOS/Android'
+      : 'all';
 
-  const doesItemMatchQuery = (it: ComputedGanttItem, q: string): boolean =>
-    matchesItemTextQuery(it, q, searchFields, enrichedItemById);
-
-  const visibleProjectGroups = useMemo(() => {
-    let filtered = filterGroupsBySelectedProjects(
+  const hierarchyFilter = useMemo(() => {
+    const selectedGroups = filterGroupsBySelectedProjects(
       allProjectGroups,
       selectedProjectIds,
       selectedProjectId
     );
-
-    if (hiddenReleaseIds && hiddenReleaseIds.length > 0) {
-      const hiddenSet = new Set(hiddenReleaseIds);
-      filtered = filtered.filter(
-        (g) => !g.project.releaseId || !hiddenSet.has(g.project.releaseId)
-      );
-    }
-
-    const rawEffectivePlatform =
-      tablePlatformFilter !== 'all'
-        ? tablePlatformFilter
-        : selectedPlatform && selectedPlatform !== 'all'
-        ? selectedPlatform
-        : 'all';
-    const effectivePlatform =
-      rawEffectivePlatform === 'all'
-        ? 'all'
-        : normalizePlatform(rawEffectivePlatform) || 'iOS/Android';
-
-    if (effectivePlatform !== 'all') {
-      filtered = filtered.filter((g) => {
-        const projPlat = normalizePlatform(g.project.platform) || 'iOS/Android';
-        return (
-          projPlat === effectivePlatform ||
-          g.items.some((it) => {
-            const itPlat = normalizePlatform(it.platform || g.project.platform) || 'iOS/Android';
-            return itPlat === effectivePlatform;
-          })
-        );
-      });
-    }
-
-    if (tableReleaseFilter !== 'all') {
-      const targetRel = releases.find((r) => r.code === tableReleaseFilter);
-      const targetRelId = targetRel?.id;
-      filtered = filtered.filter(
-        (g) =>
-          (targetRelId && g.project.releaseId === targetRelId) ||
-          (targetRelId && g.items.some((it) => it.releaseId === targetRelId))
-      );
-    }
-
-    if (tableTypeFilter === 'TAREA') {
-      filtered = filtered.filter((g) => g.items.some((it) => it.type === 'task'));
-    } else if (tableTypeFilter === 'HITO') {
-      filtered = filtered.filter((g) => g.items.some((it) => it.type === 'milestone'));
-    }
-
-    if (tableAlertFilter !== 'all') {
-      filtered = filtered.filter(
-        (g) =>
-          (g.project.alertLevel ?? 0) === tableAlertFilter ||
-          g.items.some((it) => (it.alertLevel ?? 0) === tableAlertFilter)
-      );
-    }
-
-    if (tableTeamFilter !== 'all') {
-      const targetTeam = tableTeamFilter.trim().toLowerCase();
-      filtered = filtered.filter((g) =>
-        g.items.some((it) => (it.assignee || '').trim().toLowerCase() === targetTeam)
-      );
-    }
-
-    if (tableTagFilter !== 'all') {
-      const targetTag = normalizeTag(tableTagFilter).toLowerCase();
-      filtered = filtered.filter(
-        (g) =>
-          (g.project.tags || []).some((t) => normalizeTag(t).toLowerCase() === targetTag) ||
-          g.items.some((it) => (it.tags || []).some((t) => normalizeTag(t).toLowerCase() === targetTag))
-      );
-    }
-
-    const query = tableSearchQuery.trim().toLowerCase();
-    if (query) {
-      filtered = filtered.filter((g) => {
-        if (doesProjectMatchQuery(g.project, g.projectIndex, query)) return true;
-        return g.items.some((it) => doesItemMatchQuery(it, query));
-      });
-    }
-
-    const excludeQ = tableExcludeQuery.trim().toLowerCase();
-    if (excludeQ) {
-      filtered = filtered.filter((g) => {
-        if (doesProjectMatchQuery(g.project, g.projectIndex, excludeQ)) return false;
-        if (g.items.length === 0) return true;
-        return g.items.some((it) => !doesItemMatchQuery(it, excludeQ));
-      });
-    }
-
+    let allowedProjIds: Set<string> | null =
+      selectedGroups.length !== allProjectGroups.length
+        ? new Set(selectedGroups.map((g) => g.project.id))
+        : null;
     if (focusRelatedSets) {
-      filtered = filtered.filter((g) => focusRelatedSets.projectIds.has(g.project.id));
+      if (allowedProjIds) {
+        allowedProjIds = new Set(
+          [...allowedProjIds].filter((id) => focusRelatedSets.projectIds.has(id))
+        );
+      } else {
+        allowedProjIds = focusRelatedSets.projectIds;
+      }
     }
-
-    return filtered;
+    return evaluateTableHierarchyFilter({
+      releases,
+      projects,
+      items: effectiveItems,
+      hiddenReleaseIds,
+      allowedProjectIds: allowedProjIds,
+      allowedItemIds: focusRelatedSets?.itemIds ?? null,
+      allowedReleaseIds: focusRelatedSets?.releaseIds ?? null,
+      criteria: {
+        typeFilter: tableTypeFilter,
+        releaseCode: tableReleaseFilter,
+        team: tableTeamFilter,
+        tag: tableTagFilter,
+        alertLevel: tableAlertFilter,
+        platform: effectiveTablePlatform,
+        searchQuery: tableSearchQuery,
+        excludeQuery: tableExcludeQuery,
+        searchFields,
+        showSubtasksOnFilter,
+        showParentsOnFilter: true,
+      },
+    });
   }, [
     allProjectGroups,
     selectedProjectIds,
     selectedProjectId,
-    hiddenReleaseIds,
+    focusRelatedSets,
     releases,
+    projects,
+    effectiveItems,
+    hiddenReleaseIds,
+    tableTypeFilter,
     tableReleaseFilter,
     tableTeamFilter,
     tableTagFilter,
-    tableTypeFilter,
-    selectedPlatform,
-    tablePlatformFilter,
     tableAlertFilter,
+    effectiveTablePlatform,
     tableSearchQuery,
     tableExcludeQuery,
     searchFields,
-    enrichedItemById,
+    showSubtasksOnFilter,
+  ]);
+
+  const visibleProjectGroups = useMemo(() => {
+    const selectedGroups = filterGroupsBySelectedProjects(
+      allProjectGroups,
+      selectedProjectIds,
+      selectedProjectId
+    );
+    if (tableTypeFilter === 'RELEASE') {
+      return selectedGroups.filter((g) => {
+        const relId = g.project.releaseId || '__unassigned__';
+        if (hiddenReleaseIds && hiddenReleaseIds.includes(relId)) return false;
+        if (focusRelatedSets && !focusRelatedSets.projectIds.has(g.project.id)) return false;
+        return hierarchyFilter.matchedReleaseIds.has(relId);
+      });
+    }
+    return selectedGroups.filter((g) => hierarchyFilter.matchedProjectIds.has(g.project.id));
+  }, [
+    allProjectGroups,
+    selectedProjectIds,
+    selectedProjectId,
+    tableTypeFilter,
+    hiddenReleaseIds,
     focusRelatedSets,
+    hierarchyFilter,
   ]);
 
   // All milestones in visible projects for full-canvas vertical alignment guides
@@ -3653,96 +3618,14 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   }, [visibleProjectGroups]);
 
   // Unified row list (Release headers + Project group headers + Task/Milestone rows) so Left WBS Table and Right Timeline stay 100% aligned
-  const { displayRows, matchedFilteredItems } = useMemo<{
-    displayRows: DisplayRow[];
-    matchedFilteredItems: ComputedGanttItem[];
-  }>(() => {
+  const displayRows = useMemo<DisplayRow[]>(() => {
     const rows: DisplayRow[] = [];
-    const effectivePlatform =
-      tablePlatformFilter !== 'all'
-        ? tablePlatformFilter
-        : selectedPlatform && selectedPlatform !== 'all'
-        ? selectedPlatform
-        : 'all';
-    const query = tableSearchQuery.trim().toLowerCase();
-    const excludeQ = tableExcludeQuery.trim().toLowerCase();
-    const hasActiveFilters =
-      tableTypeFilter !== 'all' ||
-      tableReleaseFilter !== 'all' ||
-      tableTeamFilter !== 'all' ||
-      tableTagFilter !== 'all' ||
-      tableAlertFilter !== 'all' ||
-      effectivePlatform !== 'all' ||
-      Boolean(query) ||
-      Boolean(excludeQ);
-
-    const targetRelForFilter =
-      tableReleaseFilter !== 'all'
-        ? releases.find((r) => r.code === tableReleaseFilter)
-        : undefined;
-
-    const itemMatchesFilter = (
-      it: ComputedGanttItem,
-      proj: GanttProject,
-      projectIndex?: number
-    ) => {
-      if (tableTypeFilter === 'TAREA' && it.type !== 'task') {
-        return false;
-      }
-      if (tableTypeFilter === 'HITO' && it.type !== 'milestone') {
-        return false;
-      }
-      if (tableReleaseFilter !== 'all') {
-        const relId = targetRelForFilter?.id;
-        if (!relId || (it.releaseId !== relId && proj.releaseId !== relId)) {
-          return false;
-        }
-      }
-      if (effectivePlatform !== 'all') {
-        const targetPlat = normalizePlatform(effectivePlatform) || 'iOS/Android';
-        const plat = normalizePlatform(it.platform || proj.platform) || 'iOS/Android';
-        const projPlat = normalizePlatform(proj.platform) || 'iOS/Android';
-        if (plat !== targetPlat && !(showSubtasksOnFilter && projPlat === targetPlat)) {
-          return false;
-        }
-      }
-      if (tableAlertFilter !== 'all') {
-        const itemAlertMatches = (it.alertLevel ?? 0) === tableAlertFilter;
-        const projAlertMatches = (proj.alertLevel ?? 0) === tableAlertFilter;
-        if (!itemAlertMatches && !(showSubtasksOnFilter && projAlertMatches)) {
-          return false;
-        }
-      }
-      if (tableTeamFilter !== 'all') {
-        const targetTeam = tableTeamFilter.trim().toLowerCase();
-        if ((it.assignee || '').trim().toLowerCase() !== targetTeam) {
-          return false;
-        }
-      }
-      if (tableTagFilter !== 'all') {
-        const targetTag = normalizeTag(tableTagFilter).toLowerCase();
-        const itemHasTag = (it.tags || []).some((t) => normalizeTag(t).toLowerCase() === targetTag);
-        const projHasTag = (proj.tags || []).some((t) => normalizeTag(t).toLowerCase() === targetTag);
-        if (!itemHasTag && !(showSubtasksOnFilter && projHasTag)) {
-          return false;
-        }
-      }
-      if (excludeQ) {
-        if (doesItemMatchQuery(it, excludeQ)) return false;
-        if (doesProjectMatchQuery(proj, projectIndex, excludeQ)) return false;
-      }
-      if (!query) return true;
-      if (doesItemMatchQuery(it, query)) return true;
-      if (showSubtasksOnFilter && doesProjectMatchQuery(proj, projectIndex, query)) {
-        return true;
-      }
-      return false;
-    };
+    const hasActiveFilters = hierarchyFilter.hasActiveFilters;
 
     if (groupingMode === 'release' && releases.length > 0) {
       const visibleProjects = visibleProjectGroups.map((g) => g.project);
       if (visibleProjects.length === 0) {
-        return { displayRows: [], matchedFilteredItems: [] };
+        return [];
       }
       const allowedProjIds = new Set(visibleProjects.map((p) => p.id));
       const externalMilestones = effectiveItems.filter(
@@ -3750,10 +3633,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       );
       const externalGroup = buildExternalMilestonesGroup(externalMilestones);
       if (externalGroup) {
-        const matchingExternalItems = externalGroup.items.filter((item) => {
-          if (focusRelatedSets && !focusRelatedSets.itemIds.has(item.id)) return false;
-          return itemMatchesFilter(item, externalGroup.project, 0);
-        });
+        const matchingExternalItems = externalGroup.items.filter((item) =>
+          hierarchyFilter.matchedItemIds.has(item.id)
+        );
         if (matchingExternalItems.length > 0) {
           rows.push({
             kind: 'project',
@@ -3807,27 +3689,14 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           expandedFilteredNodes.has(relNodeKey) &&
           !collapsedReleaseIds.has(rg.release.id);
 
-        let releaseGroupForRow = rg;
-        if (hasActiveFilters) {
-          let filteredViolationsCount = 0;
-          let filteredTasksCount = 0;
-          if (tableTypeFilter !== 'RELEASE' && tableTypeFilter !== 'PROYECTO') {
-            for (const pg of rg.projectGroups) {
-              for (const it of pg.items) {
-                if (focusRelatedSets && !focusRelatedSets.itemIds.has(it.id)) continue;
-                if (!itemMatchesFilter(it, pg.project, pg.projectIndex)) continue;
-                if (it.type !== 'milestone') filteredTasksCount++;
-                const violations = checkTaskReleaseCompliance(it, pg.project, rg.release);
-                if (violations.length > 0) filteredViolationsCount++;
-              }
+        const relMetrics = hierarchyFilter.releaseMetricsById.get(rg.release.id);
+        const releaseGroupForRow = hasActiveFilters
+          ? {
+              ...rg,
+              violationsCount: relMetrics?.violationsCount ?? 0,
+              tasksCount: relMetrics?.tasksCount ?? 0,
             }
-          }
-          releaseGroupForRow = {
-            ...rg,
-            violationsCount: filteredViolationsCount,
-            tasksCount: filteredTasksCount,
-          };
-        }
+          : rg;
 
         rows.push({
           kind: 'release',
@@ -3857,9 +3726,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             const matchedItems =
               tableTypeFilter === 'PROYECTO' || isProjContext
                 ? []
-                : eligibleItems.filter((item) =>
-                    itemMatchesFilter(item, group.project, group.projectIndex)
-                  );
+                : eligibleItems.filter((item) => hierarchyFilter.matchedItemIds.has(item.id));
             const matchedItemIdSet = new Set(matchedItems.map((it) => it.id));
             const hiddenItemsInProj = hasActiveFilters
               ? eligibleItems.filter((it) => !matchedItemIdSet.has(it.id))
@@ -3916,9 +3783,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           const matchedItems =
             tableTypeFilter === 'PROYECTO'
               ? []
-              : eligibleItems.filter((item) =>
-                  itemMatchesFilter(item, group.project, group.projectIndex)
-                );
+              : eligibleItems.filter((item) => hierarchyFilter.matchedItemIds.has(item.id));
           const matchedItemIdSet = new Set(matchedItems.map((it) => it.id));
           const hiddenItemsInProj = hasActiveFilters
             ? eligibleItems.filter((it) => !matchedItemIdSet.has(it.id))
@@ -3970,7 +3835,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             if (focusRelatedSets && !focusRelatedSets.itemIds.has(item.id)) {
               continue;
             }
-            if (!itemMatchesFilter(item, group.project, group.projectIndex)) {
+            if (!hierarchyFilter.matchedItemIds.has(item.id)) {
               continue;
             }
             rows.push({
@@ -3983,38 +3848,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         }
       }
     }
-    const matchedItemsList: ComputedGanttItem[] = [];
-    if (tableTypeFilter !== 'RELEASE' && tableTypeFilter !== 'PROYECTO') {
-      const visibleProjIdSet = new Set(visibleProjectGroups.map((pg) => pg.project.id));
-      for (const pg of visibleProjectGroups) {
-        const relId = pg.project.releaseId || '__unassigned__';
-        if (groupingMode === 'release' && hiddenReleaseIds && hiddenReleaseIds.includes(relId)) {
-          continue;
-        }
-        for (const it of pg.items) {
-          if (it.type === 'milestone' && Boolean(it.isExternal)) continue;
-          if (focusRelatedSets && !focusRelatedSets.itemIds.has(it.id)) continue;
-          if (!hasActiveFilters || itemMatchesFilter(it, pg.project, pg.projectIndex)) {
-            matchedItemsList.push(it);
-          }
-        }
-      }
-      const externalDummyProj: GanttProject = {
-        id: '__external_milestones__',
-        name: 'Hitos Externos',
-        color: 'amber',
-      };
-      for (const it of effectiveItems) {
-        if (!(it.type === 'milestone' && Boolean(it.isExternal))) continue;
-        if (it.projectId && visibleProjIdSet.has(it.projectId)) continue;
-        if (focusRelatedSets && !focusRelatedSets.itemIds.has(it.id)) continue;
-        if (!hasActiveFilters || itemMatchesFilter(it, externalDummyProj, 0)) {
-          matchedItemsList.push(it);
-        }
-      }
-    }
-
-    return { displayRows: rows, matchedFilteredItems: matchedItemsList };
+    return rows;
   }, [
     groupingMode,
     releases,
@@ -4023,23 +3857,13 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     groupByProject,
     visibleProjectGroups,
     effectiveItems,
-    projects,
     hiddenReleaseIds,
     focusRelatedSets,
-    tableSearchQuery,
-    tableExcludeQuery,
-    tableTypeFilter,
     tableReleaseFilter,
-    tableTeamFilter,
-    tableTagFilter,
-    tablePlatformFilter,
-    selectedPlatform,
-    tableAlertFilter,
-    showSubtasksOnFilter,
-    searchFields,
-    enrichedItemById,
+    tableTypeFilter,
     allProjectGroups,
     expandedFilteredNodes,
+    hierarchyFilter,
   ]);
 
   useLayoutEffect(() => {
@@ -11815,38 +11639,12 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       </div>
 
       {/* Unified Sticky Full-Bleed Bottom Status Bar (shared with Planificación) */}
-      {(() => {
-        const totalReleaseIds = new Set(
-          allProjectGroups.map((pg) => pg.project.releaseId || '__unassigned__')
-        );
-        const matchedReleaseIds = new Set<string>();
-        if (tableTypeFilter === 'RELEASE') {
-          for (const r of displayRows) {
-            if (r.kind === 'release') matchedReleaseIds.add(r.group.release.id);
-          }
-        } else {
-          for (const pg of visibleProjectGroups) {
-            const relId = pg.project.releaseId || '__unassigned__';
-            if (hiddenReleaseIds && hiddenReleaseIds.includes(relId)) continue;
-            matchedReleaseIds.add(relId);
-          }
-        }
-        return (
-          <TableStatusBar
-            testId="gantt-status-bar"
-            countsTestId="gantt-status-counts"
-            filtersTestId="gantt-status-active-filters"
-            counts={{
-              matchedReleases: matchedReleaseIds.size,
-              totalReleases: totalReleaseIds.size,
-              matchedProjects: tableTypeFilter === 'RELEASE' ? 0 : visibleProjectGroups.length,
-              totalProjects: allProjectGroups.length,
-              matchedTasks: matchedFilteredItems.filter((it) => it.type !== 'milestone').length,
-              totalTasks: items.filter((it) => it.type !== 'milestone').length,
-              matchedMilestones: matchedFilteredItems.filter((it) => it.type === 'milestone').length,
-              totalMilestones: items.filter((it) => it.type === 'milestone').length,
-            }}
-            filterControls={{
+      <TableStatusBar
+        testId="gantt-status-bar"
+        countsTestId="gantt-status-counts"
+        filtersTestId="gantt-status-active-filters"
+        counts={hierarchyFilter.statusCounts}
+        filterControls={{
               searchQuery: tableSearchQuery,
               onClearSearchQuery: () => setTableSearchQuery(''),
               excludeQuery: tableExcludeQuery,
@@ -11881,10 +11679,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                 setActiveSavedFilterId(null);
               },
             }}
-            switchViewHint="T: Planificación"
-          />
-        );
-      })()}
+        switchViewHint="T: Planificación"
+      />
     </div>
   );
 };

@@ -55,7 +55,6 @@ import {
   collectProjectSubtaskNotes,
   getItemEffectiveColor,
   getLatestStatusComment,
-  groupItemsByReleaseAndProject,
   normalizePlatform,
 } from '../utils/ganttEngine';
 import {
@@ -77,11 +76,7 @@ import {
 } from './TableRowPrimitives';
 import { TableRowContextMenu } from './TableRowContextMenu';
 import { useTableKeyboardNavigation, TableNavRow } from '../hooks/useTableKeyboardNavigation';
-import {
-  matchesAlertFilter,
-  matchesPlatformFilter,
-  matchesTagFilter,
-} from '../utils/tableFilterEngine';
+import { evaluateTableHierarchyFilter } from '../utils/tableFilterEngine';
 import {
   ProjectWizardModal,
   ProjectWizardPayload,
@@ -2179,10 +2174,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const itemById = useMemo(() => new Map(items.map((it) => [it.id, it])), [items]);
   const projectById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
   const releaseById = useMemo(() => new Map(releases.map((r) => [r.id, r])), [releases]);
-  const releaseGroupById = useMemo(() => {
-    const groups = groupItemsByReleaseAndProject(items, projects, releases);
-    return new Map(groups.map((g) => [g.release.id, g]));
-  }, [items, projects, releases]);
 
   // 1. Generate full dataset for each tab
   const cronoRows = useMemo(
@@ -2569,216 +2560,61 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     );
   };
 
-  // 2. Filter Tab 1: Cronograma Completo
+  // 2. Filter Tab 1: Cronograma Completo via the single unified tableFilterEngine orchestrator
+  const cronoHierarchyFilter = useMemo(
+    () =>
+      evaluateTableHierarchyFilter({
+        releases,
+        projects,
+        items,
+        allowedProjectIds: focusedProjectIds.length > 0 ? new Set(focusedProjectIds) : null,
+        criteria: {
+          typeFilter: selectedType,
+          releaseCode: selectedRelease,
+          team: selectedTeam,
+          tag: selectedTag,
+          alertLevel: selectedAlert,
+          platform: selectedPlatform,
+          searchQuery,
+          excludeQuery,
+          searchFields,
+          showSubtasksOnFilter,
+          showParentsOnFilter,
+        },
+      }),
+    [
+      releases,
+      projects,
+      items,
+      focusedProjectIds,
+      selectedType,
+      selectedRelease,
+      selectedTeam,
+      selectedTag,
+      selectedAlert,
+      selectedPlatform,
+      searchQuery,
+      excludeQuery,
+      searchFields,
+      showSubtasksOnFilter,
+      showParentsOnFilter,
+    ]
+  );
+
   const filteredCronoRows = useMemo(() => {
-    const matchesSearchQuery = (row: CronogramaReportRow, q: string): boolean => {
-      if (searchFields.name && row.name.toLowerCase().includes(q)) return true;
-      if (searchFields.description) {
-        if (row.notes.toLowerCase().includes(q)) return true;
-        if (row.latestComment && row.latestComment.toLowerCase().includes(q)) return true;
-        if (row.itemId) {
-          const it = items.find((x) => x.id === row.itemId);
-          if (it?.statusComments?.some((c) => c.text.toLowerCase().includes(q))) return true;
-        } else if (row.level === 'PROYECTO' && row.projectId) {
-          const proj = projects.find((p) => p.id === row.projectId);
-          if (proj?.statusComments?.some((c) => c.text.toLowerCase().includes(q))) return true;
-        }
-      }
-      if (searchFields.assignee && row.team.toLowerCase().includes(q)) return true;
-      if (searchFields.platform && row.platform.toLowerCase().includes(q)) return true;
-      if (searchFields.predecessors && row.dependency.toLowerCase().includes(q)) return true;
-      if (
-        searchFields.displayId &&
-        (row.wbsCode.toLowerCase().includes(q) || row.displayId.toLowerCase().includes(q))
-      ) {
-        return true;
-      }
-      return false;
-    };
-
-    const matchesNonReleaseRow = (row: CronogramaReportRow): boolean => {
-      // Release filter
-      if (selectedRelease !== 'all' && row.releaseCode !== selectedRelease) {
-        return false;
-      }
-      // Team filter
-      if (selectedTeam !== 'all') {
-        const targetTeam = selectedTeam.trim().toLowerCase();
-        const rowTeams = row.team
-          .split(',')
-          .map((t) => t.trim().toLowerCase())
-          .filter(Boolean);
-        if (!rowTeams.includes(targetTeam)) {
-          return false;
-        }
-      }
-      // Tag filter (shared engine)
-      if (selectedTag !== 'all') {
-        let rowTagList = row.tags || [];
-        if (row.level === 'PROYECTO' && row.projectId && selectedType === 'PROYECTO') {
-          const projObj = projects.find((p) => p.id === row.projectId);
-          if (projObj) {
-            rowTagList = collectProjectRollupTags(
-              projObj,
-              items.filter((it) => it.projectId === projObj.id)
-            );
-          }
-        }
-        if (!matchesTagFilter(rowTagList, selectedTag)) {
-          return false;
-        }
-      }
-      // Alert level filter (shared engine)
-      if (!matchesAlertFilter(row.alertLevel, selectedAlert)) {
-        return false;
-      }
-      // Platform filter (shared engine)
-      if (selectedPlatform !== 'all' && row.platform !== '—') {
-        if (!matchesPlatformFilter(row.platform, selectedPlatform)) {
-          return false;
-        }
-      }
-      // Search query (respects selected searchFields)
-      if (searchQuery.trim()) {
-        const q = searchQuery.trim().toLowerCase();
-        if (!matchesSearchQuery(row, q)) {
-          return false;
-        }
-      }
-      // Exclude query ("No contiene")
-      if (excludeQuery.trim()) {
-        const exQ = excludeQuery.trim().toLowerCase();
-        if (matchesSearchQuery(row, exQ)) {
-          return false;
-        }
-      }
-      return true;
-    };
-
-    const hasFocusFilter = focusedProjectIds.length > 0;
-    const focusedProjectSet = hasFocusFilter ? new Set(focusedProjectIds) : null;
-    const baseCronoRows = hasFocusFilter && focusedProjectSet
-      ? (() => {
-          const allowedReleaseCodes = new Set<string>();
-          for (const r of cronoRows) {
-            if (r.projectId && focusedProjectSet.has(r.projectId) && r.releaseCode && r.releaseCode !== '—') {
-              allowedReleaseCodes.add(r.releaseCode);
-            }
-          }
-          return cronoRows.filter((r) => {
-            if (r.level === 'RELEASE') return allowedReleaseCodes.has(r.releaseCode);
-            return Boolean(r.projectId && focusedProjectSet.has(r.projectId));
-          });
-        })()
-      : cronoRows;
-
-    const hasFilters =
-      selectedType !== 'all' ||
-      selectedRelease !== 'all' ||
-      selectedAlert !== 'all' ||
-      selectedPlatform !== 'all' ||
-      selectedTeam !== 'all' ||
-      selectedTag !== 'all' ||
-      Boolean(searchQuery.trim()) ||
-      Boolean(excludeQuery.trim());
-
-    if (!hasFilters) {
-      return baseCronoRows;
+    if (!cronoHierarchyFilter.hasActiveFilters && focusedProjectIds.length === 0) {
+      return cronoRows;
     }
-
-    const directlyMatchingProjectIds = new Set<string>();
-    for (const r of baseCronoRows) {
-      if (r.level === 'PROYECTO' && r.projectId && matchesNonReleaseRow(r)) {
-        directlyMatchingProjectIds.add(r.projectId);
-      }
-    }
-
-    if (selectedType !== 'all') {
-      if (selectedType === 'RELEASE' && (selectedPlatform !== 'all' || selectedAlert !== 'all')) {
-        const matchingReleaseCodes = new Set<string>();
-        for (const r of baseCronoRows) {
-          if (r.level !== 'RELEASE' && matchesNonReleaseRow(r) && r.releaseCode && r.releaseCode !== '—') {
-            matchingReleaseCodes.add(r.releaseCode);
-          }
-        }
-        return baseCronoRows.filter((row) => {
-          if (row.level !== 'RELEASE') return false;
-          if (selectedRelease !== 'all' && row.releaseCode !== selectedRelease) return false;
-          if (!matchingReleaseCodes.has(row.releaseCode)) return false;
-          if (searchQuery.trim() && !matchesNonReleaseRow(row)) return false;
-          return true;
-        });
-      }
-      const matchedOfType = baseCronoRows.filter((row) => {
-        if (row.level !== selectedType) return false;
-        if (matchesNonReleaseRow(row)) return true;
-        if (
-          showSubtasksOnFilter &&
-          (selectedType === 'TAREA' || selectedType === 'HITO') &&
-          row.projectId &&
-          directlyMatchingProjectIds.has(row.projectId)
-        ) {
-          return true;
-        }
-        return false;
-      });
-      if (!showParentsOnFilter || selectedType === 'RELEASE') {
-        return matchedOfType;
-      }
-      const matchedIds = new Set(matchedOfType.map((r) => r.rowId));
-      const parentReleaseCodes = new Set<string>();
-      const parentProjectIds = new Set<string>();
-      for (const r of matchedOfType) {
-        if (r.releaseCode && r.releaseCode !== '—') parentReleaseCodes.add(r.releaseCode);
-        if ((selectedType === 'TAREA' || selectedType === 'HITO') && r.projectId) {
-          parentProjectIds.add(r.projectId);
-        }
-      }
-      return baseCronoRows.filter((row) => {
-        if (matchedIds.has(row.rowId)) return true;
-        if (row.level === 'RELEASE') {
-          if (selectedRelease !== 'all' && row.releaseCode !== selectedRelease) return false;
-          return parentReleaseCodes.has(row.releaseCode);
-        }
-        if (row.level === 'PROYECTO' && (selectedType === 'TAREA' || selectedType === 'HITO')) {
-          return Boolean(row.projectId && parentProjectIds.has(row.projectId));
-        }
-        return false;
-      });
-    }
-
-    const matchingRowIds = new Set<string>();
-    const matchingProjectIds = new Set<string>();
-    const matchingReleaseCodes = new Set<string>();
-
-    for (const r of baseCronoRows) {
-      if (r.level !== 'RELEASE') {
-        if (matchesNonReleaseRow(r)) {
-          matchingRowIds.add(r.rowId);
-          if (r.projectId) matchingProjectIds.add(r.projectId);
-          if (r.releaseCode && r.releaseCode !== '—') matchingReleaseCodes.add(r.releaseCode);
-        }
-      }
-    }
-
-    return baseCronoRows.filter((row) => {
+    return cronoRows.filter((row) => {
       if (row.level === 'RELEASE') {
-        if (selectedRelease !== 'all' && row.releaseCode !== selectedRelease) {
-          return false;
-        }
-        return matchingReleaseCodes.has(row.releaseCode);
+        return cronoHierarchyFilter.matchedReleaseCodes.has(row.releaseCode);
       }
       if (row.level === 'PROYECTO') {
-        if (matchingRowIds.has(row.rowId)) return true;
-        return row.projectId ? matchingProjectIds.has(row.projectId) : false;
+        return Boolean(row.projectId && cronoHierarchyFilter.matchedProjectIds.has(row.projectId));
       }
-      if (matchingRowIds.has(row.rowId)) return true;
-      if (showSubtasksOnFilter && row.projectId && directlyMatchingProjectIds.has(row.projectId)) {
-        return true;
-      }
-      return false;
+      return Boolean(row.itemId && cronoHierarchyFilter.matchedItemIds.has(row.itemId));
     });
-  }, [cronoRows, focusedProjectIds, selectedType, selectedPlatform, selectedAlert, selectedRelease, selectedTeam, selectedTag, searchQuery, excludeQuery, searchFields, showSubtasksOnFilter, showParentsOnFilter, projects, items]);
+  }, [cronoRows, cronoHierarchyFilter, focusedProjectIds]);
 
   // Clear per-node filtered context expansions when filter criteria change (skip initial mount)
   useEffect(() => {
@@ -2792,29 +2628,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   // 2b. Hierarchical tree view for Planificación:
   //     - Supports normal collapse/expand on Releases & Projects (collapse ALWAYS hides descendants)
   //     - When filters are active, lets user expand hidden children of a specific Release or Project as context (+N)
-  const hasCronoFilters =
-    selectedType !== 'all' ||
-    selectedRelease !== 'all' ||
-    selectedTeam !== 'all' ||
-    selectedTag !== 'all' ||
-    selectedAlert !== 'all' ||
-    selectedPlatform !== 'all' ||
-    Boolean(searchQuery.trim()) ||
-    Boolean(excludeQuery.trim());
-
-  const filteredReleaseGroupById = useMemo(() => {
-    if (!hasCronoFilters) return releaseGroupById;
-    const visibleProjIds = new Set<string>();
-    const visibleItemIds = new Set<string>();
-    for (const r of filteredCronoRows) {
-      if (r.level === 'PROYECTO' && r.projectId) visibleProjIds.add(r.projectId);
-      else if ((r.level === 'TAREA' || r.level === 'HITO') && r.itemId) visibleItemIds.add(r.itemId);
-    }
-    const fProjects = projects.filter((p) => visibleProjIds.has(p.id));
-    const fItems = items.filter((it) => visibleItemIds.has(it.id));
-    const groups = groupItemsByReleaseAndProject(fItems, fProjects, releases);
-    return new Map(groups.map((g) => [g.release.id, g]));
-  }, [hasCronoFilters, releaseGroupById, filteredCronoRows, projects, items, releases]);
+  const hasCronoFilters = cronoHierarchyFilter.hasActiveFilters;
 
   const { displayedCronoRows, contextExpandedCount } = useMemo(() => {
     const hasFocusFilter = focusedProjectIds.length > 0;
@@ -3837,8 +3651,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                       const relId = linkedRelease?.id || row.rowId;
                                       const relCode = linkedRelease?.code || row.releaseCode;
                                       const relName = linkedRelease?.name || row.name;
-                                      const activeRelGrp = linkedRelease
-                                        ? filteredReleaseGroupById.get(linkedRelease.id)
+                                      const activeRelMetrics = linkedRelease
+                                        ? cronoHierarchyFilter.releaseMetricsById.get(linkedRelease.id)
                                         : undefined;
                                       const isCurrentRelFocused = Boolean(
                                         isFocusMode &&
@@ -3858,10 +3672,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                           }}
                                           toggleTestId={`report-tree-toggle-${nodeKey || relId}`}
                                           nameTestId={linkedRelease ? `report-crono-rel-name-${linkedRelease.id}` : undefined}
-                                          violationsCount={activeRelGrp?.violationsCount ?? 0}
+                                          violationsCount={activeRelMetrics?.violationsCount ?? 0}
                                           violationsTestId={`report-release-violations-badge-${relCode}`}
-                                          projectsCount={activeRelGrp?.projectGroups.length ?? 0}
-                                          tasksCount={activeRelGrp?.tasksCount ?? 0}
+                                          projectsCount={activeRelMetrics?.projectsCount ?? 0}
+                                          tasksCount={activeRelMetrics?.tasksCount ?? 0}
                                           projCountTestId={`report-release-proj-count-${relId}`}
                                           hiddenChildrenCount={hasCronoFilters ? hiddenChildrenCount : 0}
                                           isShowingHiddenKids={isShowingHiddenKids}
@@ -5001,16 +4815,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         filtersTestId="reports-status-active-filters"
         counts={
           activeTab === 'cronograma'
-            ? {
-                matchedReleases: filteredCronoRows.filter((r) => r.level === 'RELEASE').length,
-                totalReleases: cronoRows.filter((r) => r.level === 'RELEASE').length,
-                matchedProjects: filteredCronoRows.filter((r) => r.level === 'PROYECTO').length,
-                totalProjects: cronoRows.filter((r) => r.level === 'PROYECTO').length,
-                matchedTasks: filteredCronoRows.filter((r) => r.level === 'TAREA' && !r.isDepRow).length,
-                totalTasks: cronoRows.filter((r) => r.level === 'TAREA' && !r.isDepRow).length,
-                matchedMilestones: filteredCronoRows.filter((r) => r.level === 'HITO' && !r.isDepRow).length,
-                totalMilestones: cronoRows.filter((r) => r.level === 'HITO' && !r.isDepRow).length,
-              }
+            ? cronoHierarchyFilter.statusCounts
             : undefined
         }
         simpleCountLabel={

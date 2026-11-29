@@ -4506,7 +4506,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.31.3', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.32.0', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5321,7 +5321,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.31.3', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.32.0', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5495,7 +5495,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.31.3', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.32.0', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6022,8 +6022,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.31.3
-  assert.equal(pkg.version, '1.31.3', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.32.0
+  assert.equal(pkg.version, '1.32.0', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6121,7 +6121,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.31.3', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.32.0', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6184,7 +6184,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.31.3') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.31.3');
+    assert.ok(settingsHtml.includes('v1.32.0') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.32.0');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6338,14 +6338,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.31.3');
+    assert.strictEqual(mod.APP_VERSION, '1.32.0');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.31.3', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.32.0', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.31.3 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.32.0 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -8180,7 +8180,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.31.3', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.32.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8369,7 +8369,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.31.3', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.32.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8454,8 +8454,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.31.3 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.31.3 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.32.0 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.32.0 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8466,7 +8466,7 @@ test('Test 75: v1.31.3 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.31.3', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.32.0', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8528,9 +8528,9 @@ test('Test 75: v1.31.3 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.31.3', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.31.3', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.31.3 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.32.0', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.32.0', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.32.0 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8727,7 +8727,7 @@ test('Test 75: v1.31.3 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.31.3 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.32.0 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -17244,7 +17244,7 @@ test('144. Cronograma and Planificación share a unified full-bleed window shell
       ganttSrc.includes('testId="gantt-status-bar"') &&
       ganttSrc.includes('countsTestId="gantt-status-counts"') &&
       ganttSrc.includes('filtersTestId="gantt-status-active-filters"') &&
-      ganttSrc.includes('matchedFilteredItems.filter(') &&
+      ganttSrc.includes('counts={hierarchyFilter.statusCounts}') &&
       ganttSrc.includes('min-h-[42px] py-1.5 px-3'),
     'GanttWorkspace must use 40px calendar header, full-bleed container, unified toolbar height, and shared TableStatusBar'
   );
@@ -17454,17 +17454,14 @@ test('146. Phase 2 unification: shared tableFilterEngine matchers and TableRowPr
     assert.ok(
       ganttSrc.includes('<FilteredContextExpandPill') &&
         ganttSrc.includes('<ReleaseRowHeader') &&
-        ganttSrc.includes('matchesProjectTextQuery') &&
-        ganttSrc.includes('matchesItemTextQuery'),
-      'GanttWorkspace must use shared TableRowPrimitives (ReleaseRowHeader, FilteredContextExpandPill) and tableFilterEngine'
+        ganttSrc.includes('evaluateTableHierarchyFilter'),
+      'GanttWorkspace must use shared TableRowPrimitives (ReleaseRowHeader, FilteredContextExpandPill) and evaluateTableHierarchyFilter'
     );
     assert.ok(
       reportsSrc.includes('<FilteredContextExpandPill') &&
         reportsSrc.includes('<ReleaseRowHeader') &&
-        reportsSrc.includes('matchesPlatformFilter') &&
-        reportsSrc.includes('matchesAlertFilter') &&
-        reportsSrc.includes('matchesTagFilter'),
-      'ReportsView must use shared TableRowPrimitives (ReleaseRowHeader, FilteredContextExpandPill) and tableFilterEngine'
+        reportsSrc.includes('evaluateTableHierarchyFilter'),
+      'ReportsView must use shared TableRowPrimitives (ReleaseRowHeader, FilteredContextExpandPill) and evaluateTableHierarchyFilter'
     );
   } finally {
     await Promise.all([
@@ -17544,8 +17541,8 @@ test('147. Unified row formatting (padding, drag handle, Release badge order) an
         reportsSrc.includes('<TableRowContextMenu') &&
         reportsSrc.includes('relative px-3 py-1.5') &&
         reportsSrc.includes('<ReleaseRowHeader') &&
-        reportsSrc.includes('filteredReleaseGroupById'),
-      'ReportsView must use shared RowDragHandle, TableRowContextMenu, px-3 padding, ReleaseRowHeader, and filtered release metrics'
+        reportsSrc.includes('cronoHierarchyFilter.releaseMetricsById'),
+      'ReportsView must use shared RowDragHandle, TableRowContextMenu, px-3 padding, ReleaseRowHeader, and unified releaseMetricsById'
     );
     assert.ok(
       primitivesSrc.indexOf('<ReleaseHeaderBadges') < primitivesSrc.lastIndexOf('<FilteredContextExpandPill'),
@@ -17553,6 +17550,124 @@ test('147. Unified row formatting (padding, drag handle, Release badge order) an
     );
   } finally {
     await fs.unlink(tmpMenu).catch(() => {});
+  }
+});
+
+test('148. evaluateTableHierarchyFilter unifies filtering, release violation counts, and status counts across Cronograma and Planificación', async () => {
+  const esbuild = await import('esbuild');
+  const fs = await import('node:fs/promises');
+  const path = await import('node:path');
+  const { pathToFileURL } = await import('node:url');
+  const tmpEngine = path.resolve(__dirname, `./tmp_hierarchy_filter_${Date.now()}.mjs`);
+
+  try {
+    await esbuild.build({
+      entryPoints: [path.resolve(__dirname, '../src/utils/tableFilterEngine.ts')],
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      packages: 'external',
+      outfile: tmpEngine,
+    });
+
+    const { evaluateTableHierarchyFilter } = await import(pathToFileURL(tmpEngine).href);
+
+    const releases = [
+      {
+        id: 'rel-1',
+        code: 'T_27.2.1',
+        name: 'T_27.2.1 FEBRERO 2027',
+        milestones: [
+          { key: 'dev_end', label: 'Fin desarrollo', date: '2027-01-15' },
+          { key: 'prod_release', label: 'Subida a producción', date: '2027-02-01' },
+        ],
+      },
+    ];
+    const projects = [
+      { id: 'p-1', name: 'Xcode 27', color: 'violet', releaseId: 'rel-1' },
+      { id: 'p-2', name: 'Otro Proyecto', color: 'blue', releaseId: 'rel-1' },
+    ];
+    const items = [
+      {
+        id: 't-1',
+        projectId: 'p-1',
+        name: 'Release SDK XCode 27',
+        type: 'task',
+        startDate: '2027-01-01',
+        endDate: '2027-01-10',
+        duration: 10,
+        progress: 0,
+        dependencies: [],
+        wbs: 1,
+        wbsCode: '1.1',
+        displayId: 'P1T1',
+      },
+      {
+        id: 't-2',
+        projectId: 'p-1',
+        name: 'Subtarea oculta con violación',
+        type: 'task',
+        startDate: '2027-01-20',
+        endDate: '2027-02-10',
+        duration: 22,
+        progress: 0,
+        dependencies: [],
+        wbs: 2,
+        wbsCode: '1.2',
+        displayId: 'P1T2',
+      },
+      {
+        id: 't-3',
+        projectId: 'p-2',
+        name: 'Tarea fuera de filtro',
+        type: 'task',
+        startDate: '2027-01-01',
+        endDate: '2027-01-05',
+        duration: 5,
+        progress: 0,
+        dependencies: [],
+        wbs: 3,
+        wbsCode: '2.1',
+        displayId: 'P2T1',
+      },
+    ];
+
+    const res = evaluateTableHierarchyFilter({
+      releases,
+      projects,
+      items,
+      criteria: {
+        typeFilter: 'all',
+        releaseCode: 'all',
+        team: 'all',
+        tag: 'all',
+        alertLevel: 'all',
+        platform: 'all',
+        searchQuery: 'xco',
+        excludeQuery: '',
+        searchFields: {
+          name: true,
+          description: false,
+          assignee: false,
+          platform: false,
+          predecessors: false,
+          displayId: false,
+        },
+        showSubtasksOnFilter: false,
+        showParentsOnFilter: true,
+      },
+    });
+
+    assert.equal(res.statusCounts.matchedReleases, 1);
+    assert.equal(res.statusCounts.matchedProjects, 1);
+    assert.equal(res.statusCounts.matchedTasks, 1, 'Hidden non-matching subtask t-2 must NOT inflate matchedTasks');
+    assert.equal(
+      res.releaseMetricsById.get('rel-1')?.violationsCount,
+      0,
+      'Hidden non-matching subtask t-2 violation must NOT inflate Release violationsCount'
+    );
+  } finally {
+    await fs.unlink(tmpEngine).catch(() => {});
   }
 });
 

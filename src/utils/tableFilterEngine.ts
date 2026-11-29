@@ -3,9 +3,16 @@ import {
   GanttProject,
   ProjectAlertLevel,
   ProjectPlatform,
+  Release,
 } from '../types/gantt';
-import { normalizePlatform, normalizeTag } from './ganttEngine';
-import type { GanttSearchFieldsConfig } from '../components/SearchFilterBar';
+import {
+  collectProjectRollupTags,
+  groupItemsByProject,
+  normalizePlatform,
+  normalizeTag,
+} from './ganttEngine';
+import { checkTaskReleaseCompliance } from './releaseEngine';
+import type { GanttSearchFieldsConfig, UnifiedRowTypeFilter } from '../components/SearchFilterBar';
 
 /**
  * Shared platform matcher for Cronograma & Planificación.
@@ -140,4 +147,416 @@ export function matchesItemTextQuery(
     }
   }
   return false;
+}
+
+export interface TableHierarchyFilterCriteria {
+  typeFilter: UnifiedRowTypeFilter;
+  releaseCode: string; // 'all' or release.code
+  team: string; // 'all' or team name
+  tag: string; // 'all' or tag string
+  alertLevel: 'all' | ProjectAlertLevel;
+  platform: 'all' | ProjectPlatform;
+  searchQuery: string;
+  excludeQuery: string;
+  searchFields: GanttSearchFieldsConfig;
+  showSubtasksOnFilter: boolean;
+  showParentsOnFilter: boolean;
+}
+
+export interface TableHierarchyFilterInput {
+  releases: Release[];
+  projects: GanttProject[];
+  items: ComputedGanttItem[];
+  criteria: TableHierarchyFilterCriteria;
+  hiddenReleaseIds?: string[];
+  allowedProjectIds?: Set<string> | null;
+  allowedItemIds?: Set<string> | null;
+  allowedReleaseIds?: Set<string> | null;
+}
+
+export interface FilteredReleaseMetrics {
+  releaseId: string;
+  projectsCount: number;
+  tasksCount: number;
+  milestonesCount: number;
+  violationsCount: number;
+}
+
+export interface TableHierarchyFilterResult {
+  hasActiveFilters: boolean;
+  matchedReleaseIds: Set<string>;
+  matchedReleaseCodes: Set<string>;
+  matchedProjectIds: Set<string>;
+  directlyMatchedProjectIds: Set<string>;
+  matchedItemIds: Set<string>;
+  releaseMetricsById: Map<string, FilteredReleaseMetrics>;
+  statusCounts: {
+    matchedReleases: number;
+    totalReleases: number;
+    matchedProjects: number;
+    totalProjects: number;
+    matchedTasks: number;
+    totalTasks: number;
+    matchedMilestones: number;
+    totalMilestones: number;
+  };
+}
+
+/**
+ * Single unified filtering, hierarchy-propagation, release-metrics, and status-bar
+ * counting engine shared by both Cronograma (GanttWorkspace) and Planificación (ReportsView).
+ * Guarantees 100% parity across both views for identical filter criteria.
+ */
+export function evaluateTableHierarchyFilter(
+  input: TableHierarchyFilterInput
+): TableHierarchyFilterResult {
+  const {
+    releases,
+    projects,
+    items,
+    criteria,
+    hiddenReleaseIds,
+    allowedProjectIds = null,
+    allowedItemIds = null,
+    allowedReleaseIds = null,
+  } = input;
+
+  const hiddenReleaseSet =
+    hiddenReleaseIds && hiddenReleaseIds.length > 0 ? new Set(hiddenReleaseIds) : null;
+  const releaseById = new Map(releases.map((r) => [r.id, r]));
+  const targetRelease =
+    criteria.releaseCode !== 'all'
+      ? releases.find((r) => r.code === criteria.releaseCode)
+      : undefined;
+
+  const allProjectGroups = groupItemsByProject(items, projects);
+  const enrichedItemById = new Map<string, ComputedGanttItem>();
+  for (const it of items) {
+    enrichedItemById.set(it.id, it);
+  }
+  for (const pg of allProjectGroups) {
+    for (const it of pg.items) {
+      enrichedItemById.set(it.id, it);
+    }
+  }
+
+  const scopedProjectGroups = allProjectGroups.filter((pg) => {
+    if (allowedProjectIds && !allowedProjectIds.has(pg.project.id)) return false;
+    if (hiddenReleaseSet && pg.project.releaseId && hiddenReleaseSet.has(pg.project.releaseId)) {
+      return false;
+    }
+    if (allowedReleaseIds && pg.project.releaseId && !allowedReleaseIds.has(pg.project.releaseId)) {
+      return false;
+    }
+    return true;
+  });
+
+  const externalMilestones = items.filter((it) => {
+    if (!(it.type === 'milestone' && Boolean(it.isExternal))) return false;
+    if (allowedItemIds && !allowedItemIds.has(it.id)) return false;
+    return true;
+  });
+
+  const query = criteria.searchQuery.trim().toLowerCase();
+  const excludeQ = criteria.excludeQuery.trim().toLowerCase();
+
+  const hasActiveFilters =
+    criteria.typeFilter !== 'all' ||
+    criteria.releaseCode !== 'all' ||
+    criteria.team !== 'all' ||
+    criteria.tag !== 'all' ||
+    criteria.alertLevel !== 'all' ||
+    criteria.platform !== 'all' ||
+    Boolean(query) ||
+    Boolean(excludeQ);
+
+  const totalReleaseIds = new Set<string>();
+  for (const pg of allProjectGroups) {
+    totalReleaseIds.add(pg.project.releaseId || '__unassigned__');
+  }
+  const totalTasks = items.filter((it) => it.type !== 'milestone').length;
+  const totalMilestones = items.filter((it) => it.type === 'milestone').length;
+
+  const doesReleaseTextMatch = (rel: Release, q: string): boolean => {
+    if (!q) return false;
+    if (criteria.searchFields.name && (rel.name || '').toLowerCase().includes(q)) return true;
+    if (criteria.searchFields.displayId && (rel.code || '').toLowerCase().includes(q)) return true;
+    if (criteria.searchFields.name && (rel.code || '').toLowerCase().includes(q)) return true;
+    return false;
+  };
+
+  const doesProjectDirectMatch = (pg: (typeof allProjectGroups)[number]): boolean => {
+    if (criteria.releaseCode !== 'all') {
+      if (!targetRelease || pg.project.releaseId !== targetRelease.id) return false;
+    }
+    if (!matchesPlatformFilter(pg.project.platform, criteria.platform)) return false;
+    if (!matchesAlertFilter(pg.project.alertLevel, criteria.alertLevel)) return false;
+    if (criteria.team !== 'all') {
+      const hasMatchingTeam = pg.items.some((it) => matchesTeamFilter(it.assignee, criteria.team));
+      if (!hasMatchingTeam) return false;
+    }
+    if (criteria.tag !== 'all') {
+      const tagList =
+        criteria.typeFilter === 'PROYECTO'
+          ? collectProjectRollupTags(pg.project, pg.items)
+          : pg.project.tags;
+      if (!matchesTagFilter(tagList, criteria.tag)) return false;
+    }
+    if (excludeQ && matchesProjectTextQuery(pg.project, pg.projectIndex, excludeQ, criteria.searchFields)) {
+      return false;
+    }
+    if (query && !matchesProjectTextQuery(pg.project, pg.projectIndex, query, criteria.searchFields)) {
+      return false;
+    }
+    return true;
+  };
+
+  const doesItemDirectMatch = (
+    it: ComputedGanttItem,
+    pg: (typeof allProjectGroups)[number] | undefined
+  ): boolean => {
+    if (criteria.typeFilter === 'TAREA' && it.type !== 'task') return false;
+    if (criteria.typeFilter === 'HITO' && it.type !== 'milestone') return false;
+    if (criteria.releaseCode !== 'all') {
+      const relId = targetRelease?.id;
+      if (!relId || (it.releaseId !== relId && pg?.project.releaseId !== relId)) return false;
+    }
+    if (!matchesPlatformFilter(it.platform || pg?.project.platform, criteria.platform)) {
+      return false;
+    }
+    if (!matchesAlertFilter(it.alertLevel, criteria.alertLevel)) return false;
+    if (!matchesTeamFilter(it.assignee, criteria.team)) return false;
+    if (!matchesTagFilter(it.tags, criteria.tag)) return false;
+    if (excludeQ) {
+      if (matchesItemTextQuery(it, excludeQ, criteria.searchFields, enrichedItemById)) return false;
+      if (pg && matchesProjectTextQuery(pg.project, pg.projectIndex, excludeQ, criteria.searchFields)) {
+        return false;
+      }
+    }
+    if (query && !matchesItemTextQuery(it, query, criteria.searchFields, enrichedItemById)) {
+      return false;
+    }
+    return true;
+  };
+
+  const directlyMatchedProjectIds = new Set<string>();
+  const matchedProjectIds = new Set<string>();
+  const matchedItemIds = new Set<string>();
+  const matchedReleaseIds = new Set<string>();
+
+  if (!hasActiveFilters) {
+    for (const pg of scopedProjectGroups) {
+      directlyMatchedProjectIds.add(pg.project.id);
+      matchedProjectIds.add(pg.project.id);
+      const relId = pg.project.releaseId || '__unassigned__';
+      if (!hiddenReleaseSet?.has(relId) && (!allowedReleaseIds || allowedReleaseIds.has(relId))) {
+        matchedReleaseIds.add(relId);
+      }
+      for (const it of pg.items) {
+        if (it.type === 'milestone' && Boolean(it.isExternal)) continue;
+        if (allowedItemIds && !allowedItemIds.has(it.id)) continue;
+        matchedItemIds.add(it.id);
+      }
+    }
+    for (const it of externalMilestones) {
+      matchedItemIds.add(it.id);
+    }
+  } else {
+    for (const pg of scopedProjectGroups) {
+      if (doesProjectDirectMatch(pg)) {
+        directlyMatchedProjectIds.add(pg.project.id);
+      }
+    }
+
+    const itemsMatchedPerProject = new Map<string, number>();
+    if (criteria.typeFilter !== 'RELEASE' && criteria.typeFilter !== 'PROYECTO') {
+      for (const pg of scopedProjectGroups) {
+        const isProjDirect = directlyMatchedProjectIds.has(pg.project.id);
+        for (const it of pg.items) {
+          if (it.type === 'milestone' && Boolean(it.isExternal)) continue;
+          if (allowedItemIds && !allowedItemIds.has(it.id)) continue;
+
+          let matched = doesItemDirectMatch(it, pg);
+          if (!matched && criteria.showSubtasksOnFilter && isProjDirect) {
+            const typeOk =
+              criteria.typeFilter === 'all' ||
+              (criteria.typeFilter === 'TAREA' && it.type === 'task') ||
+              (criteria.typeFilter === 'HITO' && it.type === 'milestone');
+            const notExcluded =
+              !excludeQ ||
+              (!matchesItemTextQuery(it, excludeQ, criteria.searchFields, enrichedItemById) &&
+                !matchesProjectTextQuery(pg.project, pg.projectIndex, excludeQ, criteria.searchFields));
+            if (typeOk && notExcluded) {
+              matched = true;
+            }
+          }
+
+          if (matched) {
+            matchedItemIds.add(it.id);
+            itemsMatchedPerProject.set(
+              pg.project.id,
+              (itemsMatchedPerProject.get(pg.project.id) || 0) + 1
+            );
+          }
+        }
+      }
+
+      for (const it of externalMilestones) {
+        if (doesItemDirectMatch(it, undefined)) {
+          matchedItemIds.add(it.id);
+        }
+      }
+    }
+
+    if (criteria.typeFilter === 'RELEASE') {
+      const hasSubEntityFilters =
+        criteria.platform !== 'all' ||
+        criteria.alertLevel !== 'all' ||
+        criteria.team !== 'all' ||
+        criteria.tag !== 'all';
+
+      const releaseIdsWithMatchingSub = new Set<string>();
+      if (hasSubEntityFilters) {
+        for (const pg of scopedProjectGroups) {
+          const relId = pg.project.releaseId || '__unassigned__';
+          if (directlyMatchedProjectIds.has(pg.project.id)) {
+            releaseIdsWithMatchingSub.add(relId);
+            continue;
+          }
+          for (const it of pg.items) {
+            if (allowedItemIds && !allowedItemIds.has(it.id)) continue;
+            const platOk = matchesPlatformFilter(it.platform || pg.project.platform, criteria.platform);
+            const alertOk = matchesAlertFilter(it.alertLevel, criteria.alertLevel);
+            const teamOk = matchesTeamFilter(it.assignee, criteria.team);
+            const tagOk = matchesTagFilter(it.tags, criteria.tag);
+            if (platOk && alertOk && teamOk && tagOk) {
+              releaseIdsWithMatchingSub.add(relId);
+              break;
+            }
+          }
+        }
+      }
+
+      const candidateReleaseIds = new Set<string>();
+      for (const pg of scopedProjectGroups) {
+        candidateReleaseIds.add(pg.project.releaseId || '__unassigned__');
+      }
+      for (const relId of candidateReleaseIds) {
+        if (hiddenReleaseSet?.has(relId)) continue;
+        if (allowedReleaseIds && !allowedReleaseIds.has(relId)) continue;
+        const rel = releaseById.get(relId);
+        if (criteria.releaseCode !== 'all') {
+          if (!rel || rel.code !== criteria.releaseCode) continue;
+        }
+        if (hasSubEntityFilters && !releaseIdsWithMatchingSub.has(relId)) continue;
+        if (query && rel && !doesReleaseTextMatch(rel, query)) continue;
+        if (excludeQ && rel && doesReleaseTextMatch(rel, excludeQ)) continue;
+        matchedReleaseIds.add(relId);
+      }
+    } else if (criteria.typeFilter === 'PROYECTO') {
+      for (const pid of directlyMatchedProjectIds) {
+        matchedProjectIds.add(pid);
+      }
+      if (criteria.showParentsOnFilter) {
+        for (const pg of scopedProjectGroups) {
+          if (!matchedProjectIds.has(pg.project.id)) continue;
+          const relId = pg.project.releaseId || '__unassigned__';
+          if (hiddenReleaseSet?.has(relId)) continue;
+          if (allowedReleaseIds && !allowedReleaseIds.has(relId)) continue;
+          matchedReleaseIds.add(relId);
+        }
+      }
+    } else if (criteria.typeFilter === 'TAREA' || criteria.typeFilter === 'HITO') {
+      if (criteria.showParentsOnFilter) {
+        for (const pg of scopedProjectGroups) {
+          if ((itemsMatchedPerProject.get(pg.project.id) || 0) > 0) {
+            matchedProjectIds.add(pg.project.id);
+            const relId = pg.project.releaseId || '__unassigned__';
+            if (!hiddenReleaseSet?.has(relId) && (!allowedReleaseIds || allowedReleaseIds.has(relId))) {
+              matchedReleaseIds.add(relId);
+            }
+          }
+        }
+      }
+    } else {
+      for (const pg of scopedProjectGroups) {
+        const hasMatchedChild = (itemsMatchedPerProject.get(pg.project.id) || 0) > 0;
+        if (directlyMatchedProjectIds.has(pg.project.id) || hasMatchedChild) {
+          matchedProjectIds.add(pg.project.id);
+          const relId = pg.project.releaseId || '__unassigned__';
+          if (!hiddenReleaseSet?.has(relId) && (!allowedReleaseIds || allowedReleaseIds.has(relId))) {
+            matchedReleaseIds.add(relId);
+          }
+        }
+      }
+    }
+  }
+
+  const matchedReleaseCodes = new Set<string>();
+  for (const relId of matchedReleaseIds) {
+    const rel = releaseById.get(relId);
+    if (rel?.code) matchedReleaseCodes.add(rel.code);
+  }
+
+  const releaseMetricsById = new Map<string, FilteredReleaseMetrics>();
+  const ensureRelMetrics = (relId: string): FilteredReleaseMetrics => {
+    let m = releaseMetricsById.get(relId);
+    if (!m) {
+      m = { releaseId: relId, projectsCount: 0, tasksCount: 0, milestonesCount: 0, violationsCount: 0 };
+      releaseMetricsById.set(relId, m);
+    }
+    return m;
+  };
+
+  for (const pg of scopedProjectGroups) {
+    if (!matchedProjectIds.has(pg.project.id)) continue;
+    const relId = pg.project.releaseId || '__unassigned__';
+    const rel = releaseById.get(relId);
+    const metrics = ensureRelMetrics(relId);
+    metrics.projectsCount += 1;
+
+    for (const it of pg.items) {
+      if (!matchedItemIds.has(it.id)) continue;
+      if (it.type === 'milestone') {
+        metrics.milestonesCount += 1;
+      } else {
+        metrics.tasksCount += 1;
+      }
+      if (rel) {
+        const violations = checkTaskReleaseCompliance(it, pg.project, rel);
+        if (violations.length > 0) {
+          metrics.violationsCount += 1;
+        }
+      }
+    }
+  }
+
+  let matchedTasks = 0;
+  let matchedMilestones = 0;
+  for (const itId of matchedItemIds) {
+    const it = enrichedItemById.get(itId);
+    if (!it) continue;
+    if (it.type === 'milestone') matchedMilestones += 1;
+    else matchedTasks += 1;
+  }
+
+  return {
+    hasActiveFilters,
+    matchedReleaseIds,
+    matchedReleaseCodes,
+    matchedProjectIds,
+    directlyMatchedProjectIds,
+    matchedItemIds,
+    releaseMetricsById,
+    statusCounts: {
+      matchedReleases: matchedReleaseIds.size,
+      totalReleases: totalReleaseIds.size,
+      matchedProjects: matchedProjectIds.size,
+      totalProjects: allProjectGroups.length,
+      matchedTasks,
+      totalTasks,
+      matchedMilestones,
+      totalMilestones,
+    },
+  };
 }
