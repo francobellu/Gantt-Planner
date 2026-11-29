@@ -3880,10 +3880,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                             itemId: linkedItem?.id,
                           });
                         }}
+                        data-selected-row={isSelectedRow ? 'true' : undefined}
                         style={
                           {
-                            ...(isRelease && isSelectedRow
-                              ? { boxShadow: 'inset 5px 0 0 #818CF8, inset 0 0 0 2px #818CF8' }
+                            ...(isSelectedRow
+                              ? {
+                                  boxShadow: isRelease
+                                    ? 'inset 5px 0 0 #818CF8, inset 0 0 0 2px #818CF8'
+                                    : 'inset 5px 0 0 #4F46E5, inset 0 0 0 2px #4F46E5',
+                                }
                               : isProject && !isContext
                               ? { boxShadow: `inset 4px 0 0 ${projAccent.hex}` }
                               : {}),
@@ -3893,7 +3898,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           } as React.CSSProperties
                         }
                         className={`${rowBgClass} ${rowAnimClass} h-[50px] ${
-                          isRelease ? 'relative z-[3]' : isProject ? 'relative z-[2]' : 'relative z-[1]'
+                          isSelectedRow
+                            ? 'relative z-[5]'
+                            : isRelease
+                            ? 'relative z-[3]'
+                            : isProject
+                            ? 'relative z-[2]'
+                            : 'relative z-[1]'
                         } ${
                           isContext ? 'border-l-2 border-l-indigo-500' : ''
                         } ${
@@ -3909,8 +3920,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         } ${
                           isSelectedRow
                             ? isRelease
-                              ? 'bg-[#1E1B4B] text-white dark:bg-indigo-200 dark:text-[#0C0C09]'
-                              : 'ring-2 ring-inset ring-indigo-500 bg-indigo-50/80 dark:bg-indigo-950/50'
+                              ? 'bg-[#1E1B4B] text-white dark:bg-indigo-200 dark:text-[#0C0C09] [&>td]:shadow-[inset_0_2px_0_#818CF8,inset_0_-2px_0_#818CF8] [&>td:first-child]:shadow-[inset_5px_0_0_#818CF8,inset_0_2px_0_#818CF8,inset_0_-2px_0_#818CF8] [&>td:last-child]:shadow-[inset_-2px_0_0_#818CF8,inset_0_2px_0_#818CF8,inset_0_-2px_0_#818CF8]'
+                              : 'bg-indigo-100/80 dark:bg-indigo-950/60 [&>td]:shadow-[inset_0_2px_0_#4F46E5,inset_0_-2px_0_#4F46E5] [&>td:first-child]:shadow-[inset_5px_0_0_#4F46E5,inset_0_2px_0_#4F46E5,inset_0_-2px_0_#4F46E5] [&>td:last-child]:shadow-[inset_-2px_0_0_#4F46E5,inset_0_2px_0_#4F46E5,inset_0_-2px_0_#4F46E5]'
                             : isRelease
                             ? 'hover:bg-[#1C1C18] dark:hover:bg-zinc-200'
                             : 'hover:bg-indigo-50/70 dark:hover:bg-indigo-950/40'

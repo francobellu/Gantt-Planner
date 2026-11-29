@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.28.6',
+    date: '29 Nov 2026',
+    title: 'Unificar bordes y resaltado de fila seleccionada en Planificación con Cronograma',
+    isLatest: true,
+    features: [
+      'Aplica el mismo marco índigo de 2px y barra lateral izquierda de 5px (inset shadow por celda td para compatibilidad total con border-collapse) y fondo bg-indigo-100/80 a filas seleccionadas de proyectos, tareas y releases en Planificación',
+    ],
+  },
+  {
     version: '1.28.5',
     date: '29 Nov 2026',
     title: 'Alinear barra superior izquierda entre Cronograma y Planificación',
-    isLatest: true,
     features: [
       'Sustituye la píldora ancha Planificación (N) por un icono compacto de 28x28px con separador vertical idéntico al de Cronograma para que el buscador y los filtros guardados no salten al cambiar de vista',
     ],
