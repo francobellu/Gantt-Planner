@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ChevronDown,
@@ -111,6 +111,20 @@ interface RightSidePanelProps {
   onRestoreHistorySnapshot?: (entry: PlanHistoryEntry, index: number) => void;
 }
 
+export const RIGHT_PANEL_DEFAULT_WIDTH = 384;
+export const RIGHT_PANEL_MIN_WIDTH = 280;
+export const RIGHT_PANEL_MAX_WIDTH = 820;
+const RIGHT_PANEL_WIDTH_STORAGE_KEY = 'gantt_right_panel_width_v1';
+
+export function clampRightPanelWidth(width: number, viewportWidth?: number): number {
+  const dynamicMax =
+    typeof viewportWidth === 'number' && Number.isFinite(viewportWidth) && viewportWidth > 0
+      ? Math.max(RIGHT_PANEL_MIN_WIDTH, Math.min(RIGHT_PANEL_MAX_WIDTH, Math.floor(viewportWidth * 0.65)))
+      : RIGHT_PANEL_MAX_WIDTH;
+  if (!Number.isFinite(width)) return RIGHT_PANEL_DEFAULT_WIDTH;
+  return Math.max(RIGHT_PANEL_MIN_WIDTH, Math.min(dynamicMax, Math.round(width)));
+}
+
 const COLOR_SWATCHES: { value: TaskColor; bg: string }[] = [
   { value: 'indigo', bg: 'bg-indigo-500' },
   { value: 'blue', bg: 'bg-blue-500' },
@@ -165,6 +179,99 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
   currentHistoryIndex,
   onRestoreHistorySnapshot,
 }) => {
+  const [panelWidth, setPanelWidth] = useState<number>(() => {
+    if (typeof window === 'undefined') return RIGHT_PANEL_DEFAULT_WIDTH;
+    try {
+      const saved = window.localStorage.getItem(RIGHT_PANEL_WIDTH_STORAGE_KEY);
+      if (saved) {
+        const parsed = Number(saved);
+        if (Number.isFinite(parsed)) {
+          return clampRightPanelWidth(parsed, window.innerWidth);
+        }
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    return clampRightPanelWidth(RIGHT_PANEL_DEFAULT_WIDTH, window.innerWidth);
+  });
+  const [isResizingPanel, setIsResizingPanel] = useState(false);
+  const resizeDragRef = useRef<{ startX: number; startWidth: number } | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(RIGHT_PANEL_WIDTH_STORAGE_KEY, String(panelWidth));
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [panelWidth]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleWindowResize = () => {
+      setPanelWidth((prev) => clampRightPanelWidth(prev, window.innerWidth));
+    };
+    window.addEventListener('resize', handleWindowResize);
+    return () => window.removeEventListener('resize', handleWindowResize);
+  }, []);
+
+  const handleResizeStart = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      e.stopPropagation();
+      resizeDragRef.current = { startX: e.clientX, startWidth: panelWidth };
+      setIsResizingPanel(true);
+
+      const prevCursor = document.body.style.cursor;
+      const prevUserSelect = document.body.style.userSelect;
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+
+      const onMouseMove = (moveEvent: MouseEvent) => {
+        if (!resizeDragRef.current) return;
+        const deltaX = resizeDragRef.current.startX - moveEvent.clientX;
+        const nextWidth = clampRightPanelWidth(
+          resizeDragRef.current.startWidth + deltaX,
+          window.innerWidth
+        );
+        setPanelWidth(nextWidth);
+      };
+
+      const onMouseUp = () => {
+        resizeDragRef.current = null;
+        setIsResizingPanel(false);
+        document.body.style.cursor = prevCursor;
+        document.body.style.userSelect = prevUserSelect;
+        window.removeEventListener('mousemove', onMouseMove);
+        window.removeEventListener('mouseup', onMouseUp);
+      };
+
+      window.addEventListener('mousemove', onMouseMove);
+      window.addEventListener('mouseup', onMouseUp);
+    },
+    [panelWidth]
+  );
+
+  const handleResizeReset = useCallback(() => {
+    const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : undefined;
+    setPanelWidth(clampRightPanelWidth(RIGHT_PANEL_DEFAULT_WIDTH, viewportWidth));
+  }, []);
+
+  const handleResizeKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = e.shiftKey ? 40 : 16;
+    const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : undefined;
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setPanelWidth((prev) => clampRightPanelWidth(prev + step, viewportWidth));
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      setPanelWidth((prev) => clampRightPanelWidth(prev - step, viewportWidth));
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setPanelWidth(clampRightPanelWidth(RIGHT_PANEL_DEFAULT_WIDTH, viewportWidth));
+    }
+  }, []);
+
   const selectedTask =
     selectedEntity?.type === 'task'
       ? items.find((it) => it.id === selectedEntity.id) || null
@@ -479,8 +586,36 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
     <aside
       data-testid="right-side-panel"
       aria-label="Panel lateral derecho"
-      className="w-80 sm:w-96 shrink-0 border-l border-[#0C0C09] dark:border-zinc-800 bg-white dark:bg-[#0C0C09] flex flex-col min-h-0 sticky top-12 h-[calc(100vh-3rem)] self-start overflow-hidden select-text z-40"
+      style={{ width: `${panelWidth}px` }}
+      className="shrink-0 border-l border-[#0C0C09] dark:border-zinc-800 bg-white dark:bg-[#0C0C09] flex flex-col min-h-0 sticky top-12 h-[calc(100vh-3rem)] self-start overflow-hidden select-text z-40"
     >
+      {/* Draggable left resize divider */}
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Redimensionar panel lateral derecho"
+        aria-valuemin={RIGHT_PANEL_MIN_WIDTH}
+        aria-valuemax={RIGHT_PANEL_MAX_WIDTH}
+        aria-valuenow={panelWidth}
+        tabIndex={0}
+        data-testid="right-panel-resize-handle"
+        onMouseDown={handleResizeStart}
+        onDoubleClick={handleResizeReset}
+        onKeyDown={handleResizeKeyDown}
+        title="Arrastra para redimensionar el panel (doble clic para restablecer)"
+        className={`group absolute left-0 top-0 bottom-0 w-2 cursor-col-resize z-50 flex items-center justify-start focus:outline-none ${
+          isResizingPanel ? 'bg-indigo-500/20' : 'hover:bg-indigo-500/15'
+        }`}
+      >
+        <div
+          className={`w-[2px] h-full transition-colors ${
+            isResizingPanel
+              ? 'bg-indigo-600 dark:bg-indigo-400'
+              : 'bg-transparent group-hover:bg-indigo-500 group-focus-visible:bg-indigo-500'
+          }`}
+        />
+      </div>
+
       {/* Top Switcher Tabs: Detalles | Cambios (Del elemento / Commits) | Conflictos */}
       <div className="px-2.5 py-2 border-b border-[#E2E2DC] dark:border-zinc-800 flex items-center justify-between gap-2 bg-[#FAFAF8] dark:bg-zinc-950 shrink-0">
         <div className="flex items-center gap-1 flex-1 min-w-0">

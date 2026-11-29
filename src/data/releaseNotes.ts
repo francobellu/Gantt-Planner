@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.27.2',
+    date: '29 Nov 2026',
+    title: 'Separador redimensionable en el panel lateral derecho',
+    isLatest: true,
+    features: [
+      'Permite arrastrar el borde izquierdo del panel derecho para ajustar su ancho (280px–820px o hasta 65% de la ventana), con doble clic para restablecer, soporte de teclado y persistencia en localStorage',
+    ],
+  },
+  {
     version: '1.27.1',
     date: '29 Nov 2026',
     title: 'Mostrar todos los cambios en el panel lateral sin selección',
-    isLatest: true,
     features: [
       'La pestaña Cambios del panel derecho muestra todos los cambios agrupados por release y proyecto cuando no hay ningún elemento seleccionado',
       'actualiza el contador y la etiqueta de la subpestaña a Todos',
