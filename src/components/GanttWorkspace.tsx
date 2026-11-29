@@ -134,7 +134,9 @@ import {
   UnifiedRowTypeFilter,
 } from './SearchFilterBar';
 import { TableStatusBar } from './TableStatusBar';
+import { FilteredContextExpandPill, ReleaseHeaderBadges } from './TableRowPrimitives';
 import { useTableKeyboardNavigation, TableNavRow } from '../hooks/useTableKeyboardNavigation';
+import { matchesItemTextQuery, matchesProjectTextQuery } from '../utils/tableFilterEngine';
 export type { GanttSearchFieldsConfig };
 export { DEFAULT_GANTT_SEARCH_FIELDS };
 import { ProjectLockedAlertModal } from './ProjectLockedAlertModal';
@@ -3499,66 +3501,14 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     };
   }, [isFocusMode, focusEntity, effectiveItems, projects]);
 
-  const matchesPredecessorText = (it: ComputedGanttItem, q: string): boolean => {
-    const deps = it.dependencies || [];
-    if (deps.length === 0) return false;
-    return deps.some((depId) => {
-      if (depId.toLowerCase().includes(q)) return true;
-      const pred = enrichedItemById.get(depId);
-      if (!pred) return false;
-      const depType = it.dependencyTypes?.[depId] || 'FS';
-      const predDisplayId = pred.displayId || '';
-      const predWbs = pred.wbsCode || String(pred.wbs ?? '');
-      return (
-        pred.name.toLowerCase().includes(q) ||
-        predDisplayId.toLowerCase().includes(q) ||
-        predWbs.toLowerCase().includes(q) ||
-        depType.toLowerCase().includes(q)
-      );
-    });
-  };
-
   const doesProjectMatchQuery = (
     proj: GanttProject,
     projectIndex: number | undefined,
     q: string
-  ): boolean => {
-    if (searchFields.name && proj.name.toLowerCase().includes(q)) return true;
-    if (searchFields.description) {
-      if (proj.description && proj.description.toLowerCase().includes(q)) return true;
-      if (proj.statusComments?.some((c) => c.text.toLowerCase().includes(q))) return true;
-    }
-    if (searchFields.platform && proj.platform && proj.platform.toLowerCase().includes(q)) {
-      return true;
-    }
-    if (
-      searchFields.displayId &&
-      projectIndex !== undefined &&
-      (`p${projectIndex}`.includes(q) || String(projectIndex) === q)
-    ) {
-      return true;
-    }
-    return false;
-  };
+  ): boolean => matchesProjectTextQuery(proj, projectIndex, q, searchFields);
 
-  const doesItemMatchQuery = (it: ComputedGanttItem, q: string): boolean => {
-    if (searchFields.name && it.name.toLowerCase().includes(q)) return true;
-    if (searchFields.description) {
-      if (it.notes && it.notes.toLowerCase().includes(q)) return true;
-      if (it.statusComments?.some((c) => c.text.toLowerCase().includes(q))) return true;
-    }
-    if (searchFields.assignee && it.assignee && it.assignee.toLowerCase().includes(q)) return true;
-    if (searchFields.platform && it.platform && it.platform.toLowerCase().includes(q)) return true;
-    if (searchFields.predecessors && matchesPredecessorText(it, q)) return true;
-    if (
-      searchFields.displayId &&
-      ((it.displayId && it.displayId.toLowerCase().includes(q)) ||
-        (it.wbsCode && it.wbsCode.toLowerCase().includes(q)))
-    ) {
-      return true;
-    }
-    return false;
-  };
+  const doesItemMatchQuery = (it: ComputedGanttItem, q: string): boolean =>
+    matchesItemTextQuery(it, q, searchFields, enrichedItemById);
 
   const visibleProjectGroups = useMemo(() => {
     let filtered = filterGroupsBySelectedProjects(
@@ -7161,50 +7111,22 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 </span>
                               )}
 
-                              {(row.hiddenChildrenCount ?? 0) > 0 && (
-                                <button
-                                  type="button"
-                                  data-testid={`gantt-expand-hidden-rel:${rGroup.release.id}`}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    toggleExpandFilteredNode(`rel:${rGroup.release.id}`);
-                                  }}
-                                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full font-mono text-[9.5px] font-semibold shrink-0 cursor-pointer transition ${
-                                    row.isShowingHiddenKids
-                                      ? 'bg-indigo-500 text-white border border-indigo-400'
-                                      : 'bg-white/15 text-white dark:bg-black/10 dark:text-[#0C0C09] border border-dashed border-white/50 dark:border-black/30 hover:bg-indigo-500 hover:text-white hover:border-solid'
-                                  }`}
-                                  title={
-                                    row.isShowingHiddenKids
-                                      ? 'Ocultar proyectos fuera del filtro'
-                                      : 'Expandir proyectos ocultos por el filtro como contexto'
-                                  }
-                                >
-                                  {row.isShowingHiddenKids
-                                    ? `▾ Ocultar ${row.hiddenChildrenCount}`
-                                    : `▸ +${row.hiddenChildrenCount} ${
-                                        row.hiddenChildrenCount === 1 ? 'proyecto' : 'proyectos'
-                                      }`}
-                                </button>
-                              )}
+                              <FilteredContextExpandPill
+                                testId={`gantt-expand-hidden-rel:${rGroup.release.id}`}
+                                hiddenCount={row.hiddenChildrenCount ?? 0}
+                                isShowingHidden={Boolean(row.isShowingHiddenKids)}
+                                childKind="project"
+                                variant="release"
+                                onToggle={() => toggleExpandFilteredNode(`rel:${rGroup.release.id}`)}
+                              />
 
-                              {rGroup.violationsCount > 0 && (
-                                <span
-                                  data-testid={`release-violations-badge-${rGroup.release.code}`}
-                                  className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500 text-black text-[10px] font-mono font-bold shrink-0"
-                                  title={`${rGroup.violationsCount} desalineaciones respecto a los hitos de la release`}
-                                >
-                                  <AlertTriangle className="w-3 h-3" />
-                                  <span>{rGroup.violationsCount}</span>
-                                </span>
-                              )}
-                              <span
-                                data-testid={`gantt-release-proj-count-${rGroup.release.id}`}
-                                className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-white/15 dark:bg-black/10 opacity-80 shrink-0"
-                                title={`${rGroup.projectGroups.length} proyectos y ${rGroup.tasksCount} tareas asociadas`}
-                              >
-                                {`${rGroup.projectGroups.length} proj`}
-                              </span>
+                              <ReleaseHeaderBadges
+                                violationsCount={rGroup.violationsCount}
+                                violationsTestId={`release-violations-badge-${rGroup.release.code}`}
+                                projectsCount={rGroup.projectGroups.length}
+                                tasksCount={rGroup.tasksCount}
+                                projCountTestId={`gantt-release-proj-count-${rGroup.release.id}`}
+                              />
 
                               {onToggleHideRelease && (
                                 <button
@@ -7674,32 +7596,14 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               >
                                 {group.items.length} ítems
                               </span>
-                              {(row.hiddenChildrenCount ?? 0) > 0 && (
-                                <button
-                                  type="button"
-                                  data-testid={`gantt-expand-hidden-proj:${group.project.id}`}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    toggleExpandFilteredNode(`proj:${group.project.id}`);
-                                  }}
-                                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full font-mono text-[9.5px] font-semibold shrink-0 cursor-pointer transition ${
-                                    row.isShowingHiddenKids
-                                      ? 'bg-indigo-600 text-white border border-indigo-600'
-                                      : 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-dashed border-indigo-400 dark:border-indigo-700 hover:bg-indigo-600 hover:text-white hover:border-solid'
-                                  }`}
-                                  title={
-                                    row.isShowingHiddenKids
-                                      ? 'Ocultar subtareas fuera del filtro'
-                                      : 'Expandir subtareas ocultas por el filtro como contexto'
-                                  }
-                                >
-                                  {row.isShowingHiddenKids
-                                    ? `▾ Ocultar ${row.hiddenChildrenCount}`
-                                    : `▸ +${row.hiddenChildrenCount} ${
-                                        row.hiddenChildrenCount === 1 ? 'subtarea' : 'subtareas'
-                                      }`}
-                                </button>
-                              )}
+                              <FilteredContextExpandPill
+                                testId={`gantt-expand-hidden-proj:${group.project.id}`}
+                                hiddenCount={row.hiddenChildrenCount ?? 0}
+                                isShowingHidden={Boolean(row.isShowingHiddenKids)}
+                                childKind="subtask"
+                                variant="project"
+                                onToggle={() => toggleExpandFilteredNode(`proj:${group.project.id}`)}
+                              />
                               {group.items.length === 0 && (
                                 <button
                                   type="button"

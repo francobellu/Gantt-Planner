@@ -57,7 +57,6 @@ import {
   getLatestStatusComment,
   groupItemsByReleaseAndProject,
   normalizePlatform,
-  normalizeTag,
 } from '../utils/ganttEngine';
 import {
   StatusCommentsDrawer,
@@ -71,7 +70,13 @@ import {
   DEFAULT_GANTT_SEARCH_FIELDS,
 } from './SearchFilterBar';
 import { TableStatusBar } from './TableStatusBar';
+import { FilteredContextExpandPill, ReleaseHeaderBadges } from './TableRowPrimitives';
 import { useTableKeyboardNavigation, TableNavRow } from '../hooks/useTableKeyboardNavigation';
+import {
+  matchesAlertFilter,
+  matchesPlatformFilter,
+  matchesTagFilter,
+} from '../utils/tableFilterEngine';
 import {
   ProjectWizardModal,
   ProjectWizardPayload,
@@ -2592,9 +2597,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           return false;
         }
       }
-      // Tag filter
+      // Tag filter (shared engine)
       if (selectedTag !== 'all') {
-        const targetTag = normalizeTag(selectedTag).toLowerCase();
         let rowTagList = row.tags || [];
         if (row.level === 'PROYECTO' && row.projectId && selectedType === 'PROYECTO') {
           const projObj = projects.find((p) => p.id === row.projectId);
@@ -2605,27 +2609,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             );
           }
         }
-        const hasTag = rowTagList.some((t) => normalizeTag(t).toLowerCase() === targetTag);
-        if (!hasTag) {
+        if (!matchesTagFilter(rowTagList, selectedTag)) {
           return false;
         }
       }
-      // Alert level filter
-      if (selectedAlert !== 'all') {
-        if (row.alertLevel !== selectedAlert) {
-          return false;
-        }
+      // Alert level filter (shared engine)
+      if (!matchesAlertFilter(row.alertLevel, selectedAlert)) {
+        return false;
       }
-      // Platform filter
-      if (selectedPlatform !== 'all') {
-        if (row.platform !== '—') {
-          if (selectedPlatform === 'iOS/Android') {
-            if (row.platform !== 'iOS/Android' && row.platform !== 'Multiplataforma') {
-              return false;
-            }
-          } else if (row.platform !== selectedPlatform) {
-            return false;
-          }
+      // Platform filter (shared engine)
+      if (selectedPlatform !== 'all' && row.platform !== '—') {
+        if (!matchesPlatformFilter(row.platform, selectedPlatform)) {
+          return false;
         }
       }
       // Search query (respects selected searchFields)
@@ -2667,6 +2662,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       selectedRelease !== 'all' ||
       selectedAlert !== 'all' ||
       selectedPlatform !== 'all' ||
+      selectedTeam !== 'all' ||
+      selectedTag !== 'all' ||
       Boolean(searchQuery.trim()) ||
       Boolean(excludeQuery.trim());
 
@@ -3938,60 +3935,24 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                         const relGrp = releaseGroupById.get(linkedRelease.id);
                                         if (!relGrp) return null;
                                         return (
-                                          <>
-                                            {relGrp.violationsCount > 0 && (
-                                              <span
-                                                data-testid={`report-release-violations-badge-${linkedRelease.code}`}
-                                                className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500 text-black text-[10px] font-mono font-bold shrink-0"
-                                                title={`${relGrp.violationsCount} desalineaciones respecto a los hitos de la release`}
-                                              >
-                                                <AlertTriangle className="w-3 h-3" />
-                                                <span>{relGrp.violationsCount}</span>
-                                              </span>
-                                            )}
-                                            <span
-                                              data-testid={`report-release-proj-count-${linkedRelease.id}`}
-                                              className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-white/15 dark:bg-black/10 opacity-80 shrink-0"
-                                              title={`${relGrp.projectGroups.length} proyectos y ${relGrp.tasksCount} tareas asociadas`}
-                                            >
-                                              {`${relGrp.projectGroups.length} proj`}
-                                            </span>
-                                          </>
+                                          <ReleaseHeaderBadges
+                                            violationsCount={relGrp.violationsCount}
+                                            violationsTestId={`report-release-violations-badge-${linkedRelease.code}`}
+                                            projectsCount={relGrp.projectGroups.length}
+                                            tasksCount={relGrp.tasksCount}
+                                            projCountTestId={`report-release-proj-count-${linkedRelease.id}`}
+                                          />
                                         );
                                       })()}
                                       {hasCronoFilters && nodeKey && hiddenChildrenCount > 0 && (
-                                        <button
-                                          type="button"
-                                          data-testid={`report-expand-hidden-${nodeKey}`}
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            toggleExpandFilteredNode(nodeKey);
-                                          }}
-                                          className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full font-mono text-[9.5px] font-semibold shrink-0 cursor-pointer transition ${
-                                            isShowingHiddenKids
-                                              ? 'bg-indigo-600 text-white border border-indigo-600'
-                                              : isRelease
-                                              ? 'bg-white/15 text-white dark:bg-black/10 dark:text-[#0C0C09] border border-dashed border-white/50 dark:border-black/30 hover:bg-indigo-600 hover:text-white hover:border-solid hover:border-indigo-500'
-                                              : 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-dashed border-indigo-400 dark:border-indigo-700 hover:bg-indigo-600 hover:text-white hover:border-solid'
-                                          }`}
-                                          title={
-                                            isShowingHiddenKids
-                                              ? 'Ocultar hijos fuera del filtro'
-                                              : 'Expandir hijos ocultos por el filtro'
-                                          }
-                                        >
-                                          {isShowingHiddenKids
-                                            ? `▾ Ocultar ${hiddenChildrenCount}`
-                                            : `▸ +${hiddenChildrenCount} ${
-                                                isRelease
-                                                  ? hiddenChildrenCount === 1
-                                                    ? 'proyecto'
-                                                    : 'proyectos'
-                                                  : hiddenChildrenCount === 1
-                                                  ? 'subtarea'
-                                                  : 'subtareas'
-                                              }`}
-                                        </button>
+                                        <FilteredContextExpandPill
+                                          testId={`report-expand-hidden-${nodeKey}`}
+                                          hiddenCount={hiddenChildrenCount}
+                                          isShowingHidden={isShowingHiddenKids}
+                                          childKind={isRelease ? 'project' : 'subtask'}
+                                          variant={isRelease ? 'release' : 'project'}
+                                          onToggle={() => toggleExpandFilteredNode(nodeKey)}
+                                        />
                                       )}
                                       {isContext && (
                                         <span

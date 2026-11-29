@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.30.0',
+    date: '29 Nov 2026',
+    title: 'Fase 2 de unificación: motor de filtrado compartido y primitivas visuales de fila',
+    isLatest: true,
+    features: [
+      'Extrae las reglas compartidas de búsqueda y filtrado (tableFilterEngine.ts) y las piezas visuales comunes de fila (TableRowPrimitives.tsx: píldora +N subtareas/proyectos y badges de Release) para garantizar paridad exacta entre Cronograma y Planificación',
+    ],
+  },
+  {
     version: '1.29.0',
     date: '29 Nov 2026',
     title: 'Unificar motores comunes de tabla (TableStatusBar y useTableKeyboardNavigation)',
-    isLatest: true,
     features: [
       'Extrae el componente compartido TableStatusBar (desglose de contadores, chips de filtros activos y barra inferior fija) y el hook compartido useTableKeyboardNavigation (navegación por filas, árbol y acciones contextuales), eliminando ~500 líneas duplicadas entre Cronograma y Planificación',
     ],
