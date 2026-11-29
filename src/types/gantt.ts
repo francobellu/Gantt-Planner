@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.28.1';
+export const APP_VERSION = '1.28.2';
 
 export const DEFAULT_TRUNCATE_CHAR_LIMIT = 37;
 export const TRUNCATE_LIMIT_STORAGE_KEY = 'ganttflow_truncate_char_limit';
@@ -337,6 +337,7 @@ export interface ReportsViewStateSnapshot {
   excludeQuery: string;
   searchFields: SearchFieldsSnapshot;
   showSubtasksOnFilter: boolean;
+  showParentsOnFilter?: boolean;
   selectedType: UnifiedRowTypeFilterValue;
   selectedPlatform: 'all' | ProjectPlatform;
   selectedAlert: 'all' | ProjectAlertLevel;

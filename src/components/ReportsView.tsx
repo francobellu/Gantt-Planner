@@ -448,6 +448,7 @@ export interface ReportSavedFilter {
   selectedTeam?: string;
   selectedTag?: string;
   showSubtasksOnFilter?: boolean;
+  showParentsOnFilter?: boolean;
   formatPresetId?: string;
   visibleColKeys?: string[];
   colOrder?: string[];
@@ -466,6 +467,7 @@ export function createSavedFilter(params: {
   selectedTeam?: string;
   selectedTag?: string;
   showSubtasksOnFilter?: boolean;
+  showParentsOnFilter?: boolean;
   formatPresetId?: string;
   visibleColKeys?: string[];
   colOrder?: string[];
@@ -484,6 +486,7 @@ export function createSavedFilter(params: {
     selectedTeam: params.selectedTeam ?? 'all',
     selectedTag: params.selectedTag ?? 'all',
     showSubtasksOnFilter: params.showSubtasksOnFilter ?? false,
+    showParentsOnFilter: params.showParentsOnFilter ?? false,
     formatPresetId: params.formatPresetId,
     visibleColKeys: params.visibleColKeys ? [...params.visibleColKeys] : undefined,
     colOrder: params.colOrder ? [...params.colOrder] : undefined,
@@ -1050,6 +1053,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           initialMatchedSavedFilter?.showSubtasksOnFilter
       )
   );
+  const [showParentsOnFilter, setShowParentsOnFilter] = useState<boolean>(
+    Boolean(
+      persistedState?.showParentsOnFilter ??
+        initialMatchedSavedFilter?.showParentsOnFilter ??
+        false
+    )
+  );
   const [selectedType, setSelectedType] = useState<ReportRowTypeFilter>(
     initialTypeFilter !== 'all'
       ? initialTypeFilter
@@ -1550,6 +1560,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     setExcludeQuery(filter.excludeQuery ?? '');
     setSearchFields(filter.searchFields ? { ...DEFAULT_GANTT_SEARCH_FIELDS, ...filter.searchFields } : { ...DEFAULT_GANTT_SEARCH_FIELDS });
     setShowSubtasksOnFilter(Boolean(filter.showSubtasksOnFilter));
+    setShowParentsOnFilter(Boolean(filter.showParentsOnFilter));
     setSelectedType(filter.selectedType ?? 'all');
     setSelectedPlatform(filter.selectedPlatform ?? 'all');
     setSelectedAlert(filter.selectedAlert ?? 'all');
@@ -1647,6 +1658,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               excludeQuery,
               searchFields: { ...searchFields },
               showSubtasksOnFilter,
+              showParentsOnFilter,
               selectedType,
               selectedPlatform,
               selectedAlert,
@@ -1664,6 +1676,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         excludeQuery,
         searchFields: { ...searchFields },
         showSubtasksOnFilter,
+        showParentsOnFilter,
         selectedType,
         selectedPlatform,
         selectedAlert,
@@ -1710,6 +1723,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               excludeQuery,
               searchFields: { ...searchFields },
               showSubtasksOnFilter,
+              showParentsOnFilter,
               selectedType,
               selectedPlatform,
               selectedAlert,
@@ -1727,6 +1741,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         excludeQuery,
         searchFields: { ...searchFields },
         showSubtasksOnFilter,
+        showParentsOnFilter,
         selectedType,
         selectedPlatform,
         selectedAlert,
@@ -2197,6 +2212,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     excludeQuery,
     searchFields,
     showSubtasksOnFilter,
+    showParentsOnFilter,
     selectedType,
     selectedPlatform,
     selectedAlert,
@@ -2220,6 +2236,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       excludeQuery,
       searchFields: { ...searchFields },
       showSubtasksOnFilter,
+      showParentsOnFilter,
       selectedType,
       selectedPlatform,
       selectedAlert,
@@ -2245,6 +2262,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     excludeQuery,
     searchFields,
     showSubtasksOnFilter,
+    showParentsOnFilter,
     selectedType,
     selectedPlatform,
     selectedAlert,
@@ -2679,7 +2697,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           return true;
         });
       }
-      return baseCronoRows.filter((row) => {
+      const matchedOfType = baseCronoRows.filter((row) => {
         if (row.level !== selectedType) return false;
         if (matchesNonReleaseRow(row)) return true;
         if (
@@ -2689,6 +2707,29 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           directlyMatchingProjectIds.has(row.projectId)
         ) {
           return true;
+        }
+        return false;
+      });
+      if (!showParentsOnFilter || selectedType === 'RELEASE') {
+        return matchedOfType;
+      }
+      const matchedIds = new Set(matchedOfType.map((r) => r.rowId));
+      const parentReleaseCodes = new Set<string>();
+      const parentProjectIds = new Set<string>();
+      for (const r of matchedOfType) {
+        if (r.releaseCode && r.releaseCode !== '—') parentReleaseCodes.add(r.releaseCode);
+        if ((selectedType === 'TAREA' || selectedType === 'HITO') && r.projectId) {
+          parentProjectIds.add(r.projectId);
+        }
+      }
+      return baseCronoRows.filter((row) => {
+        if (matchedIds.has(row.rowId)) return true;
+        if (row.level === 'RELEASE') {
+          if (selectedRelease !== 'all' && row.releaseCode !== selectedRelease) return false;
+          return parentReleaseCodes.has(row.releaseCode);
+        }
+        if (row.level === 'PROYECTO' && (selectedType === 'TAREA' || selectedType === 'HITO')) {
+          return Boolean(row.projectId && parentProjectIds.has(row.projectId));
         }
         return false;
       });
@@ -2725,7 +2766,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       }
       return false;
     });
-  }, [cronoRows, focusedProjectIds, selectedType, selectedPlatform, selectedAlert, selectedRelease, selectedTeam, selectedTag, searchQuery, excludeQuery, searchFields, showSubtasksOnFilter, projects, items]);
+  }, [cronoRows, focusedProjectIds, selectedType, selectedPlatform, selectedAlert, selectedRelease, selectedTeam, selectedTag, searchQuery, excludeQuery, searchFields, showSubtasksOnFilter, showParentsOnFilter, projects, items]);
 
   // Clear per-node filtered context expansions when filter criteria change (skip initial mount)
   useEffect(() => {
@@ -2794,14 +2835,30 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     }[] = [];
     let ctxCount = 0;
 
+    const visibleReleaseCodes = new Set<string>();
+    const visibleProjectIds = new Set<string>();
+    const parentSourceRows = hasCronoFilters ? filteredCronoRows : baseRows;
+    for (const r of parentSourceRows) {
+      if (r.level === 'RELEASE' && r.releaseCode && r.releaseCode !== '—') {
+        visibleReleaseCodes.add(r.releaseCode);
+      } else if (r.level === 'PROYECTO' && r.projectId) {
+        visibleProjectIds.add(r.projectId);
+      }
+    }
+
     for (const row of baseRows) {
       const relKey = row.releaseCode && row.releaseCode !== '—' ? `rel:${row.releaseCode}` : null;
       const projKey = row.projectId ? `proj:${row.projectId}` : null;
 
-      // Rule 1: Collapsing a Release or Project ALWAYS hides all its descendants (matched or context)
-      const hiddenByCollapsedRelease = row.level !== 'RELEASE' && relKey && collapsedNodes.has(relKey);
+      // Rule 1: Collapsing a Release or Project hides its descendants ONLY when that parent header row is visible
+      const hiddenByCollapsedRelease =
+        row.level !== 'RELEASE' &&
+        Boolean(row.releaseCode && visibleReleaseCodes.has(row.releaseCode)) &&
+        Boolean(relKey && collapsedNodes.has(relKey));
       const hiddenByCollapsedProject =
-        (row.level === 'TAREA' || row.level === 'HITO') && projKey && collapsedNodes.has(projKey);
+        (row.level === 'TAREA' || row.level === 'HITO') &&
+        Boolean(row.projectId && visibleProjectIds.has(row.projectId)) &&
+        Boolean(projKey && collapsedNodes.has(projKey));
       if (hiddenByCollapsedRelease || hiddenByCollapsedProject) {
         continue;
       }
@@ -3367,6 +3424,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             showSubtasksOnFilter={showSubtasksOnFilter}
             onChangeShowSubtasksOnFilter={setShowSubtasksOnFilter}
             showSubtasksToggle={activeTab === 'cronograma'}
+            showParentsOnFilter={showParentsOnFilter}
+            onChangeShowParentsOnFilter={setShowParentsOnFilter}
+            showParentsToggle={activeTab === 'cronograma'}
+            showParentsReadOnly={false}
             searchInputClassName="w-56 sm:w-64"
             initialShowSearchFieldsMenu={initialShowSearchFieldsMenu}
             initialShowAdvancedPanel={initialShowAdvancedPanel}
@@ -3395,6 +3456,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               setSelectedTeam('all');
               setSelectedTag('all');
               setShowSubtasksOnFilter(false);
+              setShowParentsOnFilter(false);
               setActiveSavedFilterId(null);
               try {
                 localStorage.removeItem(REPORT_ACTIVE_FILTER_KEY);
@@ -3830,7 +3892,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           } as React.CSSProperties
                         }
                         className={`${rowBgClass} ${rowAnimClass} ${
-                          isRelease ? 'relative z-[3]' : isProject ? 'relative z-[2]' : 'relative z-[1]'
+                          isRelease ? 'relative z-[3] h-[50px]' : isProject ? 'relative z-[2]' : 'relative z-[1]'
                         } ${
                           isContext ? 'border-l-2 border-l-indigo-500' : ''
                         } ${
@@ -3877,10 +3939,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                 return (
                                   <td
                                     key={col.key}
-                                    className={`relative px-2 py-1.5 border-r font-sans text-xs font-medium align-top ${
+                                    className={`relative px-2 py-1.5 border-r font-sans text-xs font-medium ${
                                       isRelease
-                                        ? 'border-white/15 dark:border-zinc-300 text-white dark:text-[#0C0C09]'
-                                        : 'border-[#E2E2DC] dark:border-zinc-800 text-[#0C0C09] dark:text-zinc-100'
+                                        ? 'align-middle border-white/15 dark:border-zinc-300 text-white dark:text-[#0C0C09]'
+                                        : 'align-top border-[#E2E2DC] dark:border-zinc-800 text-[#0C0C09] dark:text-zinc-100'
                                     }`}
                                   >
                                     {!isRelease && !isProject && (
@@ -3903,7 +3965,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                       </div>
                                     )}
                                     <div
-                                      className={`flex items-start gap-1.5 min-w-0 ${
+                                      className={`flex gap-1.5 min-w-0 ${
+                                        isRelease ? 'items-center' : 'items-start'
+                                      } ${
                                         isProject ? 'pl-2' : !isRelease ? 'pl-8' : ''
                                       }`}
                                     >
@@ -5163,10 +5227,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 onClear: () => setSelectedRelease('all'),
               });
             }
+            if (activeTab === 'cronograma' && showParentsOnFilter) {
+              statusFilters.push({
+                key: 'parents',
+                label: '+ Padres',
+                onClear: () => setShowParentsOnFilter(false),
+              });
+            }
             if (activeTab === 'cronograma' && showSubtasksOnFilter) {
               statusFilters.push({
                 key: 'subtasks',
-                label: '+ Subtareas',
+                label: '+ Hijos',
                 onClear: () => setShowSubtasksOnFilter(false),
               });
             }

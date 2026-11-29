@@ -4515,7 +4515,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.28.1', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.28.2', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5330,7 +5330,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.28.1', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.28.2', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5504,7 +5504,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.28.1', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.28.2', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6031,8 +6031,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.28.1
-  assert.equal(pkg.version, '1.28.1', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.28.2
+  assert.equal(pkg.version, '1.28.2', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6130,7 +6130,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.28.1', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.28.2', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6193,7 +6193,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.28.1') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.28.1');
+    assert.ok(settingsHtml.includes('v1.28.2') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.28.2');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6347,14 +6347,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.28.1');
+    assert.strictEqual(mod.APP_VERSION, '1.28.2');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.28.1', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.28.2', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.28.1 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.28.2 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -8189,7 +8189,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.28.1', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.28.2', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8378,7 +8378,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.28.1', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.28.2', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripci처n del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8463,8 +8463,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.28.1 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.28.1 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.28.2 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.28.2 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8475,7 +8475,7 @@ test('Test 75: v1.28.1 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.28.1', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.28.2', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8537,9 +8537,9 @@ test('Test 75: v1.28.1 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.28.1', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.28.1', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.28.1 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.28.2', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.28.2', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.28.2 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8736,7 +8736,7 @@ test('Test 75: v1.28.1 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.28.1 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.28.2 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -17012,8 +17012,9 @@ test('142. Release rows are visually unified between Cronograma and Planificaci�
         reportsHtml.includes('Release Unificada Mayo') &&
         reportsHtml.includes('data-testid="report-release-proj-count-rel-u1"') &&
         reportsHtml.includes('1 proj') &&
-        reportsHtml.includes('bg-[#1E1B4B]'),
-      'Planificaci처n release row must display unified proj count and matching indigo selection style'
+        reportsHtml.includes('bg-[#1E1B4B]') &&
+        reportsHtml.includes('relative z-[3] h-[50px]'),
+      'Planificaci처n release row must display unified proj count, matching indigo selection style, and unified 50px height'
     );
   } finally {
     await Promise.all([
@@ -17057,6 +17058,174 @@ test('143. Cronograma and Planificaci처n implement unified table keyboard naviga
         (src.includes("keyLower === 'o' || e.key === '.'") || src.includes("keyLower === 'e' || keyLower === 'o' || e.key === '.'")),
       `${label} must support contextual row actions (F, N, E, O/.)`
     );
+  }
+});
+
+test('145. Collapsed hidden parent releases do not hide filtered rows in Planificaci처n, and Mostrar padres / Mostrar hijos checkboxes work across views', async () => {
+  const esbuild = await import('esbuild');
+  const fs = await import('node:fs/promises');
+  const path = await import('node:path');
+  const { pathToFileURL } = await import('node:url');
+  const tmpReports = path.resolve(__dirname, `./tmp_parents_reports_${Date.now()}.mjs`);
+  const tmpGantt = path.resolve(__dirname, `./tmp_parents_gantt_${Date.now()}.mjs`);
+
+  try {
+    await Promise.all([
+      esbuild.build({
+        entryPoints: [path.resolve(__dirname, '../src/components/ReportsView.tsx')],
+        bundle: true,
+        format: 'esm',
+        platform: 'node',
+        packages: 'external',
+        outfile: tmpReports,
+        jsx: 'automatic',
+        define: { 'process.env.NODE_ENV': '"test"' },
+      }),
+      esbuild.build({
+        entryPoints: [path.resolve(__dirname, '../src/components/GanttWorkspace.tsx')],
+        bundle: true,
+        format: 'esm',
+        platform: 'node',
+        packages: 'external',
+        outfile: tmpGantt,
+        jsx: 'automatic',
+        define: { 'process.env.NODE_ENV': '"test"' },
+      }),
+    ]);
+
+    const [{ ReportsView }, { GanttWorkspace }, React, { renderToString }] = await Promise.all([
+      import(pathToFileURL(tmpReports).href),
+      import(pathToFileURL(tmpGantt).href),
+      import('react'),
+      import('react-dom/server'),
+    ]);
+
+    const releases = [
+      { id: 'rel-1', code: 'T_27.1', name: 'Release 1', milestones: [{ id: 'm1', key: 'PRO', code: 'PRO', name: 'PRO', date: '2026-05-20' }] },
+      { id: 'rel-2', code: 'T_27.2', name: 'Release 2', milestones: [{ id: 'm2', key: 'PRO', code: 'PRO', name: 'PRO', date: '2026-06-20' }] },
+    ];
+    const projects = [
+      { id: 'p-1', name: 'Proyecto Uno iOS', color: 'indigo', releaseId: 'rel-1', platform: 'iOS' },
+      { id: 'p-2', name: 'Proyecto Dos iOS', color: 'blue', releaseId: 'rel-2', platform: 'iOS' },
+    ];
+    const items = [
+      { id: 't-1', projectId: 'p-1', name: 'Tarea 1', type: 'task', startDate: '2026-05-01', endDate: '2026-05-05', duration: 5, progress: 0, dependencies: [], wbs: '1.1', slackDays: 0, slackEndDate: '2026-05-05', isCritical: false, hasConflict: false, displayId: 'P1T1' },
+      { id: 't-2', projectId: 'p-2', name: 'Tarea 2', type: 'task', startDate: '2026-06-01', endDate: '2026-06-05', duration: 5, progress: 0, dependencies: [], wbs: '2.1', slackDays: 0, slackEndDate: '2026-06-05', isCritical: false, hasConflict: false, displayId: 'P2T1' },
+    ];
+
+    // 1. Flat Tipo: PROYECTO with rel-1 collapsed and showParentsOnFilter: false -> BOTH projects must render
+    const flatHtml = renderToString(
+      React.createElement(ReportsView, {
+        items,
+        projects,
+        releases,
+        initialTypeFilter: 'PROYECTO',
+        initialShowAdvancedPanel: true,
+        persistedState: {
+          activeTab: 'cronograma',
+          collapsedNodes: ['rel:T_27.1'],
+          expandedSubtaskNotesProjects: [],
+          expandedFilteredNodes: [],
+          focusedProjectIds: [],
+          expandedColToggleMap: {},
+          searchQuery: '',
+          excludeQuery: '',
+          searchFields: { name: true, description: false, assignee: false, platform: false, dependencies: false, displayId: false },
+          showSubtasksOnFilter: false,
+          showParentsOnFilter: false,
+          selectedType: 'PROYECTO',
+          selectedPlatform: 'iOS',
+          selectedAlert: 'all',
+          selectedRelease: 'all',
+          selectedTeam: 'all',
+          selectedTag: 'all',
+          activeSavedFilterId: null,
+          tableScrollTop: 0,
+          tableScrollLeft: 0,
+        },
+      })
+    );
+
+    assert.ok(
+      flatHtml.includes('Proyecto Uno iOS') && flatHtml.includes('Proyecto Dos iOS'),
+      'Collapsed release must NOT hide matching projects when Release headers are not displayed'
+    );
+    assert.ok(
+      flatHtml.includes('Mostrar padres') &&
+        flatHtml.includes('Mostrar hijos') &&
+        !flatHtml.includes('data-testid="reports-show-parents-checkbox" disabled=""'),
+      'Planificaci처n must show editable Mostrar padres and Mostrar hijos checkboxes'
+    );
+
+    // 2. With showParentsOnFilter: true, parent Release row is shown (and collapsed rel-1 hides its child)
+    const withParentsHtml = renderToString(
+      React.createElement(ReportsView, {
+        items,
+        projects,
+        releases,
+        initialTypeFilter: 'PROYECTO',
+        persistedState: {
+          activeTab: 'cronograma',
+          collapsedNodes: ['rel:T_27.1'],
+          expandedSubtaskNotesProjects: [],
+          expandedFilteredNodes: [],
+          focusedProjectIds: [],
+          expandedColToggleMap: {},
+          searchQuery: '',
+          excludeQuery: '',
+          searchFields: { name: true, description: false, assignee: false, platform: false, dependencies: false, displayId: false },
+          showSubtasksOnFilter: false,
+          showParentsOnFilter: true,
+          selectedType: 'PROYECTO',
+          selectedPlatform: 'iOS',
+          selectedAlert: 'all',
+          selectedRelease: 'all',
+          selectedTeam: 'all',
+          selectedTag: 'all',
+          activeSavedFilterId: null,
+          tableScrollTop: 0,
+          tableScrollLeft: 0,
+        },
+      })
+    );
+    assert.ok(
+      withParentsHtml.includes('Release 1') && withParentsHtml.includes('Release 2') && !withParentsHtml.includes('Proyecto Uno iOS') && withParentsHtml.includes('Proyecto Dos iOS'),
+      'With Mostrar padres enabled, parent Releases appear and collapsing a visible Release hides its children'
+    );
+
+    // 3. Cronograma renders Mostrar padres checked + read-only (disabled) and Mostrar hijos
+    const ganttHtml = renderToString(
+      React.createElement(GanttWorkspace, {
+        items,
+        projects,
+        releases,
+        groupingMode: 'release',
+        zoom: 'day',
+        showCriticalPath: false,
+        showCpmFloat: false,
+        autoCascade: false,
+        scrollContainerRef: { current: null },
+        selectedPlatform: 'all',
+        initialShowAdvancedPanel: true,
+        onUpdateItem: () => {},
+        onDeleteItem: () => {},
+        onEditModal: () => {},
+        onDuplicateItem: () => {},
+        onQuickAdd: () => {},
+      })
+    );
+    assert.ok(
+      ganttHtml.includes('Mostrar padres') &&
+        ganttHtml.includes('Mostrar hijos') &&
+        ganttHtml.includes('data-testid="table-show-parents-checkbox"') &&
+        ganttHtml.includes('disabled=""'),
+      'Cronograma must render Mostrar padres as checked and read-only (disabled) alongside Mostrar hijos'
+    );
+  } finally {
+    await Promise.all([
+      fs.unlink(tmpReports).catch(() => {}),
+      fs.unlink(tmpGantt).catch(() => {}),
+    ]);
   }
 });
 

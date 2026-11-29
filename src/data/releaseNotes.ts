@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.28.2',
+    date: '29 Nov 2026',
+    title: 'Corregir resultados ocultos por releases plegadas y checkboxes Mostrar padres / Mostrar hijos',
+    isLatest: true,
+    features: [
+      'Evita que releases o proyectos plegados oculten filas filtradas en Planificación cuando sus cabeceras no están visibles',
+      'añade los checkboxes Mostrar padres (en Cronograma fijo y solo lectura) y Mostrar hijos en el panel de filtros',
+    ],
+  },
+  {
     version: '1.28.1',
     date: '29 Nov 2026',
     title: 'Contenedor full-bleed y barra de estado unificados entre Cronograma y Planificación',
-    isLatest: true,
     features: [
       'Elimina el margen y borde exterior del Cronograma para usar el mismo layout full-bleed que Planificación',
       'iguala la altura de la barra superior y añade una barra de estado inferior coherente en ambas vistas con accesos rápidos',

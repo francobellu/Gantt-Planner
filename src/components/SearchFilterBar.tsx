@@ -76,6 +76,7 @@ export interface StoredSavedFilter {
   selectedTeam?: string;
   selectedTag?: string;
   showSubtasksOnFilter?: boolean;
+  showParentsOnFilter?: boolean;
   visibleColKeys?: string[];
   colOrder?: string[];
   formatPresetId?: string;
@@ -111,6 +112,10 @@ export interface SearchFilterBarProps {
   showSubtasksOnFilter: boolean;
   onChangeShowSubtasksOnFilter: (next: boolean) => void;
   showSubtasksToggle?: boolean;
+  showParentsOnFilter?: boolean;
+  onChangeShowParentsOnFilter?: (next: boolean) => void;
+  showParentsToggle?: boolean;
+  showParentsReadOnly?: boolean;
   onClearFilters: () => void;
   searchPlaceholder?: string;
   searchInputClassName?: string;
@@ -166,6 +171,10 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
   showSubtasksOnFilter,
   onChangeShowSubtasksOnFilter,
   showSubtasksToggle = true,
+  showParentsOnFilter = false,
+  onChangeShowParentsOnFilter,
+  showParentsToggle = true,
+  showParentsReadOnly = false,
   onClearFilters,
   searchPlaceholder = 'Buscar proyecto o tarea...',
   searchInputClassName,
@@ -294,6 +303,7 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
   if (selectedTeam && selectedTeam !== 'all') activeCriteriaCount += 1;
   if (selectedTag && selectedTag !== 'all') activeCriteriaCount += 1;
   if (showSubtasksToggle && showSubtasksOnFilter) activeCriteriaCount += 1;
+  if (showParentsToggle && !showParentsReadOnly && showParentsOnFilter) activeCriteriaCount += 1;
   if (hasHiddenCols) activeCriteriaCount += 1;
 
   const hasActiveFilters = Boolean(searchQuery.trim()) || activeCriteriaCount > 0;
@@ -609,26 +619,57 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
             />
           </div>
 
-          {/* Row 2: Incluir subtareas de proyectos coincidentes */}
-          {showSubtasksToggle && (
+          {/* Row 2: Jerarquía (Mostrar padres / Mostrar hijos) */}
+          {(showParentsToggle || showSubtasksToggle) && (
             <div className="grid grid-cols-12 items-center gap-2">
               <span className="col-span-4 text-[11px] font-medium text-[#6B6B66] dark:text-zinc-400">
-                Subtareas
+                Jerarquía
               </span>
-              <label
-                data-testid={`${testIdPrefix}-show-subtasks-label`}
-                className="col-span-8 inline-flex items-center gap-2 text-[11px] text-zinc-700 dark:text-zinc-200 cursor-pointer select-none"
-                title="Al buscar o filtrar proyectos, mostrar automáticamente todas sus tareas e hitos hijos"
-              >
-                <input
-                  type="checkbox"
-                  data-testid={`${testIdPrefix}-show-subtasks-checkbox`}
-                  checked={showSubtasksOnFilter}
-                  onChange={(e) => onChangeShowSubtasksOnFilter(e.target.checked)}
-                  className="w-3.5 h-3.5 rounded border-zinc-300 accent-indigo-600 cursor-pointer"
-                />
-                <span>Incluir subtareas de proyectos coincidentes</span>
-              </label>
+              <div className="col-span-8 flex items-center gap-4 flex-wrap">
+                {showParentsToggle && (
+                  <label
+                    data-testid={`${testIdPrefix}-show-parents-label`}
+                    className={`inline-flex items-center gap-1.5 text-[11px] select-none ${
+                      showParentsReadOnly
+                        ? 'text-zinc-400 dark:text-zinc-500 cursor-not-allowed'
+                        : 'text-zinc-700 dark:text-zinc-200 cursor-pointer'
+                    }`}
+                    title={
+                      showParentsReadOnly
+                        ? 'En Cronograma los padres (Releases y Proyectos) se muestran siempre para mantener la estructura del diagrama'
+                        : 'Al filtrar por tipo, incluir también sus Releases y Proyectos padre'
+                    }
+                  >
+                    <input
+                      type="checkbox"
+                      data-testid={`${testIdPrefix}-show-parents-checkbox`}
+                      checked={Boolean(showParentsOnFilter)}
+                      disabled={Boolean(showParentsReadOnly)}
+                      onChange={(e) => {
+                        if (!showParentsReadOnly) onChangeShowParentsOnFilter?.(e.target.checked);
+                      }}
+                      className="w-3.5 h-3.5 rounded border-zinc-300 accent-indigo-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                    />
+                    <span>Mostrar padres</span>
+                  </label>
+                )}
+                {showSubtasksToggle && (
+                  <label
+                    data-testid={`${testIdPrefix}-show-subtasks-label`}
+                    className="inline-flex items-center gap-1.5 text-[11px] text-zinc-700 dark:text-zinc-200 cursor-pointer select-none"
+                    title="Al buscar o filtrar proyectos, mostrar automáticamente todas sus tareas e hitos hijos"
+                  >
+                    <input
+                      type="checkbox"
+                      data-testid={`${testIdPrefix}-show-subtasks-checkbox`}
+                      checked={showSubtasksOnFilter}
+                      onChange={(e) => onChangeShowSubtasksOnFilter(e.target.checked)}
+                      className="w-3.5 h-3.5 rounded border-zinc-300 accent-indigo-600 cursor-pointer"
+                    />
+                    <span>Mostrar hijos</span>
+                  </label>
+                )}
+              </div>
             </div>
           )}
 
