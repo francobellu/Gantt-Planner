@@ -1425,6 +1425,24 @@ export function App({
   const metricsDrawerRef = useRef<HTMLDivElement>(null);
   const metricsToggleBtnRef = useRef<HTMLButtonElement>(null);
   const handleExportJSONRef = useRef<() => void>(() => {});
+  const panelShortcutsRef = useRef({
+    showSettingsModal: false,
+    showReleasesModal: false,
+    showReleaseNotesModal: false,
+    showMetricsDrawer: false,
+    projectMenuOpen: false,
+    showCommitsSidebar: false,
+    selectedEntity: null as FocusEntity | null,
+  });
+  panelShortcutsRef.current = {
+    showSettingsModal,
+    showReleasesModal,
+    showReleaseNotesModal,
+    showMetricsDrawer,
+    projectMenuOpen,
+    showCommitsSidebar,
+    selectedEntity,
+  };
 
   useEffect(() => {
     const handleGlobalClick = (e: MouseEvent) => {
@@ -1444,21 +1462,40 @@ export function App({
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        const st = panelShortcutsRef.current;
         if (createProjectModalOpen) {
           e.preventDefault();
           e.stopPropagation();
           setCreateProjectModalOpen(false);
           return;
         }
+        if (
+          st.projectMenuOpen ||
+          st.showMetricsDrawer ||
+          st.showSettingsModal ||
+          st.showReleasesModal ||
+          st.showReleaseNotesModal
+        ) {
+          setProjectMenuOpen(false);
+          setShowMetricsDrawer(false);
+          setShowSettingsModal(false);
+          setShowReleasesModal(false);
+          setShowReleaseNotesModal(false);
+          return;
+        }
         if (isFocusMode) {
           handleExitFocusMode();
           return;
         }
-        setProjectMenuOpen(false);
-        setShowMetricsDrawer(false);
-        setShowSettingsModal(false);
-        setShowReleasesModal(false);
-        setShowReleaseNotesModal(false);
+        if (st.showCommitsSidebar) {
+          setShowCommitsSidebar(false);
+          return;
+        }
+        if (st.selectedEntity) {
+          setSelectedEntity(null);
+          return;
+        }
         return;
       }
 
@@ -1498,7 +1535,7 @@ export function App({
           return;
         }
 
-        // Single-key navigation shortcuts (only without modifiers and outside non-settings dialogs)
+        // Single-key navigation & panel shortcuts (only without modifiers and outside non-settings dialogs)
         if (
           !e.metaKey &&
           !e.ctrlKey &&
@@ -1519,6 +1556,36 @@ export function App({
           } else if (keyLower === 'h') {
             e.preventDefault();
             openSettings('history');
+          } else if (e.key === '/') {
+            const searchEl = document.querySelector<HTMLInputElement>(
+              'input[data-testid$="-search-input"]'
+            );
+            if (searchEl) {
+              e.preventDefault();
+              searchEl.focus();
+              searchEl.select();
+            }
+          } else if (!panelShortcutsRef.current.showSettingsModal) {
+            if (keyLower === 'd') {
+              e.preventDefault();
+              setShowCommitsSidebar(true);
+              setRightSidebarTab('details');
+            } else if (keyLower === 'c') {
+              e.preventDefault();
+              setShowCommitsSidebar(true);
+              setRightSidebarTab('changes');
+            } else if (keyLower === 'i' || e.key === ']') {
+              e.preventDefault();
+              setShowCommitsSidebar((prev) => !prev);
+            } else if (
+              e.key === 'Enter' &&
+              panelShortcutsRef.current.selectedEntity &&
+              (!target || (target.tagName !== 'BUTTON' && target.tagName !== 'A'))
+            ) {
+              e.preventDefault();
+              setShowCommitsSidebar(true);
+              setRightSidebarTab('details');
+            }
           }
         }
       }

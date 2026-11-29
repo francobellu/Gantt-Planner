@@ -319,17 +319,47 @@ export const HelpPage: React.FC<HelpPageProps> = ({
         summary: 'Escalas de tiempo continuas, ajuste automático y atajos para maximizar productividad.',
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-700 dark:text-zinc-300">
-            <div className="grid grid-cols-2 gap-2 p-2.5 bg-slate-100 dark:bg-zinc-900 rounded-[4px] border border-slate-200 dark:border-zinc-800 text-[11px] font-mono">
-              <div><code>V</code>: Alternar Cronograma / Planificación</div>
-              <div><code>G</code>: Configuración general</div>
-              <div><code>H</code>: Configuración · Historial</div>
-              <div><code>A</code>: Configuración · Ayuda</div>
-              <div><code>Escape</code>: Cerrar modal / salir enfoque</div>
-              <div><code>⌘S / Ctrl+S</code>: Exportar JSON</div>
-              <div><code>⌘Z / Ctrl+Z</code>: Deshacer cambio</div>
-              <div><code>⌘Y / Ctrl+Y</code>: Rehacer cambio</div>
-              <div><code>Ctrl/⌘ + Rueda</code>: Zoom suave</div>
-              <div><code>Doble clic divisor</code>: Auto-ajustar columna</div>
+            <div className="space-y-2">
+              <div className="text-[10px] font-mono uppercase font-bold tracking-wider text-slate-500 dark:text-zinc-400">
+                Navegación global y panel lateral
+              </div>
+              <div className="grid grid-cols-2 gap-2 p-2.5 bg-slate-100 dark:bg-zinc-900 rounded-[4px] border border-slate-200 dark:border-zinc-800 text-[11px] font-mono">
+                <div><code>V</code>: Alternar Cronograma / Planificación</div>
+                <div><code>/</code>: Enfocar barra de búsqueda</div>
+                <div><code>Enter</code> / <code>D</code>: Abrir Detalles del elemento</div>
+                <div><code>C</code>: Abrir pestaña Cambios</div>
+                <div><code>I</code> / <code>]</code>: Mostrar / ocultar panel derecho</div>
+                <div><code>G</code>: Configuración general</div>
+                <div><code>H</code>: Configuración · Historial</div>
+                <div><code>A</code>: Configuración · Ayuda</div>
+                <div><code>Escape</code>: Cerrar menú / enfoque / panel / selección</div>
+                <div><code>⌘S / Ctrl+S</code>: Exportar JSON</div>
+                <div><code>⌘Z / Ctrl+Z</code>: Deshacer cambio</div>
+                <div><code>⌘Y / Ctrl+Y</code>: Rehacer cambio</div>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-[10px] font-mono uppercase font-bold tracking-wider text-slate-500 dark:text-zinc-400">
+                Navegación, árbol y acciones en tablas (Cronograma y Planificación)
+              </div>
+              <div
+                data-testid="help-table-shortcuts-grid"
+                className="grid grid-cols-2 gap-2 p-2.5 bg-slate-100 dark:bg-zinc-900 rounded-[4px] border border-slate-200 dark:border-zinc-800 text-[11px] font-mono"
+              >
+                <div><code>↑ / ↓</code> (o <code>K / J</code>): Fila anterior / siguiente</div>
+                <div><code>Alt + ↑ / ↓</code>: Saltar entre Proyectos y Releases</div>
+                <div><code>Home / End</code>: Primera / última fila visible</div>
+                <div><code>→</code>: Expandir fila, <code>+N</code> ocultos o bajar al hijo</div>
+                <div><code>←</code>: Colapsar fila o subir al padre</div>
+                <div><code>Espacio</code>: Alternar expandir / colapsar</div>
+                <div><code>Shift + → / ←</code>: Expandir / colapsar todo el árbol</div>
+                <div><code>F</code>: Activar / salir de Modo Enfoque</div>
+                <div><code>O</code> / <code>.</code>: Opciones / menú contextual de la fila</div>
+                <div><code>E</code>: Editar elemento seleccionado</div>
+                <div><code>N</code>: Nueva tarea o proyecto contextual</div>
+                <div><code>Ctrl/⌘ + Rueda</code>: Zoom suave · <code>Doble clic divisor</code>: Ajustar</div>
+              </div>
             </div>
             <ul className="list-disc pl-4 space-y-1.5">
               <li>

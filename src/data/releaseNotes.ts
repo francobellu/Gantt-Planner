@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.28.0',
+    date: '29 Nov 2026',
+    title: 'Atajos de teclado completos para navegación y acciones en tablas',
+    isLatest: true,
+    features: [
+      'Navegación por filas (↑/↓, J/K, Alt+↑/↓, Home/End), expansión/colapso de árbol (→/←, Espacio, Shift+→/←), panel lateral (Enter/D Detalles, C Cambios, I/] alternar, / búsqueda, Esc escalonado) y acciones contextuales (F enfoque, O/. opciones, E editar, N crear) en Cronograma y Planificación, documentados en Ayuda',
+    ],
+  },
+  {
     version: '1.27.4',
     date: '29 Nov 2026',
     title: 'Botón único de cambio de vista y atajo V',
-    isLatest: true,
     features: [
       'Sustituye el selector Cronograma/Planificación por un botón único dinámico con el icono y texto de la vista destino',
       'elimina los atajos P y C y asigna V para alternar entre ambas vistas',

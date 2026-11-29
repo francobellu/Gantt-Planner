@@ -4193,6 +4193,338 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     return map;
   }, [displayRows, draggingRowId, draggingMultiRowIds, dragOverRow, draggingProjectId, dragOverProject]);
 
+  // Unified keyboard navigation & tree shortcuts for Cronograma table
+  const ganttKeyboardNavRef = useRef({
+    displayRows,
+    effectiveSelectedReleaseId,
+    effectiveSelectedProjectId,
+    effectiveSelectedItemId,
+    collapsedReleaseIds,
+    isFocusMode,
+    focusEntity,
+    handleToggleReleaseCollapse,
+    handleToggleProjectCollapse,
+    toggleExpandFilteredNode,
+    onSelectEntity,
+    onEditModal,
+    onOpenReleasesModal,
+    onSetFocusEntity,
+    onExitFocusMode,
+    onQuickAdd,
+    onCreateProject,
+    onUpdateProject,
+    projects,
+    releases,
+  });
+  ganttKeyboardNavRef.current = {
+    displayRows,
+    effectiveSelectedReleaseId,
+    effectiveSelectedProjectId,
+    effectiveSelectedItemId,
+    collapsedReleaseIds,
+    isFocusMode,
+    focusEntity,
+    handleToggleReleaseCollapse,
+    handleToggleProjectCollapse,
+    toggleExpandFilteredNode,
+    onSelectEntity,
+    onEditModal,
+    onOpenReleasesModal,
+    onSetFocusEntity,
+    onExitFocusMode,
+    onQuickAdd,
+    onCreateProject,
+    onUpdateProject,
+    projects,
+    releases,
+  };
+
+  useEffect(() => {
+    const handleGanttTableKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (document.querySelector('[role="dialog"]')) return;
+
+      const ctx = ganttKeyboardNavRef.current;
+      const selectable: { rowIndex: number; row: DisplayRow }[] = [];
+      ctx.displayRows.forEach((row, idx) => {
+        if (row.kind === 'release' || row.kind === 'project' || row.kind === 'item') {
+          selectable.push({ rowIndex: idx, row });
+        }
+      });
+      if (selectable.length === 0) return;
+
+      const currentPos = selectable.findIndex(({ row }) => {
+        if (row.kind === 'release') return ctx.effectiveSelectedReleaseId === row.group.release.id;
+        if (row.kind === 'project') return ctx.effectiveSelectedProjectId === row.group.project.id;
+        if (row.kind === 'item') return ctx.effectiveSelectedItemId === row.item.id;
+        return false;
+      });
+
+      const selectAt = (pos: number) => {
+        const clamped = Math.max(0, Math.min(selectable.length - 1, pos));
+        const entry = selectable[clamped];
+        if (!entry) return;
+        const { row, rowIndex } = entry;
+        if (row.kind === 'release') {
+          setSelectedDiagramReleaseId(row.group.release.id);
+          setSelectedDiagramProjectId(null);
+          setSelectedItemId(null);
+          setSelectedDepLink(null);
+          ctx.onSelectEntity?.({
+            type: 'release',
+            id: row.group.release.id,
+            name: row.group.release.name || row.group.release.code,
+          });
+        } else if (row.kind === 'project') {
+          setSelectedDiagramProjectId(row.group.project.id);
+          setSelectedDiagramReleaseId(null);
+          setSelectedItemId(null);
+          setSelectedDepLink(null);
+          ctx.onSelectEntity?.({
+            type: 'project',
+            id: row.group.project.id,
+            name: row.group.project.name,
+          });
+        } else if (row.kind === 'item') {
+          setSelectedItemId(row.item.id);
+          setSelectedDiagramProjectId(null);
+          setSelectedDiagramReleaseId(null);
+          setSelectedDepLink(null);
+          ctx.onSelectEntity?.({
+            type: 'task',
+            id: row.item.id,
+            name: row.item.name,
+          });
+        }
+        const scroller = scrollContainerRef.current;
+        if (scroller) {
+          const rowTop = rowIndex * ROW_HEIGHT;
+          const rowBottom = rowTop + ROW_HEIGHT;
+          const viewTop = scroller.scrollTop;
+          const viewBottom = viewTop + scroller.clientHeight - HEADER_HEIGHT;
+          if (rowTop < viewTop) {
+            scroller.scrollTop = Math.max(0, rowTop - 8);
+          } else if (rowBottom > viewBottom) {
+            scroller.scrollTop = Math.max(0, rowBottom - (scroller.clientHeight - HEADER_HEIGHT) + 8);
+          }
+        }
+      };
+
+      const keyLower = e.key.toLowerCase();
+
+      // Alt + ArrowUp / ArrowDown: jump between releases & projects
+      if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        e.preventDefault();
+        const dir = e.key === 'ArrowDown' ? 1 : -1;
+        const start = currentPos === -1 ? (dir > 0 ? -1 : selectable.length) : currentPos;
+        for (let i = start + dir; i >= 0 && i < selectable.length; i += dir) {
+          const k = selectable[i].row.kind;
+          if (k === 'release' || k === 'project') {
+            selectAt(i);
+            return;
+          }
+        }
+        return;
+      }
+      if (e.altKey) return;
+
+      // Shift + ArrowRight / ArrowLeft: expand all / collapse all
+      if (e.shiftKey && e.key === 'ArrowRight') {
+        e.preventDefault();
+        setCollapsedReleaseIds(new Set());
+        if (ctx.onUpdateProject) {
+          ctx.projects.forEach((p) => {
+            if (p.collapsed) ctx.onUpdateProject?.({ ...p, collapsed: false });
+          });
+        }
+        return;
+      }
+      if (e.shiftKey && e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setCollapsedReleaseIds(new Set(ctx.releases.map((r) => r.id)));
+        if (ctx.onUpdateProject) {
+          ctx.projects.forEach((p) => {
+            if (!p.collapsed) ctx.onUpdateProject?.({ ...p, collapsed: true });
+          });
+        }
+        return;
+      }
+
+      if (e.key === 'ArrowDown' || keyLower === 'j') {
+        e.preventDefault();
+        selectAt(currentPos === -1 ? 0 : currentPos + 1);
+        return;
+      }
+      if (e.key === 'ArrowUp' || keyLower === 'k') {
+        e.preventDefault();
+        selectAt(currentPos === -1 ? selectable.length - 1 : currentPos - 1);
+        return;
+      }
+      if (e.key === 'Home') {
+        e.preventDefault();
+        selectAt(0);
+        return;
+      }
+      if (e.key === 'End') {
+        e.preventDefault();
+        selectAt(selectable.length - 1);
+        return;
+      }
+
+      if (currentPos === -1) return;
+      const currentRow = selectable[currentPos].row;
+
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        if (currentRow.kind === 'release') {
+          if (ctx.collapsedReleaseIds.has(currentRow.group.release.id)) {
+            ctx.handleToggleReleaseCollapse(currentRow.group.release.id);
+          } else if ((currentRow.hiddenChildrenCount ?? 0) > 0 && !currentRow.isShowingHiddenKids) {
+            ctx.toggleExpandFilteredNode(`rel:${currentRow.group.release.id}`);
+          } else if (currentPos + 1 < selectable.length) {
+            selectAt(currentPos + 1);
+          }
+        } else if (currentRow.kind === 'project') {
+          if (currentRow.group.project.collapsed) {
+            ctx.handleToggleProjectCollapse(currentRow.group.project.id, true);
+          } else if ((currentRow.hiddenChildrenCount ?? 0) > 0 && !currentRow.isShowingHiddenKids) {
+            ctx.toggleExpandFilteredNode(`proj:${currentRow.group.project.id}`);
+          } else if (currentPos + 1 < selectable.length) {
+            selectAt(currentPos + 1);
+          }
+        }
+        return;
+      }
+
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        if (currentRow.kind === 'release') {
+          if (!ctx.collapsedReleaseIds.has(currentRow.group.release.id)) {
+            ctx.handleToggleReleaseCollapse(currentRow.group.release.id);
+          }
+        } else if (currentRow.kind === 'project') {
+          if (!currentRow.group.project.collapsed) {
+            ctx.handleToggleProjectCollapse(currentRow.group.project.id, false);
+          } else {
+            for (let i = currentPos - 1; i >= 0; i--) {
+              if (selectable[i].row.kind === 'release') {
+                selectAt(i);
+                return;
+              }
+            }
+          }
+        } else if (currentRow.kind === 'item') {
+          for (let i = currentPos - 1; i >= 0; i--) {
+            if (selectable[i].row.kind === 'project') {
+              selectAt(i);
+              return;
+            }
+          }
+        }
+        return;
+      }
+
+      if (e.key === ' ') {
+        if (currentRow.kind === 'release') {
+          e.preventDefault();
+          ctx.handleToggleReleaseCollapse(currentRow.group.release.id);
+        } else if (currentRow.kind === 'project') {
+          e.preventDefault();
+          ctx.handleToggleProjectCollapse(
+            currentRow.group.project.id,
+            Boolean(currentRow.group.project.collapsed)
+          );
+        }
+        return;
+      }
+
+      if (keyLower === 'f') {
+        if (currentRow.kind === 'release' && ctx.onSetFocusEntity) {
+          e.preventDefault();
+          const isFocused =
+            ctx.isFocusMode &&
+            ctx.focusEntity?.type === 'release' &&
+            ctx.focusEntity.id === currentRow.group.release.id;
+          if (isFocused) {
+            ctx.onExitFocusMode ? ctx.onExitFocusMode() : ctx.onSetFocusEntity(null);
+          } else {
+            ctx.onSetFocusEntity({
+              type: 'release',
+              id: currentRow.group.release.id,
+              name: currentRow.group.release.name || currentRow.group.release.code,
+            });
+          }
+        } else if (currentRow.kind === 'project' && ctx.onSetFocusEntity) {
+          e.preventDefault();
+          const isFocused =
+            ctx.isFocusMode &&
+            ctx.focusEntity?.type === 'project' &&
+            ctx.focusEntity.id === currentRow.group.project.id;
+          if (isFocused) {
+            ctx.onExitFocusMode ? ctx.onExitFocusMode() : ctx.onSetFocusEntity(null);
+          } else {
+            ctx.onSetFocusEntity({
+              type: 'project',
+              id: currentRow.group.project.id,
+              name: currentRow.group.project.name,
+            });
+          }
+        }
+        return;
+      }
+
+      if (keyLower === 'e' || keyLower === 'o' || e.key === '.') {
+        e.preventDefault();
+        if (currentRow.kind === 'item') {
+          ctx.onEditModal(currentRow.item);
+        } else if (currentRow.kind === 'release' && ctx.onOpenReleasesModal) {
+          ctx.onOpenReleasesModal(currentRow.group.release.id);
+        } else if (currentRow.kind === 'project') {
+          ctx.onSelectEntity?.({
+            type: 'project',
+            id: currentRow.group.project.id,
+            name: currentRow.group.project.name,
+          });
+        }
+        return;
+      }
+
+      if (keyLower === 'n') {
+        e.preventDefault();
+        if (currentRow.kind === 'project') {
+          ctx.onQuickAdd('task', currentRow.group.project.id);
+        } else if (currentRow.kind === 'item') {
+          ctx.onQuickAdd('task', currentRow.item.projectId);
+        } else if (
+          currentRow.kind === 'release' &&
+          ctx.onCreateProject &&
+          currentRow.group.release.id !== '__unassigned__'
+        ) {
+          ctx.onCreateProject({
+            id: `proj-${Date.now()}`,
+            name: 'Nuevo Proyecto',
+            color: 'indigo',
+            releaseId: currentRow.group.release.id,
+            platform: 'iOS/Android',
+          });
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleGanttTableKeyDown);
+    return () => window.removeEventListener('keydown', handleGanttTableKeyDown);
+  }, []);
+
   const timelineScopedItems = useMemo(() => {
     if (
       Array.isArray(selectedProjectIds) &&

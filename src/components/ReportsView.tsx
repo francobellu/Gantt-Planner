@@ -1152,12 +1152,27 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     };
   }, []);
 
+  const menuOpenStateRef = useRef({
+    contextMenu: false,
+    showFormatColumnsMenu: false,
+    showSavedFiltersMenu: false,
+  });
+  menuOpenStateRef.current = {
+    contextMenu: Boolean(contextMenu),
+    showFormatColumnsMenu,
+    showSavedFiltersMenu,
+  };
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setContextMenu(null);
-        setShowFormatColumnsMenu(false);
-        setShowSavedFiltersMenu(false);
+        const st = menuOpenStateRef.current;
+        if (st.contextMenu || st.showFormatColumnsMenu || st.showSavedFiltersMenu) {
+          e.preventDefault();
+          setContextMenu(null);
+          setShowFormatColumnsMenu(false);
+          setShowSavedFiltersMenu(false);
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -2923,6 +2938,288 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       triggerExpandingAnimation(nodeKey);
     }
   };
+
+  // Unified keyboard navigation & tree shortcuts for Planificación table
+  const reportsKeyboardNavRef = useRef({
+    activeTab,
+    displayedCronoRows,
+    selectedEntity,
+    collapsedNodes,
+    expandedFilteredNodes,
+    hasCronoFilters,
+    focusedProjectIds,
+    releaseById,
+    projectById,
+    itemById,
+    projects,
+    onSelectEntity,
+    toggleCollapseNode,
+    toggleExpandFilteredNode,
+    onCreateTask,
+    onCreateProject,
+    onCreateProjectFromWizard,
+  });
+  reportsKeyboardNavRef.current = {
+    activeTab,
+    displayedCronoRows,
+    selectedEntity,
+    collapsedNodes,
+    expandedFilteredNodes,
+    hasCronoFilters,
+    focusedProjectIds,
+    releaseById,
+    projectById,
+    itemById,
+    projects,
+    onSelectEntity,
+    toggleCollapseNode,
+    toggleExpandFilteredNode,
+    onCreateTask,
+    onCreateProject,
+    onCreateProjectFromWizard,
+  };
+
+  useEffect(() => {
+    const handleReportsTableKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (document.querySelector('[role="dialog"]')) return;
+
+      const ctx = reportsKeyboardNavRef.current;
+      if (ctx.activeTab !== 'cronograma') return;
+      const rows = ctx.displayedCronoRows;
+      if (rows.length === 0) return;
+
+      const currentPos = rows.findIndex(({ row }) => {
+        if (!ctx.selectedEntity) return false;
+        if (row.level === 'RELEASE' && ctx.selectedEntity.type === 'release') {
+          return row.releaseId === ctx.selectedEntity.id;
+        }
+        if (row.level === 'PROYECTO' && ctx.selectedEntity.type === 'project') {
+          return row.projectId === ctx.selectedEntity.id;
+        }
+        if (row.level !== 'RELEASE' && row.level !== 'PROYECTO' && ctx.selectedEntity.type === 'task') {
+          return row.itemId === ctx.selectedEntity.id;
+        }
+        return false;
+      });
+
+      const selectAt = (pos: number) => {
+        const clamped = Math.max(0, Math.min(rows.length - 1, pos));
+        const entry = rows[clamped];
+        if (!entry) return;
+        const { row } = entry;
+        if (row.level === 'RELEASE' && row.releaseId) {
+          const rel = ctx.releaseById.get(row.releaseId);
+          ctx.onSelectEntity?.({
+            type: 'release',
+            id: row.releaseId,
+            name: rel?.name || row.name,
+          });
+        } else if (row.level === 'PROYECTO' && row.projectId) {
+          const proj = ctx.projectById.get(row.projectId);
+          ctx.onSelectEntity?.({
+            type: 'project',
+            id: row.projectId,
+            name: proj?.name || row.name,
+          });
+        } else if (row.itemId) {
+          const it = ctx.itemById.get(row.itemId);
+          ctx.onSelectEntity?.({
+            type: 'task',
+            id: row.itemId,
+            name: it?.name || row.name,
+          });
+        }
+        const rowEl = document.querySelector<HTMLElement>(`tr[data-report-row="${row.rowId}"]`);
+        rowEl?.scrollIntoView?.({ block: 'nearest' });
+      };
+
+      const keyLower = e.key.toLowerCase();
+
+      // Alt + ArrowUp / ArrowDown: jump between releases & projects
+      if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        e.preventDefault();
+        const dir = e.key === 'ArrowDown' ? 1 : -1;
+        const start = currentPos === -1 ? (dir > 0 ? -1 : rows.length) : currentPos;
+        for (let i = start + dir; i >= 0 && i < rows.length; i += dir) {
+          const lvl = rows[i].row.level;
+          if (lvl === 'RELEASE' || lvl === 'PROYECTO') {
+            selectAt(i);
+            return;
+          }
+        }
+        return;
+      }
+      if (e.altKey) return;
+
+      // Shift + ArrowRight / ArrowLeft: expand all / collapse all
+      if (e.shiftKey && e.key === 'ArrowRight') {
+        e.preventDefault();
+        setCollapsedNodes(new Set());
+        return;
+      }
+      if (e.shiftKey && e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const allKeys = new Set<string>();
+        rows.forEach((entry) => {
+          if (entry.nodeKey && entry.hasChildren) allKeys.add(entry.nodeKey);
+        });
+        setCollapsedNodes(allKeys);
+        return;
+      }
+
+      if (e.key === 'ArrowDown' || keyLower === 'j') {
+        e.preventDefault();
+        selectAt(currentPos === -1 ? 0 : currentPos + 1);
+        return;
+      }
+      if (e.key === 'ArrowUp' || keyLower === 'k') {
+        e.preventDefault();
+        selectAt(currentPos === -1 ? rows.length - 1 : currentPos - 1);
+        return;
+      }
+      if (e.key === 'Home') {
+        e.preventDefault();
+        selectAt(0);
+        return;
+      }
+      if (e.key === 'End') {
+        e.preventDefault();
+        selectAt(rows.length - 1);
+        return;
+      }
+
+      if (currentPos === -1) return;
+      const entry = rows[currentPos];
+      const { row, nodeKey, hasChildren, hiddenChildrenCount } = entry;
+      const isRel = row.level === 'RELEASE';
+      const isProj = row.level === 'PROYECTO';
+      const isCollapsed = nodeKey ? ctx.collapsedNodes.has(nodeKey) : false;
+      const isShowingHidden = nodeKey
+        ? ctx.expandedFilteredNodes.has(nodeKey) && !isCollapsed
+        : false;
+
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        if (nodeKey && (isRel || isProj)) {
+          if (isCollapsed) {
+            ctx.toggleCollapseNode(nodeKey);
+          } else if (ctx.hasCronoFilters && hiddenChildrenCount > 0 && !isShowingHidden) {
+            ctx.toggleExpandFilteredNode(nodeKey);
+          } else if (currentPos + 1 < rows.length) {
+            selectAt(currentPos + 1);
+          }
+        }
+        return;
+      }
+
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        if (nodeKey && (isRel || isProj) && hasChildren && !isCollapsed) {
+          ctx.toggleCollapseNode(nodeKey);
+        } else if (isProj) {
+          for (let i = currentPos - 1; i >= 0; i--) {
+            if (rows[i].row.level === 'RELEASE') {
+              selectAt(i);
+              return;
+            }
+          }
+        } else if (!isRel && !isProj) {
+          for (let i = currentPos - 1; i >= 0; i--) {
+            if (rows[i].row.level === 'PROYECTO') {
+              selectAt(i);
+              return;
+            }
+          }
+        }
+        return;
+      }
+
+      if (e.key === ' ') {
+        if (nodeKey && (isRel || isProj) && hasChildren) {
+          e.preventDefault();
+          ctx.toggleCollapseNode(nodeKey);
+        }
+        return;
+      }
+
+      if (keyLower === 'f') {
+        if (isProj && row.projectId) {
+          e.preventDefault();
+          const pid = row.projectId;
+          setFocusedProjectIds((prev) =>
+            prev.includes(pid) ? prev.filter((id) => id !== pid) : [pid]
+          );
+        } else if (isRel && row.releaseId) {
+          e.preventDefault();
+          const relProjIds = ctx.projects
+            .filter((p) => p.releaseId === row.releaseId)
+            .map((p) => p.id);
+          if (relProjIds.length > 0) {
+            setFocusedProjectIds((prev) =>
+              prev.length === relProjIds.length && relProjIds.every((id) => prev.includes(id))
+                ? []
+                : relProjIds
+            );
+          }
+        }
+        return;
+      }
+
+      if (keyLower === 'o' || e.key === '.') {
+        e.preventDefault();
+        const rowEl = document.querySelector<HTMLElement>(`tr[data-report-row="${row.rowId}"]`);
+        const rect = rowEl?.getBoundingClientRect();
+        const x = rect ? Math.min(rect.left + 140, window.innerWidth - 250) : 160;
+        const y = rect ? Math.min(rect.bottom + 4, window.innerHeight - 230) : 160;
+        setContextMenu({
+          x: Math.max(8, x),
+          y: Math.max(8, y),
+          level: row.level,
+          label: row.name,
+          releaseId: row.releaseId,
+          projectId: row.projectId,
+          itemId: row.itemId,
+        });
+        return;
+      }
+
+      if (keyLower === 'e') {
+        e.preventDefault();
+        const editableBtn =
+          row.itemId
+            ? document.querySelector<HTMLElement>(`[data-testid="report-crono-name-${row.itemId}"]`)
+            : row.projectId && isProj
+            ? document.querySelector<HTMLElement>(`[data-testid="report-crono-proj-name-${row.projectId}"]`)
+            : null;
+        editableBtn?.click();
+        return;
+      }
+
+      if (keyLower === 'n') {
+        e.preventDefault();
+        if ((isProj || (!isRel && !isProj)) && row.projectId && ctx.onCreateTask) {
+          ctx.onCreateTask(row.projectId);
+        } else if (isRel && (ctx.onCreateProjectFromWizard || ctx.onCreateProject)) {
+          setWizardInitialReleaseId(row.releaseId);
+          setWizardOpen(true);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleReportsTableKeyDown);
+    return () => window.removeEventListener('keydown', handleReportsTableKeyDown);
+  }, []);
 
   // 3. Filter Tab 2: Resumen Proyectos
   const filteredProjectRows = useMemo(() => {
