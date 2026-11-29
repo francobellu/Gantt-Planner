@@ -3765,11 +3765,6 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               group: externalGroup,
             });
           }
-          rows.push({
-            kind: 'add-task',
-            rowId: `add-task-${externalGroup.project.id}`,
-            group: externalGroup,
-          });
         }
       }
       const visibleItems = effectiveItems.filter(
@@ -3881,20 +3876,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                     isFilteredContext: !isMatched,
                   });
                 }
-                rows.push({
-                  kind: 'add-task',
-                  rowId: `add-task-${group.project.id}`,
-                  group,
-                });
               }
             }
-          }
-          if (onCreateProject && rg.release.id !== '__unassigned__') {
-            rows.push({
-              kind: 'add-project',
-              rowId: `add-project-${rg.release.id}`,
-              group: rg,
-            });
           }
         }
       }
@@ -3951,11 +3934,6 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                   isFilteredContext: !isMatched,
                 });
               }
-              rows.push({
-                kind: 'add-task',
-                rowId: `add-task-${group.project.id}`,
-                group,
-              });
             }
           }
         }
@@ -8532,149 +8510,6 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                       </div>
                     )}
 
-                    {/* Inline Actions Bar below the tasks & projects table */}
-                    <div
-                      ref={newProjectFormRef}
-                      style={{ minHeight: 48, minWidth: tableMinWidth }}
-                      className="flex items-center gap-2 px-3 py-2 bg-slate-50/50 dark:bg-zinc-900/50 border-t border-slate-200/70 dark:border-zinc-800/70"
-                    >
-                      <button
-                        type="button"
-                        data-quick-add-task-btn="true"
-                        onClick={() => {
-                          if (onCreateUnassignedTask) {
-                            onCreateUnassignedTask();
-                          } else {
-                            const unassignedProj = projects.find((p) => !p.releaseId);
-                            guardedQuickAdd('task', unassignedProj?.id);
-                          }
-                        }}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 transition cursor-pointer"
-                        title="Crear nueva tarea sin release"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Nueva Tarea</span>
-                      </button>
-
-                      <div className="w-px h-4 bg-slate-200 dark:bg-zinc-800" />
-
-                      <button
-                        type="button"
-                        data-quick-add-milestone-btn="true"
-                        onClick={() => onQuickAdd('milestone')}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/50 transition cursor-pointer"
-                        title="Crear nuevo hito externo (independiente de proyectos y releases)"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Nuevo Hito</span>
-                      </button>
-
-                      <div className="w-px h-4 bg-slate-200 dark:bg-zinc-800" />
-
-                      {!isCreatingProject ? (
-                        <button
-                          type="button"
-                          data-create-project-btn="true"
-                          onClick={() => {
-                            setIsCreatingProject(true);
-                            setNewProjectName('');
-                            setNewProjectColor('indigo');
-                            setNewProjectReleaseId('');
-                          }}
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-                          title="Crear nuevo proyecto sin release"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>Nuevo Proyecto</span>
-                        </button>
-                      ) : (
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            const trimmed = newProjectName.trim();
-                            if (!trimmed) return;
-                            onCreateProject?.({
-                              id: `proj-${Date.now()}`,
-                              name: trimmed,
-                              color: newProjectColor,
-                              releaseId: newProjectReleaseId || undefined,
-                              collapsed: false,
-                              isDemo: false,
-                            });
-                            setIsCreatingProject(false);
-                            setNewProjectName('');
-                          }}
-                          className="flex flex-wrap items-center gap-2.5 w-full text-xs"
-                        >
-                          <input
-                            type="text"
-                            autoFocus
-                            value={newProjectName}
-                            onChange={(e) => setNewProjectName(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Escape') {
-                                setIsCreatingProject(false);
-                                setNewProjectName('');
-                              }
-                            }}
-                            placeholder="Nombre del nuevo proyecto..."
-                            className="flex-1 min-w-[140px] px-2.5 py-1 text-xs rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 outline-none focus:ring-1 focus:ring-indigo-500"
-                          />
-                          <select
-                            data-testid="create-project-release-select"
-                            value={newProjectReleaseId}
-                            onChange={(e) => setNewProjectReleaseId(e.target.value)}
-                            className="px-2 py-1 text-xs rounded border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-200 outline-none focus:ring-1 focus:ring-indigo-500 font-mono"
-                            title="Release asociada"
-                          >
-                            <option value="">Sin release</option>
-                            {releases.map((rel) => (
-                              <option key={rel.id} value={rel.id}>
-                                {rel.code} ({rel.name})
-                              </option>
-                            ))}
-                          </select>
-                          <div className="flex items-center gap-1.5">
-                            {PROJECT_COLORS.map((c) => (
-                              <button
-                                key={c.value}
-                                type="button"
-                                onClick={() => setNewProjectColor(c.value)}
-                                className={`w-4 h-4 rounded-full ${c.bg} flex items-center justify-center transition-transform ${
-                                  newProjectColor === c.value
-                                    ? 'ring-2 ring-offset-1 ring-indigo-600 scale-110'
-                                    : 'opacity-65 hover:opacity-100'
-                                }`}
-                                title={c.value}
-                              >
-                                {newProjectColor === c.value && (
-                                  <Check className="w-2.5 h-2.5 text-white" />
-                                )}
-                              </button>
-                            ))}
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="submit"
-                              disabled={!newProjectName.trim()}
-                              className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white shadow-xs transition"
-                            >
-                              Crear
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setIsCreatingProject(false);
-                                setNewProjectName('');
-                              }}
-                              className="px-2 py-1 text-xs rounded-lg text-slate-600 dark:text-zinc-400 hover:bg-slate-200/60 dark:hover:bg-zinc-800 transition"
-                            >
-                              Cancelar
-                            </button>
-                          </div>
-                        </form>
-                      )}
-                    </div>
                   </div>
                 </div>
               </div>

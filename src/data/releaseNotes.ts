@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.31.1',
+    date: '29 Nov 2026',
+    title: 'Eliminar filas redundantes de creación rápida en Cronograma',
+    isLatest: true,
+    features: [
+      'Elimina las filas inline + Nueva Tarea al final de cada proyecto, + Nuevo Proyecto al final de cada release y la barra inferior (+ Nueva Tarea | + Nuevo Hito | + Nuevo Proyecto) en Cronograma al ser redundantes con el menú contextual y los atajos de teclado',
+    ],
+  },
+  {
     version: '1.31.0',
     date: '29 Nov 2026',
     title: 'Unificar formato visual de filas y menú contextual (clic derecho)',
-    isLatest: true,
     features: [
       'Alinea márgenes (px-3), separación (gap-2), orden de iconos ([⋮⋮] [v] [ID]), color del tirador de arrastre (RowDragHandle), orden y conteo filtrado de badges de Release y añade el componente compartido TableRowContextMenu para clic derecho en Cronograma y Planificación',
     ],

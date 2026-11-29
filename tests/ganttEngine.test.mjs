@@ -947,9 +947,9 @@ test('App renders default clean workspace, toggle-table button, and + Nuevo Proy
     assert.ok(!html.includes('proj-xcode27'));
     assert.ok(!html.includes('biocatch'));
 
-    // Verify unified actions in WBS table: "Nueva Tarea" and "Nuevo Proyecto" (with redundant "+" prefix removed)
-    assert.ok(html.includes('Nuevo Proyecto'));
-    assert.ok(html.includes('Nueva Tarea'));
+    // Redundant inline creation rows are removed (creation via context menu & keyboard shortcut N)
+    assert.ok(!html.includes('data-quick-add-task-btn="true"'));
+    assert.ok(!html.includes('data-add-task-row='));
     assert.ok(!html.includes('+ Nuevo Proyecto'));
 
     // Verify flexible zoom & fit-to-project UI controls render
@@ -1465,9 +1465,9 @@ test('Purging of Xcode 27 data and single-point project creation in GanttWorkspa
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const html = renderToString(mod.renderFullApp());
 
-    // 1. Proyectos dropdown and Crear dropdown should NOT have duplicate project creation
-    assert.ok(html.includes('Nuevo Proyecto'));
-    assert.ok(html.includes('Nueva Tarea'));
+    // 1. Redundant inline creation rows are removed from WBS table
+    assert.ok(!html.includes('data-quick-add-task-btn="true"'));
+    assert.ok(!html.includes('data-create-project-btn="true"'));
     assert.ok(!html.includes('+ Nuevo Proyecto'));
 
     // 2. Neither old footer "Añadir Tarea", "Añadir Hito", nor "Añadir Proyecto" buttons exist
@@ -1484,8 +1484,8 @@ test('Purging of Xcode 27 data and single-point project creation in GanttWorkspa
 
     // 5. Standalone GanttWorkspace render with onCreateProject
     const wsHtml = renderToString(mod.renderWorkspace(() => {}));
-    assert.ok(wsHtml.includes('Nuevo Proyecto'));
-    assert.ok(wsHtml.includes('Nueva Tarea'));
+    assert.ok(!wsHtml.includes('data-create-project-btn="true"'));
+    assert.ok(!wsHtml.includes('data-quick-add-task-btn="true"'));
     assert.ok(!wsHtml.includes('+ Nuevo Proyecto'));
     assert.ok(!wsHtml.includes('Añadir Tarea'));
     assert.ok(!wsHtml.includes('Añadir Hito'));
@@ -1532,9 +1532,8 @@ test('Independent dropdown outside-click dismiss, escape key handlers, and proje
     // Verify Proyectos selector and cronograma-toggle-table-btn exist
     assert.ok(html.includes('data-project-selector-btn="true"'));
     assert.ok(html.includes('data-testid="cronograma-toggle-table-btn"'));
-    // Verify Nuevo Proyecto and Nueva Tarea exist
-    assert.ok(html.includes('Nuevo Proyecto'));
-    assert.ok(html.includes('Nueva Tarea'));
+    // Verify redundant inline creation bar is not rendered
+    assert.ok(!html.includes('data-quick-add-task-btn="true"'));
     assert.ok(!html.includes('+ Nuevo Proyecto'));
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
@@ -2974,18 +2973,10 @@ test('Milestone labels in calendar bar are centered, Nueva Tarea button renders 
     // Ensure no broken Tailwind class top-11.5 is present
     assert.ok(!wsHtml.includes('top-11.5'), 'Must not contain non-standard Tailwind class top-11.5');
 
-    // 2. Requirement 2: Nueva Tarea button at bottom of task list & unrepeated Nuevo Proyecto
+    // 2. Redundant bottom quick-add bar removed in favor of context menu & keyboard shortcut N
     assert.ok(
-      wsHtml.includes('data-quick-add-task-btn="true"'),
-      'Must render Nueva Tarea button with data-quick-add-task-btn'
-    );
-    assert.ok(
-      wsHtml.includes('<span>Nueva Tarea</span>'),
-      'Must render Nueva Tarea label'
-    );
-    assert.ok(
-      wsHtml.includes('<span>Nuevo Proyecto</span>'),
-      'Must render Nuevo Proyecto label without repeated + prefix'
+      !wsHtml.includes('data-quick-add-task-btn="true"'),
+      'Redundant bottom quick-add task button must be removed'
     );
     assert.ok(
       !wsHtml.includes('<span>+ Nuevo Proyecto</span>'),
@@ -4515,7 +4506,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.31.0', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.31.1', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -4605,9 +4596,9 @@ test('Help page, version control v1.2.0, release selection on project creation, 
     const appHelpHtml = ReactDOMServer.renderToString(mod.renderHelpView());
     assert.ok(appHelpHtml.includes('data-testid="help-page-container"'), 'App must render HelpPage when currentView is help');
 
-    // 5. Project creation with Release selector
+    // 5. Redundant inline project creation bar removed from workspace
     const wsHtml = ReactDOMServer.renderToString(mod.renderWorkspaceWithReleases());
-    assert.ok(wsHtml.includes('data-create-project-btn="true"'), 'Workspace must have project creation trigger');
+    assert.ok(!wsHtml.includes('data-create-project-btn="true"'), 'Redundant bottom create-project bar must be removed');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -5330,7 +5321,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.31.0', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.31.1', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5504,7 +5495,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.31.0', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.31.1', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6031,8 +6022,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.31.0
-  assert.equal(pkg.version, '1.31.0', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.31.1
+  assert.equal(pkg.version, '1.31.1', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6130,7 +6121,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.31.0', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.31.1', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6193,7 +6184,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.31.0') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.31.0');
+    assert.ok(settingsHtml.includes('v1.31.1') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.31.1');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6347,14 +6338,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.31.0');
+    assert.strictEqual(mod.APP_VERSION, '1.31.1');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.31.0', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.31.1', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.31.0 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.31.1 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -8189,7 +8180,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.31.0', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.31.1', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8378,7 +8369,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.31.0', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.31.1', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8463,8 +8454,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.31.0 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.31.0 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.31.1 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.31.1 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8475,7 +8466,7 @@ test('Test 75: v1.31.0 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.31.0', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.31.1', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8537,9 +8528,9 @@ test('Test 75: v1.31.0 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.31.0', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.31.0', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.31.0 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.31.1', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.31.1', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.31.1 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8736,7 +8727,7 @@ test('Test 75: v1.31.0 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.31.0 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.31.1 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -10002,14 +9993,9 @@ test('Test 83: Footer quick-add rows for tasks at end of project and projects at
     );
 
     assert.ok(
-      releaseModeHtml.includes('data-add-task-row="p1"') &&
-        releaseModeHtml.includes('data-testid="project-footer-add-task-btn-p1"'),
-      'Must render add-task footer row at the end of a non-empty expanded project'
-    );
-    assert.ok(
-      releaseModeHtml.includes('data-add-project-row="rel-1"') &&
-        releaseModeHtml.includes('data-testid="release-add-project-btn-rel-1"'),
-      'Must render add-project footer row at the end of a release project list'
+      !releaseModeHtml.includes('data-add-task-row="p1"') &&
+        !releaseModeHtml.includes('data-add-project-row="rel-1"'),
+      'Redundant inline add-task and add-project footer rows must not be rendered'
     );
 
     const projectModeHtml = renderToString(
@@ -10038,9 +10024,8 @@ test('Test 83: Footer quick-add rows for tasks at end of project and projects at
     );
 
     assert.ok(
-      projectModeHtml.includes('data-add-task-row="p1"') &&
-        projectModeHtml.includes('data-testid="project-footer-add-task-btn-p1"'),
-      'Must render add-task footer row in project grouping mode as well'
+      !projectModeHtml.includes('data-add-task-row="p1"'),
+      'Redundant inline add-task row must not be rendered in project grouping mode either'
     );
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
@@ -10559,7 +10544,7 @@ test('Test 87: Right-click context menu for project & task row actions and singl
     assert.ok(!defaultHtml.includes('data-testid="wbs-context-menu"'), 'Context menu must be closed by default');
     assert.ok(!defaultHtml.includes('data-testid="toggle-task-visibility-t1"'), 'Task row must not render inline visibility button');
     assert.ok(!defaultHtml.includes('data-testid="project-color-picker-btn-p1"'), 'Project row must not render inline color picker button');
-    assert.ok(defaultHtml.includes('data-testid="project-footer-add-task-btn-p1"'), 'Footer must render Nueva Tarea button');
+    assert.ok(!defaultHtml.includes('data-testid="project-footer-add-task-btn-p1"'), 'Redundant footer Nueva Tarea button must be removed');
     assert.ok(!defaultHtml.includes('data-testid="project-footer-add-milestone-btn-p1"'), 'Footer must not render Nuevo Hito button');
     assert.ok(!defaultHtml.includes('data-testid="project-footer-add-digi-btn-p1"'), 'Footer must not render + Tarea DIGI button');
 
@@ -10737,7 +10722,7 @@ test('Test 88: Live animated row & timeline bar swapping during task and project
       'Timeline bars must render data-timeline-bar-row for synchronized vertical drag'
     );
 
-    // 2. Dragging project p1 (header + 2 tasks + add-task = 4 rows = 200px) over p2 (header + 1 task + add-task = 3 rows = 150px)
+    // 2. Dragging project p1 (header + 2 tasks = 3 rows = 150px) over p2 (header + 1 task = 2 rows = 100px)
     const projSwapHtml = renderToString(
       React.createElement(mod.GanttWorkspace, {
         ...baseProps,
@@ -10747,8 +10732,8 @@ test('Test 88: Live animated row & timeline bar swapping during task and project
     );
 
     assert.ok(
-      projSwapHtml.includes('translateY(150px)') && projSwapHtml.includes('translateY(-200px)'),
-      'Dragging project p1 over p2 must shift p1 block (+150px) and p2 block (-200px) across table and timeline'
+      projSwapHtml.includes('translateY(100px)') && projSwapHtml.includes('translateY(-150px)'),
+      'Dragging project p1 over p2 must shift p1 block (+100px) and p2 block (-150px) across table and timeline'
     );
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
@@ -10850,10 +10835,10 @@ test('Test 89: Borderless colored Nueva Tarea button creates task directly with 
     );
 
     assert.ok(
-      html.includes('data-testid="project-footer-add-task-btn-p-nonempty"') &&
+      !html.includes('data-testid="project-footer-add-task-btn-p-nonempty"') &&
         html.includes('data-testid="project-empty-add-task-btn-p-empty"') &&
         html.includes('text-indigo-600 dark:text-indigo-400'),
-      'Nueva Tarea buttons must render with colored indigo text and no border'
+      'Empty project row keeps Nueva Tarea button while redundant non-empty footer add-task row is removed'
     );
     assert.ok(
       !html.includes('data-testid="project-empty-add-digi-btn-p-empty"') &&
@@ -11197,12 +11182,8 @@ test('Test 93: Bottom inline bar creates tasks and projects without any release'
       })
     );
     assert.ok(
-      html.includes('data-quick-add-task-btn="true"') && html.includes('Crear nueva tarea sin release'),
-      'Bottom bar + Nueva Tarea button must indicate creating a task without release'
-    );
-    assert.ok(
-      html.includes('data-create-project-btn="true"') && html.includes('Crear nuevo proyecto sin release'),
-      'Bottom bar + Nuevo Proyecto button must indicate creating a project without release'
+      !html.includes('data-quick-add-task-btn="true"') && !html.includes('data-create-project-btn="true"'),
+      'Redundant bottom inline bar (+ Nueva Tarea / + Nuevo Proyecto) must be removed'
     );
 
     // 3. Verificación estática en App.tsx y GanttWorkspace.tsx
@@ -11218,8 +11199,8 @@ test('Test 93: Bottom inline bar creates tasks and projects without any release'
 
     const gwSrc = await fs.readFile(path.resolve(__dirname, '../src/components/GanttWorkspace.tsx'), 'utf8');
     assert.ok(
-      gwSrc.includes('<option value="">Sin release</option>') && gwSrc.includes("setNewProjectReleaseId('')"),
-      'GanttWorkspace.tsx must default bottom + Nuevo Proyecto form to no release'
+      !gwSrc.includes('data-quick-add-task-btn="true"') && !gwSrc.includes('data-create-project-btn="true"'),
+      'GanttWorkspace.tsx must no longer render redundant bottom inline creation bar'
     );
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
@@ -13325,8 +13306,8 @@ test('Test 109: Proposal 3 (Rail + Dual Band) visual hierarchy on expanded proje
       'Child task row must render tree guide rail'
     );
     assert.ok(
-      groupedHtml.includes('data-testid="project-tree-rail-footer-proj-v"'),
-      'Quick-add footer row must render closing tree guide rail'
+      !groupedHtml.includes('data-testid="project-tree-rail-footer-proj-v"'),
+      'Redundant quick-add footer row is removed so no footer rail is rendered'
     );
     assert.ok(
       groupedHtml.includes('data-timeline-project-band="proj-v"'),
@@ -13651,7 +13632,7 @@ test('Test 111: External milestones independent of projects/releases, default ex
     );
     assert.ok(wsHtml.includes('Hitos Externos'), 'GanttWorkspace must render Hitos Externos section');
     assert.ok(wsHtml.includes('◆ EXT'), 'GanttWorkspace must render ◆ EXT badge for external milestones section');
-    assert.ok(wsHtml.includes('data-quick-add-milestone-btn="true"'), 'GanttWorkspace must render + Nuevo Hito quick button');
+    assert.ok(!wsHtml.includes('data-quick-add-milestone-btn="true"'), 'Redundant bottom + Nuevo Hito quick bar must be removed');
 
     // 5. App.tsx no longer imports or mounts TaskFormModal and defaults new milestones to external
     const appSrc = await fs.readFile(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
