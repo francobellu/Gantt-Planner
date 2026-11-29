@@ -136,7 +136,7 @@ import {
 import { TableStatusBar } from './TableStatusBar';
 import {
   FilteredContextExpandPill,
-  ReleaseHeaderBadges,
+  ReleaseRowHeader,
   RowDragHandle,
 } from './TableRowPrimitives';
 import {
@@ -7082,108 +7082,52 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 : 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
                             }`}
                           >
-                            {/* Unified Release Row: Chevron · [Code] · Name · (+N pill) · (violations) · (proj count) · hover actions */}
-                            <div
-                              style={{ width: nameColumnWidth }}
-                              className="flex items-center gap-2 pr-2 shrink-0 pl-1 min-w-0 overflow-hidden"
-                            >
-                              <button
-                                type="button"
-                                data-testid={`toggle-collapse-release-${rGroup.release.id}`}
-                                onClick={() => handleToggleReleaseCollapse(rGroup.release.id)}
-                                className="p-1 rounded hover:bg-white/10 dark:hover:bg-black/10 transition cursor-pointer shrink-0"
-                              >
-                                <ChevronRight
-                                  className={`w-4 h-4 transition-transform duration-100 ease-out ${
-                                    isCollapsed ? 'rotate-0' : 'rotate-90'
-                                  }`}
+                            {/* Unified Release Row Header shared with Planificación */}
+                            {(() => {
+                              const isCurrentRelFocused =
+                                Boolean(isFocusMode && focusEntity?.type === 'release' && focusEntity?.id === rGroup.release.id);
+                              return (
+                                <ReleaseRowHeader
+                                  releaseId={rGroup.release.id}
+                                  releaseCode={rGroup.release.code}
+                                  releaseName={rGroup.release.name}
+                                  isCollapsed={isCollapsed}
+                                  onToggleCollapse={() => handleToggleReleaseCollapse(rGroup.release.id)}
+                                  toggleTestId={`toggle-collapse-release-${rGroup.release.id}`}
+                                  nameTestId={`gantt-release-name-${rGroup.release.id}`}
+                                  violationsCount={rGroup.violationsCount}
+                                  violationsTestId={`release-violations-badge-${rGroup.release.code}`}
+                                  projectsCount={rGroup.projectGroups.length}
+                                  tasksCount={rGroup.tasksCount}
+                                  projCountTestId={`gantt-release-proj-count-${rGroup.release.id}`}
+                                  hiddenChildrenCount={row.hiddenChildrenCount ?? 0}
+                                  isShowingHiddenKids={Boolean(row.isShowingHiddenKids)}
+                                  expandHiddenTestId={`gantt-expand-hidden-rel:${rGroup.release.id}`}
+                                  onToggleExpandHidden={() => toggleExpandFilteredNode(`rel:${rGroup.release.id}`)}
+                                  onToggleHideRelease={onToggleHideRelease}
+                                  hideTestId={`hide-release-${rGroup.release.id}`}
+                                  isFocused={isCurrentRelFocused}
+                                  onToggleFocusRelease={
+                                    onSetFocusEntity
+                                      ? () => {
+                                          if (isCurrentRelFocused) {
+                                            onExitFocusMode ? onExitFocusMode() : onSetFocusEntity(null);
+                                          } else {
+                                            onSetFocusEntity({
+                                              type: 'release',
+                                              id: rGroup.release.id,
+                                              name: rGroup.release.name,
+                                            });
+                                          }
+                                        }
+                                      : undefined
+                                  }
+                                  focusTestId={`focus-release-${rGroup.release.id}`}
+                                  style={{ width: nameColumnWidth }}
+                                  className="pr-2 shrink-0"
                                 />
-                              </button>
-                              <span className="font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-white/20 dark:bg-black/10 shrink-0">
-                                {rGroup.release.code}
-                              </span>
-                              {rGroup.release.name && rGroup.release.name !== rGroup.release.code && (
-                                <span
-                                  data-testid={`gantt-release-name-${rGroup.release.id}`}
-                                  className="flex-1 min-w-0 truncate font-bold text-xs"
-                                  title={rGroup.release.name}
-                                >
-                                  {rGroup.release.name}
-                                </span>
-                              )}
-
-                              <ReleaseHeaderBadges
-                                violationsCount={rGroup.violationsCount}
-                                violationsTestId={`release-violations-badge-${rGroup.release.code}`}
-                                projectsCount={rGroup.projectGroups.length}
-                                tasksCount={rGroup.tasksCount}
-                                projCountTestId={`gantt-release-proj-count-${rGroup.release.id}`}
-                              />
-
-                              <FilteredContextExpandPill
-                                testId={`gantt-expand-hidden-rel:${rGroup.release.id}`}
-                                hiddenCount={row.hiddenChildrenCount ?? 0}
-                                isShowingHidden={Boolean(row.isShowingHiddenKids)}
-                                childKind="project"
-                                variant="release"
-                                onToggle={() => toggleExpandFilteredNode(`rel:${rGroup.release.id}`)}
-                              />
-
-                              {onToggleHideRelease && (
-                                <button
-                                  type="button"
-                                  data-testid={`hide-release-${rGroup.release.id}`}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onToggleHideRelease(rGroup.release.id);
-                                  }}
-                                  className="p-1 rounded-[2px] flex items-center justify-center bg-white/20 hover:bg-white/30 text-white dark:bg-black/10 dark:hover:bg-black/20 dark:text-black transition-opacity opacity-0 group-hover/release:opacity-100 focus-visible:opacity-100 cursor-pointer shrink-0"
-                                  title={`Ocultar release ${rGroup.release.code} y todos sus proyectos asociados`}
-                                  aria-label={`Ocultar release ${rGroup.release.code}`}
-                                >
-                                  <EyeOff className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                              {onSetFocusEntity && (() => {
-                                const isCurrentRelFocused =
-                                  isFocusMode && focusEntity?.type === 'release' && focusEntity?.id === rGroup.release.id;
-                                return (
-                                  <button
-                                    type="button"
-                                    data-testid={`focus-release-${rGroup.release.id}`}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      if (isCurrentRelFocused) {
-                                        onExitFocusMode ? onExitFocusMode() : onSetFocusEntity(null);
-                                      } else {
-                                        onSetFocusEntity({
-                                          type: 'release',
-                                          id: rGroup.release.id,
-                                          name: rGroup.release.name,
-                                        });
-                                      }
-                                    }}
-                                    className={`p-1 rounded-[2px] flex items-center justify-center transition-opacity cursor-pointer shrink-0 ${
-                                      isCurrentRelFocused
-                                        ? 'opacity-100 bg-amber-400 text-black font-bold ring-2 ring-amber-300 shadow-xs'
-                                        : 'opacity-0 group-hover/release:opacity-100 focus-visible:opacity-100 bg-white/20 hover:bg-white/30 text-white dark:bg-black/10 dark:hover:bg-black/20 dark:text-black'
-                                    }`}
-                                    title={
-                                      isCurrentRelFocused
-                                        ? `Salir de la modalidad enfoque de ${rGroup.release.code} (clic o tecla ESC)`
-                                        : `Enfocar release ${rGroup.release.code} y sus proyectos`
-                                    }
-                                    aria-label={
-                                      isCurrentRelFocused
-                                        ? `Salir de enfoque ${rGroup.release.code}`
-                                        : `Enfocar release ${rGroup.release.code}`
-                                    }
-                                  >
-                                    <Sparkles className={`w-3.5 h-3.5 ${isCurrentRelFocused ? 'text-black fill-current' : 'text-amber-300'}`} />
-                                  </button>
-                                );
-                              })()}
-                            </div>
+                              );
+                            })()}
 
                             {/* Aligned Columns matching header (Dates & Full Duration of Release) */}
                             <div className="flex items-center shrink-0">

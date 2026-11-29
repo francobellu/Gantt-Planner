@@ -72,7 +72,7 @@ import {
 import { TableStatusBar } from './TableStatusBar';
 import {
   FilteredContextExpandPill,
-  ReleaseHeaderBadges,
+  ReleaseRowHeader,
   RowDragHandle,
 } from './TableRowPrimitives';
 import { TableRowContextMenu } from './TableRowContextMenu';
@@ -677,6 +677,11 @@ interface ReportsViewProps {
   externalLayoutSync?: { version: number; layout: ReportsLayoutSnapshot } | null;
   persistedState?: Partial<ReportsViewStateSnapshot>;
   onPersistState?: (snapshot: ReportsViewStateSnapshot) => void;
+  onToggleHideRelease?: (releaseId: string) => void;
+  isFocusMode?: boolean;
+  focusEntity?: FocusEntity | null;
+  onSetFocusEntity?: (entity: FocusEntity | null) => void;
+  onExitFocusMode?: () => void;
 }
 
 export const ReportsView: React.FC<ReportsViewProps> = ({
@@ -718,6 +723,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   externalLayoutSync,
   persistedState,
   onPersistState,
+  onToggleHideRelease,
+  isFocusMode = false,
+  focusEntity = null,
+  onSetFocusEntity,
+  onExitFocusMode,
 }) => {
   const [activeTab, setActiveTab] = useState<ReportTab>(() => {
     const base = persistedState?.activeTab ?? initialTab;
@@ -2792,6 +2802,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     Boolean(searchQuery.trim()) ||
     Boolean(excludeQuery.trim());
 
+  const filteredReleaseGroupById = useMemo(() => {
+    if (!hasCronoFilters) return releaseGroupById;
+    const visibleProjIds = new Set<string>();
+    const visibleItemIds = new Set<string>();
+    for (const r of filteredCronoRows) {
+      if (r.level === 'PROYECTO' && r.projectId) visibleProjIds.add(r.projectId);
+      else if ((r.level === 'TAREA' || r.level === 'HITO') && r.itemId) visibleItemIds.add(r.itemId);
+    }
+    const fProjects = projects.filter((p) => visibleProjIds.has(p.id));
+    const fItems = items.filter((it) => visibleItemIds.has(it.id));
+    const groups = groupItemsByReleaseAndProject(fItems, fProjects, releases);
+    return new Map(groups.map((g) => [g.release.id, g]));
+  }, [hasCronoFilters, releaseGroupById, filteredCronoRows, projects, items, releases]);
+
   const { displayedCronoRows, contextExpandedCount } = useMemo(() => {
     const hasFocusFilter = focusedProjectIds.length > 0;
     const focusedProjectSet = hasFocusFilter ? new Set(focusedProjectIds) : null;
@@ -3728,7 +3752,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                               : {}),
                           } as React.CSSProperties
                         }
-                        className={`${rowBgClass} ${rowAnimClass} h-[50px] ${
+                        className={`${rowBgClass} ${rowAnimClass} ${isRelease ? 'group/release ' : ''}h-[50px] ${
                           isSelectedRow
                             ? 'relative z-[5]'
                             : isRelease
@@ -3809,9 +3833,68 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                         />
                                       </div>
                                     )}
+                                    {isRelease ? (() => {
+                                      const relId = linkedRelease?.id || row.rowId;
+                                      const relCode = linkedRelease?.code || row.releaseCode;
+                                      const relName = linkedRelease?.name || row.name;
+                                      const activeRelGrp = linkedRelease
+                                        ? filteredReleaseGroupById.get(linkedRelease.id)
+                                        : undefined;
+                                      const isCurrentRelFocused = Boolean(
+                                        isFocusMode &&
+                                          focusEntity?.type === 'release' &&
+                                          linkedRelease &&
+                                          focusEntity?.id === linkedRelease.id
+                                      );
+                                      return (
+                                        <ReleaseRowHeader
+                                          releaseId={relId}
+                                          releaseCode={relCode}
+                                          releaseName={relName}
+                                          isCollapsed={isNodeVisuallyCollapsed}
+                                          showToggle={Boolean(nodeKey)}
+                                          onToggleCollapse={() => {
+                                            if (nodeKey) toggleCollapseNode(nodeKey);
+                                          }}
+                                          toggleTestId={`report-tree-toggle-${nodeKey || relId}`}
+                                          nameTestId={linkedRelease ? `report-crono-rel-name-${linkedRelease.id}` : undefined}
+                                          violationsCount={activeRelGrp?.violationsCount ?? 0}
+                                          violationsTestId={`report-release-violations-badge-${relCode}`}
+                                          projectsCount={activeRelGrp?.projectGroups.length ?? 0}
+                                          tasksCount={activeRelGrp?.tasksCount ?? 0}
+                                          projCountTestId={`report-release-proj-count-${relId}`}
+                                          hiddenChildrenCount={hasCronoFilters ? hiddenChildrenCount : 0}
+                                          isShowingHiddenKids={isShowingHiddenKids}
+                                          expandHiddenTestId={nodeKey ? `report-expand-hidden-${nodeKey}` : undefined}
+                                          onToggleExpandHidden={
+                                            nodeKey ? () => toggleExpandFilteredNode(nodeKey) : undefined
+                                          }
+                                          onToggleHideRelease={linkedRelease ? onToggleHideRelease : undefined}
+                                          hideTestId={linkedRelease ? `report-hide-release-${linkedRelease.id}` : undefined}
+                                          isFocused={isCurrentRelFocused}
+                                          onToggleFocusRelease={
+                                            linkedRelease && onSetFocusEntity
+                                              ? () => {
+                                                  if (isCurrentRelFocused) {
+                                                    onExitFocusMode ? onExitFocusMode() : onSetFocusEntity(null);
+                                                  } else {
+                                                    onSetFocusEntity({
+                                                      type: 'release',
+                                                      id: linkedRelease.id,
+                                                      name: linkedRelease.name,
+                                                    });
+                                                  }
+                                                }
+                                              : undefined
+                                          }
+                                          focusTestId={linkedRelease ? `report-focus-release-${linkedRelease.id}` : undefined}
+                                          className="flex-1"
+                                        />
+                                      );
+                                    })() : (
                                     <div
                                       className={`flex gap-2 min-w-0 ${
-                                        isRelease || isProject ? 'items-center pl-1' : 'items-center pl-8'
+                                        isProject ? 'items-center pl-1' : 'items-center pl-8'
                                       }`}
                                     >
                                       {isProject && canDragRow && (
@@ -3830,11 +3913,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                             toggleCollapseNode(nodeKey);
                                           }}
                                           style={isProject ? { color: projAccent.hex } : undefined}
-                                          className={`p-1 rounded flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
-                                            isRelease
-                                              ? 'hover:bg-white/10 dark:hover:bg-black/10 text-white dark:text-[#0C0C09]'
-                                              : 'hover:bg-black/5 dark:hover:bg-white/10'
-                                          }`}
+                                          className="p-1 rounded flex items-center justify-center shrink-0 cursor-pointer transition-colors hover:bg-black/5 dark:hover:bg-white/10"
                                           title={isNodeVisuallyCollapsed ? 'Expandir hijos' : 'Colapsar hijos'}
                                         >
                                           <ChevronRight
@@ -3859,13 +3938,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                           <span className="relative z-10">{row.displayId}</span>
                                         </span>
                                       )}
-                                      {!isRelease && !isProject && canDragRow && (
+                                      {!isProject && canDragRow && (
                                         <RowDragHandle
                                           testId={`report-row-drag-handle-${row.rowId}`}
                                           title="Arrastra para mover o reordenar la tarea"
                                         />
                                       )}
-                                      {!isRelease && !isProject && row.displayId && (
+                                      {!isProject && row.displayId && (
                                         <span
                                           data-testid={`report-task-id-badge-${row.rowId}`}
                                           data-task-color={itemEffectiveColor}
@@ -3887,17 +3966,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                           <span className="relative z-10">{row.displayId}</span>
                                         </span>
                                       )}
-                                      {!isRelease && !isProject && isMilestone && linkedItem?.isExternal && (
+                                      {!isProject && isMilestone && linkedItem?.isExternal && (
                                         <span
                                           title="Hito externo (no pertenece a la release)"
                                           className="px-1 py-0.5 rounded text-[8.5px] font-mono font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 shrink-0"
                                         >
                                           EXT
-                                        </span>
-                                      )}
-                                      {isRelease && (
-                                        <span className="px-1.5 py-0.5 rounded bg-white/20 dark:bg-black/10 font-mono text-[10.5px] font-bold shrink-0">
-                                          {row.releaseCode}
                                         </span>
                                       )}
                                       <div className="flex-1 min-w-0">
@@ -3919,42 +3993,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                               onUpdateProject({ ...linkedProject, name: next || linkedProject.name })
                                             }
                                           />
-                                        ) : isRelease ? (
-                                          <span
-                                            data-testid={linkedRelease ? `report-crono-rel-name-${linkedRelease.id}` : undefined}
-                                            className="whitespace-normal break-words leading-snug block px-1.5 font-bold text-white dark:text-[#0C0C09] select-none"
-                                          >
-                                            {linkedRelease?.name || row.name}
-                                          </span>
                                         ) : (
                                           <span className="whitespace-normal break-words leading-snug block px-1.5">{row.name}</span>
                                         )}
                                       </div>
-                                      {isRelease && linkedRelease && (() => {
-                                        const relGrp = releaseGroupById.get(linkedRelease.id);
-                                        if (!relGrp) return null;
-                                        const filteredProjsInRel = hasCronoFilters
-                                          ? filteredCronoRows.filter(
-                                              (r) => r.level === 'PROYECTO' && r.releaseCode === linkedRelease.code
-                                            ).length
-                                          : relGrp.projectGroups.length;
-                                        return (
-                                          <ReleaseHeaderBadges
-                                            violationsCount={relGrp.violationsCount}
-                                            violationsTestId={`report-release-violations-badge-${linkedRelease.code}`}
-                                            projectsCount={filteredProjsInRel}
-                                            tasksCount={relGrp.tasksCount}
-                                            projCountTestId={`report-release-proj-count-${linkedRelease.id}`}
-                                          />
-                                        );
-                                      })()}
                                       {hasCronoFilters && nodeKey && hiddenChildrenCount > 0 && (
                                         <FilteredContextExpandPill
                                           testId={`report-expand-hidden-${nodeKey}`}
                                           hiddenCount={hiddenChildrenCount}
                                           isShowingHidden={isShowingHiddenKids}
-                                          childKind={isRelease ? 'project' : 'subtask'}
-                                          variant={isRelease ? 'release' : 'project'}
+                                          childKind="subtask"
+                                          variant="project"
                                           onToggle={() => toggleExpandFilteredNode(nodeKey)}
                                         />
                                       )}
@@ -3967,6 +4016,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                         </span>
                                       )}
                                     </div>
+                                    )}
                                   </td>
                                 );
                               case 'releaseCode':

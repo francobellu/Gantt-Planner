@@ -3684,6 +3684,11 @@ export function App({
             externalLayoutSync={externalReportsLayout}
             persistedState={pageViewStateRef.current.reports}
             onPersistState={handlePersistReportsViewState}
+            onToggleHideRelease={handleToggleHideRelease}
+            isFocusMode={isFocusMode}
+            focusEntity={focusEntity}
+            onSetFocusEntity={handleSetFocusEntity}
+            onExitFocusMode={handleExitFocusMode}
           />
         ) : (
           <>

@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.31.2',
+    date: '29 Nov 2026',
+    title: 'Barra de Release unificada entre Cronograma y Planificación',
+    isLatest: true,
+    features: [
+      'Extraído componente compartido ReleaseRowHeader en TableRowPrimitives.tsx usado por ambas vistas',
+      'Unificado truncado a una línea, chevron, botones hover (Ocultar y Enfocar) y conteo filtrado de violaciones y proyectos',
+    ],
+  },
+  {
     version: '1.31.1',
     date: '29 Nov 2026',
     title: 'Eliminar filas redundantes de creación rápida en Cronograma',
-    isLatest: true,
     features: [
       'Elimina las filas inline + Nueva Tarea al final de cada proyecto, + Nuevo Proyecto al final de cada release y la barra inferior (+ Nueva Tarea | + Nuevo Hito | + Nuevo Proyecto) en Cronograma al ser redundantes con el menú contextual y los atajos de teclado',
     ],

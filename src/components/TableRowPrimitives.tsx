@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, ChevronRight, GripVertical } from 'lucide-react';
+import { AlertTriangle, ChevronRight, EyeOff, GripVertical, Sparkles } from 'lucide-react';
 
 interface RowDragHandleProps {
   testId?: string;
@@ -50,6 +50,7 @@ export const RowCollapseChevron: React.FC<RowCollapseChevronProps> = ({
   <button
     type="button"
     data-testid={testId}
+    data-collapsed={isCollapsed ? 'true' : 'false'}
     onClick={(e) => {
       e.stopPropagation();
       onClick(e);
@@ -62,7 +63,7 @@ export const RowCollapseChevron: React.FC<RowCollapseChevronProps> = ({
     } ${colorClassName || ''}`}
   >
     <ChevronRight
-      className={`w-3.5 h-3.5 transition-transform duration-100 ease-out ${
+      className={`${variant === 'release' ? 'w-4 h-4' : 'w-3.5 h-3.5'} transition-transform duration-100 ease-out ${
         isCollapsed ? 'rotate-0' : 'rotate-90'
       }`}
     />
@@ -169,3 +170,157 @@ export const ReleaseHeaderBadges: React.FC<ReleaseHeaderBadgesProps> = ({
     </span>
   </>
 );
+
+export interface ReleaseRowHeaderProps {
+  releaseId: string;
+  releaseCode: string;
+  releaseName?: string;
+  isCollapsed: boolean;
+  showToggle?: boolean;
+  onToggleCollapse: () => void;
+  toggleTestId: string;
+  nameTestId?: string;
+  violationsCount: number;
+  violationsTestId: string;
+  projectsCount: number;
+  tasksCount: number;
+  projCountTestId: string;
+  hiddenChildrenCount?: number;
+  isShowingHiddenKids?: boolean;
+  expandHiddenTestId?: string;
+  onToggleExpandHidden?: () => void;
+  onToggleHideRelease?: (releaseId: string) => void;
+  hideTestId?: string;
+  isFocused?: boolean;
+  onToggleFocusRelease?: () => void;
+  focusTestId?: string;
+  style?: React.CSSProperties;
+  className?: string;
+}
+
+/**
+ * Unified Release header bar rendered identically in Cronograma (GanttWorkspace)
+ * and Planificación (ReportsView):
+ * [Chevron] [Code] [Truncated Name] [Violations] [Proj Count] [+N Proyectos] [Hover Hide/Focus]
+ */
+export const ReleaseRowHeader: React.FC<ReleaseRowHeaderProps> = ({
+  releaseId,
+  releaseCode,
+  releaseName,
+  isCollapsed,
+  showToggle = true,
+  onToggleCollapse,
+  toggleTestId,
+  nameTestId,
+  violationsCount,
+  violationsTestId,
+  projectsCount,
+  tasksCount,
+  projCountTestId,
+  hiddenChildrenCount = 0,
+  isShowingHiddenKids = false,
+  expandHiddenTestId,
+  onToggleExpandHidden,
+  onToggleHideRelease,
+  hideTestId,
+  isFocused = false,
+  onToggleFocusRelease,
+  focusTestId,
+  style,
+  className = '',
+}) => {
+  const showName = Boolean(releaseName && releaseName !== releaseCode);
+
+  return (
+    <div
+      style={style}
+      className={`flex items-center gap-2 pl-1 min-w-0 overflow-hidden ${className}`}
+    >
+      {showToggle && (
+        <RowCollapseChevron
+          testId={toggleTestId}
+          isCollapsed={isCollapsed}
+          variant="release"
+          onClick={onToggleCollapse}
+        />
+      )}
+      <span className="font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-white/20 dark:bg-black/10 shrink-0">
+        {releaseCode}
+      </span>
+      {showName ? (
+        <span
+          data-testid={nameTestId}
+          className="flex-1 min-w-0 truncate font-bold text-xs select-none"
+          title={releaseName}
+        >
+          {releaseName}
+        </span>
+      ) : (
+        <span className="flex-1 min-w-0" />
+      )}
+
+      <ReleaseHeaderBadges
+        violationsCount={violationsCount}
+        violationsTestId={violationsTestId}
+        projectsCount={projectsCount}
+        tasksCount={tasksCount}
+        projCountTestId={projCountTestId}
+      />
+
+      {expandHiddenTestId && onToggleExpandHidden && hiddenChildrenCount > 0 && (
+        <FilteredContextExpandPill
+          testId={expandHiddenTestId}
+          hiddenCount={hiddenChildrenCount}
+          isShowingHidden={isShowingHiddenKids}
+          childKind="project"
+          variant="release"
+          onToggle={onToggleExpandHidden}
+        />
+      )}
+
+      {onToggleHideRelease && (
+        <button
+          type="button"
+          data-testid={hideTestId}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleHideRelease(releaseId);
+          }}
+          className="p-1 rounded-[2px] flex items-center justify-center bg-white/20 hover:bg-white/30 text-white dark:bg-black/10 dark:hover:bg-black/20 dark:text-black transition-opacity opacity-0 group-hover/release:opacity-100 focus-visible:opacity-100 cursor-pointer shrink-0"
+          title={`Ocultar release ${releaseCode} y todos sus proyectos asociados`}
+          aria-label={`Ocultar release ${releaseCode}`}
+        >
+          <EyeOff className="w-3.5 h-3.5" />
+        </button>
+      )}
+
+      {onToggleFocusRelease && (
+        <button
+          type="button"
+          data-testid={focusTestId}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleFocusRelease();
+          }}
+          className={`p-1 rounded-[2px] flex items-center justify-center transition-opacity cursor-pointer shrink-0 ${
+            isFocused
+              ? 'opacity-100 bg-amber-400 text-black font-bold ring-2 ring-amber-300 shadow-xs'
+              : 'opacity-0 group-hover/release:opacity-100 focus-visible:opacity-100 bg-white/20 hover:bg-white/30 text-white dark:bg-black/10 dark:hover:bg-black/20 dark:text-black'
+          }`}
+          title={
+            isFocused
+              ? `Salir de la modalidad enfoque de ${releaseCode} (clic o tecla ESC)`
+              : `Enfocar release ${releaseCode} y sus proyectos`
+          }
+          aria-label={
+            isFocused
+              ? `Salir de enfoque ${releaseCode}`
+              : `Enfocar release ${releaseCode}`
+          }
+        >
+          <Sparkles className={`w-3.5 h-3.5 ${isFocused ? 'text-black fill-current' : 'text-amber-300'}`} />
+        </button>
+      )}
+    </div>
+  );
+};
