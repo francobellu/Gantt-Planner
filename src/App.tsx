@@ -1374,6 +1374,7 @@ export function App({
         target &&
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
           target.isContentEditable);
 
       if (!isTextInput) {
@@ -1381,8 +1382,9 @@ export function App({
           typeof navigator !== 'undefined' &&
           /Mac|iPod|iPhone|iPad/.test(navigator.platform);
         const isCmdOrCtrl = isMac ? e.metaKey : e.ctrlKey;
+        const keyLower = e.key.toLowerCase();
 
-        if (isCmdOrCtrl && e.key.toLowerCase() === 'z') {
+        if (isCmdOrCtrl && keyLower === 'z') {
           if (e.shiftKey) {
             e.preventDefault();
             handleRedo();
@@ -1390,9 +1392,39 @@ export function App({
             e.preventDefault();
             handleUndo();
           }
-        } else if (isCmdOrCtrl && e.key.toLowerCase() === 'y') {
+          return;
+        } else if (isCmdOrCtrl && keyLower === 'y') {
           e.preventDefault();
           handleRedo();
+          return;
+        }
+
+        // Single-key navigation shortcuts (only without modifiers and outside non-settings dialogs)
+        if (
+          !e.metaKey &&
+          !e.ctrlKey &&
+          !e.altKey &&
+          !createProjectModalOpen &&
+          !document.querySelector('[role="dialog"]:not([data-testid="settings-modal"])')
+        ) {
+          if (keyLower === 'p') {
+            e.preventDefault();
+            setShowSettingsModal(false);
+            setCurrentView('reports');
+          } else if (keyLower === 'c') {
+            e.preventDefault();
+            setShowSettingsModal(false);
+            setCurrentView('gantt');
+          } else if (keyLower === 'v') {
+            e.preventDefault();
+            openSettings('changelog');
+          } else if (keyLower === 'a') {
+            e.preventDefault();
+            openSettings('help');
+          } else if (keyLower === 'g') {
+            e.preventDefault();
+            openSettings('general');
+          }
         }
       }
     };
@@ -3185,7 +3217,7 @@ export function App({
                   ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
                   : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
               }`}
-              title="Vista principal de Cronograma Gantt"
+              title="Vista principal de Cronograma Gantt (atajo: C)"
               aria-label="Cronograma"
             >
               <CalendarDays className="w-3.5 h-3.5 shrink-0" />
@@ -3203,7 +3235,7 @@ export function App({
                   ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
                   : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
               }`}
-              title="Planificación tabular y descarga Excel (.xlsx)"
+              title="Planificación tabular y descarga Excel (.xlsx) (atajo: P)"
               aria-label="Planificación"
             >
               <FileSpreadsheet
@@ -3306,7 +3338,7 @@ export function App({
                 ? 'bg-[#0C0C09] border-[#0C0C09] text-white dark:bg-zinc-100 dark:border-white dark:text-[#0C0C09]'
                 : 'bg-white dark:bg-zinc-900 border-[#0C0C09] dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
             }`}
-            title="Configuración (General, Releases, Historial y Versiones)"
+            title="Configuración (General: G · Versiones: V · Ayuda: A)"
             aria-label="Ajustes"
           >
             <Settings className="w-3.5 h-3.5 text-current" />

@@ -320,6 +320,11 @@ export const HelpPage: React.FC<HelpPageProps> = ({
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-700 dark:text-zinc-300">
             <div className="grid grid-cols-2 gap-2 p-2.5 bg-slate-100 dark:bg-zinc-900 rounded-[4px] border border-slate-200 dark:border-zinc-800 text-[11px] font-mono">
+              <div><code>C</code>: Ir a Cronograma</div>
+              <div><code>P</code>: Ir a Planificación</div>
+              <div><code>G</code>: Configuración general</div>
+              <div><code>V</code>: Configuración · Versiones</div>
+              <div><code>A</code>: Configuración · Ayuda</div>
               <div><code>Escape</code>: Cerrar modal / salir enfoque</div>
               <div><code>⌘S / Ctrl+S</code>: Exportar JSON</div>
               <div><code>⌘Z / Ctrl+Z</code>: Deshacer cambio</div>

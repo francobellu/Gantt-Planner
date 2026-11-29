@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.23.0',
+    date: '29 Nov 2026',
+    title: 'Atajos de teclado rápidos de navegación (P, C, G, V, A)',
+    isLatest: true,
+    features: [
+      'Se añaden atajos de una sola tecla sin modificadores fuera de campos de texto: P para ir a Planificación, C para Cronograma, G para Configuración General, V para Configuración/Versiones y A para Configuración/Ayuda',
+      'Se actualizan los tooltips de cabecera y la guía de Atajos en Ayuda',
+    ],
+  },
+  {
     version: '1.22.5',
     date: '29 Nov 2026',
     title: 'Atenuar barras no relacionadas solo al seleccionar y no en hover',
-    isLatest: true,
     features: [
       'Al pasar el ratón por las filas o barras del Cronograma las demás tareas y flechas mantienen su visibilidad completa',
       'El atenuado de barras y flechas no relacionadas ahora se activa únicamente al seleccionar una tarea/hito o una flecha de dependencia',
