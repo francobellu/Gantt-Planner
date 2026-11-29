@@ -1065,13 +1065,6 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
                           {entry.actionLabel || badge.label}
                         </span>
 
-                        <span
-                          className="text-[10.5px] font-mono font-semibold text-[#6B6B66] dark:text-zinc-400"
-                          title={`Número secuencial de instantánea en el historial (#${originalIndex + 1} de ${history.length})`}
-                        >
-                          #{originalIndex + 1}
-                        </span>
-
                         {isCurrent && (
                           <span
                             className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] bg-[#16A34A] text-white text-[9px] font-mono font-bold"
@@ -1081,14 +1074,6 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
                             VERSIÓN ACTUAL
                           </span>
                         )}
-
-                        <span
-                          data-testid={`history-entry-snapshot-size-${entry.id}`}
-                          className="text-[10.5px] font-mono text-[#6B6B66] dark:text-zinc-400 px-1.5 py-0.5 rounded-[2px] bg-[#F4F4F1] dark:bg-zinc-800/80 border border-[#E2E2DC] dark:border-zinc-700"
-                          title={`Instantánea completa del plan en esta versión: había ${entry.itemsCount} tareas/hitos y ${entry.projectsCount} proyectos en total. Útil para comprobar el tamaño del plan antes de restaurar.`}
-                        >
-                          {`En esta versión: ${entry.itemsCount} tareas · ${entry.projectsCount} proyectos`}
-                        </span>
                       </div>
 
                       {/* Description */}
@@ -1203,8 +1188,84 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
                   </div>
 
                   {/* Expanded Snapshot Details Table */}
-                  {isExpanded && (
+                  {isExpanded && (() => {
+                    const snapItems = entry.snapshot.items || [];
+                    const snapProjects = entry.snapshot.projects || [];
+                    const tasksOnlyCount = snapItems.filter((it) => it.type !== 'milestone').length;
+                    const milestonesOnlyCount = snapItems.filter((it) => it.type === 'milestone').length;
+                    const releasesCount = Array.isArray(entry.snapshot.releases)
+                      ? entry.snapshot.releases.length
+                      : new Set(
+                          [
+                            ...snapProjects.map((p) => p.releaseId),
+                            ...snapItems.map((it) => it.releaseId),
+                          ].filter(Boolean)
+                        ).size;
+
+                    return (
                     <div className="mt-3 pt-3 border-t border-[#E2E2DC] dark:border-zinc-800 space-y-3">
+                      {/* Snapshot Metadata Summary: Registro, Releases, Proyectos, Tareas, Hitos */}
+                      <div
+                        data-testid={`history-entry-snapshot-size-${entry.id}`}
+                        className="grid grid-cols-2 sm:grid-cols-5 gap-2"
+                      >
+                        <div
+                          className="px-2.5 py-1.5 rounded-[3px] bg-[#F4F4F1] dark:bg-zinc-800/80 border border-[#E2E2DC] dark:border-zinc-700"
+                          title={`Número secuencial de este registro en el historial (#${originalIndex + 1} de ${history.length})`}
+                        >
+                          <div className="text-[9.5px] font-mono uppercase text-[#6B6B66] dark:text-zinc-400">
+                            Registro
+                          </div>
+                          <div className="text-xs font-mono font-bold text-[#0C0C09] dark:text-white">
+                            {`#${originalIndex + 1} / ${history.length}`}
+                          </div>
+                        </div>
+                        <div
+                          className="px-2.5 py-1.5 rounded-[3px] bg-[#F4F4F1] dark:bg-zinc-800/80 border border-[#E2E2DC] dark:border-zinc-700"
+                          title="Número de releases presentes en esta instantánea del plan"
+                        >
+                          <div className="text-[9.5px] font-mono uppercase text-[#6B6B66] dark:text-zinc-400">
+                            Releases
+                          </div>
+                          <div className="text-xs font-mono font-bold text-[#0C0C09] dark:text-white">
+                            {releasesCount}
+                          </div>
+                        </div>
+                        <div
+                          className="px-2.5 py-1.5 rounded-[3px] bg-[#F4F4F1] dark:bg-zinc-800/80 border border-[#E2E2DC] dark:border-zinc-700"
+                          title="Total de proyectos guardados en esta instantánea del plan"
+                        >
+                          <div className="text-[9.5px] font-mono uppercase text-[#6B6B66] dark:text-zinc-400">
+                            Proyectos
+                          </div>
+                          <div className="text-xs font-mono font-bold text-[#0C0C09] dark:text-white">
+                            {snapProjects.length || entry.projectsCount}
+                          </div>
+                        </div>
+                        <div
+                          className="px-2.5 py-1.5 rounded-[3px] bg-[#F4F4F1] dark:bg-zinc-800/80 border border-[#E2E2DC] dark:border-zinc-700"
+                          title="Total de tareas (excluyendo hitos) guardadas en esta instantánea del plan"
+                        >
+                          <div className="text-[9.5px] font-mono uppercase text-[#6B6B66] dark:text-zinc-400">
+                            Tareas
+                          </div>
+                          <div className="text-xs font-mono font-bold text-[#0C0C09] dark:text-white">
+                            {tasksOnlyCount}
+                          </div>
+                        </div>
+                        <div
+                          className="px-2.5 py-1.5 rounded-[3px] bg-[#F4F4F1] dark:bg-zinc-800/80 border border-[#E2E2DC] dark:border-zinc-700"
+                          title="Total de hitos (duración 0 días) guardados en esta instantánea del plan"
+                        >
+                          <div className="text-[9.5px] font-mono uppercase text-[#6B6B66] dark:text-zinc-400">
+                            Hitos
+                          </div>
+                          <div className="text-xs font-mono font-bold text-amber-700 dark:text-amber-400">
+                            {milestonesOnlyCount}
+                          </div>
+                        </div>
+                      </div>
+
                       {entityChanges.length > 0 && (
                         <div data-testid={`history-exact-changes-${entry.id}`}>
                           <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#312C85] dark:text-indigo-400 mb-1.5">
@@ -1313,7 +1374,8 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
                         </div>
                       </div>
                     </div>
-                  )}
+                    );
+                  })()}
                 </div>
               );
             };

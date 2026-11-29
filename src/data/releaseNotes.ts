@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.25.1',
+    date: '29 Nov 2026',
+    title: 'Mover registro, releases, proyectos, tareas e hitos al área de Detalles del Historial',
+    isLatest: true,
+    features: [
+      'Se limpia la cabecera de cada tarjeta del Historial dejando fecha/hora, tipo de acción y estado actual',
+      'El número de registro y los contadores desglosados de Releases, Proyectos, Tareas e Hitos se muestran en el área desplegable de Detalles con tooltips explicativos',
+    ],
+  },
+  {
     version: '1.25.0',
     date: '29 Nov 2026',
     title: 'Opción \'Deshacer este cambio\' selectivo en el Historial',
-    isLatest: true,
     features: [
       'Se añade el botón \'Deshacer este cambio\' junto a \'Restaurar versión\' en el Historial (tanto en vista Cronológica como Agrupada)',
       'Revierte únicamente la modificación concreta de ese registro (creación, eliminación, edición de campos, reordenación, releases o columnas) sobre el plan actual conservando todos los cambios posteriores',
