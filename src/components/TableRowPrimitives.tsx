@@ -1,10 +1,14 @@
 import React from 'react';
-import { AlertTriangle, ChevronRight, EyeOff, GripVertical, Sparkles } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Diamond, EyeOff, GripVertical, Sparkles } from 'lucide-react';
 
 interface RowDragHandleProps {
   testId?: string;
+  dataRowDragHandle?: string;
   title?: string;
+  draggable?: boolean;
   onMouseDown?: (e: React.MouseEvent) => void;
+  onDragStart?: (e: React.DragEvent) => void;
+  onDragEnd?: (e: React.DragEvent) => void;
 }
 
 /**
@@ -13,13 +17,22 @@ interface RowDragHandleProps {
  */
 export const RowDragHandle: React.FC<RowDragHandleProps> = ({
   testId,
+  dataRowDragHandle,
   title = 'Arrastrar para reordenar',
+  draggable,
   onMouseDown,
+  onDragStart,
+  onDragEnd,
 }) => (
   <span
     data-testid={testId}
+    data-row-drag-handle={dataRowDragHandle}
     title={title}
+    draggable={draggable}
     onMouseDown={onMouseDown}
+    onDragStart={onDragStart}
+    onDragEnd={onDragEnd}
+    style={draggable ? ({ WebkitUserDrag: 'element' } as React.CSSProperties) : undefined}
     className="text-slate-400/80 dark:text-zinc-500 hover:text-[#0C0C09] dark:hover:text-zinc-200 cursor-grab active:cursor-grabbing shrink-0 inline-flex items-center justify-center transition-colors"
   >
     <GripVertical className="w-3.5 h-3.5" />
@@ -31,6 +44,7 @@ interface RowCollapseChevronProps {
   isCollapsed: boolean;
   variant: 'release' | 'project';
   colorClassName?: string;
+  style?: React.CSSProperties;
   onClick: (e: React.MouseEvent) => void;
   title?: string;
 }
@@ -44,6 +58,7 @@ export const RowCollapseChevron: React.FC<RowCollapseChevronProps> = ({
   isCollapsed,
   variant,
   colorClassName,
+  style,
   onClick,
   title,
 }) => (
@@ -55,6 +70,7 @@ export const RowCollapseChevron: React.FC<RowCollapseChevronProps> = ({
       e.stopPropagation();
       onClick(e);
     }}
+    style={style}
     title={title || (isCollapsed ? 'Expandir' : 'Colapsar')}
     className={`p-1 rounded transition cursor-pointer shrink-0 flex items-center justify-center ${
       variant === 'release'
@@ -63,12 +79,140 @@ export const RowCollapseChevron: React.FC<RowCollapseChevronProps> = ({
     } ${colorClassName || ''}`}
   >
     <ChevronRight
-      className={`${variant === 'release' ? 'w-4 h-4' : 'w-3.5 h-3.5'} transition-transform duration-100 ease-out ${
+      className={`w-4 h-4 transition-transform duration-100 ease-out ${
         isCollapsed ? 'rotate-0' : 'rotate-90'
       }`}
     />
   </button>
 );
+
+export interface TreeBranchRailProps {
+  testId: string;
+  isLastInProject: boolean;
+  accentRgb: string;
+  /** 'inline' for flex rows (Cronograma), 'overlay' for table cells (Planificación) */
+  mode: 'inline' | 'overlay';
+}
+
+/**
+ * Shared L-shaped / T-shaped tree branch connector centered vertically (top-1/2)
+ * so task/milestone rows align identically in Cronograma and Planificación.
+ */
+export const TreeBranchRail: React.FC<TreeBranchRailProps> = ({
+  testId,
+  isLastInProject,
+  accentRgb,
+  mode,
+}) => (
+  <div
+    data-testid={testId}
+    data-last-in-project={isLastInProject ? 'true' : 'false'}
+    aria-hidden="true"
+    className={
+      mode === 'overlay'
+        ? 'pointer-events-none absolute inset-y-0 left-0 w-9'
+        : 'relative self-stretch w-5 shrink-0'
+    }
+  >
+    <span
+      className={`absolute top-0 ${isLastInProject ? 'h-1/2' : 'bottom-0'} ${
+        mode === 'overlay' ? 'left-[24px]' : 'left-2'
+      } w-[2px]`}
+      style={{ backgroundColor: `rgba(${accentRgb}, 0.45)` }}
+    />
+    <span
+      className={`absolute top-1/2 ${
+        mode === 'overlay' ? 'left-[24px] w-3' : 'left-2 w-2.5'
+      } h-[2px]`}
+      style={{ backgroundColor: `rgba(${accentRgb}, 0.45)` }}
+    />
+  </div>
+);
+
+export interface EntityIdBadgeProps {
+  label: string;
+  badgeBgClass: string;
+  progress?: number;
+  isMilestone?: boolean;
+  isExternal?: boolean;
+  externalTestId?: string;
+  testId?: string;
+  dataTaskColor?: string;
+  title?: string;
+  onClick?: (e: React.MouseEvent) => void;
+}
+
+/**
+ * Shared Project / Task / Milestone ID badge with progress underline,
+ * milestone diamond icon, and optional EXT chip across Cronograma and Planificación.
+ */
+export const EntityIdBadge: React.FC<EntityIdBadgeProps> = ({
+  label,
+  badgeBgClass,
+  progress,
+  isMilestone = false,
+  isExternal = false,
+  externalTestId,
+  testId,
+  dataTaskColor,
+  title,
+  onClick,
+}) => {
+  const showProgress = !isMilestone && typeof progress === 'number' && progress > 0;
+  const baseClass = `relative h-7 min-w-[56px] px-2 rounded-[4px] overflow-hidden text-[10.5px] font-mono font-bold text-white shrink-0 inline-flex items-center justify-center gap-1 ${badgeBgClass}`;
+  const inner = (
+    <>
+      {showProgress && (
+        <span
+          aria-hidden="true"
+          className="absolute left-0 bottom-0 h-[2px] bg-white/65 pointer-events-none"
+          style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
+        />
+      )}
+      {isMilestone && <Diamond className="w-2.5 h-2.5 fill-current shrink-0 relative z-10" />}
+      {label}
+    </>
+  );
+
+  const badgeEl = onClick ? (
+    <button
+      type="button"
+      data-testid={testId}
+      data-task-color={dataTaskColor}
+      onClick={onClick}
+      className={`${baseClass} hover:opacity-85 transition cursor-pointer`}
+      title={title}
+    >
+      {inner}
+    </button>
+  ) : (
+    <span
+      data-testid={testId}
+      data-task-color={dataTaskColor}
+      className={baseClass}
+      title={title}
+    >
+      {inner}
+    </span>
+  );
+
+  if (isMilestone && isExternal) {
+    return (
+      <div className="flex items-center gap-1 shrink-0">
+        {badgeEl}
+        <span
+          data-testid={externalTestId}
+          title="Hito externo (no pertenece a la release)"
+          className="px-1 py-0.5 rounded text-[8.5px] font-mono font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 shrink-0"
+        >
+          EXT
+        </span>
+      </div>
+    );
+  }
+
+  return badgeEl;
+};
 
 interface FilteredContextExpandPillProps {
   testId: string;

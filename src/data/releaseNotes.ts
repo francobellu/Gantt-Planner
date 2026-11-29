@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.32.1',
+    date: '30 Nov 2026',
+    title: 'Filas de proyectos y tareas unificadas entre Cronograma y Planificación',
+    isLatest: true,
+    features: [
+      'Añadidos componentes compartidos TreeBranchRail y EntityIdBadge en TableRowPrimitives.tsx y unificado RowCollapseChevron/RowDragHandle en ambas vistas',
+      'Centrado verticalmente el conector └ en Planificación',
+      'Eliminados badges redundantes de plataforma en Cronograma y movidos alerta y comentarios a la derecha del nombre para eliminar el hueco vacío tras el ID',
+    ],
+  },
+  {
     version: '1.32.0',
     date: '30 Nov 2026',
     title: 'Motor único de filtrado jerárquico para Cronograma y Planificación',
-    isLatest: true,
     features: [
       'Extraído evaluateTableHierarchyFilter en src/utils/tableFilterEngine.ts como única fuente de verdad para filtrado, propagación de jerarquía, violaciones de release y contadores de barra de estado',
       'Eliminadas ~440 líneas duplicadas entre GanttWorkspace y ReportsView',

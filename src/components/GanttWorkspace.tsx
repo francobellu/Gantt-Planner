@@ -126,7 +126,6 @@ import {
   RELEASE_MILESTONE_DEFINITIONS,
 } from '../utils/releaseEngine';
 
-import { AppleIosIcon, AndroidIcon } from './PlatformIcons';
 import {
   SearchFilterBar,
   GanttSearchFieldsConfig,
@@ -135,9 +134,12 @@ import {
 } from './SearchFilterBar';
 import { TableStatusBar } from './TableStatusBar';
 import {
+  EntityIdBadge,
   FilteredContextExpandPill,
   ReleaseRowHeader,
+  RowCollapseChevron,
   RowDragHandle,
+  TreeBranchRail,
 } from './TableRowPrimitives';
 import {
   TableRowContextMenu,
@@ -7204,140 +7206,36 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 }
                               />
 
-                              <button
-                                type="button"
-                                onClick={() => handleToggleProjectCollapse(group.project.id, isCollapsed)}
-                                className="p-1 rounded hover:bg-black/5 dark:hover:bg-white/10 shrink-0 transition-colors"
+                              <RowCollapseChevron
+                                isCollapsed={isCollapsed}
+                                variant="project"
                                 style={{ color: projAccent.hex }}
+                                onClick={() => handleToggleProjectCollapse(group.project.id, isCollapsed)}
                                 title={
                                   isCollapsed ? 'Expandir proyecto' : 'Colapsar proyecto'
                                 }
-                              >
-                                <ChevronRight
-                                  className={`w-4 h-4 transition-transform duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                                    isCollapsed ? 'rotate-0' : 'rotate-90'
-                                  }`}
-                                />
-                              </button>
+                              />
 
-                              <button
-                                type="button"
-                                data-testid={`project-id-badge-${group.project.id}`}
-                                onClick={() =>
-                                  useRightSidebarInspector
-                                    ? handleSelectProject(group.project)
-                                    : setInspectingProject(group.project)
+                              <EntityIdBadge
+                                label={
+                                  group.project.id === EXTERNAL_MILESTONES_GROUP_ID
+                                    ? '◆ EXT'
+                                    : `P${group.projectIndex}`
                                 }
-                                className={`relative h-7 min-w-[56px] px-2 rounded-[4px] overflow-hidden text-[10.5px] font-mono font-bold text-white shrink-0 inline-flex items-center justify-center hover:opacity-85 transition cursor-pointer ${projTheme.badge}`}
+                                badgeBgClass={projTheme.badge}
+                                progress={group.progress}
+                                testId={`project-id-badge-${group.project.id}`}
                                 title={
                                   group.project.id === EXTERNAL_MILESTONES_GROUP_ID
                                     ? 'Hitos externos independientes de proyectos y releases'
                                     : `Configuración de ${group.project.name} (Release, descripción, color · ${group.progress}% completado)`
                                 }
-                              >
-                                {group.progress > 0 && (
-                                  <span
-                                    aria-hidden="true"
-                                    className="absolute left-0 bottom-0 h-[2px] bg-white/65 pointer-events-none"
-                                    style={{ width: `${Math.min(100, Math.max(0, group.progress))}%` }}
-                                  />
-                                )}
-                                {group.project.id === EXTERNAL_MILESTONES_GROUP_ID
-                                  ? '◆ EXT'
-                                  : `P${group.projectIndex}`}
-                              </button>
-
-                              {(() => {
-                                const projPlatform = normalizePlatform(group.project.platform);
-                                if (!projPlatform) return null;
-                                const showIos = projPlatform === 'iOS' || projPlatform === 'iOS/Android';
-                                const showAndroid =
-                                  projPlatform === 'Android' || projPlatform === 'iOS/Android';
-                                return (
-                                  <span
-                                    data-testid={`project-platform-badge-${group.project.id}`}
-                                    data-platform={projPlatform}
-                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 border ${
-                                      projPlatform === 'iOS'
-                                        ? 'bg-sky-50 text-sky-700 border-sky-300 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800'
-                                        : projPlatform === 'Android'
-                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
-                                        : 'bg-zinc-100 text-zinc-700 border-zinc-300 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700'
-                                    }`}
-                                    title={`Plataforma: ${projPlatform}`}
-                                    aria-label={`Plataforma: ${projPlatform}`}
-                                  >
-                                    {showIos && (
-                                      <AppleIosIcon
-                                        testId={`platform-icon-ios-${group.project.id}`}
-                                        className="w-3 h-3 shrink-0"
-                                      />
-                                    )}
-                                    {showAndroid && (
-                                      <AndroidIcon
-                                        testId={`platform-icon-android-${group.project.id}`}
-                                        className="w-3 h-3 shrink-0"
-                                      />
-                                    )}
-                                  </span>
-                                );
-                              })()}
-
-                              {(() => {
-                                const alertLevel = group.project.alertLevel ?? 0;
-                                const alertConfig = ALERT_LEVEL_CONFIG[alertLevel];
-
-                                return (
-                                  <button
-                                    type="button"
-                                    data-testid={`project-alert-badge-${group.project.id}`}
-                                    data-alert-level={alertLevel}
-                                    onClick={() =>
-                                      useRightSidebarInspector
-                                        ? handleSelectProject(group.project)
-                                        : setInspectingProject(group.project)
-                                    }
-                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold shrink-0 border cursor-pointer hover:opacity-85 transition ${alertConfig.className}`}
-                                    title={`${alertConfig.title} (clic para configurar)`}
-                                    aria-label={alertConfig.title}
-                                  >
-                                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${alertConfig.dotColor}`} />
-                                    <span>{alertConfig.label}</span>
-                                  </button>
-                                );
-                              })()}
-
-                              {(() => {
-                                const commentsCount = group.project.statusComments?.length ?? 0;
-                                return (
-                                  <button
-                                    type="button"
-                                    data-testid={`project-comments-badge-${group.project.id}`}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setCommentsDrawerTarget({
-                                        entityType: 'project',
-                                        id: group.project.id,
-                                        code: `P${group.projectIndex}`,
-                                      });
-                                    }}
-                                    className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold shrink-0 border cursor-pointer transition ${
-                                      commentsCount > 0
-                                        ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100'
-                                        : 'opacity-0 group-hover:opacity-75 hover:!opacity-100 bg-white/80 dark:bg-zinc-900 border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-700 hover:border-indigo-300'
-                                    }`}
-                                    title={
-                                      commentsCount > 0
-                                        ? `${commentsCount} comentarios de seguimiento (clic para abrir)`
-                                        : 'Añadir comentario de seguimiento'
-                                    }
-                                    aria-label="Seguimiento del proyecto"
-                                  >
-                                    <MessageSquare className="w-2.5 h-2.5 shrink-0" />
-                                    {commentsCount > 0 && <span>{commentsCount}</span>}
-                                  </button>
-                                );
-                              })()}
+                                onClick={() =>
+                                  useRightSidebarInspector
+                                    ? handleSelectProject(group.project)
+                                    : setInspectingProject(group.project)
+                                }
+                              />
 
                               <div
                                 className={`inline-grid items-center transition-all duration-150 ${
@@ -7411,6 +7309,61 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                   <Lock className="w-2.5 h-2.5 shrink-0" />
                                 </span>
                               )}
+
+                              {(() => {
+                                const alertLevel = group.project.alertLevel ?? 0;
+                                const alertConfig = ALERT_LEVEL_CONFIG[alertLevel];
+                                return (
+                                  <button
+                                    type="button"
+                                    data-testid={`project-alert-badge-${group.project.id}`}
+                                    data-alert-level={alertLevel}
+                                    onClick={() =>
+                                      useRightSidebarInspector
+                                        ? handleSelectProject(group.project)
+                                        : setInspectingProject(group.project)
+                                    }
+                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold shrink-0 border cursor-pointer hover:opacity-85 transition ${alertConfig.className}`}
+                                    title={`${alertConfig.title} (clic para configurar)`}
+                                    aria-label={alertConfig.title}
+                                  >
+                                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${alertConfig.dotColor}`} />
+                                    <span>{alertConfig.label}</span>
+                                  </button>
+                                );
+                              })()}
+
+                              {(() => {
+                                const commentsCount = group.project.statusComments?.length ?? 0;
+                                return (
+                                  <button
+                                    type="button"
+                                    data-testid={`project-comments-badge-${group.project.id}`}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setCommentsDrawerTarget({
+                                        entityType: 'project',
+                                        id: group.project.id,
+                                        code: `P${group.projectIndex}`,
+                                      });
+                                    }}
+                                    className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold shrink-0 border cursor-pointer transition ${
+                                      commentsCount > 0
+                                        ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100'
+                                        : 'opacity-0 group-hover:opacity-75 hover:!opacity-100 bg-white/80 dark:bg-zinc-900 border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-700 hover:border-indigo-300'
+                                    }`}
+                                    title={
+                                      commentsCount > 0
+                                        ? `${commentsCount} comentarios de seguimiento (clic para abrir)`
+                                        : 'Añadir comentario de seguimiento'
+                                    }
+                                    aria-label="Seguimiento del proyecto"
+                                  >
+                                    <MessageSquare className="w-2.5 h-2.5 shrink-0" />
+                                    {commentsCount > 0 && <span>{commentsCount}</span>}
+                                  </button>
+                                );
+                              })()}
 
                               <span
                                 className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono border shrink-0 ${projTheme.groupBadgeBg}`}
@@ -7810,7 +7763,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                           {/* WBS + Reorder Controls + Name */}
                           <div
                             style={{ width: nameColumnWidth }}
-                            className={`h-full flex items-center gap-1.5 pr-2 shrink-0 ${
+                            className={`h-full flex items-center gap-2 pr-2 shrink-0 ${
                               groupByProject ? 'pl-2' : ''
                             } ${
                               focusedTaskInputId === item.id || hoveredNameId === item.id
@@ -7819,22 +7772,12 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                             }`}
                           >
                             {groupByProject && (
-                              <div
-                                data-testid={`project-tree-rail-${item.id}`}
-                                aria-hidden="true"
-                                className="relative self-stretch w-5 shrink-0"
-                              >
-                                <span
-                                  className={`absolute top-0 ${
-                                    isLastRowInProject ? 'h-1/2' : 'bottom-0'
-                                  } left-2 w-[2px]`}
-                                  style={{ backgroundColor: `rgba(${projAccent.rgb}, 0.45)` }}
-                                />
-                                <span
-                                  className="absolute top-1/2 left-2 w-2.5 h-[2px]"
-                                  style={{ backgroundColor: `rgba(${projAccent.rgb}, 0.45)` }}
-                                />
-                              </div>
+                              <TreeBranchRail
+                                testId={`project-tree-rail-${item.id}`}
+                                isLastInProject={isLastRowInProject}
+                                accentRgb={projAccent.rgb}
+                                mode="inline"
+                              />
                             )}
                             {/* Multi-select checkbox for task/milestone (only visible when selected via Ctrl/Cmd+Click) */}
                             {isMultiSelectedItem && (
@@ -7852,21 +7795,14 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 <Check className="w-2.5 h-2.5 stroke-[3]" />
                               </button>
                             )}
-                            {/* Reorder grip handle and up/down arrows */}
-                            <div className="flex items-center gap-0.5 shrink-0">
-                              <span
-                                draggable={true}
-                                onMouseDown={(e) => handleRowPointerMouseDown(e, item.id, true)}
-                                onDragStart={(e) => handleDragRowStart(e, item.id)}
-                                onDragEnd={handleDragRowEnd}
-                                style={{ WebkitUserDrag: 'element' } as React.CSSProperties}
-                                className="cursor-grab active:cursor-grabbing p-0.5 text-slate-400/80 dark:text-zinc-500 hover:text-[#0C0C09] dark:hover:text-zinc-200 rounded-[2px] transition-colors"
-                                title="Arrastra para reordenar la posición de la tarea"
-                                data-row-drag-handle={item.id}
-                              >
-                                <GripVertical className="w-3.5 h-3.5" />
-                              </span>
-                            </div>
+                            <RowDragHandle
+                              draggable={true}
+                              dataRowDragHandle={item.id}
+                              onMouseDown={(e) => handleRowPointerMouseDown(e, item.id, true)}
+                              onDragStart={(e) => handleDragRowStart(e, item.id)}
+                              onDragEnd={handleDragRowEnd}
+                              title="Arrastra para reordenar la posición de la tarea"
+                            />
 
                             {(() => {
                               const taskDisplayId =
@@ -7877,92 +7813,16 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               const badgeBg =
                                 COLOR_STYLES[itemEffectiveColor]?.badge || 'bg-indigo-500';
                               return (
-                                <div className="flex items-center gap-1 shrink-0">
-                                  <span
-                                    data-testid={`task-id-badge-${item.id}`}
-                                    className={`relative h-7 min-w-[56px] px-2 rounded-[4px] overflow-hidden text-[10.5px] font-mono font-bold text-white shrink-0 inline-flex items-center justify-center gap-1 ${badgeBg}`}
-                                    title={`ID ${taskDisplayId} · WBS ${item.wbsCode || item.wbs}${item.type === 'task' ? ` · Progreso ${item.progress || 0}%` : ' · Hito'}`}
-                                  >
-                                    {item.type === 'task' && (item.progress || 0) > 0 && (
-                                      <span
-                                        aria-hidden="true"
-                                        className="absolute left-0 bottom-0 h-[2px] bg-white/65 pointer-events-none"
-                                        style={{
-                                          width: `${Math.min(100, Math.max(0, item.progress || 0))}%`,
-                                        }}
-                                      />
-                                    )}
-                                    {item.type === 'milestone' && (
-                                      <Diamond className="w-2.5 h-2.5 fill-current shrink-0 relative z-10" />
-                                    )}
-                                    <span className="relative z-10">{taskDisplayId}</span>
-                                  </span>
-                                  {item.type === 'milestone' && item.isExternal && (
-                                    <span
-                                      data-testid={`milestone-external-badge-${item.id}`}
-                                      title="Hito externo (no pertenece a la release)"
-                                      className="px-1 py-0.2 rounded text-[8.5px] font-mono font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 shrink-0"
-                                    >
-                                      EXT
-                                    </span>
-                                  )}
-                                </div>
-                              );
-                            })()}
-                            {(item.alertLevel ?? 0) > 0 && (() => {
-                              const taskAlert = (item.alertLevel ?? 0) as ProjectAlertLevel;
-                              const alertCfg = ALERT_LEVEL_CONFIG[taskAlert];
-                              return (
-                                <button
-                                  type="button"
-                                  data-testid={`task-alert-badge-${item.id}`}
-                                  data-alert-level={taskAlert}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setSelectedDepLink(null);
-                                    setSelectedDiagramProjectId(null);
-                                    setSelectedDiagramReleaseId(null);
-                                    setSelectedItemId(item.id);
-                                    onSelectEntity?.({ type: 'task', id: item.id, name: item.name });
-                                  }}
-                                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold shrink-0 border cursor-pointer hover:opacity-85 transition ${alertCfg.className}`}
-                                  title={`${alertCfg.title} (clic para ver detalles)`}
-                                  aria-label={alertCfg.title}
-                                >
-                                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${alertCfg.dotColor}`} />
-                                  <span>{alertCfg.label}</span>
-                                </button>
-                              );
-                            })()}
-                            {(() => {
-                              const commentsCount = item.statusComments?.length ?? 0;
-                              return (
-                                <button
-                                  type="button"
-                                  data-testid={`task-comments-badge-${item.id}`}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setCommentsDrawerTarget({
-                                      entityType: 'item',
-                                      id: item.id,
-                                      code: item.displayId || item.wbsCode || String(item.wbs),
-                                    });
-                                  }}
-                                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold shrink-0 border cursor-pointer transition ${
-                                    commentsCount > 0
-                                      ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100'
-                                      : 'opacity-0 group-hover:opacity-75 hover:!opacity-100 bg-white/80 dark:bg-zinc-900 border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-700 hover:border-indigo-300'
-                                  }`}
-                                  title={
-                                    commentsCount > 0
-                                      ? `${commentsCount} comentarios de seguimiento (clic para abrir)`
-                                      : 'Añadir comentario de seguimiento'
-                                  }
-                                  aria-label="Seguimiento del elemento"
-                                >
-                                  <MessageSquare className="w-2.5 h-2.5 shrink-0" />
-                                  {commentsCount > 0 && <span>{commentsCount}</span>}
-                                </button>
+                                <EntityIdBadge
+                                  label={taskDisplayId}
+                                  badgeBgClass={badgeBg}
+                                  progress={item.progress}
+                                  isMilestone={item.type === 'milestone'}
+                                  isExternal={Boolean(item.isExternal)}
+                                  externalTestId={`milestone-external-badge-${item.id}`}
+                                  testId={`task-id-badge-${item.id}`}
+                                  title={`ID ${taskDisplayId} · WBS ${item.wbsCode || item.wbs}${item.type === 'task' ? ` · Progreso ${item.progress || 0}%` : ' · Hito'}`}
+                                />
                               );
                             })()}
                             {(() => {
@@ -8053,6 +7913,62 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               </React.Fragment>
                             );
                           })()}
+                            {(item.alertLevel ?? 0) > 0 && (() => {
+                              const taskAlert = (item.alertLevel ?? 0) as ProjectAlertLevel;
+                              const alertCfg = ALERT_LEVEL_CONFIG[taskAlert];
+                              return (
+                                <button
+                                  type="button"
+                                  data-testid={`task-alert-badge-${item.id}`}
+                                  data-alert-level={taskAlert}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedDepLink(null);
+                                    setSelectedDiagramProjectId(null);
+                                    setSelectedDiagramReleaseId(null);
+                                    setSelectedItemId(item.id);
+                                    onSelectEntity?.({ type: 'task', id: item.id, name: item.name });
+                                  }}
+                                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold shrink-0 border cursor-pointer hover:opacity-85 transition ${alertCfg.className}`}
+                                  title={`${alertCfg.title} (clic para ver detalles)`}
+                                  aria-label={alertCfg.title}
+                                >
+                                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${alertCfg.dotColor}`} />
+                                  <span>{alertCfg.label}</span>
+                                </button>
+                              );
+                            })()}
+                            {(() => {
+                              const commentsCount = item.statusComments?.length ?? 0;
+                              return (
+                                <button
+                                  type="button"
+                                  data-testid={`task-comments-badge-${item.id}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setCommentsDrawerTarget({
+                                      entityType: 'item',
+                                      id: item.id,
+                                      code: item.displayId || item.wbsCode || String(item.wbs),
+                                    });
+                                  }}
+                                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold shrink-0 border cursor-pointer transition ${
+                                    commentsCount > 0
+                                      ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100'
+                                      : 'opacity-0 group-hover:opacity-75 hover:!opacity-100 bg-white/80 dark:bg-zinc-900 border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-700 hover:border-indigo-300'
+                                  }`}
+                                  title={
+                                    commentsCount > 0
+                                      ? `${commentsCount} comentarios de seguimiento (clic para abrir)`
+                                      : 'Añadir comentario de seguimiento'
+                                  }
+                                  aria-label="Seguimiento del elemento"
+                                >
+                                  <MessageSquare className="w-2.5 h-2.5 shrink-0" />
+                                  {commentsCount > 0 && <span>{commentsCount}</span>}
+                                </button>
+                              );
+                            })()}
                             {item.hidden && (
                               <span
                                 data-testid={`task-hidden-badge-${item.id}`}
@@ -8071,25 +7987,6 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 {itemRelease.code}
                               </span>
                             )}
-                            {(() => {
-                              const taskPlatform = normalizePlatform(item.platform);
-                              if (!taskPlatform) return null;
-                              return (
-                                <span
-                                  data-testid={`task-platform-badge-${item.id}`}
-                                  title={`Plataforma específica de tarea: ${taskPlatform}`}
-                                  className={`px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-semibold shrink-0 border ${
-                                    taskPlatform === 'iOS'
-                                      ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-700'
-                                      : taskPlatform === 'Android'
-                                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
-                                      : 'bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border-violet-300 dark:border-violet-700'
-                                  }`}
-                                >
-                                  {taskPlatform}
-                                </span>
-                              );
-                            })()}
                             {isCrit && (
                               <span
                                 title="En Ruta Crítica (Slack = 0)"

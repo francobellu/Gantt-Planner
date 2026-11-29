@@ -70,9 +70,12 @@ import {
 } from './SearchFilterBar';
 import { TableStatusBar } from './TableStatusBar';
 import {
+  EntityIdBadge,
   FilteredContextExpandPill,
   ReleaseRowHeader,
+  RowCollapseChevron,
   RowDragHandle,
+  TreeBranchRail,
 } from './TableRowPrimitives';
 import { TableRowContextMenu } from './TableRowContextMenu';
 import { useTableKeyboardNavigation, TableNavRow } from '../hooks/useTableKeyboardNavigation';
@@ -3620,32 +3623,19 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                 return (
                                   <td
                                     key={col.key}
-                                    className={`relative px-3 py-1.5 border-r font-sans text-xs font-medium ${
+                                    className={`relative px-3 py-1.5 border-r font-sans text-xs font-medium align-middle ${
                                       isRelease
-                                        ? 'align-middle border-white/15 dark:border-zinc-300 text-white dark:text-[#0C0C09]'
-                                        : isProject
-                                        ? 'align-middle border-[#E2E2DC] dark:border-zinc-800 text-[#0C0C09] dark:text-zinc-100'
-                                        : 'align-top border-[#E2E2DC] dark:border-zinc-800 text-[#0C0C09] dark:text-zinc-100'
+                                        ? 'border-white/15 dark:border-zinc-300 text-white dark:text-[#0C0C09]'
+                                        : 'border-[#E2E2DC] dark:border-zinc-800 text-[#0C0C09] dark:text-zinc-100'
                                     }`}
                                   >
                                     {!isRelease && !isProject && (
-                                      <div
-                                        data-testid={`report-tree-rail-${row.rowId}`}
-                                        data-last-in-project={isLastChildInProject ? 'true' : 'false'}
-                                        aria-hidden="true"
-                                        className="pointer-events-none absolute inset-y-0 left-0 w-9"
-                                      >
-                                        <span
-                                          className={`absolute top-0 ${
-                                            isLastChildInProject ? 'h-[17px]' : 'bottom-0'
-                                          } left-[24px] w-[2px]`}
-                                          style={{ backgroundColor: `rgba(${projAccent.rgb}, 0.45)` }}
-                                        />
-                                        <span
-                                          className="absolute top-[15px] left-[24px] w-3 h-[2px]"
-                                          style={{ backgroundColor: `rgba(${projAccent.rgb}, 0.45)` }}
-                                        />
-                                      </div>
+                                      <TreeBranchRail
+                                        testId={`report-tree-rail-${row.rowId}`}
+                                        isLastInProject={isLastChildInProject}
+                                        accentRgb={projAccent.rgb}
+                                        mode="overlay"
+                                      />
                                     )}
                                     {isRelease ? (() => {
                                       const relId = linkedRelease?.id || row.rowId;
@@ -3718,39 +3708,22 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                         />
                                       )}
                                       {nodeKey && hasChildren && (!hasCronoFilters || hasVisibleKids || isNodeVisuallyCollapsed) && (
-                                        <button
-                                          type="button"
-                                          data-testid={`report-tree-toggle-${nodeKey}`}
-                                          data-collapsed={isNodeVisuallyCollapsed ? 'true' : 'false'}
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            toggleCollapseNode(nodeKey);
-                                          }}
+                                        <RowCollapseChevron
+                                          testId={`report-tree-toggle-${nodeKey}`}
+                                          isCollapsed={isNodeVisuallyCollapsed}
+                                          variant="project"
                                           style={isProject ? { color: projAccent.hex } : undefined}
-                                          className="p-1 rounded flex items-center justify-center shrink-0 cursor-pointer transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                                          onClick={() => toggleCollapseNode(nodeKey)}
                                           title={isNodeVisuallyCollapsed ? 'Expandir hijos' : 'Colapsar hijos'}
-                                        >
-                                          <ChevronRight
-                                            className={`w-4 h-4 transition-transform duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                                              isNodeVisuallyCollapsed ? 'rotate-0' : 'rotate-90'
-                                            }`}
-                                          />
-                                        </button>
+                                        />
                                       )}
                                       {isProject && (
-                                        <span
-                                          className={`relative h-7 min-w-[56px] px-2 rounded-[4px] overflow-hidden text-[10.5px] font-mono font-bold text-white shrink-0 inline-flex items-center justify-center ${projAccent.badgeBg}`}
+                                        <EntityIdBadge
+                                          label={row.displayId}
+                                          badgeBgClass={projAccent.badgeBg}
+                                          progress={typeof row.progress === 'number' ? row.progress : undefined}
                                           title={`Proyecto ${row.displayId}${typeof row.progress === 'number' ? ` · ${row.progress}% completado` : ''}`}
-                                        >
-                                          {typeof row.progress === 'number' && row.progress > 0 && (
-                                            <span
-                                              aria-hidden="true"
-                                              className="absolute left-0 bottom-0 h-[2px] bg-white/65 pointer-events-none"
-                                              style={{ width: `${Math.min(100, Math.max(0, row.progress))}%` }}
-                                            />
-                                          )}
-                                          <span className="relative z-10">{row.displayId}</span>
-                                        </span>
+                                        />
                                       )}
                                       {!isProject && canDragRow && (
                                         <RowDragHandle
@@ -3759,34 +3732,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                         />
                                       )}
                                       {!isProject && row.displayId && (
-                                        <span
-                                          data-testid={`report-task-id-badge-${row.rowId}`}
-                                          data-task-color={itemEffectiveColor}
-                                          className={`relative h-7 min-w-[56px] px-2 rounded-[4px] overflow-hidden text-[10.5px] font-mono font-bold text-white shrink-0 inline-flex items-center justify-center gap-1 ${itemAccent.badgeBg}`}
+                                        <EntityIdBadge
+                                          label={row.displayId}
+                                          badgeBgClass={itemAccent.badgeBg}
+                                          progress={linkedItem?.progress}
+                                          isMilestone={isMilestone}
+                                          isExternal={Boolean(linkedItem?.isExternal)}
+                                          testId={`report-task-id-badge-${row.rowId}`}
+                                          dataTaskColor={itemEffectiveColor}
                                           title={`ID ${row.displayId}${!isMilestone && typeof linkedItem?.progress === 'number' ? ` · Progreso ${linkedItem.progress}%` : isMilestone ? ' · Hito' : ''}`}
-                                        >
-                                          {!isMilestone && (linkedItem?.progress || 0) > 0 && (
-                                            <span
-                                              aria-hidden="true"
-                                              className="absolute left-0 bottom-0 h-[2px] bg-white/65 pointer-events-none"
-                                              style={{
-                                                width: `${Math.min(100, Math.max(0, linkedItem?.progress || 0))}%`,
-                                              }}
-                                            />
-                                          )}
-                                          {isMilestone && (
-                                            <Diamond className="w-2.5 h-2.5 fill-current shrink-0 relative z-10" />
-                                          )}
-                                          <span className="relative z-10">{row.displayId}</span>
-                                        </span>
-                                      )}
-                                      {!isProject && isMilestone && linkedItem?.isExternal && (
-                                        <span
-                                          title="Hito externo (no pertenece a la release)"
-                                          className="px-1 py-0.5 rounded text-[8.5px] font-mono font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 shrink-0"
-                                        >
-                                          EXT
-                                        </span>
+                                        />
                                       )}
                                       <div className="flex-1 min-w-0">
                                         {linkedItem && onUpdateItem && !isDepSubRow ? (
