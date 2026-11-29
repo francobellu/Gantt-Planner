@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.29.0',
+    date: '29 Nov 2026',
+    title: 'Unificar motores comunes de tabla (TableStatusBar y useTableKeyboardNavigation)',
+    isLatest: true,
+    features: [
+      'Extrae el componente compartido TableStatusBar (desglose de contadores, chips de filtros activos y barra inferior fija) y el hook compartido useTableKeyboardNavigation (navegación por filas, árbol y acciones contextuales), eliminando ~500 líneas duplicadas entre Cronograma y Planificación',
+    ],
+  },
+  {
     version: '1.28.10',
     date: '29 Nov 2026',
     title: 'Corregir conteo de tareas filtradas en barra inferior de Cronograma',
-    isLatest: true,
     features: [
       'Usa effectiveItems filtrados en lugar de todos los items del proyecto en la barra de estado de Cronograma para que el contador de tareas e hitos coincida exactamente con Planificación',
     ],

@@ -131,10 +131,10 @@ import {
   SearchFilterBar,
   GanttSearchFieldsConfig,
   DEFAULT_GANTT_SEARCH_FIELDS,
-  SEARCH_FIELD_LABELS,
-  isDefaultSearchFields,
   UnifiedRowTypeFilter,
 } from './SearchFilterBar';
+import { TableStatusBar } from './TableStatusBar';
+import { useTableKeyboardNavigation, TableNavRow } from '../hooks/useTableKeyboardNavigation';
 export type { GanttSearchFieldsConfig };
 export { DEFAULT_GANTT_SEARCH_FIELDS };
 import { ProjectLockedAlertModal } from './ProjectLockedAlertModal';
@@ -4195,337 +4195,151 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     return map;
   }, [displayRows, draggingRowId, draggingMultiRowIds, dragOverRow, draggingProjectId, dragOverProject]);
 
-  // Unified keyboard navigation & tree shortcuts for Cronograma table
-  const ganttKeyboardNavRef = useRef({
-    displayRows,
-    effectiveSelectedReleaseId,
-    effectiveSelectedProjectId,
-    effectiveSelectedItemId,
-    collapsedReleaseIds,
-    isFocusMode,
-    focusEntity,
-    handleToggleReleaseCollapse,
-    handleToggleProjectCollapse,
-    toggleExpandFilteredNode,
-    onSelectEntity,
-    onEditModal,
-    onOpenReleasesModal,
-    onSetFocusEntity,
-    onExitFocusMode,
-    onQuickAdd,
-    onCreateProject,
-    onUpdateProject,
-    projects,
-    releases,
+  // Unified keyboard navigation & tree shortcuts (shared hook with Planificación)
+  const ganttNavRows: (TableNavRow & { rowIndex: number; row: DisplayRow })[] = [];
+  displayRows.forEach((row, idx) => {
+    if (row.kind === 'release') {
+      ganttNavRows.push({
+        kind: 'release',
+        rowIndex: idx,
+        row,
+        isCollapsed: collapsedReleaseIds.has(row.group.release.id),
+        hasChildren: true,
+        hasHiddenChildren: (row.hiddenChildrenCount ?? 0) > 0,
+        isShowingHiddenChildren: Boolean(row.isShowingHiddenKids),
+      });
+    } else if (row.kind === 'project') {
+      ganttNavRows.push({
+        kind: 'project',
+        rowIndex: idx,
+        row,
+        isCollapsed: Boolean(row.group.project.collapsed),
+        hasChildren: true,
+        hasHiddenChildren: (row.hiddenChildrenCount ?? 0) > 0,
+        isShowingHiddenChildren: Boolean(row.isShowingHiddenKids),
+      });
+    } else if (row.kind === 'item') {
+      ganttNavRows.push({ kind: 'item', rowIndex: idx, row });
+    }
   });
-  ganttKeyboardNavRef.current = {
-    displayRows,
-    effectiveSelectedReleaseId,
-    effectiveSelectedProjectId,
-    effectiveSelectedItemId,
-    collapsedReleaseIds,
-    isFocusMode,
-    focusEntity,
-    handleToggleReleaseCollapse,
-    handleToggleProjectCollapse,
-    toggleExpandFilteredNode,
-    onSelectEntity,
-    onEditModal,
-    onOpenReleasesModal,
-    onSetFocusEntity,
-    onExitFocusMode,
-    onQuickAdd,
-    onCreateProject,
-    onUpdateProject,
-    projects,
-    releases,
-  };
 
-  useEffect(() => {
-    const handleGanttTableKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.metaKey || e.ctrlKey) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
+  const ganttNavSelectedIndex = ganttNavRows.findIndex(({ row }) => {
+    if (row.kind === 'release') return effectiveSelectedReleaseId === row.group.release.id;
+    if (row.kind === 'project') return effectiveSelectedProjectId === row.group.project.id;
+    if (row.kind === 'item') return effectiveSelectedItemId === row.item.id;
+    return false;
+  });
+
+  useTableKeyboardNavigation({
+    rows: ganttNavRows,
+    selectedIndex: ganttNavSelectedIndex,
+    onSelectIndex: (_idx, { row, rowIndex }) => {
+      if (row.kind === 'release') {
+        setSelectedDiagramReleaseId(row.group.release.id);
+        setSelectedDiagramProjectId(null);
+        setSelectedItemId(null);
+        setSelectedDepLink(null);
+        onSelectEntity?.({
+          type: 'release',
+          id: row.group.release.id,
+          name: row.group.release.name || row.group.release.code,
+        });
+      } else if (row.kind === 'project') {
+        setSelectedDiagramProjectId(row.group.project.id);
+        setSelectedDiagramReleaseId(null);
+        setSelectedItemId(null);
+        setSelectedDepLink(null);
+        onSelectEntity?.({
+          type: 'project',
+          id: row.group.project.id,
+          name: row.group.project.name,
+        });
+      } else if (row.kind === 'item') {
+        setSelectedItemId(row.item.id);
+        setSelectedDiagramProjectId(null);
+        setSelectedDiagramReleaseId(null);
+        setSelectedDepLink(null);
+        onSelectEntity?.({
+          type: 'task',
+          id: row.item.id,
+          name: row.item.name,
+        });
       }
-      if (document.querySelector('[role="dialog"]')) return;
-
-      const ctx = ganttKeyboardNavRef.current;
-      const selectable: { rowIndex: number; row: DisplayRow }[] = [];
-      ctx.displayRows.forEach((row, idx) => {
-        if (row.kind === 'release' || row.kind === 'project' || row.kind === 'item') {
-          selectable.push({ rowIndex: idx, row });
-        }
-      });
-      if (selectable.length === 0) return;
-
-      const currentPos = selectable.findIndex(({ row }) => {
-        if (row.kind === 'release') return ctx.effectiveSelectedReleaseId === row.group.release.id;
-        if (row.kind === 'project') return ctx.effectiveSelectedProjectId === row.group.project.id;
-        if (row.kind === 'item') return ctx.effectiveSelectedItemId === row.item.id;
-        return false;
-      });
-
-      const selectAt = (pos: number) => {
-        const clamped = Math.max(0, Math.min(selectable.length - 1, pos));
-        const entry = selectable[clamped];
-        if (!entry) return;
-        const { row, rowIndex } = entry;
-        if (row.kind === 'release') {
-          setSelectedDiagramReleaseId(row.group.release.id);
-          setSelectedDiagramProjectId(null);
-          setSelectedItemId(null);
-          setSelectedDepLink(null);
-          ctx.onSelectEntity?.({
-            type: 'release',
-            id: row.group.release.id,
-            name: row.group.release.name || row.group.release.code,
-          });
-        } else if (row.kind === 'project') {
-          setSelectedDiagramProjectId(row.group.project.id);
-          setSelectedDiagramReleaseId(null);
-          setSelectedItemId(null);
-          setSelectedDepLink(null);
-          ctx.onSelectEntity?.({
-            type: 'project',
-            id: row.group.project.id,
-            name: row.group.project.name,
-          });
-        } else if (row.kind === 'item') {
-          setSelectedItemId(row.item.id);
-          setSelectedDiagramProjectId(null);
-          setSelectedDiagramReleaseId(null);
-          setSelectedDepLink(null);
-          ctx.onSelectEntity?.({
-            type: 'task',
-            id: row.item.id,
-            name: row.item.name,
-          });
-        }
-        const scroller = scrollContainerRef.current;
-        if (scroller) {
-          const rowTop = rowIndex * ROW_HEIGHT;
-          const rowBottom = rowTop + ROW_HEIGHT;
-          const viewTop = scroller.scrollTop;
-          const viewBottom = viewTop + scroller.clientHeight - HEADER_HEIGHT;
-          if (rowTop < viewTop) {
-            scroller.scrollTop = Math.max(0, rowTop - 8);
-          } else if (rowBottom > viewBottom) {
-            scroller.scrollTop = Math.max(0, rowBottom - (scroller.clientHeight - HEADER_HEIGHT) + 8);
-          }
-        }
-      };
-
-      const keyLower = e.key.toLowerCase();
-
-      // Alt + ArrowUp / ArrowDown: jump between releases & projects
-      if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-        e.preventDefault();
-        const dir = e.key === 'ArrowDown' ? 1 : -1;
-        const start = currentPos === -1 ? (dir > 0 ? -1 : selectable.length) : currentPos;
-        for (let i = start + dir; i >= 0 && i < selectable.length; i += dir) {
-          const k = selectable[i].row.kind;
-          if (k === 'release' || k === 'project') {
-            selectAt(i);
-            return;
-          }
-        }
-        return;
-      }
-      if (e.altKey) return;
-
-      // Shift + ArrowRight / ArrowLeft: expand all / collapse all
-      if (e.shiftKey && e.key === 'ArrowRight') {
-        e.preventDefault();
-        setCollapsedReleaseIds(new Set());
-        if (ctx.onUpdateProject) {
-          ctx.projects.forEach((p) => {
-            if (p.collapsed) ctx.onUpdateProject?.({ ...p, collapsed: false });
-          });
-        }
-        return;
-      }
-      if (e.shiftKey && e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setCollapsedReleaseIds(new Set(ctx.releases.map((r) => r.id)));
-        if (ctx.onUpdateProject) {
-          ctx.projects.forEach((p) => {
-            if (!p.collapsed) ctx.onUpdateProject?.({ ...p, collapsed: true });
-          });
-        }
-        return;
-      }
-
-      if (e.key === 'ArrowDown' || keyLower === 'j') {
-        e.preventDefault();
-        selectAt(currentPos === -1 ? 0 : currentPos + 1);
-        return;
-      }
-      if (e.key === 'ArrowUp' || keyLower === 'k') {
-        e.preventDefault();
-        selectAt(currentPos === -1 ? selectable.length - 1 : currentPos - 1);
-        return;
-      }
-      if (e.key === 'Home') {
-        e.preventDefault();
-        selectAt(0);
-        return;
-      }
-      if (e.key === 'End') {
-        e.preventDefault();
-        selectAt(selectable.length - 1);
-        return;
-      }
-
-      if (currentPos === -1) return;
-      const currentRow = selectable[currentPos].row;
-
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        if (currentRow.kind === 'release') {
-          if (ctx.collapsedReleaseIds.has(currentRow.group.release.id)) {
-            ctx.handleToggleReleaseCollapse(currentRow.group.release.id);
-          } else if ((currentRow.hiddenChildrenCount ?? 0) > 0 && !currentRow.isShowingHiddenKids) {
-            ctx.toggleExpandFilteredNode(`rel:${currentRow.group.release.id}`);
-          } else if (currentPos + 1 < selectable.length) {
-            selectAt(currentPos + 1);
-          }
-        } else if (currentRow.kind === 'project') {
-          if (currentRow.group.project.collapsed) {
-            ctx.handleToggleProjectCollapse(currentRow.group.project.id, true);
-          } else if ((currentRow.hiddenChildrenCount ?? 0) > 0 && !currentRow.isShowingHiddenKids) {
-            ctx.toggleExpandFilteredNode(`proj:${currentRow.group.project.id}`);
-          } else if (currentPos + 1 < selectable.length) {
-            selectAt(currentPos + 1);
-          }
-        }
-        return;
-      }
-
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        if (currentRow.kind === 'release') {
-          if (!ctx.collapsedReleaseIds.has(currentRow.group.release.id)) {
-            ctx.handleToggleReleaseCollapse(currentRow.group.release.id);
-          }
-        } else if (currentRow.kind === 'project') {
-          if (!currentRow.group.project.collapsed) {
-            ctx.handleToggleProjectCollapse(currentRow.group.project.id, false);
-          } else {
-            for (let i = currentPos - 1; i >= 0; i--) {
-              if (selectable[i].row.kind === 'release') {
-                selectAt(i);
-                return;
-              }
-            }
-          }
-        } else if (currentRow.kind === 'item') {
-          for (let i = currentPos - 1; i >= 0; i--) {
-            if (selectable[i].row.kind === 'project') {
-              selectAt(i);
-              return;
-            }
-          }
-        }
-        return;
-      }
-
-      if (e.key === ' ') {
-        if (currentRow.kind === 'release') {
-          e.preventDefault();
-          ctx.handleToggleReleaseCollapse(currentRow.group.release.id);
-        } else if (currentRow.kind === 'project') {
-          e.preventDefault();
-          ctx.handleToggleProjectCollapse(
-            currentRow.group.project.id,
-            Boolean(currentRow.group.project.collapsed)
-          );
-        }
-        return;
-      }
-
-      if (keyLower === 'f') {
-        if (currentRow.kind === 'release' && ctx.onSetFocusEntity) {
-          e.preventDefault();
-          const isFocused =
-            ctx.isFocusMode &&
-            ctx.focusEntity?.type === 'release' &&
-            ctx.focusEntity.id === currentRow.group.release.id;
-          if (isFocused) {
-            ctx.onExitFocusMode ? ctx.onExitFocusMode() : ctx.onSetFocusEntity(null);
-          } else {
-            ctx.onSetFocusEntity({
-              type: 'release',
-              id: currentRow.group.release.id,
-              name: currentRow.group.release.name || currentRow.group.release.code,
-            });
-          }
-        } else if (currentRow.kind === 'project' && ctx.onSetFocusEntity) {
-          e.preventDefault();
-          const isFocused =
-            ctx.isFocusMode &&
-            ctx.focusEntity?.type === 'project' &&
-            ctx.focusEntity.id === currentRow.group.project.id;
-          if (isFocused) {
-            ctx.onExitFocusMode ? ctx.onExitFocusMode() : ctx.onSetFocusEntity(null);
-          } else {
-            ctx.onSetFocusEntity({
-              type: 'project',
-              id: currentRow.group.project.id,
-              name: currentRow.group.project.name,
-            });
-          }
-        }
-        return;
-      }
-
-      if (keyLower === 'e' || keyLower === 'o' || e.key === '.') {
-        e.preventDefault();
-        if (currentRow.kind === 'item') {
-          ctx.onEditModal(currentRow.item);
-        } else if (currentRow.kind === 'release' && ctx.onOpenReleasesModal) {
-          ctx.onOpenReleasesModal(currentRow.group.release.id);
-        } else if (currentRow.kind === 'project') {
-          ctx.onSelectEntity?.({
-            type: 'project',
-            id: currentRow.group.project.id,
-            name: currentRow.group.project.name,
-          });
-        }
-        return;
-      }
-
-      if (keyLower === 'n') {
-        e.preventDefault();
-        if (currentRow.kind === 'project') {
-          ctx.onQuickAdd('task', currentRow.group.project.id);
-        } else if (currentRow.kind === 'item') {
-          ctx.onQuickAdd('task', currentRow.item.projectId);
-        } else if (
-          currentRow.kind === 'release' &&
-          ctx.onCreateProject &&
-          currentRow.group.release.id !== '__unassigned__'
-        ) {
-          ctx.onCreateProject({
-            id: `proj-${Date.now()}`,
-            name: 'Nuevo Proyecto',
-            color: 'indigo',
-            releaseId: currentRow.group.release.id,
-            platform: 'iOS/Android',
-          });
+      const scroller = scrollContainerRef.current;
+      if (scroller) {
+        const rowTop = rowIndex * ROW_HEIGHT;
+        const rowBottom = rowTop + ROW_HEIGHT;
+        const viewTop = scroller.scrollTop;
+        const viewBottom = viewTop + scroller.clientHeight - HEADER_HEIGHT;
+        if (rowTop < viewTop) {
+          scroller.scrollTop = Math.max(0, rowTop - 8);
+        } else if (rowBottom > viewBottom) {
+          scroller.scrollTop = Math.max(0, rowBottom - (scroller.clientHeight - HEADER_HEIGHT) + 8);
         }
       }
-    };
-
-    window.addEventListener('keydown', handleGanttTableKeyDown);
-    return () => window.removeEventListener('keydown', handleGanttTableKeyDown);
-  }, []);
+    },
+    onToggleCollapse: ({ row }) => {
+      if (row.kind === 'release') handleToggleReleaseCollapse(row.group.release.id);
+      else if (row.kind === 'project') {
+        handleToggleProjectCollapse(row.group.project.id, Boolean(row.group.project.collapsed));
+      }
+    },
+    onExpandHiddenChildren: ({ row }) => {
+      if (row.kind === 'release') toggleExpandFilteredNode(`rel:${row.group.release.id}`);
+      else if (row.kind === 'project') toggleExpandFilteredNode(`proj:${row.group.project.id}`);
+    },
+    onExpandAll: () => {
+      setCollapsedReleaseIds(new Set());
+      if (onUpdateProject) {
+        projects.forEach((p) => {
+          if (p.collapsed) onUpdateProject({ ...p, collapsed: false });
+        });
+      }
+    },
+    onCollapseAll: () => {
+      setCollapsedReleaseIds(new Set(releases.map((r) => r.id)));
+      if (onUpdateProject) {
+        projects.forEach((p) => {
+          if (!p.collapsed) onUpdateProject({ ...p, collapsed: true });
+        });
+      }
+    },
+    onToggleFocus: ({ row }) => {
+      if (!onSetFocusEntity) return;
+      if (row.kind === 'release') {
+        const isFocused = isFocusMode && focusEntity?.type === 'release' && focusEntity.id === row.group.release.id;
+        if (isFocused) onExitFocusMode ? onExitFocusMode() : onSetFocusEntity(null);
+        else onSetFocusEntity({ type: 'release', id: row.group.release.id, name: row.group.release.name || row.group.release.code });
+      } else if (row.kind === 'project') {
+        const isFocused = isFocusMode && focusEntity?.type === 'project' && focusEntity.id === row.group.project.id;
+        if (isFocused) onExitFocusMode ? onExitFocusMode() : onSetFocusEntity(null);
+        else onSetFocusEntity({ type: 'project', id: row.group.project.id, name: row.group.project.name });
+      }
+    },
+    onEdit: ({ row }) => {
+      if (row.kind === 'item') onEditModal(row.item);
+      else if (row.kind === 'release' && onOpenReleasesModal) onOpenReleasesModal(row.group.release.id);
+      else if (row.kind === 'project') onSelectEntity?.({ type: 'project', id: row.group.project.id, name: row.group.project.name });
+    },
+    onOpenOptions: ({ row }) => {
+      if (row.kind === 'item') onEditModal(row.item);
+      else if (row.kind === 'release' && onOpenReleasesModal) onOpenReleasesModal(row.group.release.id);
+      else if (row.kind === 'project') onSelectEntity?.({ type: 'project', id: row.group.project.id, name: row.group.project.name });
+    },
+    onCreateChild: ({ row }) => {
+      if (row.kind === 'project') onQuickAdd('task', row.group.project.id);
+      else if (row.kind === 'item') onQuickAdd('task', row.item.projectId);
+      else if (row.kind === 'release' && onCreateProject && row.group.release.id !== '__unassigned__') {
+        onCreateProject({
+          id: `proj-${Date.now()}`,
+          name: 'Nuevo Proyecto',
+          color: 'indigo',
+          releaseId: row.group.release.id,
+          platform: 'iOS/Android',
+        });
+      }
+    },
+  });
 
   const timelineScopedItems = useMemo(() => {
     if (
@@ -12187,248 +12001,96 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         />
       </div>
 
-      {/* Unified Sticky Full-Bleed Bottom Status Bar (matches Planificación reports-status-bar) */}
-      <div
-        data-testid="gantt-status-bar"
-        className="sticky bottom-0 z-30 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#F4F4F1] dark:bg-zinc-900 border-t border-[#0C0C09] dark:border-zinc-800 text-[10px] font-mono text-[#6B6B66] dark:text-zinc-400 shrink-0 select-none"
-      >
-        <div className="flex flex-wrap items-center gap-3 min-w-0">
-          <span className="flex items-center gap-1 font-semibold text-[#0C0C09] dark:text-zinc-300 shrink-0">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
-            <span>Listo</span>
-          </span>
-          {(() => {
-            const totalReleaseIds = new Set(
-              allProjectGroups.map((pg) => pg.project.releaseId || '__unassigned__')
-            );
-            const totalReleases = totalReleaseIds.size;
-            const totalProjects = allProjectGroups.length;
-            const totalTasks = items.filter((it) => it.type !== 'milestone').length;
-            const totalMilestones = items.filter((it) => it.type === 'milestone').length;
-            const totalRecords = totalReleases + totalProjects + totalTasks + totalMilestones;
+      {/* Unified Sticky Full-Bleed Bottom Status Bar (shared with Planificación) */}
+      {(() => {
+        const totalReleaseIds = new Set(
+          allProjectGroups.map((pg) => pg.project.releaseId || '__unassigned__')
+        );
+        const visibleProjIds = new Set(visibleProjectGroups.map((pg) => pg.project.id));
+        const matchedReleaseIds = new Set<string>();
+        if (tableTypeFilter === 'RELEASE') {
+          for (const r of displayRows) {
+            if (r.kind === 'release') matchedReleaseIds.add(r.group.release.id);
+          }
+        } else {
+          for (const pg of visibleProjectGroups) {
+            const relId = pg.project.releaseId || '__unassigned__';
+            if (hiddenReleaseIds && hiddenReleaseIds.includes(relId)) continue;
+            matchedReleaseIds.add(relId);
+          }
+        }
+        const matchedItems =
+          tableTypeFilter === 'RELEASE'
+            ? []
+            : [
+                ...effectiveItems.filter(
+                  (it) =>
+                    !(it.type === 'milestone' && Boolean(it.isExternal)) &&
+                    it.projectId &&
+                    visibleProjIds.has(it.projectId)
+                ),
+                ...effectiveItems.filter(
+                  (it) =>
+                    it.type === 'milestone' &&
+                    Boolean(it.isExternal) &&
+                    (!it.projectId || !visibleProjIds.has(it.projectId))
+                ),
+              ];
 
-            const visibleProjIds = new Set(visibleProjectGroups.map((pg) => pg.project.id));
-            const matchedReleaseIds = new Set<string>();
-            if (tableTypeFilter === 'RELEASE') {
-              for (const r of displayRows) {
-                if (r.kind === 'release') matchedReleaseIds.add(r.group.release.id);
-              }
-            } else {
-              for (const pg of visibleProjectGroups) {
-                const relId = pg.project.releaseId || '__unassigned__';
-                if (hiddenReleaseIds && hiddenReleaseIds.includes(relId)) continue;
-                matchedReleaseIds.add(relId);
-              }
-            }
-            const matchedReleases = matchedReleaseIds.size;
-            const matchedProjects = tableTypeFilter === 'RELEASE' ? 0 : visibleProjectGroups.length;
-            const matchedItems =
-              tableTypeFilter === 'RELEASE'
-                ? []
-                : [
-                    ...effectiveItems.filter(
-                      (it) =>
-                        !(it.type === 'milestone' && Boolean(it.isExternal)) &&
-                        it.projectId &&
-                        visibleProjIds.has(it.projectId)
-                    ),
-                    ...effectiveItems.filter(
-                      (it) =>
-                        it.type === 'milestone' &&
-                        Boolean(it.isExternal) &&
-                        (!it.projectId || !visibleProjIds.has(it.projectId))
-                    ),
-                  ];
-            const matchedTasks = matchedItems.filter((it) => it.type !== 'milestone').length;
-            const matchedMilestones = matchedItems.filter((it) => it.type === 'milestone').length;
-            const matchedRecords =
-              matchedReleases + matchedProjects + matchedTasks + matchedMilestones;
-
-            const isFilteredCounts =
-              matchedRecords !== totalRecords ||
-              matchedReleases !== totalReleases ||
-              matchedProjects !== totalProjects ||
-              matchedTasks !== totalTasks ||
-              matchedMilestones !== totalMilestones;
-
-            const fmt = (m: number, t: number, singular: string, plural: string) => {
-              const label = (isFilteredCounts ? m : t) === 1 ? singular : plural;
-              const changed = isFilteredCounts && m !== t;
-              return (
-                <span className="shrink-0">
-                  <strong
-                    className={
-                      changed
-                        ? 'text-indigo-700 dark:text-indigo-300'
-                        : 'text-[#0C0C09] dark:text-zinc-200'
-                    }
-                  >
-                    {isFilteredCounts ? `${m}/${t}` : `${t}`}
-                  </strong>{' '}
-                  {label}
-                </span>
-              );
-            };
-
-            return (
-              <div
-                data-testid="gantt-status-counts"
-                className="flex flex-wrap items-center gap-2 shrink-0"
-              >
-                {fmt(matchedReleases, totalReleases, 'release', 'releases')}
-                <span className="opacity-40">·</span>
-                {fmt(matchedProjects, totalProjects, 'proyecto', 'proyectos')}
-                <span className="opacity-40">·</span>
-                {fmt(matchedTasks, totalTasks, 'tarea', 'tareas')}
-                <span className="opacity-40">·</span>
-                {fmt(matchedMilestones, totalMilestones, 'hito', 'hitos')}
-                <span className="opacity-40">·</span>
-                <span className="shrink-0">
-                  Total:{' '}
-                  <strong
-                    className={
-                      isFilteredCounts && matchedRecords !== totalRecords
-                        ? 'text-indigo-700 dark:text-indigo-300'
-                        : 'text-[#0C0C09] dark:text-zinc-200'
-                    }
-                  >
-                    {isFilteredCounts ? `${matchedRecords}/${totalRecords}` : `${totalRecords}`}
-                  </strong>
-                </span>
-              </div>
-            );
-          })()}
-
-          {/* Active Filter Parameters (matches Planificación bottom bar) */}
-          {(() => {
-            const statusFilters: { key: string; label: string; onClear: () => void }[] = [];
-            if (tableSearchQuery.trim()) {
-              statusFilters.push({
-                key: 'query',
-                label: `Contiene: "${tableSearchQuery.trim()}"`,
-                onClear: () => setTableSearchQuery(''),
-              });
-            }
-            if (tableExcludeQuery.trim()) {
-              statusFilters.push({
-                key: 'exclude',
-                label: `No contiene: "${tableExcludeQuery.trim()}"`,
-                onClear: () => setTableExcludeQuery(''),
-              });
-            }
-            if (tableTeamFilter !== 'all') {
-              statusFilters.push({
-                key: 'team',
-                label: `Equipo: ${tableTeamFilter}`,
-                onClear: () => setTableTeamFilter('all'),
-              });
-            }
-            if (tableTagFilter !== 'all') {
-              statusFilters.push({
-                key: 'tag',
-                label: `Etiqueta: #${tableTagFilter}`,
-                onClear: () => setTableTagFilter('all'),
-              });
-            }
-            if (!isDefaultSearchFields(searchFields)) {
-              const activeFields = (Object.keys(searchFields) as (keyof GanttSearchFieldsConfig)[])
-                .filter((k) => searchFields[k])
-                .map((k) => SEARCH_FIELD_LABELS[k]);
-              statusFilters.push({
-                key: 'fields',
-                label: `En: ${activeFields.join(', ')}`,
-                onClear: () => setSearchFields({ ...DEFAULT_GANTT_SEARCH_FIELDS }),
-              });
-            }
-            if (tableTypeFilter !== 'all') {
-              statusFilters.push({
-                key: 'type',
-                label: `Tipo: ${tableTypeFilter}`,
-                onClear: () => setTableTypeFilter('all'),
-              });
-            }
-            if (activePlatformFilter !== 'all') {
-              statusFilters.push({
-                key: 'platform',
-                label: `Plataforma: ${activePlatformFilter}`,
-                onClear: () => handleSelectPlatformFilter('all'),
-              });
-            }
-            if (tableAlertFilter !== 'all') {
-              statusFilters.push({
-                key: 'alert',
-                label: `Alerta: Nivel ${tableAlertFilter}`,
-                onClear: () => setTableAlertFilter('all'),
-              });
-            }
-            if (tableReleaseFilter !== 'all') {
-              statusFilters.push({
-                key: 'release',
-                label: `Release: ${tableReleaseFilter}`,
-                onClear: () => setTableReleaseFilter('all'),
-              });
-            }
-            if (showSubtasksOnFilter) {
-              statusFilters.push({
-                key: 'subtasks',
-                label: '+ Subtareas',
-                onClear: () => setShowSubtasksOnFilter(false),
-              });
-            }
-
-            if (statusFilters.length === 0) return null;
-
-            return (
-              <div
-                data-testid="gantt-status-active-filters"
-                className="flex flex-wrap items-center gap-1 min-w-0"
-              >
-                <span className="text-[#6B6B66] dark:text-zinc-500">Filtros:</span>
-                {statusFilters.map((f) => (
-                  <span
-                    key={f.key}
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[10px] leading-none"
-                  >
-                    <span>{f.label}</span>
-                    <button
-                      type="button"
-                      onClick={f.onClear}
-                      className="hover:text-rose-600 cursor-pointer"
-                      title={`Quitar ${f.label}`}
-                    >
-                      <X className="w-2.5 h-2.5" />
-                    </button>
-                  </span>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTableSearchQuery('');
-                    setTableExcludeQuery('');
-                    setSearchFields({ ...DEFAULT_GANTT_SEARCH_FIELDS });
-                    setTableTypeFilter('all');
-                    handleSelectPlatformFilter('all');
-                    setTableAlertFilter('all');
-                    setTableReleaseFilter('all');
-                    setTableTeamFilter('all');
-                    setTableTagFilter('all');
-                    setShowSubtasksOnFilter(false);
-                    setActiveSavedFilterId(null);
-                  }}
-                  className="ml-0.5 text-[10px] font-sans font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
-                >
-                  Limpiar
-                </button>
-              </div>
-            );
-          })()}
-        </div>
-        <div className="hidden sm:flex items-center gap-3 shrink-0 text-[10px]">
-          <span>T: Planificación</span>
-          <span>/: Buscar</span>
-          <span>↑↓: Navegar</span>
-        </div>
-      </div>
+        return (
+          <TableStatusBar
+            testId="gantt-status-bar"
+            countsTestId="gantt-status-counts"
+            filtersTestId="gantt-status-active-filters"
+            counts={{
+              matchedReleases: matchedReleaseIds.size,
+              totalReleases: totalReleaseIds.size,
+              matchedProjects: tableTypeFilter === 'RELEASE' ? 0 : visibleProjectGroups.length,
+              totalProjects: allProjectGroups.length,
+              matchedTasks: matchedItems.filter((it) => it.type !== 'milestone').length,
+              totalTasks: items.filter((it) => it.type !== 'milestone').length,
+              matchedMilestones: matchedItems.filter((it) => it.type === 'milestone').length,
+              totalMilestones: items.filter((it) => it.type === 'milestone').length,
+            }}
+            filterControls={{
+              searchQuery: tableSearchQuery,
+              onClearSearchQuery: () => setTableSearchQuery(''),
+              excludeQuery: tableExcludeQuery,
+              onClearExcludeQuery: () => setTableExcludeQuery(''),
+              searchFields,
+              onResetSearchFields: () => setSearchFields({ ...DEFAULT_GANTT_SEARCH_FIELDS }),
+              selectedType: tableTypeFilter,
+              onClearType: () => setTableTypeFilter('all'),
+              selectedPlatform: activePlatformFilter,
+              onClearPlatform: () => handleSelectPlatformFilter('all'),
+              selectedAlert: tableAlertFilter,
+              onClearAlert: () => setTableAlertFilter('all'),
+              selectedRelease: tableReleaseFilter,
+              onClearRelease: () => setTableReleaseFilter('all'),
+              selectedTeam: tableTeamFilter,
+              onClearTeam: () => setTableTeamFilter('all'),
+              selectedTag: tableTagFilter,
+              onClearTag: () => setTableTagFilter('all'),
+              showSubtasksOnFilter,
+              onClearShowSubtasks: () => setShowSubtasksOnFilter(false),
+              onClearAll: () => {
+                setTableSearchQuery('');
+                setTableExcludeQuery('');
+                setSearchFields({ ...DEFAULT_GANTT_SEARCH_FIELDS });
+                setTableTypeFilter('all');
+                handleSelectPlatformFilter('all');
+                setTableAlertFilter('all');
+                setTableReleaseFilter('all');
+                setTableTeamFilter('all');
+                setTableTagFilter('all');
+                setShowSubtasksOnFilter(false);
+                setActiveSavedFilterId(null);
+              },
+            }}
+            switchViewHint="T: Planificación"
+          />
+        );
+      })()}
     </div>
   );
 };

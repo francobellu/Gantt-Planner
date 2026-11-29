@@ -69,9 +69,9 @@ import {
   SearchFilterBar,
   GanttSearchFieldsConfig,
   DEFAULT_GANTT_SEARCH_FIELDS,
-  SEARCH_FIELD_LABELS,
-  isDefaultSearchFields,
 } from './SearchFilterBar';
+import { TableStatusBar } from './TableStatusBar';
+import { useTableKeyboardNavigation, TableNavRow } from '../hooks/useTableKeyboardNavigation';
 import {
   ProjectWizardModal,
   ProjectWizardPayload,
@@ -2996,287 +2996,116 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     }
   };
 
-  // Unified keyboard navigation & tree shortcuts for Planificación table
-  const reportsKeyboardNavRef = useRef({
-    activeTab,
-    displayedCronoRows,
-    selectedEntity,
-    collapsedNodes,
-    expandedFilteredNodes,
-    hasCronoFilters,
-    focusedProjectIds,
-    releaseById,
-    projectById,
-    itemById,
-    projects,
-    onSelectEntity,
-    toggleCollapseNode,
-    toggleExpandFilteredNode,
-    onCreateTask,
-    onCreateProject,
-    onCreateProjectFromWizard,
-  });
-  reportsKeyboardNavRef.current = {
-    activeTab,
-    displayedCronoRows,
-    selectedEntity,
-    collapsedNodes,
-    expandedFilteredNodes,
-    hasCronoFilters,
-    focusedProjectIds,
-    releaseById,
-    projectById,
-    itemById,
-    projects,
-    onSelectEntity,
-    toggleCollapseNode,
-    toggleExpandFilteredNode,
-    onCreateTask,
-    onCreateProject,
-    onCreateProjectFromWizard,
-  };
-
-  useEffect(() => {
-    const handleReportsTableKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.metaKey || e.ctrlKey) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      if (document.querySelector('[role="dialog"]')) return;
-
-      const ctx = reportsKeyboardNavRef.current;
-      if (ctx.activeTab !== 'cronograma') return;
-      const rows = ctx.displayedCronoRows;
-      if (rows.length === 0) return;
-
-      const currentPos = rows.findIndex(({ row }) => {
-        if (!ctx.selectedEntity) return false;
-        if (row.level === 'RELEASE' && ctx.selectedEntity.type === 'release') {
-          return row.releaseId === ctx.selectedEntity.id;
-        }
-        if (row.level === 'PROYECTO' && ctx.selectedEntity.type === 'project') {
-          return row.projectId === ctx.selectedEntity.id;
-        }
-        if (row.level !== 'RELEASE' && row.level !== 'PROYECTO' && ctx.selectedEntity.type === 'task') {
-          return row.itemId === ctx.selectedEntity.id;
-        }
-        return false;
-      });
-
-      const selectAt = (pos: number) => {
-        const clamped = Math.max(0, Math.min(rows.length - 1, pos));
-        const entry = rows[clamped];
-        if (!entry) return;
-        const { row } = entry;
-        if (row.level === 'RELEASE' && row.releaseId) {
-          const rel = ctx.releaseById.get(row.releaseId);
-          ctx.onSelectEntity?.({
-            type: 'release',
-            id: row.releaseId,
-            name: rel?.name || row.name,
-          });
-        } else if (row.level === 'PROYECTO' && row.projectId) {
-          const proj = ctx.projectById.get(row.projectId);
-          ctx.onSelectEntity?.({
-            type: 'project',
-            id: row.projectId,
-            name: proj?.name || row.name,
-          });
-        } else if (row.itemId) {
-          const it = ctx.itemById.get(row.itemId);
-          ctx.onSelectEntity?.({
-            type: 'task',
-            id: row.itemId,
-            name: it?.name || row.name,
-          });
-        }
-        const rowEl = document.querySelector<HTMLElement>(`tr[data-report-row="${row.rowId}"]`);
-        rowEl?.scrollIntoView?.({ block: 'nearest' });
-      };
-
-      const keyLower = e.key.toLowerCase();
-
-      // Alt + ArrowUp / ArrowDown: jump between releases & projects
-      if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-        e.preventDefault();
-        const dir = e.key === 'ArrowDown' ? 1 : -1;
-        const start = currentPos === -1 ? (dir > 0 ? -1 : rows.length) : currentPos;
-        for (let i = start + dir; i >= 0 && i < rows.length; i += dir) {
-          const lvl = rows[i].row.level;
-          if (lvl === 'RELEASE' || lvl === 'PROYECTO') {
-            selectAt(i);
-            return;
-          }
-        }
-        return;
-      }
-      if (e.altKey) return;
-
-      // Shift + ArrowRight / ArrowLeft: expand all / collapse all
-      if (e.shiftKey && e.key === 'ArrowRight') {
-        e.preventDefault();
-        setCollapsedNodes(new Set());
-        return;
-      }
-      if (e.shiftKey && e.key === 'ArrowLeft') {
-        e.preventDefault();
-        const allKeys = new Set<string>();
-        rows.forEach((entry) => {
-          if (entry.nodeKey && entry.hasChildren) allKeys.add(entry.nodeKey);
-        });
-        setCollapsedNodes(allKeys);
-        return;
-      }
-
-      if (e.key === 'ArrowDown' || keyLower === 'j') {
-        e.preventDefault();
-        selectAt(currentPos === -1 ? 0 : currentPos + 1);
-        return;
-      }
-      if (e.key === 'ArrowUp' || keyLower === 'k') {
-        e.preventDefault();
-        selectAt(currentPos === -1 ? rows.length - 1 : currentPos - 1);
-        return;
-      }
-      if (e.key === 'Home') {
-        e.preventDefault();
-        selectAt(0);
-        return;
-      }
-      if (e.key === 'End') {
-        e.preventDefault();
-        selectAt(rows.length - 1);
-        return;
-      }
-
-      if (currentPos === -1) return;
-      const entry = rows[currentPos];
-      const { row, nodeKey, hasChildren, hiddenChildrenCount } = entry;
-      const isRel = row.level === 'RELEASE';
-      const isProj = row.level === 'PROYECTO';
-      const isCollapsed = nodeKey ? ctx.collapsedNodes.has(nodeKey) : false;
-      const isShowingHidden = nodeKey
-        ? ctx.expandedFilteredNodes.has(nodeKey) && !isCollapsed
-        : false;
-
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        if (nodeKey && (isRel || isProj)) {
-          if (isCollapsed) {
-            ctx.toggleCollapseNode(nodeKey);
-          } else if (ctx.hasCronoFilters && hiddenChildrenCount > 0 && !isShowingHidden) {
-            ctx.toggleExpandFilteredNode(nodeKey);
-          } else if (currentPos + 1 < rows.length) {
-            selectAt(currentPos + 1);
-          }
-        }
-        return;
-      }
-
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        if (nodeKey && (isRel || isProj) && hasChildren && !isCollapsed) {
-          ctx.toggleCollapseNode(nodeKey);
-        } else if (isProj) {
-          for (let i = currentPos - 1; i >= 0; i--) {
-            if (rows[i].row.level === 'RELEASE') {
-              selectAt(i);
-              return;
-            }
-          }
-        } else if (!isRel && !isProj) {
-          for (let i = currentPos - 1; i >= 0; i--) {
-            if (rows[i].row.level === 'PROYECTO') {
-              selectAt(i);
-              return;
-            }
-          }
-        }
-        return;
-      }
-
-      if (e.key === ' ') {
-        if (nodeKey && (isRel || isProj) && hasChildren) {
-          e.preventDefault();
-          ctx.toggleCollapseNode(nodeKey);
-        }
-        return;
-      }
-
-      if (keyLower === 'f') {
-        if (isProj && row.projectId) {
-          e.preventDefault();
-          const pid = row.projectId;
-          setFocusedProjectIds((prev) =>
-            prev.includes(pid) ? prev.filter((id) => id !== pid) : [pid]
-          );
-        } else if (isRel && row.releaseId) {
-          e.preventDefault();
-          const relProjIds = ctx.projects
-            .filter((p) => p.releaseId === row.releaseId)
-            .map((p) => p.id);
-          if (relProjIds.length > 0) {
-            setFocusedProjectIds((prev) =>
-              prev.length === relProjIds.length && relProjIds.every((id) => prev.includes(id))
-                ? []
-                : relProjIds
-            );
-          }
-        }
-        return;
-      }
-
-      if (keyLower === 'o' || e.key === '.') {
-        e.preventDefault();
-        const rowEl = document.querySelector<HTMLElement>(`tr[data-report-row="${row.rowId}"]`);
-        const rect = rowEl?.getBoundingClientRect();
-        const x = rect ? Math.min(rect.left + 140, window.innerWidth - 250) : 160;
-        const y = rect ? Math.min(rect.bottom + 4, window.innerHeight - 230) : 160;
-        setContextMenu({
-          x: Math.max(8, x),
-          y: Math.max(8, y),
-          level: row.level,
-          label: row.name,
-          releaseId: row.releaseId,
-          projectId: row.projectId,
-          itemId: row.itemId,
-        });
-        return;
-      }
-
-      if (keyLower === 'e') {
-        e.preventDefault();
-        const editableBtn =
-          row.itemId
-            ? document.querySelector<HTMLElement>(`[data-testid="report-crono-name-${row.itemId}"]`)
-            : row.projectId && isProj
-            ? document.querySelector<HTMLElement>(`[data-testid="report-crono-proj-name-${row.projectId}"]`)
-            : null;
-        editableBtn?.click();
-        return;
-      }
-
-      if (keyLower === 'n') {
-        e.preventDefault();
-        if ((isProj || (!isRel && !isProj)) && row.projectId && ctx.onCreateTask) {
-          ctx.onCreateTask(row.projectId);
-        } else if (isRel && (ctx.onCreateProjectFromWizard || ctx.onCreateProject)) {
-          setWizardInitialReleaseId(row.releaseId);
-          setWizardOpen(true);
-        }
-      }
+  // Unified keyboard navigation & tree shortcuts (shared hook with Cronograma)
+  const reportsNavRows: (TableNavRow & {
+    entry: (typeof displayedCronoRows)[number];
+  })[] = displayedCronoRows.map((entry) => {
+    const isRel = entry.row.level === 'RELEASE';
+    const isProj = entry.row.level === 'PROYECTO';
+    const isCollapsed = entry.nodeKey ? collapsedNodes.has(entry.nodeKey) : false;
+    return {
+      kind: isRel ? 'release' : isProj ? 'project' : 'item',
+      entry,
+      isCollapsed,
+      hasChildren: entry.hasChildren,
+      hasHiddenChildren: hasCronoFilters && entry.hiddenChildrenCount > 0,
+      isShowingHiddenChildren: entry.nodeKey
+        ? expandedFilteredNodes.has(entry.nodeKey) && !isCollapsed
+        : false,
     };
+  });
 
-    window.addEventListener('keydown', handleReportsTableKeyDown);
-    return () => window.removeEventListener('keydown', handleReportsTableKeyDown);
-  }, []);
+  const reportsNavSelectedIndex = reportsNavRows.findIndex(({ entry }) => {
+    if (!selectedEntity) return false;
+    const { row } = entry;
+    if (row.level === 'RELEASE' && selectedEntity.type === 'release') return row.releaseId === selectedEntity.id;
+    if (row.level === 'PROYECTO' && selectedEntity.type === 'project') return row.projectId === selectedEntity.id;
+    if (row.level !== 'RELEASE' && row.level !== 'PROYECTO' && selectedEntity.type === 'task') return row.itemId === selectedEntity.id;
+    return false;
+  });
+
+  useTableKeyboardNavigation({
+    enabled: activeTab === 'cronograma',
+    rows: reportsNavRows,
+    selectedIndex: reportsNavSelectedIndex,
+    onSelectIndex: (_idx, { entry }) => {
+      const { row } = entry;
+      if (row.level === 'RELEASE' && row.releaseId) {
+        const rel = releaseById.get(row.releaseId);
+        onSelectEntity?.({ type: 'release', id: row.releaseId, name: rel?.name || row.name });
+      } else if (row.level === 'PROYECTO' && row.projectId) {
+        const proj = projectById.get(row.projectId);
+        onSelectEntity?.({ type: 'project', id: row.projectId, name: proj?.name || row.name });
+      } else if (row.itemId) {
+        const it = itemById.get(row.itemId);
+        onSelectEntity?.({ type: 'task', id: row.itemId, name: it?.name || row.name });
+      }
+      const rowEl = document.querySelector<HTMLElement>(`tr[data-report-row="${row.rowId}"]`);
+      rowEl?.scrollIntoView?.({ block: 'nearest' });
+    },
+    onToggleCollapse: ({ entry }) => {
+      if (entry.nodeKey) toggleCollapseNode(entry.nodeKey);
+    },
+    onExpandHiddenChildren: ({ entry }) => {
+      if (entry.nodeKey) toggleExpandFilteredNode(entry.nodeKey);
+    },
+    onExpandAll: () => setCollapsedNodes(new Set()),
+    onCollapseAll: () => {
+      const allKeys = new Set<string>();
+      displayedCronoRows.forEach((entry) => {
+        if (entry.nodeKey && entry.hasChildren) allKeys.add(entry.nodeKey);
+      });
+      setCollapsedNodes(allKeys);
+    },
+    onToggleFocus: ({ entry }) => {
+      const { row } = entry;
+      if (row.level === 'PROYECTO' && row.projectId) {
+        const pid = row.projectId;
+        setFocusedProjectIds((prev) => (prev.includes(pid) ? prev.filter((id) => id !== pid) : [pid]));
+      } else if (row.level === 'RELEASE' && row.releaseId) {
+        const relProjIds = projects.filter((p) => p.releaseId === row.releaseId).map((p) => p.id);
+        if (relProjIds.length > 0) {
+          setFocusedProjectIds((prev) =>
+            prev.length === relProjIds.length && relProjIds.every((id) => prev.includes(id)) ? [] : relProjIds
+          );
+        }
+      }
+    },
+    onOpenOptions: ({ entry }) => {
+      const { row } = entry;
+      const rowEl = document.querySelector<HTMLElement>(`tr[data-report-row="${row.rowId}"]`);
+      const rect = rowEl?.getBoundingClientRect();
+      const x = rect ? Math.min(rect.left + 140, window.innerWidth - 250) : 160;
+      const y = rect ? Math.min(rect.bottom + 4, window.innerHeight - 230) : 160;
+      setContextMenu({
+        x: Math.max(8, x),
+        y: Math.max(8, y),
+        level: row.level,
+        label: row.name,
+        releaseId: row.releaseId,
+        projectId: row.projectId,
+        itemId: row.itemId,
+      });
+    },
+    onEdit: ({ entry }) => {
+      const { row } = entry;
+      const editableBtn = row.itemId
+        ? document.querySelector<HTMLElement>(`[data-testid="report-crono-name-${row.itemId}"]`)
+        : row.projectId && row.level === 'PROYECTO'
+        ? document.querySelector<HTMLElement>(`[data-testid="report-crono-proj-name-${row.projectId}"]`)
+        : null;
+      editableBtn?.click();
+    },
+    onCreateChild: ({ entry }) => {
+      const { row } = entry;
+      if (row.level !== 'RELEASE' && row.projectId && onCreateTask) {
+        onCreateTask(row.projectId);
+      } else if (row.level === 'RELEASE' && (onCreateProjectFromWizard || onCreateProject)) {
+        setWizardInitialReleaseId(row.releaseId);
+        setWizardOpen(true);
+      }
+    },
+  });
 
   // 3. Filter Tab 2: Resumen Proyectos
   const filteredProjectRows = useMemo(() => {
@@ -5150,234 +4979,77 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         )}
       </div>
 
-      {/* Compact Sticky Status Bar with Active Filter Parameters (excluding columns) */}
-      <div
-        data-testid="reports-status-bar"
-        className="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#F4F4F1] dark:bg-zinc-900 border-t border-[#0C0C09] dark:border-zinc-800 text-[10px] font-mono text-[#6B6B66] dark:text-zinc-400 shrink-0"
-      >
-        <div className="flex flex-wrap items-center gap-3 min-w-0">
-          <span className="flex items-center gap-1 font-semibold text-[#0C0C09] dark:text-zinc-300 shrink-0">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
-            Listo
-          </span>
-          {activeTab === 'cronograma' ? (
-            (() => {
-              const totalReleases = cronoRows.filter((r) => r.level === 'RELEASE').length;
-              const totalProjects = cronoRows.filter((r) => r.level === 'PROYECTO').length;
-              const totalTasks = cronoRows.filter((r) => r.level === 'TAREA' && !r.isDepRow).length;
-              const totalMilestones = cronoRows.filter((r) => r.level === 'HITO' && !r.isDepRow).length;
-              const totalRecords = totalReleases + totalProjects + totalTasks + totalMilestones;
-
-              const matchedReleases = filteredCronoRows.filter((r) => r.level === 'RELEASE').length;
-              const matchedProjects = filteredCronoRows.filter((r) => r.level === 'PROYECTO').length;
-              const matchedTasks = filteredCronoRows.filter((r) => r.level === 'TAREA' && !r.isDepRow).length;
-              const matchedMilestones = filteredCronoRows.filter((r) => r.level === 'HITO' && !r.isDepRow).length;
-              const matchedRecords =
-                matchedReleases + matchedProjects + matchedTasks + matchedMilestones;
-
-              const isFilteredCounts =
-                matchedRecords !== totalRecords ||
-                matchedReleases !== totalReleases ||
-                matchedProjects !== totalProjects ||
-                matchedTasks !== totalTasks ||
-                matchedMilestones !== totalMilestones;
-
-              const fmt = (m: number, t: number, singular: string, plural: string) => {
-                const label = (isFilteredCounts ? m : t) === 1 ? singular : plural;
-                const changed = isFilteredCounts && m !== t;
-                return (
-                  <span className="shrink-0">
-                    <strong
-                      className={
-                        changed
-                          ? 'text-indigo-700 dark:text-indigo-300'
-                          : 'text-[#0C0C09] dark:text-zinc-200'
-                      }
-                    >
-                      {isFilteredCounts ? `${m}/${t}` : `${t}`}
-                    </strong>{' '}
-                    {label}
-                  </span>
-                );
-              };
-
-              return (
-                <div
-                  data-testid="reports-status-counts"
-                  className="flex flex-wrap items-center gap-2 shrink-0"
-                >
-                  {fmt(matchedReleases, totalReleases, 'release', 'releases')}
-                  <span className="opacity-40">·</span>
-                  {fmt(matchedProjects, totalProjects, 'proyecto', 'proyectos')}
-                  <span className="opacity-40">·</span>
-                  {fmt(matchedTasks, totalTasks, 'tarea', 'tareas')}
-                  <span className="opacity-40">·</span>
-                  {fmt(matchedMilestones, totalMilestones, 'hito', 'hitos')}
-                  <span className="opacity-40">·</span>
-                  <span className="shrink-0">
-                    Total:{' '}
-                    <strong
-                      className={
-                        isFilteredCounts && matchedRecords !== totalRecords
-                          ? 'text-indigo-700 dark:text-indigo-300'
-                          : 'text-[#0C0C09] dark:text-zinc-200'
-                      }
-                    >
-                      {isFilteredCounts ? `${matchedRecords}/${totalRecords}` : `${totalRecords}`}
-                    </strong>
-                  </span>
-                </div>
-              );
-            })()
-          ) : (
-            <span className="shrink-0">
-              Releases:{' '}
-              <strong className="text-[#0C0C09] dark:text-zinc-200">
-                {`${filteredReleaseRows.length} de ${releaseRows.length}`}
-              </strong>
-            </span>
-          )}
-          {activeTab === 'cronograma' && contextExpandedCount > 0 && (
-            <span
-              data-testid="reports-status-context-count"
-              className="shrink-0 text-indigo-700 dark:text-indigo-300 font-semibold"
-            >
-              {`+${contextExpandedCount} de contexto`}
-            </span>
-          )}
-
-          {/* Active Filter Parameters (all except columns) */}
-          {(() => {
-            const statusFilters: { key: string; label: string; onClear: () => void }[] = [];
-            if (searchQuery.trim()) {
-              statusFilters.push({
-                key: 'query',
-                label: `Contiene: "${searchQuery.trim()}"`,
-                onClear: () => setSearchQuery(''),
-              });
-            }
-            if (selectedTeam !== 'all') {
-              statusFilters.push({
-                key: 'team',
-                label: `Equipo: ${selectedTeam}`,
-                onClear: () => setSelectedTeam('all'),
-              });
-            }
-            if (selectedTag !== 'all') {
-              statusFilters.push({
-                key: 'tag',
-                label: `Etiqueta: #${selectedTag}`,
-                onClear: () => setSelectedTag('all'),
-              });
-            }
-            if (!isDefaultSearchFields(searchFields)) {
-              const activeFields = (Object.keys(searchFields) as (keyof GanttSearchFieldsConfig)[])
-                .filter((k) => searchFields[k])
-                .map((k) => SEARCH_FIELD_LABELS[k].split(' / ')[0]);
-              statusFilters.push({
-                key: 'fields',
-                label: `En: ${activeFields.join(', ')}`,
-                onClear: () => setSearchFields({ ...DEFAULT_GANTT_SEARCH_FIELDS }),
-              });
-            }
-            if (activeTab === 'cronograma' && selectedType !== 'all') {
-              statusFilters.push({
-                key: 'type',
-                label: `Tipo: ${selectedType}`,
-                onClear: () => setSelectedType('all'),
-              });
-            }
-            if (selectedPlatform !== 'all') {
-              statusFilters.push({
-                key: 'platform',
-                label: `Plat.: ${selectedPlatform}`,
-                onClear: () => setSelectedPlatform('all'),
-              });
-            }
-            if (selectedAlert !== 'all') {
-              statusFilters.push({
-                key: 'alert',
-                label: `Alerta: Nivel ${selectedAlert}`,
-                onClear: () => setSelectedAlert('all'),
-              });
-            }
-            if (selectedRelease !== 'all') {
-              statusFilters.push({
-                key: 'release',
-                label: `Release: ${selectedRelease}`,
-                onClear: () => setSelectedRelease('all'),
-              });
-            }
-            if (activeTab === 'cronograma' && showParentsOnFilter) {
-              statusFilters.push({
-                key: 'parents',
-                label: '+ Padres',
-                onClear: () => setShowParentsOnFilter(false),
-              });
-            }
-            if (activeTab === 'cronograma' && showSubtasksOnFilter) {
-              statusFilters.push({
-                key: 'subtasks',
-                label: '+ Hijos',
-                onClear: () => setShowSubtasksOnFilter(false),
-              });
-            }
-
-            if (statusFilters.length === 0) return null;
-
-            return (
-              <div
-                data-testid="reports-status-active-filters"
-                className="flex flex-wrap items-center gap-1 min-w-0"
-              >
-                <span className="text-[#6B6B66] dark:text-zinc-500">Filtros:</span>
-                {statusFilters.map((f) => (
-                  <span
-                    key={f.key}
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[10px] leading-none"
-                  >
-                    <span>{f.label}</span>
-                    <button
-                      type="button"
-                      onClick={f.onClear}
-                      className="hover:text-rose-600 cursor-pointer"
-                      title={`Quitar ${f.label}`}
-                    >
-                      <X className="w-2.5 h-2.5" />
-                    </button>
-                  </span>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery('');
-                    setExcludeQuery('');
-                    setSearchFields({ ...DEFAULT_GANTT_SEARCH_FIELDS });
-                    setSelectedType('all');
-                    setSelectedPlatform('all');
-                    setSelectedAlert('all');
-                    setSelectedRelease('all');
-                    setShowSubtasksOnFilter(false);
-                    setActiveSavedFilterId(null);
-                    try {
-                      localStorage.removeItem(REPORT_ACTIVE_FILTER_KEY);
-                    } catch {}
-                  }}
-                  className="ml-0.5 text-[10px] font-sans font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
-                >
-                  Limpiar
-                </button>
-              </div>
-            );
-          })()}
-        </div>
-
-        <div className="hidden sm:flex items-center gap-3 shrink-0 text-[10px]">
-          <span>T: Cronograma</span>
-          <span>/: Buscar</span>
-          <span>↑↓: Navegar</span>
-        </div>
-      </div>
+      {/* Unified Sticky Full-Bleed Bottom Status Bar (shared with Cronograma) */}
+      <TableStatusBar
+        testId="reports-status-bar"
+        countsTestId="reports-status-counts"
+        filtersTestId="reports-status-active-filters"
+        counts={
+          activeTab === 'cronograma'
+            ? {
+                matchedReleases: filteredCronoRows.filter((r) => r.level === 'RELEASE').length,
+                totalReleases: cronoRows.filter((r) => r.level === 'RELEASE').length,
+                matchedProjects: filteredCronoRows.filter((r) => r.level === 'PROYECTO').length,
+                totalProjects: cronoRows.filter((r) => r.level === 'PROYECTO').length,
+                matchedTasks: filteredCronoRows.filter((r) => r.level === 'TAREA' && !r.isDepRow).length,
+                totalTasks: cronoRows.filter((r) => r.level === 'TAREA' && !r.isDepRow).length,
+                matchedMilestones: filteredCronoRows.filter((r) => r.level === 'HITO' && !r.isDepRow).length,
+                totalMilestones: cronoRows.filter((r) => r.level === 'HITO' && !r.isDepRow).length,
+              }
+            : undefined
+        }
+        simpleCountLabel={
+          activeTab !== 'cronograma'
+            ? { label: 'Releases', value: `${filteredReleaseRows.length} de ${releaseRows.length}` }
+            : undefined
+        }
+        contextExpandedCount={activeTab === 'cronograma' ? contextExpandedCount : 0}
+        contextCountTestId="reports-status-context-count"
+        filterControls={{
+          searchQuery,
+          onClearSearchQuery: () => setSearchQuery(''),
+          excludeQuery,
+          onClearExcludeQuery: () => setExcludeQuery(''),
+          searchFields,
+          onResetSearchFields: () => setSearchFields({ ...DEFAULT_GANTT_SEARCH_FIELDS }),
+          selectedType: activeTab === 'cronograma' ? selectedType : 'all',
+          onClearType: activeTab === 'cronograma' ? () => setSelectedType('all') : undefined,
+          selectedPlatform,
+          onClearPlatform: () => setSelectedPlatform('all'),
+          selectedAlert,
+          onClearAlert: () => setSelectedAlert('all'),
+          selectedRelease,
+          onClearRelease: () => setSelectedRelease('all'),
+          selectedTeam,
+          onClearTeam: () => setSelectedTeam('all'),
+          selectedTag,
+          onClearTag: () => setSelectedTag('all'),
+          showParentsOnFilter: activeTab === 'cronograma' ? showParentsOnFilter : false,
+          onClearShowParents:
+            activeTab === 'cronograma' ? () => setShowParentsOnFilter(false) : undefined,
+          showSubtasksOnFilter: activeTab === 'cronograma' ? showSubtasksOnFilter : false,
+          onClearShowSubtasks:
+            activeTab === 'cronograma' ? () => setShowSubtasksOnFilter(false) : undefined,
+          onClearAll: () => {
+            setSearchQuery('');
+            setExcludeQuery('');
+            setSearchFields({ ...DEFAULT_GANTT_SEARCH_FIELDS });
+            setSelectedType('all');
+            setSelectedPlatform('all');
+            setSelectedAlert('all');
+            setSelectedRelease('all');
+            setSelectedTeam('all');
+            setSelectedTag('all');
+            setShowParentsOnFilter(false);
+            setShowSubtasksOnFilter(false);
+            setActiveSavedFilterId(null);
+            try {
+              localStorage.removeItem(REPORT_ACTIVE_FILTER_KEY);
+            } catch {}
+          },
+        }}
+        switchViewHint="T: Cronograma"
+      />
 
       {/* Right-Click Context Menu for creating projects, tasks, and milestones */}
       {contextMenu && (
