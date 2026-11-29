@@ -1,4 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 import {
   addDays,
   differenceInCalendarDays,
@@ -88,7 +91,6 @@ import {
   collectTimelineAnchorDates,
   computeFitToProjectScale,
   computeTimelineBounds,
-  computeWheelZoomDayWidth,
   createRoundedOrthogonalPath,
   DependencyPortSide,
   EXTERNAL_MILESTONES_GROUP_ID,
@@ -2925,15 +2927,20 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   const isResizingSplitRef = useRef(false);
   const canvasRef = useRef<HTMLDivElement>(null);
   const virtualScrollLeftRef = useRef<number | null>(null);
+  const pendingZoomScrollLeftRef = useRef<number | null>(null);
+  const isApplyingZoomScrollRef = useRef<boolean>(false);
   const timelineDaysCountRef = useRef<number>(60);
+  const [liveDayWidth, setLiveDayWidth] = useState<number | null>(null);
 
-  // Continuous day column width (pixels per day)
-  const dayWidth = clampDayWidth(
+  // Continuous day column width (pixels per day); uses unrounded liveDayWidth during 60fps zoom glide
+  const committedDayWidth = clampDayWidth(
     controlledDayWidth !== undefined ? controlledDayWidth : fallbackDayWidth
   );
+  const dayWidth = liveDayWidth !== null ? liveDayWidth : committedDayWidth;
 
   const updateDayWidth = (next: number) => {
     const clamped = clampDayWidth(next);
+    setLiveDayWidth(null);
     if (onChangeDayWidth) {
       onChangeDayWidth(clamped);
     } else {
@@ -2957,10 +2964,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       const nextScrollLeft = Math.max(0, dayAtAnchor * clamped - anchorX);
 
       virtualScrollLeftRef.current = nextScrollLeft;
-      if (canvasRef.current) {
-        canvasRef.current.style.width = `${timelineDaysCountRef.current * clamped}px`;
-      }
-      container.scrollLeft = nextScrollLeft;
+      pendingZoomScrollLeftRef.current = nextScrollLeft;
     }
 
     updateDayWidth(clamped);
@@ -3012,10 +3016,74 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   const onChangeDayWidthRef = useRef(onChangeDayWidth);
   onChangeDayWidthRef.current = onChangeDayWidth;
 
-  // Attach native non-passive wheel listener and scroll tracker to timeline container
+  // Attach native non-passive wheel listener with smooth 60fps log-interpolated rAF zoom
   useEffect(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
+
+    let zoomRafId: number | null = null;
+    let zoomTargetWidth: number | null = null;
+    let zoomAnchor: { cursorViewportX: number; dayAtCursor: number } | null = null;
+    let lastFrameTime = 0;
+
+    const commitZoomWidth = (finalWidth: number) => {
+      const clamped = clampDayWidth(finalWidth);
+      dayWidthRef.current = clamped;
+      setLiveDayWidth(null);
+      if (onChangeDayWidthRef.current) {
+        onChangeDayWidthRef.current(clamped);
+      } else {
+        setFallbackDayWidth(clamped);
+      }
+    };
+
+    const stepZoom = (now: number) => {
+      zoomRafId = null;
+      if (zoomTargetWidth === null || zoomAnchor === null) return;
+
+      const dt = lastFrameTime > 0 ? Math.min(48, Math.max(4, now - lastFrameTime)) : 16;
+      lastFrameTime = now;
+
+      const current = Math.max(MIN_DAY_WIDTH, dayWidthRef.current);
+      const target = zoomTargetWidth;
+      const diffRatio = Math.abs(Math.log(target) - Math.log(current));
+
+      if (diffRatio < 0.0025 || Math.abs(target - current) < 0.03) {
+        const finalWidth = clampDayWidth(target);
+        const nextScrollLeft = Math.max(
+          0,
+          zoomAnchor.dayAtCursor * finalWidth - zoomAnchor.cursorViewportX
+        );
+        virtualScrollLeftRef.current = nextScrollLeft;
+        pendingZoomScrollLeftRef.current = nextScrollLeft;
+        zoomTargetWidth = null;
+        zoomAnchor = null;
+        lastFrameTime = 0;
+        commitZoomWidth(finalWidth);
+        return;
+      }
+
+      // Perceptually linear exponential easing in log-space (~60fps butter-smooth glide)
+      const alpha = 1 - Math.exp(-dt / 42);
+      const next = Math.min(
+        MAX_DAY_WIDTH,
+        Math.max(
+          MIN_DAY_WIDTH,
+          Math.exp(Math.log(current) + (Math.log(target) - Math.log(current)) * alpha)
+        )
+      );
+
+      const nextScrollLeft = Math.max(
+        0,
+        zoomAnchor.dayAtCursor * next - zoomAnchor.cursorViewportX
+      );
+      virtualScrollLeftRef.current = nextScrollLeft;
+      pendingZoomScrollLeftRef.current = nextScrollLeft;
+      dayWidthRef.current = next;
+      setLiveDayWidth(next);
+
+      zoomRafId = window.requestAnimationFrame(stepZoom);
+    };
 
     const handleWheel = (e: WheelEvent) => {
       // Plain wheel scrolls vertically/naturally; only Ctrl/Cmd + wheel zooms the timeline
@@ -3027,9 +3095,24 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
 
       e.preventDefault();
 
-      const oldWidth = dayWidthRef.current;
-      const nextWidth = computeWheelZoomDayWidth(oldWidth, e.deltaY);
-      if (nextWidth === oldWidth) return;
+      // Normalize deltaY across pixel (trackpad) and line/page (mouse wheel) modes
+      const normalizedDeltaY =
+        e.deltaMode === 1
+          ? e.deltaY * 24
+          : e.deltaMode === 2
+          ? e.deltaY * 120
+          : e.deltaY;
+
+      const clampedDelta = Math.max(-140, Math.min(140, normalizedDeltaY));
+      const baseTarget = zoomTargetWidth !== null ? zoomTargetWidth : dayWidthRef.current;
+      const nextTarget = Math.min(
+        MAX_DAY_WIDTH,
+        Math.max(MIN_DAY_WIDTH, baseTarget * Math.pow(1.0022, -clampedDelta))
+      );
+
+      if (Math.abs(nextTarget - baseTarget) < 0.001 && zoomTargetWidth === null) {
+        return;
+      }
 
       const rect = container.getBoundingClientRect();
       const cursorViewportX = Math.max(
@@ -3042,42 +3125,53 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           ? virtualScrollLeftRef.current
           : container.scrollLeft;
 
-      const dayAtCursor = (currentScrollLeft + cursorViewportX) / oldWidth;
-      const nextScrollLeft = Math.max(0, dayAtCursor * nextWidth - cursorViewportX);
+      // Re-anchor to the exact date currently under the cursor
+      const activeWidth = Math.max(MIN_DAY_WIDTH, dayWidthRef.current);
+      zoomAnchor = {
+        cursorViewportX,
+        dayAtCursor: (currentScrollLeft + cursorViewportX) / activeWidth,
+      };
+      zoomTargetWidth = nextTarget;
 
-      virtualScrollLeftRef.current = nextScrollLeft;
-      dayWidthRef.current = nextWidth;
-
-      if (canvasRef.current) {
-        canvasRef.current.style.width = `${timelineDaysCountRef.current * nextWidth}px`;
-      }
-      container.scrollLeft = nextScrollLeft;
-
-      if (onChangeDayWidthRef.current) {
-        onChangeDayWidthRef.current(nextWidth);
-      } else {
-        setFallbackDayWidth(nextWidth);
+      if (zoomRafId === null) {
+        lastFrameTime = performance.now();
+        zoomRafId = window.requestAnimationFrame(stepZoom);
       }
     };
 
     const handleScroll = () => {
+      if (isApplyingZoomScrollRef.current) return;
       virtualScrollLeftRef.current = container.scrollLeft;
     };
 
     container.addEventListener('wheel', handleWheel, { passive: false });
     container.addEventListener('scroll', handleScroll, { passive: true });
     return () => {
+      if (zoomRafId !== null) {
+        window.cancelAnimationFrame(zoomRafId);
+      }
       container.removeEventListener('wheel', handleWheel);
       container.removeEventListener('scroll', handleScroll);
     };
   }, [scrollContainerRef]);
 
-  // Synchronize scroll position when dayWidth state changes
-  useEffect(() => {
-    if (virtualScrollLeftRef.current !== null && scrollContainerRef.current) {
-      scrollContainerRef.current.scrollLeft = virtualScrollLeftRef.current;
+  // Synchronize scrollLeft synchronously BEFORE browser paint whenever dayWidth updates
+  useIsomorphicLayoutEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    if (pendingZoomScrollLeftRef.current !== null) {
+      const targetLeft = pendingZoomScrollLeftRef.current;
+      pendingZoomScrollLeftRef.current = null;
+      isApplyingZoomScrollRef.current = true;
+      container.scrollLeft = targetLeft;
+      virtualScrollLeftRef.current = targetLeft;
+      isApplyingZoomScrollRef.current = false;
+    } else if (virtualScrollLeftRef.current !== null) {
+      isApplyingZoomScrollRef.current = true;
+      container.scrollLeft = virtualScrollLeftRef.current;
+      isApplyingZoomScrollRef.current = false;
     }
-  }, [dayWidth]);
+  }, [dayWidth, scrollContainerRef]);
 
   // Persist & restore Cronograma view state across page navigation
   const onPersistStateRef = useRef(onPersistState);

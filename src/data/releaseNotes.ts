@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.24.2',
+    date: '29 Nov 2026',
+    title: 'Zoom fluido a 60fps con interpolación logarítmica y sincronización sin saltos',
+    isLatest: true,
+    features: [
+      'El zoom con Ctrl/Cmd + rueda o trackpad en Cronograma ahora utiliza interpolación exponencial logarítmica a 60fps mediante requestAnimationFrame para eliminar saltos bruscos',
+      'Se aísla el render en liveDayWidth durante el gesto y se sincroniza scrollLeft en useLayoutEffect antes del repintado del navegador para eliminar parpadeos horizontales',
+    ],
+  },
+  {
     version: '1.24.1',
     date: '29 Nov 2026',
     title: 'Etiquetas de ID con ancho uniforme, misma altura que la barra y micro-progreso',
-    isLatest: true,
     features: [
       'Las etiquetas de proyecto y tarea en Cronograma igualan la altura de las barras del diagrama (h-7) con ancho mínimo uniforme (56px) y micro-barra de progreso integrada',
       'Se aplica la misma alineación uniforme con micro-progreso en Planificación (h-6, min-w 56px)',
