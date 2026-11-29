@@ -1,5 +1,73 @@
 import React from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, ChevronRight, GripVertical } from 'lucide-react';
+
+interface RowDragHandleProps {
+  testId?: string;
+  title?: string;
+  onMouseDown?: (e: React.MouseEvent) => void;
+}
+
+/**
+ * Shared drag handle grip icon with unified subtle slate color and sizing
+ * across Cronograma and Planificación rows.
+ */
+export const RowDragHandle: React.FC<RowDragHandleProps> = ({
+  testId,
+  title = 'Arrastrar para reordenar',
+  onMouseDown,
+}) => (
+  <span
+    data-testid={testId}
+    title={title}
+    onMouseDown={onMouseDown}
+    className="text-slate-400/80 dark:text-zinc-500 hover:text-[#0C0C09] dark:hover:text-zinc-200 cursor-grab active:cursor-grabbing shrink-0 inline-flex items-center justify-center transition-colors"
+  >
+    <GripVertical className="w-3.5 h-3.5" />
+  </span>
+);
+
+interface RowCollapseChevronProps {
+  testId?: string;
+  isCollapsed: boolean;
+  variant: 'release' | 'project';
+  colorClassName?: string;
+  onClick: (e: React.MouseEvent) => void;
+  title?: string;
+}
+
+/**
+ * Shared collapse/expand chevron button with identical sizing, rotation,
+ * and hit area in Cronograma and Planificación.
+ */
+export const RowCollapseChevron: React.FC<RowCollapseChevronProps> = ({
+  testId,
+  isCollapsed,
+  variant,
+  colorClassName,
+  onClick,
+  title,
+}) => (
+  <button
+    type="button"
+    data-testid={testId}
+    onClick={(e) => {
+      e.stopPropagation();
+      onClick(e);
+    }}
+    title={title || (isCollapsed ? 'Expandir' : 'Colapsar')}
+    className={`p-1 rounded transition cursor-pointer shrink-0 flex items-center justify-center ${
+      variant === 'release'
+        ? 'hover:bg-white/10 dark:hover:bg-black/10'
+        : 'hover:bg-black/5 dark:hover:bg-white/10'
+    } ${colorClassName || ''}`}
+  >
+    <ChevronRight
+      className={`w-3.5 h-3.5 transition-transform duration-100 ease-out ${
+        isCollapsed ? 'rotate-0' : 'rotate-90'
+      }`}
+    />
+  </button>
+);
 
 interface FilteredContextExpandPillProps {
   testId: string;

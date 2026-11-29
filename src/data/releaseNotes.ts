@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.31.0',
+    date: '29 Nov 2026',
+    title: 'Unificar formato visual de filas y menú contextual (clic derecho)',
+    isLatest: true,
+    features: [
+      'Alinea márgenes (px-3), separación (gap-2), orden de iconos ([⋮⋮] [v] [ID]), color del tirador de arrastre (RowDragHandle), orden y conteo filtrado de badges de Release y añade el componente compartido TableRowContextMenu para clic derecho en Cronograma y Planificación',
+    ],
+  },
+  {
     version: '1.30.0',
     date: '29 Nov 2026',
     title: 'Fase 2 de unificación: motor de filtrado compartido y primitivas visuales de fila',
-    isLatest: true,
     features: [
       'Extrae las reglas compartidas de búsqueda y filtrado (tableFilterEngine.ts) y las piezas visuales comunes de fila (TableRowPrimitives.tsx: píldora +N subtareas/proyectos y badges de Release) para garantizar paridad exacta entre Cronograma y Planificación',
     ],

@@ -134,7 +134,15 @@ import {
   UnifiedRowTypeFilter,
 } from './SearchFilterBar';
 import { TableStatusBar } from './TableStatusBar';
-import { FilteredContextExpandPill, ReleaseHeaderBadges } from './TableRowPrimitives';
+import {
+  FilteredContextExpandPill,
+  ReleaseHeaderBadges,
+  RowDragHandle,
+} from './TableRowPrimitives';
+import {
+  TableRowContextMenu,
+  TableRowContextMenuState,
+} from './TableRowContextMenu';
 import { useTableKeyboardNavigation, TableNavRow } from '../hooks/useTableKeyboardNavigation';
 import { matchesItemTextQuery, matchesProjectTextQuery } from '../utils/tableFilterEngine';
 export type { GanttSearchFieldsConfig };
@@ -2107,6 +2115,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     x: number;
     y: number;
   } | null>(initialContextMenu);
+  const [releaseContextMenu, setReleaseContextMenu] = useState<TableRowContextMenuState | null>(null);
 
   useEffect(() => {
     if (!contextMenu) return;
@@ -7063,6 +7072,20 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               if (targetEl?.closest('button')) return;
                               handleSelectRelease(rGroup.release);
                             }}
+                            onContextMenu={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setContextMenu(null);
+                              const maxX = typeof window !== 'undefined' ? Math.max(8, window.innerWidth - 248) : e.clientX;
+                              const maxY = typeof window !== 'undefined' ? Math.max(8, window.innerHeight - 228) : e.clientY;
+                              setReleaseContextMenu({
+                                x: Math.min(e.clientX, maxX),
+                                y: Math.min(e.clientY, maxY),
+                                level: 'RELEASE',
+                                label: rGroup.release.name || rGroup.release.code,
+                                releaseId: rGroup.release.id !== '__unassigned__' ? rGroup.release.id : undefined,
+                              });
+                            }}
                             style={{
                               top: rowIndex * ROW_HEIGHT,
                               height: ROW_HEIGHT,
@@ -7111,6 +7134,14 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 </span>
                               )}
 
+                              <ReleaseHeaderBadges
+                                violationsCount={rGroup.violationsCount}
+                                violationsTestId={`release-violations-badge-${rGroup.release.code}`}
+                                projectsCount={rGroup.projectGroups.length}
+                                tasksCount={rGroup.tasksCount}
+                                projCountTestId={`gantt-release-proj-count-${rGroup.release.id}`}
+                              />
+
                               <FilteredContextExpandPill
                                 testId={`gantt-expand-hidden-rel:${rGroup.release.id}`}
                                 hiddenCount={row.hiddenChildrenCount ?? 0}
@@ -7118,14 +7149,6 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 childKind="project"
                                 variant="release"
                                 onToggle={() => toggleExpandFilteredNode(`rel:${rGroup.release.id}`)}
-                              />
-
-                              <ReleaseHeaderBadges
-                                violationsCount={rGroup.violationsCount}
-                                violationsTestId={`release-violations-badge-${rGroup.release.code}`}
-                                projectsCount={rGroup.projectGroups.length}
-                                tasksCount={rGroup.tasksCount}
-                                projCountTestId={`gantt-release-proj-count-${rGroup.release.id}`}
                               />
 
                               {onToggleHideRelease && (
@@ -7370,17 +7393,14 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                   <Check className="w-2.5 h-2.5 stroke-[3]" />
                                 </button>
                               )}
-                              {/* Drag handle for project reordering */}
-                              <span
-                                data-testid={`project-drag-handle-${group.project.id}`}
+                              {/* Drag handle for project reordering (unified with Planificación) */}
+                              <RowDragHandle
+                                testId={`project-drag-handle-${group.project.id}`}
+                                title="Arrastrar proyecto para reordenarlo dentro de su release"
                                 onMouseDown={(e) =>
                                   handleProjectRowPointerMouseDown(e, group.project.id, true)
                                 }
-                                title="Arrastrar proyecto para reordenarlo dentro de su release"
-                                className="p-0.5 rounded text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 cursor-grab active:cursor-grabbing shrink-0 opacity-60 group-hover:opacity-100 transition-opacity"
-                              >
-                                <GripVertical className="w-3.5 h-3.5" />
-                              </span>
+                              />
 
                               <button
                                 type="button"
@@ -8038,7 +8058,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 onDragStart={(e) => handleDragRowStart(e, item.id)}
                                 onDragEnd={handleDragRowEnd}
                                 style={{ WebkitUserDrag: 'element' } as React.CSSProperties}
-                                className="cursor-grab active:cursor-grabbing p-1 text-[#6B6B66] dark:text-zinc-500 hover:text-[#0C0C09] dark:hover:text-zinc-200 hover:bg-black/5 dark:hover:bg-white/10 rounded-[2px]"
+                                className="cursor-grab active:cursor-grabbing p-0.5 text-slate-400/80 dark:text-zinc-500 hover:text-[#0C0C09] dark:hover:text-zinc-200 rounded-[2px] transition-colors"
                                 title="Arrastra para reordenar la posición de la tarea"
                                 data-row-drag-handle={item.id}
                               >
@@ -11902,6 +11922,60 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           attemptedAction={lockedAlertState?.attemptedAction}
           onUnlock={(proj) => handleToggleProjectLock(proj, false)}
           onClose={() => setLockedAlertState(null)}
+        />
+
+        {/* Unified Right-Click Context Menu for Release rows (shared with Planificación) */}
+        <TableRowContextMenu
+          state={releaseContextMenu}
+          testIdPrefix="gantt"
+          onClose={() => setReleaseContextMenu(null)}
+          onCreateMilestone={() => onQuickAdd('milestone')}
+          onCreateProject={
+            onCreateProject
+              ? (releaseId) => {
+                  onCreateProject({
+                    id: `proj-${Date.now()}`,
+                    name: 'Nuevo Proyecto',
+                    color: 'indigo',
+                    releaseId,
+                    platform: 'iOS/Android',
+                  });
+                }
+              : undefined
+          }
+          onToggleFocus={
+            onSetFocusEntity
+              ? (st) => {
+                  if (!st.releaseId) return;
+                  const isFocused =
+                    isFocusMode &&
+                    focusEntity?.type === 'release' &&
+                    focusEntity.id === st.releaseId;
+                  if (isFocused) {
+                    onExitFocusMode ? onExitFocusMode() : onSetFocusEntity(null);
+                  } else {
+                    onSetFocusEntity({ type: 'release', id: st.releaseId, name: st.label });
+                  }
+                }
+              : undefined
+          }
+          focusLabel={
+            releaseContextMenu?.releaseId &&
+            isFocusMode &&
+            focusEntity?.type === 'release' &&
+            focusEntity.id === releaseContextMenu.releaseId
+              ? 'Salir de modo enfoque'
+              : 'Enfocar esta release'
+          }
+          onViewDetails={
+            onSelectEntity
+              ? (st) => {
+                  if (st.releaseId) {
+                    onSelectEntity({ type: 'release', id: st.releaseId, name: st.label });
+                  }
+                }
+              : undefined
+          }
         />
       </div>
 

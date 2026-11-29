@@ -70,7 +70,12 @@ import {
   DEFAULT_GANTT_SEARCH_FIELDS,
 } from './SearchFilterBar';
 import { TableStatusBar } from './TableStatusBar';
-import { FilteredContextExpandPill, ReleaseHeaderBadges } from './TableRowPrimitives';
+import {
+  FilteredContextExpandPill,
+  ReleaseHeaderBadges,
+  RowDragHandle,
+} from './TableRowPrimitives';
+import { TableRowContextMenu } from './TableRowContextMenu';
 import { useTableKeyboardNavigation, TableNavRow } from '../hooks/useTableKeyboardNavigation';
 import {
   matchesAlertFilter,
@@ -3777,9 +3782,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                 return (
                                   <td
                                     key={col.key}
-                                    className={`relative px-2 py-1.5 border-r font-sans text-xs font-medium ${
+                                    className={`relative px-3 py-1.5 border-r font-sans text-xs font-medium ${
                                       isRelease
                                         ? 'align-middle border-white/15 dark:border-zinc-300 text-white dark:text-[#0C0C09]'
+                                        : isProject
+                                        ? 'align-middle border-[#E2E2DC] dark:border-zinc-800 text-[#0C0C09] dark:text-zinc-100'
                                         : 'align-top border-[#E2E2DC] dark:border-zinc-800 text-[#0C0C09] dark:text-zinc-100'
                                     }`}
                                   >
@@ -3803,12 +3810,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                       </div>
                                     )}
                                     <div
-                                      className={`flex gap-1.5 min-w-0 ${
-                                        isRelease ? 'items-center' : 'items-start'
-                                      } ${
-                                        isProject ? 'pl-2' : !isRelease ? 'pl-8' : ''
+                                      className={`flex gap-2 min-w-0 ${
+                                        isRelease || isProject ? 'items-center pl-1' : 'items-center pl-8'
                                       }`}
                                     >
+                                      {isProject && canDragRow && (
+                                        <RowDragHandle
+                                          testId={`report-row-drag-handle-${row.rowId}`}
+                                          title="Arrastra para mover o reordenar el proyecto"
+                                        />
+                                      )}
                                       {nodeKey && hasChildren && (!hasCronoFilters || hasVisibleKids || isNodeVisuallyCollapsed) && (
                                         <button
                                           type="button"
@@ -3819,9 +3830,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                             toggleCollapseNode(nodeKey);
                                           }}
                                           style={isProject ? { color: projAccent.hex } : undefined}
-                                          className={`p-0.5 rounded flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+                                          className={`p-1 rounded flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
                                             isRelease
-                                              ? 'hover:bg-white/15 dark:hover:bg-black/10 text-white dark:text-[#0C0C09]'
+                                              ? 'hover:bg-white/10 dark:hover:bg-black/10 text-white dark:text-[#0C0C09]'
                                               : 'hover:bg-black/5 dark:hover:bg-white/10'
                                           }`}
                                           title={isNodeVisuallyCollapsed ? 'Expandir hijos' : 'Colapsar hijos'}
@@ -3832,15 +3843,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                             }`}
                                           />
                                         </button>
-                                      )}
-                                      {isProject && canDragRow && (
-                                        <span
-                                          data-testid={`report-row-drag-handle-${row.rowId}`}
-                                          title="Arrastra para mover o reordenar el proyecto"
-                                          className="cursor-grab active:cursor-grabbing p-0.5 text-[#6B6B66] dark:text-zinc-500 hover:text-[#0C0C09] dark:hover:text-zinc-200 rounded shrink-0 self-center"
-                                        >
-                                          <GripVertical className="w-3.5 h-3.5" />
-                                        </span>
                                       )}
                                       {isProject && (
                                         <span
@@ -3858,13 +3860,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                         </span>
                                       )}
                                       {!isRelease && !isProject && canDragRow && (
-                                        <span
-                                          data-testid={`report-row-drag-handle-${row.rowId}`}
+                                        <RowDragHandle
+                                          testId={`report-row-drag-handle-${row.rowId}`}
                                           title="Arrastra para mover o reordenar la tarea"
-                                          className="cursor-grab active:cursor-grabbing p-0.5 text-[#6B6B66] dark:text-zinc-500 hover:text-[#0C0C09] dark:hover:text-zinc-200 rounded shrink-0 self-center"
-                                        >
-                                          <GripVertical className="w-3.5 h-3.5" />
-                                        </span>
+                                        />
                                       )}
                                       {!isRelease && !isProject && row.displayId && (
                                         <span
@@ -3934,11 +3933,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                       {isRelease && linkedRelease && (() => {
                                         const relGrp = releaseGroupById.get(linkedRelease.id);
                                         if (!relGrp) return null;
+                                        const filteredProjsInRel = hasCronoFilters
+                                          ? filteredCronoRows.filter(
+                                              (r) => r.level === 'PROYECTO' && r.releaseCode === linkedRelease.code
+                                            ).length
+                                          : relGrp.projectGroups.length;
                                         return (
                                           <ReleaseHeaderBadges
                                             violationsCount={relGrp.violationsCount}
                                             violationsTestId={`report-release-violations-badge-${linkedRelease.code}`}
-                                            projectsCount={relGrp.projectGroups.length}
+                                            projectsCount={filteredProjsInRel}
                                             tasksCount={relGrp.tasksCount}
                                             projCountTestId={`report-release-proj-count-${linkedRelease.id}`}
                                           />
@@ -5012,144 +5016,58 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         switchViewHint="T: Cronograma"
       />
 
-      {/* Right-Click Context Menu for creating projects, tasks, and milestones */}
-      {contextMenu && (
-        <div
-          ref={contextMenuRef}
-          data-testid="report-row-context-menu"
-          style={{ left: contextMenu.x, top: contextMenu.y }}
-          className="fixed z-50 w-60 rounded-[6px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl py-1.5 text-xs select-none"
-        >
-          <div className="px-3 py-1.5 border-b border-[#E2E2DC] dark:border-zinc-800 flex items-center gap-1.5">
-            <span className="px-1.5 py-0.2 rounded-[2px] text-[9px] font-mono font-bold uppercase bg-[#F4F4F1] dark:bg-zinc-800 text-[#6B6B66] dark:text-zinc-300 border border-[#E2E2DC] dark:border-zinc-700 shrink-0">
-              {contextMenu.level}
-            </span>
-            <span className="truncate font-semibold text-[11px] text-[#0C0C09] dark:text-zinc-100">
-              {contextMenu.label}
-            </span>
-          </div>
-
-          <div className="py-1 flex flex-col">
-            {onCreateTask && contextMenu.projectId && (
-              <button
-                type="button"
-                data-testid="report-ctx-create-task"
-                onClick={() => {
-                  onCreateTask(contextMenu.projectId);
-                  setContextMenu(null);
-                }}
-                className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-[#0C0C09] dark:text-zinc-100 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 hover:text-indigo-700 dark:hover:text-indigo-300 cursor-pointer transition-colors"
-              >
-                <Plus className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                <span>Nueva tarea en este proyecto</span>
-              </button>
-            )}
-
-            {onCreateMilestone && contextMenu.projectId && (
-              <button
-                type="button"
-                data-testid="report-ctx-create-milestone"
-                onClick={() => {
-                  onCreateMilestone(contextMenu.projectId);
-                  setContextMenu(null);
-                }}
-                className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-[#0C0C09] dark:text-zinc-100 hover:bg-amber-50 dark:hover:bg-amber-950/40 hover:text-amber-700 dark:hover:text-amber-300 cursor-pointer transition-colors"
-              >
-                <Flag className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span>Nuevo hito en este proyecto</span>
-              </button>
-            )}
-
-            {(onCreateProjectFromWizard || onCreateProject) && (
-              <button
-                type="button"
-                data-testid="report-ctx-create-project"
-                onClick={() => {
-                  if (onCreateProjectFromWizard) {
-                    setWizardInitialReleaseId(contextMenu.releaseId);
-                    setWizardOpen(true);
-                  } else if (onCreateProject) {
-                    onCreateProject(
-                      contextMenu.releaseId ? { releaseId: contextMenu.releaseId } : undefined
-                    );
-                  }
-                  setContextMenu(null);
-                }}
-                className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-[#0C0C09] dark:text-zinc-100 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-700 dark:hover:text-emerald-300 cursor-pointer transition-colors"
-              >
-                <FolderPlus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span>
-                  {contextMenu.releaseId
-                    ? 'Nuevo proyecto en esta release'
-                    : 'Nuevo proyecto'}
-                </span>
-              </button>
-            )}
-
-            {onCreateMilestone && (
-              <button
-                type="button"
-                data-testid="report-ctx-create-external-milestone"
-                onClick={() => {
-                  onCreateMilestone(undefined);
-                  setContextMenu(null);
-                }}
-                className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-[#0C0C09] dark:text-zinc-100 hover:bg-amber-50 dark:hover:bg-amber-950/40 hover:text-amber-700 dark:hover:text-amber-300 cursor-pointer transition-colors"
-              >
-                <Flag className="w-3.5 h-3.5 text-orange-500 shrink-0" />
-                <span>Nuevo hito externo</span>
-              </button>
-            )}
-
-            {contextMenu.projectId && (
-              <button
-                type="button"
-                data-testid="report-ctx-focus-project"
-                onClick={() => {
-                  const pid = contextMenu.projectId!;
-                  setFocusedProjectIds((prev) =>
-                    prev.includes(pid) ? prev.filter((id) => id !== pid) : [...prev, pid]
-                  );
-                  setContextMenu(null);
-                }}
-                className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-[#0C0C09] dark:text-zinc-100 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 hover:text-indigo-700 dark:hover:text-indigo-300 cursor-pointer transition-colors"
-              >
-                <Crosshair className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                <span>
-                  {focusedProjectIds.includes(contextMenu.projectId)
-                    ? 'Quitar del enfoque'
-                    : focusedProjectIds.length > 0
-                    ? 'Añadir proyecto al enfoque'
-                    : 'Enfocar este proyecto'}
-                </span>
-              </button>
-            )}
-          </div>
-
-          {onSelectEntity && (
-            <div className="pt-1 border-t border-[#E2E2DC] dark:border-zinc-800">
-              <button
-                type="button"
-                data-testid="report-ctx-view-details"
-                onClick={() => {
-                  if (contextMenu.level === 'RELEASE' && contextMenu.releaseId) {
-                    onSelectEntity({ type: 'release', id: contextMenu.releaseId, name: contextMenu.label });
-                  } else if (contextMenu.level === 'PROYECTO' && contextMenu.projectId) {
-                    onSelectEntity({ type: 'project', id: contextMenu.projectId, name: contextMenu.label });
-                  } else if (contextMenu.itemId) {
-                    onSelectEntity({ type: 'task', id: contextMenu.itemId, name: contextMenu.label });
-                  }
-                  setContextMenu(null);
-                }}
-                className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-[#6B6B66] dark:text-zinc-400 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 hover:text-[#0C0C09] dark:hover:text-zinc-100 cursor-pointer transition-colors"
-              >
-                <Eye className="w-3.5 h-3.5 shrink-0" />
-                <span>Ver detalles</span>
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+      {/* Unified Right-Click Context Menu (shared with Cronograma) */}
+      <TableRowContextMenu
+        state={contextMenu}
+        testIdPrefix="report"
+        onClose={() => setContextMenu(null)}
+        onCreateTask={onCreateTask}
+        onCreateMilestone={onCreateMilestone}
+        onCreateProject={
+          onCreateProjectFromWizard || onCreateProject
+            ? (releaseId) => {
+                if (onCreateProjectFromWizard) {
+                  setWizardInitialReleaseId(releaseId);
+                  setWizardOpen(true);
+                } else if (onCreateProject) {
+                  onCreateProject(releaseId ? { releaseId } : undefined);
+                }
+              }
+            : undefined
+        }
+        onToggleFocus={
+          contextMenu?.projectId
+            ? (st) => {
+                const pid = st.projectId!;
+                setFocusedProjectIds((prev) =>
+                  prev.includes(pid) ? prev.filter((id) => id !== pid) : [...prev, pid]
+                );
+              }
+            : undefined
+        }
+        focusLabel={
+          contextMenu?.projectId
+            ? focusedProjectIds.includes(contextMenu.projectId)
+              ? 'Quitar del enfoque'
+              : focusedProjectIds.length > 0
+              ? 'Añadir proyecto al enfoque'
+              : 'Enfocar este proyecto'
+            : undefined
+        }
+        onViewDetails={
+          onSelectEntity
+            ? (st) => {
+                if (st.level === 'RELEASE' && st.releaseId) {
+                  onSelectEntity({ type: 'release', id: st.releaseId, name: st.label });
+                } else if (st.level === 'PROYECTO' && st.projectId) {
+                  onSelectEntity({ type: 'project', id: st.projectId, name: st.label });
+                } else if (st.itemId) {
+                  onSelectEntity({ type: 'task', id: st.itemId, name: st.label });
+                }
+              }
+            : undefined
+        }
+      />
 
       {/* Header Right-Click Column Visibility Menu */}
       {headerColMenu && (() => {
