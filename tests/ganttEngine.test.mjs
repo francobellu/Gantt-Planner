@@ -4515,7 +4515,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.27.2', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.27.3', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5330,7 +5330,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.27.2', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.27.3', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5504,7 +5504,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.27.2', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.27.3', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6031,8 +6031,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.27.2
-  assert.equal(pkg.version, '1.27.2', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.27.3
+  assert.equal(pkg.version, '1.27.3', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6130,7 +6130,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.27.2', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.27.3', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6193,7 +6193,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.27.2') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.27.2');
+    assert.ok(settingsHtml.includes('v1.27.3') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.27.3');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6347,14 +6347,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.27.2');
+    assert.strictEqual(mod.APP_VERSION, '1.27.3');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.27.2', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.27.3', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.27.2 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.27.3 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -6995,9 +6995,12 @@ test('Test 66: v1.8.3 Search bar placement in cronograma-toolbar preventing rele
       'Task row wrapper must have z-20 to prevent weekend shading overlay'
     );
 
-    // 4. Release header rows and duration badge remain completely visible and unobstructed
+    // 4. Release header rows and project count badge remain completely visible and unobstructed
     assert.ok(wsHtml.includes('data-release-group="rel-t-26-12-1"'), 'Table must render release group row');
-    assert.ok(wsHtml.includes('data-release-duration-badge="rel-t-26-12-1"'), 'Release row must render duration badge');
+    assert.ok(
+      wsHtml.includes('data-testid="gantt-release-proj-count-rel-t-26-12-1"'),
+      'Release row must render unified project count badge'
+    );
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -7867,7 +7870,7 @@ test('Test 71: v1.8.8 table release bar shows only T_ code without icon/name, du
     );
 
     const tableReleaseRowMatch = wsAllHtml.match(
-      /<div[^>]*data-release-group="rel-dec"[^>]*>([\s\S]*?)data-release-duration-badge="rel-dec"/
+      /<div[^>]*data-release-group="rel-dec"[^>]*>([\s\S]*?)data-testid="gantt-release-proj-count-rel-dec"/
     );
     assert.ok(tableReleaseRowMatch, 'Table release row data-release-group="rel-dec" must exist');
     const tableReleaseRowHtml = tableReleaseRowMatch[1];
@@ -7876,8 +7879,9 @@ test('Test 71: v1.8.8 table release bar shows only T_ code without icon/name, du
       'Table release row must display the T_ release code (T_26.12.1)'
     );
     assert.ok(
-      !tableReleaseRowHtml.includes('DICIEMBRE'),
-      'Table release row must NOT display the full release name (DICIEMBRE)'
+      tableReleaseRowHtml.includes('data-testid="gantt-release-name-rel-dec"') &&
+        tableReleaseRowHtml.includes('DICIEMBRE'),
+      'Table release row must display the release name alongside the T_ code (unified with Planificación)'
     );
     assert.ok(
       !tableReleaseRowHtml.includes('lucide-rocket'),
@@ -8185,7 +8189,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.27.2', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.27.3', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8374,7 +8378,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.27.2', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.27.3', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8459,8 +8463,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.27.2 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.27.2 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.27.3 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.27.3 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8471,7 +8475,7 @@ test('Test 75: v1.27.2 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.27.2', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.27.3', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8533,9 +8537,9 @@ test('Test 75: v1.27.2 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.27.2', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.27.2', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.27.2 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.27.3', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.27.3', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.27.3 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8732,7 +8736,7 @@ test('Test 75: v1.27.2 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.27.2 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.27.3 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -15930,7 +15934,12 @@ test('129. Planificación renders Cronograma-style colored tree connector rails 
       })
     );
     const relTrMatch = selectedRelHtml.match(/<tr[^>]*data-report-row="rel-rel-1"[^>]*>/);
-    assert.ok(relTrMatch && !relTrMatch[0].includes('bg-indigo-50/80') && relTrMatch[0].includes('bg-[#1C1C18]'), 'Selected Release row must keep dark background instead of turning light/white');
+    assert.ok(
+      relTrMatch &&
+        !relTrMatch[0].includes('bg-indigo-50/80') &&
+        (relTrMatch[0].includes('bg-[#1E1B4B]') || relTrMatch[0].includes('bg-[#1C1C18]')),
+      'Selected Release row must keep dark background instead of turning light/white'
+    );
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -16868,6 +16877,138 @@ test('141. RightSidePanel renders draggable resize divider and clamps panel widt
     );
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
+  }
+});
+
+test('142. Release rows are visually unified between Cronograma and Planificación', async () => {
+  const esbuild = await import('esbuild');
+  const fs = await import('node:fs/promises');
+  const path = await import('node:path');
+  const { pathToFileURL } = await import('node:url');
+  const tmpGantt = path.resolve(__dirname, `./tmp_unified_rel_gantt_${Date.now()}.mjs`);
+  const tmpReports = path.resolve(__dirname, `./tmp_unified_rel_reports_${Date.now()}.mjs`);
+
+  try {
+    await Promise.all([
+      esbuild.build({
+        entryPoints: [path.resolve(__dirname, '../src/components/GanttWorkspace.tsx')],
+        bundle: true,
+        format: 'esm',
+        platform: 'node',
+        packages: 'external',
+        outfile: tmpGantt,
+        jsx: 'automatic',
+        define: { 'process.env.NODE_ENV': '"test"' },
+      }),
+      esbuild.build({
+        entryPoints: [path.resolve(__dirname, '../src/components/ReportsView.tsx')],
+        bundle: true,
+        format: 'esm',
+        platform: 'node',
+        packages: 'external',
+        outfile: tmpReports,
+        jsx: 'automatic',
+        define: { 'process.env.NODE_ENV': '"test"' },
+      }),
+    ]);
+
+    const [{ GanttWorkspace }, { ReportsView }, React, { renderToString }] = await Promise.all([
+      import(pathToFileURL(tmpGantt).href),
+      import(pathToFileURL(tmpReports).href),
+      import('react'),
+      import('react-dom/server'),
+    ]);
+
+    const releases = [
+      {
+        id: 'rel-u1',
+        code: 'T_27.5',
+        name: 'Release Unificada Mayo',
+        milestones: [
+          { id: 'rm-1', key: 'CF', code: 'CF', name: 'Code Freeze', date: '2026-05-10' },
+          { id: 'rm-2', key: 'PRO', code: 'PRO', name: 'Producción', date: '2026-05-20' },
+        ],
+      },
+    ];
+    const projects = [
+      { id: 'p-u1', name: 'Proyecto Uno', color: 'indigo', releaseId: 'rel-u1', platform: 'iOS' },
+    ];
+    const items = [
+      {
+        id: 't-u1',
+        projectId: 'p-u1',
+        name: 'Tarea Uno',
+        type: 'task',
+        startDate: '2026-05-01',
+        endDate: '2026-05-15',
+        duration: 15,
+        progress: 20,
+        dependencies: [],
+        wbs: '1.1',
+        slackDays: 0,
+        slackEndDate: '2026-05-15',
+        isCritical: false,
+        hasConflict: false,
+        displayId: 'P1T1',
+      },
+    ];
+
+    const ganttHtml = renderToString(
+      React.createElement(GanttWorkspace, {
+        items,
+        projects,
+        releases,
+        groupingMode: 'release',
+        zoom: 'day',
+        showCriticalPath: false,
+        showCpmFloat: false,
+        autoCascade: false,
+        scrollContainerRef: { current: null },
+        selectedPlatform: 'all',
+        selectedEntity: { type: 'release', id: 'rel-u1', name: 'Release Unificada Mayo' },
+        onSelectEntity: () => {},
+        onUpdateItem: () => {},
+        onDeleteItem: () => {},
+        onEditModal: () => {},
+        onDuplicateItem: () => {},
+        onQuickAdd: () => {},
+        onToggleHideRelease: () => {},
+        onSetFocusEntity: () => {},
+      })
+    );
+
+    const reportsHtml = renderToString(
+      React.createElement(ReportsView, {
+        items,
+        projects,
+        releases,
+        selectedEntity: { type: 'release', id: 'rel-u1', name: 'Release Unificada Mayo' },
+        onSelectEntity: () => {},
+      })
+    );
+
+    assert.ok(
+      ganttHtml.includes('data-testid="gantt-release-name-rel-u1"') &&
+        ganttHtml.includes('Release Unificada Mayo') &&
+        ganttHtml.includes('data-testid="gantt-release-proj-count-rel-u1"') &&
+        ganttHtml.includes('1 proj') &&
+        ganttHtml.includes('group-hover/release:opacity-100'),
+      'Cronograma release row must display name, unified proj count, and hover-only actions'
+    );
+
+    assert.ok(
+      reportsHtml.includes('data-testid="report-crono-rel-name-rel-u1"') &&
+        reportsHtml.includes('Release Unificada Mayo') &&
+        reportsHtml.includes('data-testid="report-release-proj-count-rel-u1"') &&
+        reportsHtml.includes('1 proj') &&
+        reportsHtml.includes('bg-[#1E1B4B]'),
+      'Planificación release row must display unified proj count and matching indigo selection style'
+    );
+  } finally {
+    await Promise.all([
+      fs.unlink(tmpGantt).catch(() => {}),
+      fs.unlink(tmpReports).catch(() => {}),
+    ]);
   }
 });
 

@@ -55,6 +55,7 @@ import {
   collectProjectSubtaskNotes,
   getItemEffectiveColor,
   getLatestStatusComment,
+  groupItemsByReleaseAndProject,
   normalizePlatform,
   normalizeTag,
 } from '../utils/ganttEngine';
@@ -2128,6 +2129,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const itemById = useMemo(() => new Map(items.map((it) => [it.id, it])), [items]);
   const projectById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
   const releaseById = useMemo(() => new Map(releases.map((r) => [r.id, r])), [releases]);
+  const releaseGroupById = useMemo(() => {
+    const groups = groupItemsByReleaseAndProject(items, projects, releases);
+    return new Map(groups.map((g) => [g.release.id, g]));
+  }, [items, projects, releases]);
 
   // 1. Generate full dataset for each tab
   const cronoRows = useMemo(
@@ -3517,7 +3522,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         }}
                         style={
                           {
-                            ...(isProject && !isContext
+                            ...(isRelease && isSelectedRow
+                              ? { boxShadow: 'inset 5px 0 0 #818CF8, inset 0 0 0 2px #818CF8' }
+                              : isProject && !isContext
                               ? { boxShadow: `inset 4px 0 0 ${projAccent.hex}` }
                               : {}),
                             ...(isRowCollapsing || isRowExpanding
@@ -3542,7 +3549,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         } ${
                           isSelectedRow
                             ? isRelease
-                              ? 'ring-2 ring-inset ring-indigo-400 bg-[#1C1C18] dark:bg-zinc-200'
+                              ? 'bg-[#1E1B4B] text-white dark:bg-indigo-200 dark:text-[#0C0C09]'
                               : 'ring-2 ring-inset ring-indigo-500 bg-indigo-50/80 dark:bg-indigo-950/50'
                             : isRelease
                             ? 'hover:bg-[#1C1C18] dark:hover:bg-zinc-200'
@@ -3560,7 +3567,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                     data-testid={`report-crono-id-${row.rowId}`}
                                     className={`px-2 py-1.5 border-r select-none whitespace-nowrap text-center text-[10px] font-mono font-bold ${
                                       isRelease
-                                        ? 'border-white/15 dark:border-zinc-300 bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
+                                        ? isSelectedRow
+                                          ? 'border-white/15 dark:border-indigo-300 bg-[#1E1B4B] text-white dark:bg-indigo-200 dark:text-[#0C0C09]'
+                                          : 'border-white/15 dark:border-zinc-300 bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
                                         : 'border-[#E2E2DC] dark:border-zinc-800 text-[#0C0C09] dark:text-zinc-200 bg-[#ECECE8]/40 dark:bg-zinc-900/50'
                                     }`}
                                   >
@@ -3689,7 +3698,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                         </span>
                                       )}
                                       {isRelease && (
-                                        <span className="px-1.5 py-0.5 rounded bg-white/20 dark:bg-black/10 font-mono text-[10px] font-bold shrink-0">
+                                        <span className="px-1.5 py-0.5 rounded bg-white/20 dark:bg-black/10 font-mono text-[10.5px] font-bold shrink-0">
                                           {row.releaseCode}
                                         </span>
                                       )}
@@ -3723,6 +3732,31 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                           <span className="whitespace-normal break-words leading-snug block px-1.5">{row.name}</span>
                                         )}
                                       </div>
+                                      {isRelease && linkedRelease && (() => {
+                                        const relGrp = releaseGroupById.get(linkedRelease.id);
+                                        if (!relGrp) return null;
+                                        return (
+                                          <>
+                                            {relGrp.violationsCount > 0 && (
+                                              <span
+                                                data-testid={`report-release-violations-badge-${linkedRelease.code}`}
+                                                className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500 text-black text-[10px] font-mono font-bold shrink-0"
+                                                title={`${relGrp.violationsCount} desalineaciones respecto a los hitos de la release`}
+                                              >
+                                                <AlertTriangle className="w-3 h-3" />
+                                                <span>{relGrp.violationsCount}</span>
+                                              </span>
+                                            )}
+                                            <span
+                                              data-testid={`report-release-proj-count-${linkedRelease.id}`}
+                                              className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-white/15 dark:bg-black/10 opacity-80 shrink-0"
+                                              title={`${relGrp.projectGroups.length} proyectos y ${relGrp.tasksCount} tareas asociadas`}
+                                            >
+                                              {`${relGrp.projectGroups.length} proj`}
+                                            </span>
+                                          </>
+                                        );
+                                      })()}
                                       {hasCronoFilters && nodeKey && hiddenChildrenCount > 0 && (
                                         <button
                                           type="button"

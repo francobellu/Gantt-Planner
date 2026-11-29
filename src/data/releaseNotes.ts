@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.27.3',
+    date: '29 Nov 2026',
+    title: 'Unificar visualmente las filas de Release entre Cronograma y Planificación',
+    isLatest: true,
+    features: [
+      'Muestra nombre de release, código uniforme, contador discreto de proyectos y badge de desalineaciones en ambas vistas',
+      'unifica el estilo de selección índigo y deja los botones Ocultar/Enfocar de Cronograma visibles al pasar el ratón',
+    ],
+  },
+  {
     version: '1.27.2',
     date: '29 Nov 2026',
     title: 'Separador redimensionable en el panel lateral derecho',
-    isLatest: true,
     features: [
       'Permite arrastrar el borde izquierdo del panel derecho para ajustar su ancho (280px–820px o hasta 65% de la ventana), con doble clic para restablecer, soporte de teclado y persistencia en localStorage',
     ],

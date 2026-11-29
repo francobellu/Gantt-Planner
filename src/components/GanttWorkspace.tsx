@@ -6968,7 +6968,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 ? { boxShadow: 'inset 5px 0 0 #818CF8, inset 0 0 0 2px #818CF8' }
                                 : {}),
                             }}
-                            className={`absolute left-0 right-0 z-20 flex items-center justify-start px-3 text-xs font-bold cursor-pointer ${rowShiftClass} ${
+                            className={`group/release absolute left-0 right-0 z-20 flex items-center justify-start px-3 text-xs font-bold cursor-pointer ${rowShiftClass} ${
                               showRowSeparators
                                 ? 'border-y border-[#0C0C09] dark:border-zinc-700'
                                 : 'border-y-0'
@@ -6978,7 +6978,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 : 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
                             }`}
                           >
-                            {/* Release Title + Code + Manage Button */}
+                            {/* Unified Release Row: Chevron · [Code] · Name · (+N pill) · (violations) · (proj count) · hover actions */}
                             <div
                               style={{ width: nameColumnWidth }}
                               className="flex items-center gap-2 pr-2 shrink-0 pl-1 min-w-0 overflow-hidden"
@@ -6995,16 +6995,18 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                   }`}
                                 />
                               </button>
-                              <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-white/20 dark:bg-black/10 shrink-0">
+                              <span className="font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-white/20 dark:bg-black/10 shrink-0">
                                 {rGroup.release.code}
                               </span>
-                              <span
-                                data-release-duration-badge={rGroup.release.id}
-                                className="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-white/20 dark:bg-black/10 shrink-0"
-                                title={`Duración completa de la release: ${rGroup.duration} días`}
-                              >
-                                {rGroup.duration}d
-                              </span>
+                              {rGroup.release.name && rGroup.release.name !== rGroup.release.code && (
+                                <span
+                                  data-testid={`gantt-release-name-${rGroup.release.id}`}
+                                  className="flex-1 min-w-0 truncate font-bold text-xs"
+                                  title={rGroup.release.name}
+                                >
+                                  {rGroup.release.name}
+                                </span>
+                              )}
 
                               {(row.hiddenChildrenCount ?? 0) > 0 && (
                                 <button
@@ -7033,6 +7035,24 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 </button>
                               )}
 
+                              {rGroup.violationsCount > 0 && (
+                                <span
+                                  data-testid={`release-violations-badge-${rGroup.release.code}`}
+                                  className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500 text-black text-[10px] font-mono font-bold shrink-0"
+                                  title={`${rGroup.violationsCount} desalineaciones respecto a los hitos de la release`}
+                                >
+                                  <AlertTriangle className="w-3 h-3" />
+                                  <span>{rGroup.violationsCount}</span>
+                                </span>
+                              )}
+                              <span
+                                data-testid={`gantt-release-proj-count-${rGroup.release.id}`}
+                                className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-white/15 dark:bg-black/10 opacity-80 shrink-0"
+                                title={`${rGroup.projectGroups.length} proyectos y ${rGroup.tasksCount} tareas asociadas`}
+                              >
+                                {`${rGroup.projectGroups.length} proj`}
+                              </span>
+
                               {onToggleHideRelease && (
                                 <button
                                   type="button"
@@ -7041,7 +7061,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                     e.stopPropagation();
                                     onToggleHideRelease(rGroup.release.id);
                                   }}
-                                  className="p-1 rounded-[2px] flex items-center justify-center bg-white/20 hover:bg-white/30 text-white dark:bg-black/10 dark:hover:bg-black/20 dark:text-black transition cursor-pointer shrink-0"
+                                  className="p-1 rounded-[2px] flex items-center justify-center bg-white/20 hover:bg-white/30 text-white dark:bg-black/10 dark:hover:bg-black/20 dark:text-black transition-opacity opacity-0 group-hover/release:opacity-100 focus-visible:opacity-100 cursor-pointer shrink-0"
                                   title={`Ocultar release ${rGroup.release.code} y todos sus proyectos asociados`}
                                   aria-label={`Ocultar release ${rGroup.release.code}`}
                                 >
@@ -7067,10 +7087,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                         });
                                       }
                                     }}
-                                    className={`p-1 rounded-[2px] flex items-center justify-center transition cursor-pointer shrink-0 ${
+                                    className={`p-1 rounded-[2px] flex items-center justify-center transition-opacity cursor-pointer shrink-0 ${
                                       isCurrentRelFocused
-                                        ? 'bg-amber-400 text-black font-bold ring-2 ring-amber-300 shadow-xs'
-                                        : 'bg-white/20 hover:bg-white/30 text-white dark:bg-black/10 dark:hover:bg-black/20 dark:text-black'
+                                        ? 'opacity-100 bg-amber-400 text-black font-bold ring-2 ring-amber-300 shadow-xs'
+                                        : 'opacity-0 group-hover/release:opacity-100 focus-visible:opacity-100 bg-white/20 hover:bg-white/30 text-white dark:bg-black/10 dark:hover:bg-black/20 dark:text-black'
                                     }`}
                                     title={
                                       isCurrentRelFocused
@@ -7087,21 +7107,6 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                   </button>
                                 );
                               })()}
-                              {rGroup.violationsCount > 0 && (
-                                <span
-                                  data-testid={`release-violations-badge-${rGroup.release.code}`}
-                                  className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500 text-black text-[10px] font-mono font-bold shrink-0"
-                                >
-                                  <AlertTriangle className="w-3 h-3" />
-                                  <span>{rGroup.violationsCount} desalineaciones</span>
-                                </span>
-                              )}
-                              <span
-                                className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-white/15 dark:bg-black/10 opacity-80 shrink-0"
-                                title={`${rGroup.projectGroups.length} proyectos y ${rGroup.tasksCount} tareas asociadas`}
-                              >
-                                {rGroup.projectGroups.length} proj · {rGroup.tasksCount} tareas
-                              </span>
                             </div>
 
                             {/* Aligned Columns matching header (Dates & Full Duration of Release) */}
@@ -7122,7 +7127,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                   data-release-duration-cell={rGroup.release.id}
                                   title={`Duración completa de la release: ${rGroup.duration} días`}
                                 >
-                                  <span className="px-1.5 py-0.5 rounded bg-white/20 dark:bg-black/15 font-mono text-[10px] font-bold">
+                                  <span
+                                    data-release-duration-badge={rGroup.release.id}
+                                    className="px-1.5 py-0.5 rounded bg-white/20 dark:bg-black/15 font-mono text-[10px] font-bold"
+                                  >
                                     {rGroup.duration}d
                                   </span>
                                 </div>
