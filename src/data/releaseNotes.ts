@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.28.9',
+    date: '29 Nov 2026',
+    title: 'Desglose unificado de Releases, Proyectos, Tareas, Hitos y Total en la barra inferior',
+    isLatest: true,
+    features: [
+      'Muestra en la barra de estado de Cronograma y Planificación los contadores consistentes de releases activas, proyectos, tareas, hitos y su suma total (con formato coinciden/total cuando hay filtros aplicados, sin variar al plegar ni contar releases vacías)',
+    ],
+  },
+  {
     version: '1.28.8',
     date: '29 Nov 2026',
     title: 'Unificar barra de estado inferior fija en Cronograma y Planificación',
-    isLatest: true,
     features: [
       'Fija la barra inferior de Cronograma con sticky bottom-0 y el mismo diseño, contador de registros, chips de filtros activos con botón Limpiar y recordatorio de atajos que Planificación',
     ],

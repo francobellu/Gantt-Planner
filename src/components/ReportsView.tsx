@@ -5160,14 +5160,83 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
             Listo
           </span>
-          <span className="shrink-0">
-            Registros:{' '}
-            <strong className="text-[#0C0C09] dark:text-zinc-200">
-              {activeTab === 'cronograma'
-                ? `${filteredCronoRows.length} de ${cronoRows.length}`
-                : `${filteredReleaseRows.length} de ${releaseRows.length}`}
-            </strong>
-          </span>
+          {activeTab === 'cronograma' ? (
+            (() => {
+              const totalReleases = cronoRows.filter((r) => r.level === 'RELEASE').length;
+              const totalProjects = cronoRows.filter((r) => r.level === 'PROYECTO').length;
+              const totalTasks = cronoRows.filter((r) => r.level === 'TAREA' && !r.isDepRow).length;
+              const totalMilestones = cronoRows.filter((r) => r.level === 'HITO' && !r.isDepRow).length;
+              const totalRecords = totalReleases + totalProjects + totalTasks + totalMilestones;
+
+              const matchedReleases = filteredCronoRows.filter((r) => r.level === 'RELEASE').length;
+              const matchedProjects = filteredCronoRows.filter((r) => r.level === 'PROYECTO').length;
+              const matchedTasks = filteredCronoRows.filter((r) => r.level === 'TAREA' && !r.isDepRow).length;
+              const matchedMilestones = filteredCronoRows.filter((r) => r.level === 'HITO' && !r.isDepRow).length;
+              const matchedRecords =
+                matchedReleases + matchedProjects + matchedTasks + matchedMilestones;
+
+              const isFilteredCounts =
+                matchedRecords !== totalRecords ||
+                matchedReleases !== totalReleases ||
+                matchedProjects !== totalProjects ||
+                matchedTasks !== totalTasks ||
+                matchedMilestones !== totalMilestones;
+
+              const fmt = (m: number, t: number, singular: string, plural: string) => {
+                const label = (isFilteredCounts ? m : t) === 1 ? singular : plural;
+                const changed = isFilteredCounts && m !== t;
+                return (
+                  <span className="shrink-0">
+                    <strong
+                      className={
+                        changed
+                          ? 'text-indigo-700 dark:text-indigo-300'
+                          : 'text-[#0C0C09] dark:text-zinc-200'
+                      }
+                    >
+                      {isFilteredCounts ? `${m}/${t}` : `${t}`}
+                    </strong>{' '}
+                    {label}
+                  </span>
+                );
+              };
+
+              return (
+                <div
+                  data-testid="reports-status-counts"
+                  className="flex flex-wrap items-center gap-2 shrink-0"
+                >
+                  {fmt(matchedReleases, totalReleases, 'release', 'releases')}
+                  <span className="opacity-40">·</span>
+                  {fmt(matchedProjects, totalProjects, 'proyecto', 'proyectos')}
+                  <span className="opacity-40">·</span>
+                  {fmt(matchedTasks, totalTasks, 'tarea', 'tareas')}
+                  <span className="opacity-40">·</span>
+                  {fmt(matchedMilestones, totalMilestones, 'hito', 'hitos')}
+                  <span className="opacity-40">·</span>
+                  <span className="shrink-0">
+                    Total:{' '}
+                    <strong
+                      className={
+                        isFilteredCounts && matchedRecords !== totalRecords
+                          ? 'text-indigo-700 dark:text-indigo-300'
+                          : 'text-[#0C0C09] dark:text-zinc-200'
+                      }
+                    >
+                      {isFilteredCounts ? `${matchedRecords}/${totalRecords}` : `${totalRecords}`}
+                    </strong>
+                  </span>
+                </div>
+              );
+            })()
+          ) : (
+            <span className="shrink-0">
+              Releases:{' '}
+              <strong className="text-[#0C0C09] dark:text-zinc-200">
+                {`${filteredReleaseRows.length} de ${releaseRows.length}`}
+              </strong>
+            </span>
+          )}
           {activeTab === 'cronograma' && contextExpandedCount > 0 && (
             <span
               data-testid="reports-status-context-count"

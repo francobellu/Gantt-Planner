@@ -12197,12 +12197,105 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
             <span>Listo</span>
           </span>
-          <span className="shrink-0">
-            Registros:{' '}
-            <strong className="text-[#0C0C09] dark:text-zinc-200">
-              {`${displayRows.filter((r) => r.kind === 'release' || r.kind === 'project' || r.kind === 'item').length} de ${releases.length + projects.length + items.length}`}
-            </strong>
-          </span>
+          {(() => {
+            const totalReleaseIds = new Set(
+              allProjectGroups.map((pg) => pg.project.releaseId || '__unassigned__')
+            );
+            const totalReleases = totalReleaseIds.size;
+            const totalProjects = allProjectGroups.length;
+            const totalTasks = items.filter((it) => it.type !== 'milestone').length;
+            const totalMilestones = items.filter((it) => it.type === 'milestone').length;
+            const totalRecords = totalReleases + totalProjects + totalTasks + totalMilestones;
+
+            const visibleProjIds = new Set(visibleProjectGroups.map((pg) => pg.project.id));
+            const matchedReleaseIds = new Set<string>();
+            if (tableTypeFilter === 'RELEASE') {
+              for (const r of displayRows) {
+                if (r.kind === 'release') matchedReleaseIds.add(r.group.release.id);
+              }
+            } else {
+              for (const pg of visibleProjectGroups) {
+                const relId = pg.project.releaseId || '__unassigned__';
+                if (hiddenReleaseIds && hiddenReleaseIds.includes(relId)) continue;
+                matchedReleaseIds.add(relId);
+              }
+            }
+            const matchedReleases = matchedReleaseIds.size;
+            const matchedProjects = tableTypeFilter === 'RELEASE' ? 0 : visibleProjectGroups.length;
+            const matchedItems =
+              tableTypeFilter === 'RELEASE'
+                ? []
+                : [
+                    ...visibleProjectGroups.flatMap((pg) => pg.items),
+                    ...items.filter(
+                      (it) =>
+                        it.type === 'milestone' &&
+                        Boolean(it.isExternal) &&
+                        (!it.projectId || !visibleProjIds.has(it.projectId)) &&
+                        (tableTypeFilter === 'all' || tableTypeFilter === 'HITO') &&
+                        (!tableSearchQuery.trim() ||
+                          it.name.toLowerCase().includes(tableSearchQuery.trim().toLowerCase()))
+                    ),
+                  ];
+            const matchedTasks = matchedItems.filter((it) => it.type !== 'milestone').length;
+            const matchedMilestones = matchedItems.filter((it) => it.type === 'milestone').length;
+            const matchedRecords =
+              matchedReleases + matchedProjects + matchedTasks + matchedMilestones;
+
+            const isFilteredCounts =
+              matchedRecords !== totalRecords ||
+              matchedReleases !== totalReleases ||
+              matchedProjects !== totalProjects ||
+              matchedTasks !== totalTasks ||
+              matchedMilestones !== totalMilestones;
+
+            const fmt = (m: number, t: number, singular: string, plural: string) => {
+              const label = (isFilteredCounts ? m : t) === 1 ? singular : plural;
+              const changed = isFilteredCounts && m !== t;
+              return (
+                <span className="shrink-0">
+                  <strong
+                    className={
+                      changed
+                        ? 'text-indigo-700 dark:text-indigo-300'
+                        : 'text-[#0C0C09] dark:text-zinc-200'
+                    }
+                  >
+                    {isFilteredCounts ? `${m}/${t}` : `${t}`}
+                  </strong>{' '}
+                  {label}
+                </span>
+              );
+            };
+
+            return (
+              <div
+                data-testid="gantt-status-counts"
+                className="flex flex-wrap items-center gap-2 shrink-0"
+              >
+                {fmt(matchedReleases, totalReleases, 'release', 'releases')}
+                <span className="opacity-40">·</span>
+                {fmt(matchedProjects, totalProjects, 'proyecto', 'proyectos')}
+                <span className="opacity-40">·</span>
+                {fmt(matchedTasks, totalTasks, 'tarea', 'tareas')}
+                <span className="opacity-40">·</span>
+                {fmt(matchedMilestones, totalMilestones, 'hito', 'hitos')}
+                <span className="opacity-40">·</span>
+                <span className="shrink-0">
+                  Total:{' '}
+                  <strong
+                    className={
+                      isFilteredCounts && matchedRecords !== totalRecords
+                        ? 'text-indigo-700 dark:text-indigo-300'
+                        : 'text-[#0C0C09] dark:text-zinc-200'
+                    }
+                  >
+                    {isFilteredCounts ? `${matchedRecords}/${totalRecords}` : `${totalRecords}`}
+                  </strong>
+                </span>
+              </div>
+            );
+          })()}
 
           {/* Active Filter Parameters (matches Planificación bottom bar) */}
           {(() => {
