@@ -304,7 +304,6 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
   if (selectedTag && selectedTag !== 'all') activeCriteriaCount += 1;
   if (showSubtasksToggle && showSubtasksOnFilter) activeCriteriaCount += 1;
   if (showParentsToggle && !showParentsReadOnly && showParentsOnFilter) activeCriteriaCount += 1;
-  if (hasHiddenCols) activeCriteriaCount += 1;
 
   const hasActiveFilters = Boolean(searchQuery.trim()) || activeCriteriaCount > 0;
 

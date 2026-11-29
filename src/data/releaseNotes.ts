@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.28.3',
+    date: '29 Nov 2026',
+    title: 'Corregir badge fantasma de filtro por columnas ocultas e igualar altura de filas a 50px',
+    isLatest: true,
+    features: [
+      'Evita contar las columnas ocultas como un filtro activo en SearchFilterBar para que el badge coincida con la barra inferior y Cronograma',
+      'aplica altura mínima de 50px a todas las filas de Planificación (Release, Proyecto y Tareas/Hitos)',
+    ],
+  },
+  {
     version: '1.28.2',
     date: '29 Nov 2026',
     title: 'Corregir resultados ocultos por releases plegadas y checkboxes Mostrar padres / Mostrar hijos',
-    isLatest: true,
     features: [
       'Evita que releases o proyectos plegados oculten filas filtradas en Planificación cuando sus cabeceras no están visibles',
       'añade los checkboxes Mostrar padres (en Cronograma fijo y solo lectura) y Mostrar hijos en el panel de filtros',

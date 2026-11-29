@@ -3891,8 +3891,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                               : {}),
                           } as React.CSSProperties
                         }
-                        className={`${rowBgClass} ${rowAnimClass} ${
-                          isRelease ? 'relative z-[3] h-[50px]' : isProject ? 'relative z-[2]' : 'relative z-[1]'
+                        className={`${rowBgClass} ${rowAnimClass} h-[50px] ${
+                          isRelease ? 'relative z-[3]' : isProject ? 'relative z-[2]' : 'relative z-[1]'
                         } ${
                           isContext ? 'border-l-2 border-l-indigo-500' : ''
                         } ${
