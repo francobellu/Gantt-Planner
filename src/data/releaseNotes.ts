@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.27.1',
+    date: '29 Nov 2026',
+    title: 'Mostrar todos los cambios en el panel lateral sin selección',
+    isLatest: true,
+    features: [
+      'La pestaña Cambios del panel derecho muestra todos los cambios agrupados por release y proyecto cuando no hay ningún elemento seleccionado',
+      'actualiza el contador y la etiqueta de la subpestaña a Todos',
+    ],
+  },
+  {
     version: '1.27.0',
     date: '29 Nov 2026',
     title: 'Estado unificado compartido entre Cronograma y Planificación',
-    isLatest: true,
     features: [
       'Al cambiar entre Cronograma y Planificación (pestañas o atajos C/P) se sincronizan automáticamente búsqueda, exclusión, filtros activos, filtro guardado, nodos de árbol colapsados/expandidos y expansiones contextuales (+N subtareas/proyectos)',
       'Cada vista conserva de forma independiente su layout físico (zoom, ancho del divisor y scroll horizontal de fechas en Cronograma',

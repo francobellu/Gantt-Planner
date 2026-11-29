@@ -283,9 +283,14 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
     [history, releases, items, projects]
   );
 
+  const totalHistoryChangesCount = useMemo(
+    () => groupedHistory.reduce((sum, rNode) => sum + rNode.totalEventsCount, 0),
+    [groupedHistory]
+  );
+
   const selectedEntityChanges = useMemo(() => {
     if (!selectedEntity) {
-      return { count: 0, taskSummary: null, projectNode: null, releaseNode: null };
+      return { count: totalHistoryChangesCount, taskSummary: null, projectNode: null, releaseNode: null };
     }
     if (selectedEntity.type === 'task') {
       for (const rNode of groupedHistory) {
@@ -324,7 +329,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
       projectNode: null,
       releaseNode: foundRel,
     };
-  }, [selectedEntity, groupedHistory]);
+  }, [selectedEntity, groupedHistory, totalHistoryChangesCount]);
 
   const renderSidebarEntityChangesCard = (
     entity: GroupedEntityHistorySummary,
@@ -573,7 +578,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
             }`}
           >
             <History className="w-3 h-3 shrink-0" />
-            <span>Del elemento</span>
+            <span>{selectedEntity ? 'Del elemento' : 'Todos'}</span>
             {selectedEntityChanges.count > 0 && (
               <span className="px-1 py-0.2 rounded-full bg-indigo-500 text-white font-mono text-[9px] font-bold">
                 {selectedEntityChanges.count}
@@ -668,17 +673,90 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
           className="flex-1 overflow-y-auto p-3.5 text-xs flex flex-col gap-3"
         >
           {!selectedEntity ? (
-            <div className="my-auto text-center py-10 px-4 text-[#6B6B66] dark:text-zinc-400 space-y-2">
-              <History className="w-7 h-7 mx-auto opacity-35" />
-              <p className="font-semibold text-[#0C0C09] dark:text-zinc-200">
-                Ningún elemento seleccionado
-              </p>
-              <p className="text-[11px] leading-relaxed">
-                Selecciona una <strong>tarea</strong>, <strong>hito</strong>,{' '}
-                <strong>proyecto</strong> o <strong>release</strong> en el Cronograma para ver
-                sus cambios agrupados.
-              </p>
-            </div>
+            groupedHistory.length === 0 ? (
+              <div
+                data-testid="sidebar-changes-all-empty"
+                className="my-auto text-center py-10 px-4 text-[#6B6B66] dark:text-zinc-400 space-y-2"
+              >
+                <History className="w-7 h-7 mx-auto opacity-35" />
+                <p className="font-semibold text-[#0C0C09] dark:text-zinc-200">
+                  Sin cambios registrados
+                </p>
+                <p className="text-[11px] leading-relaxed">
+                  Todavía no constan modificaciones en el historial actual. Selecciona un elemento si quieres filtrar solo sus cambios.
+                </p>
+              </div>
+            ) : (
+              <div data-testid="sidebar-changes-all" className="space-y-3">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#E2E2DC] dark:border-zinc-800">
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 block">
+                      Todos los cambios
+                    </span>
+                    <span className="text-[11px] text-[#6B6B66] dark:text-zinc-400 block">
+                      Historial agrupado por release y proyecto
+                    </span>
+                  </div>
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 shrink-0">
+                    {`${totalHistoryChangesCount} ${totalHistoryChangesCount === 1 ? 'cambio' : 'cambios'}`}
+                  </span>
+                </div>
+
+                {groupedHistory.map((rNode) => (
+                  <div
+                    key={rNode.releaseId}
+                    data-testid={`sidebar-changes-all-release-${rNode.releaseId}`}
+                    className="space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-[4px] bg-[#EFEFEB] dark:bg-zinc-900 border border-[#E2E2DC] dark:border-zinc-800">
+                      <span className="flex items-center gap-1.5 text-[11px] font-bold text-[#0C0C09] dark:text-zinc-100 truncate">
+                        <Rocket className="w-3 h-3 text-amber-500 shrink-0" />
+                        <span className="truncate">
+                          {rNode.releaseCode === rNode.releaseName
+                            ? rNode.releaseName
+                            : `${rNode.releaseCode} · ${rNode.releaseName}`}
+                        </span>
+                      </span>
+                      <span className="font-mono text-[10px] font-bold text-indigo-700 dark:text-indigo-300 shrink-0">
+                        {rNode.totalEventsCount}
+                      </span>
+                    </div>
+
+                    {rNode.projects.map((pNode) => (
+                      <div
+                        key={pNode.projectId}
+                        data-testid={`sidebar-changes-all-project-${pNode.projectId}`}
+                        className="rounded-[4px] border border-[#E2E2DC] dark:border-zinc-800 overflow-hidden"
+                      >
+                        <div className="px-2.5 py-1.5 bg-[#F4F4F1] dark:bg-zinc-800/70 border-b border-[#E2E2DC] dark:border-zinc-800 flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-[#0C0C09] dark:text-zinc-100 truncate">
+                            {pNode.projectName}
+                          </span>
+                          <span className="font-mono text-[10px] text-[#6B6B66] dark:text-zinc-400 shrink-0">
+                            {pNode.totalEventsCount}
+                          </span>
+                        </div>
+                        <div className="p-2 space-y-2">
+                          {pNode.projectChanges &&
+                            renderSidebarEntityChangesCard(
+                              pNode.projectChanges,
+                              `all-proj-own:${rNode.releaseId}:${pNode.projectId}`,
+                              false
+                            )}
+                          {pNode.itemChanges.map((itemSummary) =>
+                            renderSidebarEntityChangesCard(
+                              itemSummary,
+                              `all-proj-child:${rNode.releaseId}:${pNode.projectId}:${itemSummary.id}`,
+                              false
+                            )
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )
           ) : selectedEntityChanges.count === 0 ? (
             <div className="space-y-2">
               <div className="p-2.5 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8] dark:bg-zinc-950/60">
