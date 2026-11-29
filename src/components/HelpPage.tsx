@@ -324,13 +324,14 @@ export const HelpPage: React.FC<HelpPageProps> = ({
                 Navegación global y panel lateral
               </div>
               <div className="grid grid-cols-2 gap-2 p-2.5 bg-slate-100 dark:bg-zinc-900 rounded-[4px] border border-slate-200 dark:border-zinc-800 text-[11px] font-mono">
-                <div><code>V</code>: Alternar Cronograma / Planificación</div>
+                <div><code>T</code>: Alternar Cronograma / Planificación</div>
                 <div><code>/</code>: Enfocar barra de búsqueda</div>
                 <div><code>Enter</code> / <code>D</code>: Abrir Detalles del elemento</div>
                 <div><code>C</code>: Abrir pestaña Cambios</div>
                 <div><code>I</code> / <code>]</code>: Mostrar / ocultar panel derecho</div>
                 <div><code>G</code>: Configuración general</div>
                 <div><code>H</code>: Configuración · Historial</div>
+                <div><code>V</code>: Configuración · Versiones</div>
                 <div><code>A</code>: Configuración · Ayuda</div>
                 <div><code>Escape</code>: Cerrar menú / enfoque / panel / selección</div>
                 <div><code>⌘S / Ctrl+S</code>: Exportar JSON</div>

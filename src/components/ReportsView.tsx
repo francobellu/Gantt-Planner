@@ -5292,7 +5292,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </div>
 
         <div className="hidden sm:flex items-center gap-3 shrink-0 text-[10px]">
-          <span>V: Cronograma</span>
+          <span>T: Cronograma</span>
           <span>/: Buscar</span>
           <span>↑↓: Navegar</span>
         </div>

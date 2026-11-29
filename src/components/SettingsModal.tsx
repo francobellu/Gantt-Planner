@@ -262,7 +262,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 releases: 'Catálogo de releases oficiales, fechas e hitos Quality Gate',
                 history: 'Historial cronológico y agrupado de todos los cambios del plan (atajo: H)',
                 help: 'Manual interactivo, guía de funcionalidades y atajos de teclado (atajo: A)',
-                changelog: 'Notas de versión y novedades publicadas en GanttFlow',
+                changelog: 'Notas de versión y novedades publicadas en GanttFlow (atajo: V)',
               };
               return (
                 <button

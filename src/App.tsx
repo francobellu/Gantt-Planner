@@ -1543,10 +1543,13 @@ export function App({
           !createProjectModalOpen &&
           !document.querySelector('[role="dialog"]:not([data-testid="settings-modal"])')
         ) {
-          if (keyLower === 'v') {
+          if (keyLower === 't') {
             e.preventDefault();
             setShowSettingsModal(false);
             togglePrimaryViewRef.current();
+          } else if (keyLower === 'v') {
+            e.preventDefault();
+            openSettings('changelog');
           } else if (keyLower === 'a') {
             e.preventDefault();
             openSettings('help');
@@ -3374,8 +3377,8 @@ export function App({
               className="px-2.5 py-1 text-xs font-semibold rounded-[4px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#0C0C09] dark:text-zinc-100 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 flex items-center gap-1.5 transition cursor-pointer shrink-0"
               title={
                 currentView === 'gantt'
-                  ? 'Ir a Planificación tabular y descarga Excel (.xlsx) (atajo: V)'
-                  : 'Ir a Cronograma Gantt (atajo: V)'
+                  ? 'Ir a Planificación tabular y descarga Excel (.xlsx) (atajo: T)'
+                  : 'Ir a Cronograma Gantt (atajo: T)'
               }
               aria-label={currentView === 'gantt' ? 'Ir a Planificación' : 'Ir a Cronograma'}
             >

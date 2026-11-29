@@ -12203,7 +12203,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           </span>
         </div>
         <div className="hidden sm:flex items-center gap-3 shrink-0 text-[10px]">
-          <span>V: Planificación</span>
+          <span>T: Planificación</span>
           <span>/: Buscar</span>
           <span>↑↓: Navegar</span>
         </div>
