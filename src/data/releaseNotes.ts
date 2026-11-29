@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.28.7',
+    date: '29 Nov 2026',
+    title: 'Unificar altura de cabecera de calendario y tabla a 40px',
+    isLatest: true,
+    features: [
+      'Reduce HEADER_HEIGHT de 60px a 40px (20px meses + 18px días + 2px borde) en Cronograma y fija la cabecera de Planificación a 40px para que la primera fila arranque exactamente a la misma altura vertical en ambas vistas',
+    ],
+  },
+  {
     version: '1.28.6',
     date: '29 Nov 2026',
     title: 'Unificar bordes y resaltado de fila seleccionada en Planificación con Cronograma',
-    isLatest: true,
     features: [
       'Aplica el mismo marco índigo de 2px y barra lateral izquierda de 5px (inset shadow por celda td para compatibilidad total con border-collapse) y fondo bg-indigo-100/80 a filas seleccionadas de proyectos, tareas y releases en Planificación',
     ],

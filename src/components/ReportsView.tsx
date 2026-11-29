@@ -3589,7 +3589,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <div className="min-w-full inline-block align-middle">
             <table ref={activeTableRef} className="min-w-full w-max table-fixed border-collapse text-left text-xs">
               <thead className="sticky top-0 z-10 bg-[#F4F4F1] dark:bg-zinc-800 text-[#0C0C09] dark:text-zinc-200 border-b-2 border-[#0C0C09] dark:border-zinc-700 font-mono text-[11px] font-bold uppercase tracking-wider">
-                <tr>
+                <tr className="h-[40px]">
                   {getOrderedColumns('cronograma').map((col) =>
                     renderResizableTh(
                       'cronograma',
@@ -4995,7 +4995,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <div className="min-w-full inline-block align-middle">
             <table ref={activeTableRef} className="w-max table-fixed border-collapse text-left text-xs">
               <thead className="sticky top-0 z-10 bg-[#F4F4F1] dark:bg-zinc-800 text-[#0C0C09] dark:text-zinc-200 border-b-2 border-[#0C0C09] dark:border-zinc-700 font-mono text-[11px] font-bold uppercase tracking-wider">
-                <tr>
+                <tr className="h-[40px]">
                   <th
                     data-testid="report-col-id-header"
                     className="px-2.5 py-2 border-r border-[#E2E2DC] dark:border-zinc-700 w-20 text-center bg-[#ECECE8] dark:bg-zinc-900 text-[#0C0C09] dark:text-zinc-200 select-none"

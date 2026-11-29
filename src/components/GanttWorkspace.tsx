@@ -345,7 +345,7 @@ type DisplayRow =
     };
 
 const ROW_HEIGHT = 50;
-const HEADER_HEIGHT = 60;
+const HEADER_HEIGHT = 40;
 
 const COLOR_STYLES: Record<
   TaskColor,
@@ -9019,14 +9019,14 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               className="sticky top-0 z-20 bg-[#F4F4F1] dark:bg-[#18181b] border-b-2 border-[#0C0C09] dark:border-zinc-700 shadow-xs flex flex-col select-none"
             >
               {/* Top Tier: Month names (MAR, ABR, MAY, JUN...) with dashed vertical division */}
-              <div className="flex h-7 border-b border-[#E2E2DC] dark:border-zinc-800">
+              <div className="flex h-[20px] border-b border-[#E2E2DC] dark:border-zinc-800">
                 {monthGroups.map((group, idx) => {
                   const groupPx = group.count * dayWidth;
                   return (
                     <div
                       key={idx}
                       style={{ width: groupPx }}
-                      className="pl-2.5 flex items-center text-[11px] font-mono font-bold uppercase tracking-widest text-[#0C0C09] dark:text-zinc-200 border-l border-dashed border-[#0C0C09]/20 dark:border-zinc-800/90 first:border-l-0 truncate"
+                      className="pl-2.5 flex items-center text-[10.5px] leading-none font-mono font-bold uppercase tracking-widest text-[#0C0C09] dark:text-zinc-200 border-l border-dashed border-[#0C0C09]/20 dark:border-zinc-800/90 first:border-l-0 truncate"
                       title={group.label}
                     >
                       {groupPx >= 28 ? group.shortLabel : ''}
@@ -9063,7 +9063,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                     <div
                       key={idx}
                       style={{ width: dayWidth }}
-                      className={`relative h-full flex flex-col items-center justify-center text-[10px] font-mono select-none ${
+                      className={`relative h-full flex flex-col items-center justify-center text-[9.5px] leading-none font-mono select-none ${
                         isMonthStart && idx > 0
                           ? 'border-l border-dashed border-[#0C0C09]/20 dark:border-zinc-800/90'
                           : ''
@@ -9078,12 +9078,12 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                       {/* Day number / weekday label */}
                       {showNumber && (
                         dayWidth >= 34 ? (
-                          <div className={`flex items-center gap-0.5 mt-0.5 ${isToday ? 'px-1 py-0.2 rounded-[2px] bg-[#0C0C09] text-[#F4F4F1] dark:bg-zinc-100 dark:text-[#0C0C09]' : ''}`}>
-                            <span className="opacity-60 text-[9px]">{dayLetter}</span>
+                          <div className={`flex items-center gap-0.5 ${isToday ? 'px-1 py-0.5 rounded-[2px] bg-[#0C0C09] text-[#F4F4F1] dark:bg-zinc-100 dark:text-[#0C0C09]' : ''}`}>
+                            <span className="opacity-60 text-[8.5px]">{dayLetter}</span>
                             <span className="font-semibold">{dayNum}</span>
                           </div>
                         ) : (
-                          <span className={`mt-0.5 ${isToday ? 'px-1 py-0.2 rounded-[2px] bg-[#0C0C09] text-[#F4F4F1] dark:bg-zinc-100 dark:text-[#0C0C09] font-bold' : isMonthStart ? 'font-bold' : ''}`}>
+                          <span className={`${isToday ? 'px-1 py-0.5 rounded-[2px] bg-[#0C0C09] text-[#F4F4F1] dark:bg-zinc-100 dark:text-[#0C0C09] font-bold' : isMonthStart ? 'font-bold' : ''}`}>
                             {dayNum}
                           </span>
                         )
