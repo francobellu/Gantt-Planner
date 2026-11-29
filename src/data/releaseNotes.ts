@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.25.0',
+    date: '29 Nov 2026',
+    title: 'Opción \'Deshacer este cambio\' selectivo en el Historial',
+    isLatest: true,
+    features: [
+      'Se añade el botón \'Deshacer este cambio\' junto a \'Restaurar versión\' en el Historial (tanto en vista Cronológica como Agrupada)',
+      'Revierte únicamente la modificación concreta de ese registro (creación, eliminación, edición de campos, reordenación, releases o columnas) sobre el plan actual conservando todos los cambios posteriores',
+    ],
+  },
+  {
     version: '1.24.3',
     date: '29 Nov 2026',
     title: 'Resaltado claro de selección en filas de la tabla del Cronograma',
-    isLatest: true,
     features: [
       'Se corrige la sobreescritura de boxShadow inline que ocultaba el anillo de selección en filas de tareas y proyectos de la tabla WBS',
       'Las filas seleccionadas (tareas, hitos, proyectos y releases) muestran ahora un marco interior nítido, barra lateral destacada y fondo de contraste claro',

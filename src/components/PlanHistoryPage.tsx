@@ -37,6 +37,7 @@ export interface PlanHistoryPageProps {
   onUndo: () => void;
   onRedo: () => void;
   onRestoreSnapshot: (entry: PlanHistoryEntry, index: number) => void;
+  onRevertEntry?: (entry: PlanHistoryEntry, index: number) => void;
   onBackToGantt: () => void;
   onClearHistory?: () => void;
   initialExpandedEntryId?: string | null;
@@ -175,6 +176,7 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
   onUndo,
   onRedo,
   onRestoreSnapshot,
+  onRevertEntry,
   onBackToGantt,
   onClearHistory,
   initialExpandedEntryId = null,
@@ -577,16 +579,32 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
                     </div>
                   </div>
 
-                  {entryObj && !isCurrent && (
-                    <button
-                      type="button"
-                      onClick={() => onRestoreSnapshot(entryObj, ev.entryIndex)}
-                      className="self-start sm:self-center shrink-0 flex items-center gap-1 px-2 py-1 rounded-[3px] border border-[#E2E2DC] dark:border-zinc-700 text-[10px] font-mono font-semibold text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 transition cursor-pointer"
-                      title="Restaurar el plan a este punto del historial"
-                    >
-                      <RotateCcw className="w-3 h-3" />
-                      <span>Restaurar</span>
-                    </button>
+                  {entryObj && (
+                    <div className="self-start sm:self-center shrink-0 flex items-center gap-1.5">
+                      {onRevertEntry && ev.entryIndex > 0 && (
+                        <button
+                          type="button"
+                          data-testid={`grouped-revert-entry-btn-${ev.entryIndex}`}
+                          onClick={() => onRevertEntry(entryObj, ev.entryIndex)}
+                          className="flex items-center gap-1 px-2 py-1 rounded-[3px] border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 text-[10px] font-mono font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/60 transition cursor-pointer"
+                          title="Deshacer únicamente este cambio concreto sobre el plan actual, conservando cambios posteriores"
+                        >
+                          <Undo2 className="w-3 h-3" />
+                          <span>Deshacer cambio</span>
+                        </button>
+                      )}
+                      {!isCurrent && (
+                        <button
+                          type="button"
+                          onClick={() => onRestoreSnapshot(entryObj, ev.entryIndex)}
+                          className="flex items-center gap-1 px-2 py-1 rounded-[3px] border border-[#E2E2DC] dark:border-zinc-700 text-[10px] font-mono font-semibold text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 transition cursor-pointer"
+                          title="Restaurar el plan completo a este punto del historial (descarta cambios posteriores)"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>Restaurar</span>
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               );
@@ -1147,6 +1165,20 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
                         )}
                       </button>
 
+                      {onRevertEntry && originalIndex > 0 && (
+                        <button
+                          type="button"
+                          data-testid={`revert-entry-btn-${originalIndex}`}
+                          data-revert-entry-btn={entry.id}
+                          onClick={() => onRevertEntry(entry, originalIndex)}
+                          className="flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border border-amber-400/80 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/70 text-amber-900 dark:text-amber-200 text-xs font-display font-semibold transition cursor-pointer"
+                          title="Revierte únicamente este cambio concreto sobre el plan actual, conservando todas las modificaciones posteriores"
+                        >
+                          <Undo2 className="w-3 h-3" />
+                          <span>Deshacer este cambio</span>
+                        </button>
+                      )}
+
                       {isCurrent ? (
                         <span
                           className="px-3 py-1 rounded-[4px] bg-[#16A34A]/10 text-[#16A34A] dark:text-emerald-400 border border-[#16A34A]/30 text-xs font-medium"
@@ -1161,7 +1193,7 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
                           data-restore-snapshot-btn={entry.id}
                           onClick={() => onRestoreSnapshot(entry, originalIndex)}
                           className="flex items-center gap-1.5 px-3 py-1 rounded-[4px] bg-[#0C0C09] hover:bg-[#312C85] dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-[#0C0C09] text-xs font-display font-semibold transition cursor-pointer"
-                          title={`Restaurar el plan completo al estado exacto del ${entry.formattedDate} (${entry.itemsCount} tareas y ${entry.projectsCount} proyectos)`}
+                          title={`Restaurar el plan completo al estado exacto del ${entry.formattedDate} (${entry.itemsCount} tareas y ${entry.projectsCount} proyectos). Descarta los cambios posteriores a esa fecha.`}
                         >
                           <RotateCcw className="w-3 h-3" />
                           <span>Restaurar versión</span>

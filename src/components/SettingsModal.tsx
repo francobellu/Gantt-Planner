@@ -67,6 +67,7 @@ interface SettingsModalProps {
   onUndo?: () => void;
   onRedo?: () => void;
   onRestoreSnapshot?: (entry: PlanHistoryEntry, index: number) => void;
+  onRevertEntry?: (entry: PlanHistoryEntry, index: number) => void;
   onClearHistory?: () => void;
 }
 
@@ -99,6 +100,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onUndo,
   onRedo,
   onRestoreSnapshot,
+  onRevertEntry,
   onClearHistory,
 }) => {
   const [activeCategory, setActiveCategory] = useState<SettingsCategory>(initialCategory);
@@ -675,6 +677,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onUndo={onUndo || (() => {})}
                 onRedo={onRedo || (() => {})}
                 onRestoreSnapshot={onRestoreSnapshot || (() => {})}
+                onRevertEntry={onRevertEntry}
                 onBackToGantt={onClose}
                 onClearHistory={onClearHistory}
                 releases={releases}

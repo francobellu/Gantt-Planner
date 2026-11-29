@@ -106,6 +106,7 @@ import {
   moveProject,
   reorderTaskItem,
   resolveZoomPresetFromDayWidth,
+  revertHistoryEntry,
   sanitizeGanttItem,
   sanitizeProject,
   sanitizeScenario,
@@ -897,6 +898,52 @@ export function App({
     }
     setHistoryIndex(index);
     showToast(`Plan restaurado a la versión #${index + 1} (${entry.formattedDate})`);
+  };
+
+  const handleRevertHistoryEntry = (entry: PlanHistoryEntry, index: number) => {
+    if (index <= 0 || !history[index - 1]) {
+      showToast('El estado inicial no se puede deshacer de forma individual.');
+      return;
+    }
+    const prevSnapshot = history[index - 1].snapshot;
+    const result = revertHistoryEntry({
+      prevSnapshot,
+      entrySnapshot: entry.snapshot,
+      currentItems: items,
+      currentProjects: effectiveProjects,
+      currentReleases: releases,
+      actionType: entry.actionType,
+    });
+    if (result.revertedCount === 0) {
+      showToast(`El cambio #${index + 1} ya no tiene efecto pendiente en el plan actual.`);
+      return;
+    }
+    setItems(result.items);
+    setProjects(result.projects);
+    if (result.releases) {
+      setReleases(result.releases);
+    }
+    if (result.reportsLayout) {
+      persistAndSyncReportsLayout(result.reportsLayout);
+    }
+    recordPlanChange(
+      'restore_snapshot',
+      'Deshacer cambio',
+      `Deshacer cambio #${index + 1}: ${entry.description}`,
+      result.items,
+      result.projects,
+      undefined,
+      {
+        ...(result.releases ? { releases: result.releases, prevReleases: releases } : {}),
+        ...(result.reportsLayout
+          ? {
+              reportsLayout: result.reportsLayout,
+              prevReportsLayout: latestReportsLayoutRef.current,
+            }
+          : {}),
+      }
+    );
+    showToast(`Cambio #${index + 1} deshecho: ${entry.description}`);
   };
 
   const handleClearHistory = () => {
@@ -3488,6 +3535,7 @@ export function App({
             onUndo={handleUndo}
             onRedo={handleRedo}
             onRestoreSnapshot={handleRestoreSnapshot}
+            onRevertEntry={handleRevertHistoryEntry}
             onBackToGantt={() => setCurrentView('gantt')}
             onClearHistory={handleClearHistory}
             releases={releases}
@@ -3960,6 +4008,7 @@ export function App({
         onUndo={handleUndo}
         onRedo={handleRedo}
         onRestoreSnapshot={handleRestoreSnapshot}
+        onRevertEntry={handleRevertHistoryEntry}
         onClearHistory={handleClearHistory}
       />
 

@@ -5391,6 +5391,271 @@ export function compareTwoCommits(
   return { baseCommit, targetCommit, changes };
 }
 
+export interface RevertHistoryEntryResult {
+  items: GanttItem[];
+  projects: GanttProject[];
+  releases?: Release[];
+  reportsLayout?: import('../types/gantt').ReportsLayoutSnapshot;
+  revertedCount: number;
+}
+
+const ITEM_REVERTABLE_KEYS: (keyof GanttItem)[] = [
+  'name',
+  'type',
+  'projectId',
+  'startDate',
+  'endDate',
+  'duration',
+  'slack',
+  'dependencies',
+  'dependencyTypes',
+  'progress',
+  'color',
+  'customColor',
+  'assignee',
+  'notes',
+  'hidden',
+  'isExternal',
+  'platform',
+  'releaseId',
+  'alertLevel',
+  'taskIndex',
+  'url',
+  'tags',
+  'statusComments',
+];
+
+const PROJECT_REVERTABLE_KEYS: (keyof GanttProject)[] = [
+  'name',
+  'color',
+  'description',
+  'releaseId',
+  'collapsed',
+  'platform',
+  'projectIndex',
+  'alertLevel',
+  'locked',
+  'url',
+  'tags',
+  'statusComments',
+];
+
+function jsonEqual(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+/**
+ * Selectively reverts ONLY the changes introduced by a specific history entry
+ * (diff between prevSnapshot and entrySnapshot) onto the current workspace state,
+ * preserving all other subsequent edits.
+ */
+export function revertHistoryEntry(params: {
+  prevSnapshot: PlanHistoryEntry['snapshot'];
+  entrySnapshot: PlanHistoryEntry['snapshot'];
+  currentItems: GanttItem[];
+  currentProjects: GanttProject[];
+  currentReleases?: Release[];
+  actionType?: PlanHistoryEntry['actionType'];
+}): RevertHistoryEntryResult {
+  const {
+    prevSnapshot,
+    entrySnapshot,
+    currentItems,
+    currentProjects,
+    currentReleases,
+    actionType,
+  } = params;
+
+  let revertedCount = 0;
+
+  // 1. Revert project changes
+  const prevProjMap = new Map((prevSnapshot.projects || []).map((p) => [p.id, p]));
+  const entryProjMap = new Map((entrySnapshot.projects || []).map((p) => [p.id, p]));
+  let nextProjects = currentProjects.map((p) => ({ ...p }));
+
+  // Projects created in this entry -> remove from current
+  for (const [id] of entryProjMap) {
+    if (!prevProjMap.has(id)) {
+      const beforeLen = nextProjects.length;
+      nextProjects = nextProjects.filter((p) => p.id !== id);
+      if (nextProjects.length !== beforeLen) revertedCount += 1;
+    }
+  }
+
+  // Projects deleted in this entry -> restore into current if missing
+  for (const [id, prevProj] of prevProjMap) {
+    if (!entryProjMap.has(id) && !nextProjects.some((p) => p.id === id)) {
+      const prevIdx = (prevSnapshot.projects || []).findIndex((p) => p.id === id);
+      const restored = { ...prevProj };
+      if (prevIdx >= 0 && prevIdx <= nextProjects.length) {
+        nextProjects.splice(prevIdx, 0, restored);
+      } else {
+        nextProjects.push(restored);
+      }
+      revertedCount += 1;
+    }
+  }
+
+  // Projects modified in this entry -> revert only changed fields
+  nextProjects = nextProjects.map((currProj) => {
+    const prevProj = prevProjMap.get(currProj.id);
+    const entryProj = entryProjMap.get(currProj.id);
+    if (!prevProj || !entryProj) return currProj;
+
+    let mutated = false;
+    const patched: GanttProject = { ...currProj };
+    for (const key of PROJECT_REVERTABLE_KEYS) {
+      if (!jsonEqual(prevProj[key], entryProj[key])) {
+        if (!jsonEqual(patched[key], prevProj[key])) {
+          (patched as unknown as Record<string, unknown>)[key] =
+            prevProj[key] !== undefined ? JSON.parse(JSON.stringify(prevProj[key])) : undefined;
+          mutated = true;
+        }
+      }
+    }
+    if (mutated) revertedCount += 1;
+    return patched;
+  });
+
+  // Project reorder revert
+  if (actionType === 'reorder_project') {
+    const prevOrder = (prevSnapshot.projects || []).map((p) => p.id);
+    const rank = new Map(prevOrder.map((id, i) => [id, i]));
+    const beforeIds = nextProjects.map((p) => p.id).join(',');
+    nextProjects = [...nextProjects].sort((a, b) => {
+      const ra = rank.has(a.id) ? rank.get(a.id)! : Number.MAX_SAFE_INTEGER;
+      const rb = rank.has(b.id) ? rank.get(b.id)! : Number.MAX_SAFE_INTEGER;
+      return ra - rb;
+    });
+    if (nextProjects.map((p) => p.id).join(',') !== beforeIds) {
+      revertedCount += 1;
+    }
+  }
+
+  // 2. Revert item (task/milestone) changes
+  const prevItemMap = new Map((prevSnapshot.items || []).map((it) => [it.id, it]));
+  const entryItemMap = new Map((entrySnapshot.items || []).map((it) => [it.id, it]));
+  let nextItems = currentItems.map((it) => sanitizeGanttItem(it));
+
+  // Items created in this entry -> remove from current
+  for (const [id] of entryItemMap) {
+    if (!prevItemMap.has(id)) {
+      const beforeLen = nextItems.length;
+      nextItems = nextItems.filter((it) => it.id !== id);
+      if (nextItems.length !== beforeLen) revertedCount += 1;
+    }
+  }
+
+  // Items deleted in this entry -> restore into current if missing
+  for (const [id, prevItem] of prevItemMap) {
+    if (!entryItemMap.has(id) && !nextItems.some((it) => it.id === id)) {
+      const prevIdx = (prevSnapshot.items || []).findIndex((it) => it.id === id);
+      const restored = sanitizeGanttItem(prevItem);
+      if (prevIdx >= 0 && prevIdx <= nextItems.length) {
+        nextItems.splice(prevIdx, 0, restored);
+      } else {
+        nextItems.push(restored);
+      }
+      revertedCount += 1;
+    }
+  }
+
+  // Items modified in this entry -> revert only changed fields
+  nextItems = nextItems.map((currItem) => {
+    const prevItem = prevItemMap.get(currItem.id);
+    const entryItem = entryItemMap.get(currItem.id);
+    if (!prevItem || !entryItem) return currItem;
+
+    let mutated = false;
+    const patched: GanttItem = { ...currItem };
+    for (const key of ITEM_REVERTABLE_KEYS) {
+      if (!jsonEqual(prevItem[key], entryItem[key])) {
+        if (!jsonEqual(patched[key], prevItem[key])) {
+          (patched as unknown as Record<string, unknown>)[key] =
+            prevItem[key] !== undefined ? JSON.parse(JSON.stringify(prevItem[key])) : undefined;
+          mutated = true;
+        }
+      }
+    }
+    if (mutated) {
+      revertedCount += 1;
+      return sanitizeGanttItem(patched);
+    }
+    return currItem;
+  });
+
+  // Item reorder revert
+  if (actionType === 'reorder_item') {
+    const prevOrder = (prevSnapshot.items || []).map((it) => it.id);
+    const rank = new Map(prevOrder.map((id, i) => [id, i]));
+    const beforeIds = nextItems.map((it) => it.id).join(',');
+    nextItems = [...nextItems].sort((a, b) => {
+      const ra = rank.has(a.id) ? rank.get(a.id)! : Number.MAX_SAFE_INTEGER;
+      const rb = rank.has(b.id) ? rank.get(b.id)! : Number.MAX_SAFE_INTEGER;
+      return ra - rb;
+    });
+    if (nextItems.map((it) => it.id).join(',') !== beforeIds) {
+      revertedCount += 1;
+    }
+  }
+
+  // 3. Revert release changes if applicable
+  let nextReleases: Release[] | undefined;
+  if (
+    actionType === 'edit_release' &&
+    Array.isArray(prevSnapshot.releases) &&
+    Array.isArray(entrySnapshot.releases) &&
+    Array.isArray(currentReleases)
+  ) {
+    const prevRelMap = new Map(prevSnapshot.releases.map((r) => [r.id, r]));
+    const entryRelMap = new Map(entrySnapshot.releases.map((r) => [r.id, r]));
+    let working = currentReleases.map((r) => JSON.parse(JSON.stringify(r)) as Release);
+    let relChanged = false;
+
+    for (const [id] of entryRelMap) {
+      if (!prevRelMap.has(id)) {
+        const before = working.length;
+        working = working.filter((r) => r.id !== id);
+        if (working.length !== before) relChanged = true;
+      }
+    }
+    for (const [id, prevRel] of prevRelMap) {
+      if (!entryRelMap.has(id) && !working.some((r) => r.id === id)) {
+        working.push(JSON.parse(JSON.stringify(prevRel)) as Release);
+        relChanged = true;
+      }
+    }
+    working = working.map((currRel) => {
+      const prevRel = prevRelMap.get(currRel.id);
+      const entryRel = entryRelMap.get(currRel.id);
+      if (prevRel && entryRel && !jsonEqual(prevRel, entryRel) && !jsonEqual(currRel, prevRel)) {
+        relChanged = true;
+        return JSON.parse(JSON.stringify(prevRel)) as Release;
+      }
+      return currRel;
+    });
+    if (relChanged) {
+      nextReleases = working;
+      revertedCount += 1;
+    }
+  }
+
+  // 4. Revert reports column layout if applicable
+  let nextReportsLayout: import('../types/gantt').ReportsLayoutSnapshot | undefined;
+  if (actionType === 'layout_columns' && prevSnapshot.reportsLayout) {
+    nextReportsLayout = JSON.parse(JSON.stringify(prevSnapshot.reportsLayout));
+    revertedCount += 1;
+  }
+
+  return {
+    items: nextItems,
+    projects: nextProjects,
+    ...(nextReleases ? { releases: nextReleases } : {}),
+    ...(nextReportsLayout ? { reportsLayout: nextReportsLayout } : {}),
+    revertedCount,
+  };
+}
+
 
 
 
