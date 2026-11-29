@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.24.3',
+    date: '29 Nov 2026',
+    title: 'Resaltado claro de selección en filas de la tabla del Cronograma',
+    isLatest: true,
+    features: [
+      'Se corrige la sobreescritura de boxShadow inline que ocultaba el anillo de selección en filas de tareas y proyectos de la tabla WBS',
+      'Las filas seleccionadas (tareas, hitos, proyectos y releases) muestran ahora un marco interior nítido, barra lateral destacada y fondo de contraste claro',
+    ],
+  },
+  {
     version: '1.24.2',
     date: '29 Nov 2026',
     title: 'Zoom fluido a 60fps con interpolación logarítmica y sincronización sin saltos',
-    isLatest: true,
     features: [
       'El zoom con Ctrl/Cmd + rueda o trackpad en Cronograma ahora utiliza interpolación exponencial logarítmica a 60fps mediante requestAnimationFrame para eliminar saltos bruscos',
       'Se aísla el render en liveDayWidth durante el gesto y se sincroniza scrollLeft en useLayoutEffect antes del repintado del navegador para eliminar parpadeos horizontales',

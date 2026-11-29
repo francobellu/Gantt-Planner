@@ -6811,16 +6811,34 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                       if (row.kind === 'release') {
                         const { group: rGroup } = row;
                         const isCollapsed = collapsedReleaseIds.has(rGroup.release.id);
+                        const isReleaseSelected = effectiveSelectedReleaseId === rGroup.release.id;
                         return (
                           <div
                             key={row.rowId}
                             data-release-group={rGroup.release.id}
-                            style={{ top: rowIndex * ROW_HEIGHT, height: ROW_HEIGHT, minWidth: tableMinWidth }}
-                            className={`absolute left-0 right-0 z-20 flex items-center justify-start px-3 text-xs font-bold ${rowShiftClass} ${
+                            data-selected-release-row={isReleaseSelected ? 'true' : undefined}
+                            onClick={(e) => {
+                              const targetEl = e.target as HTMLElement | null;
+                              if (targetEl?.closest('button')) return;
+                              handleSelectRelease(rGroup.release);
+                            }}
+                            style={{
+                              top: rowIndex * ROW_HEIGHT,
+                              height: ROW_HEIGHT,
+                              minWidth: tableMinWidth,
+                              ...(isReleaseSelected
+                                ? { boxShadow: 'inset 5px 0 0 #818CF8, inset 0 0 0 2px #818CF8' }
+                                : {}),
+                            }}
+                            className={`absolute left-0 right-0 z-20 flex items-center justify-start px-3 text-xs font-bold cursor-pointer ${rowShiftClass} ${
                               showRowSeparators
                                 ? 'border-y border-[#0C0C09] dark:border-zinc-700'
                                 : 'border-y-0'
-                            } bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]`}
+                            } ${
+                              isReleaseSelected
+                                ? 'bg-[#1E1B4B] text-white dark:bg-indigo-200 dark:text-[#0C0C09]'
+                                : 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
+                            }`}
                           >
                             {/* Release Title + Code + Manage Button */}
                             <div
@@ -7017,7 +7035,13 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               top: rowIndex * ROW_HEIGHT,
                               height: ROW_HEIGHT,
                               minWidth: tableMinWidth,
-                              boxShadow: `inset 4px 0 0 ${projAccent.hex}`,
+                              boxShadow: isProjectSelected
+                                ? 'inset 5px 0 0 #4F46E5, inset 0 0 0 2px #4F46E5'
+                                : isProjectMultiSelected
+                                ? 'inset 5px 0 0 #6366F1, inset 0 0 0 1.5px #6366F1'
+                                : isProjectDragTarget
+                                ? 'inset 4px 0 0 #4F46E5, inset 0 0 0 2px #6366F1'
+                                : `inset 4px 0 0 ${projAccent.hex}`,
                               ...(hasProjectStateBg
                                 ? {}
                                 : { backgroundColor: `rgba(${projAccent.rgb}, 0.09)` }),
@@ -7067,11 +7091,11 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 : isProjectReorderTargetAfter
                                 ? 'border-b-2 border-b-indigo-600 dark:border-b-indigo-400 bg-indigo-50/60 dark:bg-indigo-950/40'
                                 : isProjectDragTarget
-                                ? 'ring-2 ring-inset ring-indigo-500 bg-indigo-100/70 dark:bg-indigo-950/60'
+                                ? 'z-10 bg-indigo-100/80 dark:bg-indigo-950/60'
                                 : isProjectSelected
-                                ? 'ring-2 ring-inset ring-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40'
+                                ? 'z-10 bg-indigo-100/95 dark:bg-indigo-950/60 text-[#0C0C09] dark:text-white'
                                 : isProjectMultiSelected
-                                ? 'ring-1 ring-inset ring-indigo-500 bg-indigo-50/90 dark:bg-indigo-950/50'
+                                ? 'z-10 bg-indigo-100/75 dark:bg-indigo-950/45 text-[#0C0C09] dark:text-white'
                                 : projTheme.groupRowBg
                             }`}
                           >
@@ -7631,7 +7655,17 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                             top: rowIndex * ROW_HEIGHT,
                             height: ROW_HEIGHT,
                             minWidth: tableMinWidth,
-                            ...(groupByProject
+                            ...(isRowSelected
+                              ? {
+                                  boxShadow: item.hasConflict
+                                    ? 'inset 4px 0 0 #E11D48, inset 0 0 0 2px #F43F5E'
+                                    : 'inset 4px 0 0 #4F46E5, inset 0 0 0 2px #4F46E5',
+                                }
+                              : isMultiSelectedItem
+                              ? {
+                                  boxShadow: 'inset 4px 0 0 #6366F1, inset 0 0 0 1.5px #6366F1',
+                                }
+                              : groupByProject
                               ? {
                                   boxShadow: `inset 3px 0 0 rgba(${projAccent.rgb}, 0.65)`,
                                   ...(!hasItemStateBg
@@ -7680,10 +7714,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                           } ${
                             isRowSelected
                               ? item.hasConflict
-                                ? 'ring-2 ring-inset ring-rose-500 bg-rose-50/70 dark:bg-rose-950/30 text-[#0C0C09] dark:text-zinc-100'
-                                : 'ring-2 ring-inset ring-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/30 text-[#0C0C09] dark:text-zinc-100'
+                                ? 'z-10 bg-rose-100/90 dark:bg-rose-950/55 text-[#0C0C09] dark:text-white'
+                                : 'z-10 bg-indigo-100/90 dark:bg-indigo-950/60 text-[#0C0C09] dark:text-white'
                               : isMultiSelectedItem
-                              ? 'ring-1 ring-inset ring-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40 text-[#0C0C09] dark:text-zinc-100'
+                              ? 'z-10 bg-indigo-100/75 dark:bg-indigo-950/45 text-[#0C0C09] dark:text-white'
                               : item.hidden
                               ? 'opacity-60 bg-zinc-50/70 dark:bg-zinc-900/30'
                               : isHovered
