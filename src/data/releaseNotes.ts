@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.28.8',
+    date: '29 Nov 2026',
+    title: 'Unificar barra de estado inferior fija en Cronograma y Planificación',
+    isLatest: true,
+    features: [
+      'Fija la barra inferior de Cronograma con sticky bottom-0 y el mismo diseño, contador de registros, chips de filtros activos con botón Limpiar y recordatorio de atajos que Planificación',
+    ],
+  },
+  {
     version: '1.28.7',
     date: '29 Nov 2026',
     title: 'Unificar altura de cabecera de calendario y tabla a 40px',
-    isLatest: true,
     features: [
       'Reduce HEADER_HEIGHT de 60px a 40px (20px meses + 18px días + 2px borde) en Cronograma y fija la cabecera de Planificación a 40px para que la primera fila arranque exactamente a la misma altura vertical en ambas vistas',
     ],

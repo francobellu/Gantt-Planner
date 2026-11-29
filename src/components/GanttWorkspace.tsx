@@ -131,6 +131,8 @@ import {
   SearchFilterBar,
   GanttSearchFieldsConfig,
   DEFAULT_GANTT_SEARCH_FIELDS,
+  SEARCH_FIELD_LABELS,
+  isDefaultSearchFields,
   UnifiedRowTypeFilter,
 } from './SearchFilterBar';
 export type { GanttSearchFieldsConfig };
@@ -12185,22 +12187,146 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         />
       </div>
 
-      {/* Unified Full-Bleed Bottom Status Bar */}
+      {/* Unified Sticky Full-Bleed Bottom Status Bar (matches Planificación reports-status-bar) */}
       <div
         data-testid="gantt-status-bar"
-        className="px-3 py-1 bg-[#F4F4F1] dark:bg-zinc-900 border-t border-[#E2E2DC] dark:border-zinc-800 flex items-center justify-between gap-2 text-[11px] font-mono text-[#6B6B66] dark:text-zinc-400 shrink-0 select-none"
+        className="sticky bottom-0 z-30 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#F4F4F1] dark:bg-zinc-900 border-t border-[#0C0C09] dark:border-zinc-800 text-[10px] font-mono text-[#6B6B66] dark:text-zinc-400 shrink-0 select-none"
       >
-        <div className="flex items-center gap-3 min-w-0 flex-wrap">
-          <span className="inline-flex items-center gap-1.5 text-[#0C0C09] dark:text-zinc-200 font-semibold">
+        <div className="flex flex-wrap items-center gap-3 min-w-0">
+          <span className="flex items-center gap-1 font-semibold text-[#0C0C09] dark:text-zinc-300 shrink-0">
             <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
             <span>Listo</span>
           </span>
-          <span>
-            Proyectos: <strong className="text-[#0C0C09] dark:text-zinc-100">{visibleProjectGroups.length}</strong> de {allProjectGroups.length}
+          <span className="shrink-0">
+            Registros:{' '}
+            <strong className="text-[#0C0C09] dark:text-zinc-200">
+              {`${displayRows.filter((r) => r.kind === 'release' || r.kind === 'project' || r.kind === 'item').length} de ${releases.length + projects.length + items.length}`}
+            </strong>
           </span>
-          <span>
-            Elementos: <strong className="text-[#0C0C09] dark:text-zinc-100">{displayRows.filter((r) => r.kind === 'item').length}</strong> de {items.length}
-          </span>
+
+          {/* Active Filter Parameters (matches Planificación bottom bar) */}
+          {(() => {
+            const statusFilters: { key: string; label: string; onClear: () => void }[] = [];
+            if (tableSearchQuery.trim()) {
+              statusFilters.push({
+                key: 'query',
+                label: `Contiene: "${tableSearchQuery.trim()}"`,
+                onClear: () => setTableSearchQuery(''),
+              });
+            }
+            if (tableExcludeQuery.trim()) {
+              statusFilters.push({
+                key: 'exclude',
+                label: `No contiene: "${tableExcludeQuery.trim()}"`,
+                onClear: () => setTableExcludeQuery(''),
+              });
+            }
+            if (tableTeamFilter !== 'all') {
+              statusFilters.push({
+                key: 'team',
+                label: `Equipo: ${tableTeamFilter}`,
+                onClear: () => setTableTeamFilter('all'),
+              });
+            }
+            if (tableTagFilter !== 'all') {
+              statusFilters.push({
+                key: 'tag',
+                label: `Etiqueta: #${tableTagFilter}`,
+                onClear: () => setTableTagFilter('all'),
+              });
+            }
+            if (!isDefaultSearchFields(searchFields)) {
+              const activeFields = (Object.keys(searchFields) as (keyof GanttSearchFieldsConfig)[])
+                .filter((k) => searchFields[k])
+                .map((k) => SEARCH_FIELD_LABELS[k]);
+              statusFilters.push({
+                key: 'fields',
+                label: `En: ${activeFields.join(', ')}`,
+                onClear: () => setSearchFields({ ...DEFAULT_GANTT_SEARCH_FIELDS }),
+              });
+            }
+            if (tableTypeFilter !== 'all') {
+              statusFilters.push({
+                key: 'type',
+                label: `Tipo: ${tableTypeFilter}`,
+                onClear: () => setTableTypeFilter('all'),
+              });
+            }
+            if (activePlatformFilter !== 'all') {
+              statusFilters.push({
+                key: 'platform',
+                label: `Plataforma: ${activePlatformFilter}`,
+                onClear: () => handleSelectPlatformFilter('all'),
+              });
+            }
+            if (tableAlertFilter !== 'all') {
+              statusFilters.push({
+                key: 'alert',
+                label: `Alerta: Nivel ${tableAlertFilter}`,
+                onClear: () => setTableAlertFilter('all'),
+              });
+            }
+            if (tableReleaseFilter !== 'all') {
+              statusFilters.push({
+                key: 'release',
+                label: `Release: ${tableReleaseFilter}`,
+                onClear: () => setTableReleaseFilter('all'),
+              });
+            }
+            if (showSubtasksOnFilter) {
+              statusFilters.push({
+                key: 'subtasks',
+                label: '+ Subtareas',
+                onClear: () => setShowSubtasksOnFilter(false),
+              });
+            }
+
+            if (statusFilters.length === 0) return null;
+
+            return (
+              <div
+                data-testid="gantt-status-active-filters"
+                className="flex flex-wrap items-center gap-1 min-w-0"
+              >
+                <span className="text-[#6B6B66] dark:text-zinc-500">Filtros:</span>
+                {statusFilters.map((f) => (
+                  <span
+                    key={f.key}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[10px] leading-none"
+                  >
+                    <span>{f.label}</span>
+                    <button
+                      type="button"
+                      onClick={f.onClear}
+                      className="hover:text-rose-600 cursor-pointer"
+                      title={`Quitar ${f.label}`}
+                    >
+                      <X className="w-2.5 h-2.5" />
+                    </button>
+                  </span>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTableSearchQuery('');
+                    setTableExcludeQuery('');
+                    setSearchFields({ ...DEFAULT_GANTT_SEARCH_FIELDS });
+                    setTableTypeFilter('all');
+                    handleSelectPlatformFilter('all');
+                    setTableAlertFilter('all');
+                    setTableReleaseFilter('all');
+                    setTableTeamFilter('all');
+                    setTableTagFilter('all');
+                    setShowSubtasksOnFilter(false);
+                    setActiveSavedFilterId(null);
+                  }}
+                  className="ml-0.5 text-[10px] font-sans font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                >
+                  Limpiar
+                </button>
+              </div>
+            );
+          })()}
         </div>
         <div className="hidden sm:flex items-center gap-3 shrink-0 text-[10px]">
           <span>T: Planificación</span>
