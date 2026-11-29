@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.27.0',
+    date: '29 Nov 2026',
+    title: 'Estado unificado compartido entre Cronograma y Planificación',
+    isLatest: true,
+    features: [
+      'Al cambiar entre Cronograma y Planificación (pestañas o atajos C/P) se sincronizan automáticamente búsqueda, exclusión, filtros activos, filtro guardado, nodos de árbol colapsados/expandidos y expansiones contextuales (+N subtareas/proyectos)',
+      'Cada vista conserva de forma independiente su layout físico (zoom, ancho del divisor y scroll horizontal de fechas en Cronograma',
+      'columnas, presets y scroll horizontal en Planificación)',
+    ],
+  },
+  {
     version: '1.26.1',
     date: '29 Nov 2026',
     title: 'Igualar altura de etiquetas de ID en Planificación con Cronograma (h-7)',
-    isLatest: true,
     features: [
       'Las etiquetas coloradas de ID de proyectos, tareas e hitos en Planificación pasan de h-6 a h-7 (28px, texto 10.5px) para coincidir exactamente con Cronograma',
     ],

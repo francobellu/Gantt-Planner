@@ -112,6 +112,8 @@ import {
   sanitizeScenario,
   switchWorkspaceToScenario,
   switchWorkspaceToTemplate,
+  syncGanttStateFromReports,
+  syncReportsStateFromGantt,
   compareTwoCommits,
   toggleComparedCommitId,
   upsertScenarioInList,
@@ -390,6 +392,50 @@ export function App({
   const [currentView, setCurrentView] = useState<'gantt' | 'history' | 'projects' | 'reports' | 'help'>(
     () => initialView || pageViewStateRef.current.lastView || 'gantt'
   );
+
+  const navigateToView = (
+    nextView: 'gantt' | 'history' | 'projects' | 'reports' | 'help'
+  ) => {
+    if (nextView === currentView) return;
+
+    // Unify shared search, filters, collapsed tree & +N expansions when switching between Cronograma and Planificación
+    if (currentView === 'gantt' && nextView === 'reports') {
+      const mergedReports = syncReportsStateFromGantt(
+        pageViewStateRef.current.gantt,
+        pageViewStateRef.current.reports,
+        projects,
+        releases
+      );
+      pageViewStateRef.current = {
+        ...pageViewStateRef.current,
+        reports: mergedReports as ReportsViewStateSnapshot,
+      };
+      savePersistedPageViewStates(pageViewStateRef.current);
+    } else if (currentView === 'reports' && nextView === 'gantt') {
+      const { ganttState: mergedGantt, collapsedProjectIds } = syncGanttStateFromReports(
+        pageViewStateRef.current.reports,
+        pageViewStateRef.current.gantt,
+        releases
+      );
+      pageViewStateRef.current = {
+        ...pageViewStateRef.current,
+        gantt: mergedGantt as GanttViewStateSnapshot,
+      };
+      savePersistedPageViewStates(pageViewStateRef.current);
+      if (mergedGantt.tablePlatformFilter !== undefined) {
+        setSelectedPlatform(mergedGantt.tablePlatformFilter);
+      }
+      setProjects((prev) => {
+        const changed = prev.some((p) => Boolean(p.collapsed) !== collapsedProjectIds.has(p.id));
+        if (!changed) return prev;
+        return prev.map((p) => ({ ...p, collapsed: collapsedProjectIds.has(p.id) }));
+      });
+    }
+
+    setCurrentView(nextView);
+  };
+  const navigateToViewRef = useRef(navigateToView);
+  navigateToViewRef.current = navigateToView;
 
   useEffect(() => {
     pageViewStateRef.current = {
@@ -1457,11 +1503,11 @@ export function App({
           if (keyLower === 'p') {
             e.preventDefault();
             setShowSettingsModal(false);
-            setCurrentView('reports');
+            navigateToViewRef.current('reports');
           } else if (keyLower === 'c') {
             e.preventDefault();
             setShowSettingsModal(false);
-            setCurrentView('gantt');
+            navigateToViewRef.current('gantt');
           } else if (keyLower === 'v') {
             e.preventDefault();
             openSettings('changelog');
@@ -3261,7 +3307,7 @@ export function App({
               role="tab"
               aria-selected={currentView === 'gantt'}
               data-testid="header-gantt-btn"
-              onClick={() => setCurrentView('gantt')}
+              onClick={() => navigateToView('gantt')}
               className={`px-2.5 py-1 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
                 currentView === 'gantt'
                   ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
@@ -3279,7 +3325,7 @@ export function App({
               role="tab"
               aria-selected={currentView === 'reports'}
               data-testid="header-reports-btn"
-              onClick={() => setCurrentView('reports')}
+              onClick={() => navigateToView('reports')}
               className={`px-2.5 py-1 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
                 currentView === 'reports'
                   ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
@@ -3522,7 +3568,7 @@ export function App({
         >
         {currentView === 'help' ? (
           <HelpPage
-            onBackToGantt={() => setCurrentView('gantt')}
+            onBackToGantt={() => navigateToView('gantt')}
             persistedState={pageViewStateRef.current.help}
             onPersistState={handlePersistHelpViewState}
           />
@@ -3536,7 +3582,7 @@ export function App({
             onRedo={handleRedo}
             onRestoreSnapshot={handleRestoreSnapshot}
             onRevertEntry={handleRevertHistoryEntry}
-            onBackToGantt={() => setCurrentView('gantt')}
+            onBackToGantt={() => navigateToView('gantt')}
             onClearHistory={handleClearHistory}
             releases={releases}
             persistedState={pageViewStateRef.current.history}
@@ -3553,7 +3599,7 @@ export function App({
               setShowCommitsSidebar(true);
               setRightSidebarTab('details');
             }}
-            onBackToGantt={() => setCurrentView('gantt')}
+            onBackToGantt={() => navigateToView('gantt')}
             onUpdateItem={handleUpdateInline}
             onUpdateProject={handleUpdateProject}
             onUpdateRelease={(updatedRel) =>
