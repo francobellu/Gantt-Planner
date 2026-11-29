@@ -12226,15 +12226,17 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               tableTypeFilter === 'RELEASE'
                 ? []
                 : [
-                    ...visibleProjectGroups.flatMap((pg) => pg.items),
-                    ...items.filter(
+                    ...effectiveItems.filter(
+                      (it) =>
+                        !(it.type === 'milestone' && Boolean(it.isExternal)) &&
+                        it.projectId &&
+                        visibleProjIds.has(it.projectId)
+                    ),
+                    ...effectiveItems.filter(
                       (it) =>
                         it.type === 'milestone' &&
                         Boolean(it.isExternal) &&
-                        (!it.projectId || !visibleProjIds.has(it.projectId)) &&
-                        (tableTypeFilter === 'all' || tableTypeFilter === 'HITO') &&
-                        (!tableSearchQuery.trim() ||
-                          it.name.toLowerCase().includes(tableSearchQuery.trim().toLowerCase()))
+                        (!it.projectId || !visibleProjIds.has(it.projectId))
                     ),
                   ];
             const matchedTasks = matchedItems.filter((it) => it.type !== 'milestone').length;

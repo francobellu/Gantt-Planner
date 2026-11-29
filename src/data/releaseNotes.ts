@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.28.10',
+    date: '29 Nov 2026',
+    title: 'Corregir conteo de tareas filtradas en barra inferior de Cronograma',
+    isLatest: true,
+    features: [
+      'Usa effectiveItems filtrados en lugar de todos los items del proyecto en la barra de estado de Cronograma para que el contador de tareas e hitos coincida exactamente con Planificación',
+    ],
+  },
+  {
     version: '1.28.9',
     date: '29 Nov 2026',
     title: 'Desglose unificado de Releases, Proyectos, Tareas, Hitos y Total en la barra inferior',
-    isLatest: true,
     features: [
       'Muestra en la barra de estado de Cronograma y Planificación los contadores consistentes de releases activas, proyectos, tareas, hitos y su suma total (con formato coinciden/total cuando hay filtros aplicados, sin variar al plegar ni contar releases vacías)',
     ],
