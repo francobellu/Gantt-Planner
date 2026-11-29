@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.27.4',
+    date: '29 Nov 2026',
+    title: 'Botón único de cambio de vista y atajo V',
+    isLatest: true,
+    features: [
+      'Sustituye el selector Cronograma/Planificación por un botón único dinámico con el icono y texto de la vista destino',
+      'elimina los atajos P y C y asigna V para alternar entre ambas vistas',
+    ],
+  },
+  {
     version: '1.27.3',
     date: '29 Nov 2026',
     title: 'Unificar visualmente las filas de Release entre Cronograma y Planificación',
-    isLatest: true,
     features: [
       'Muestra nombre de release, código uniforme, contador discreto de proyectos y badge de desalineaciones en ambas vistas',
       'unifica el estilo de selección índigo y deja los botones Ocultar/Enfocar de Cronograma visibles al pasar el ratón',

@@ -437,6 +437,12 @@ export function App({
   const navigateToViewRef = useRef(navigateToView);
   navigateToViewRef.current = navigateToView;
 
+  const togglePrimaryView = () => {
+    navigateToView(currentView === 'gantt' ? 'reports' : 'gantt');
+  };
+  const togglePrimaryViewRef = useRef(togglePrimaryView);
+  togglePrimaryViewRef.current = togglePrimaryView;
+
   useEffect(() => {
     pageViewStateRef.current = {
       ...pageViewStateRef.current,
@@ -1500,17 +1506,10 @@ export function App({
           !createProjectModalOpen &&
           !document.querySelector('[role="dialog"]:not([data-testid="settings-modal"])')
         ) {
-          if (keyLower === 'p') {
+          if (keyLower === 'v') {
             e.preventDefault();
             setShowSettingsModal(false);
-            navigateToViewRef.current('reports');
-          } else if (keyLower === 'c') {
-            e.preventDefault();
-            setShowSettingsModal(false);
-            navigateToViewRef.current('gantt');
-          } else if (keyLower === 'v') {
-            e.preventDefault();
-            openSettings('changelog');
+            togglePrimaryViewRef.current();
           } else if (keyLower === 'a') {
             e.preventDefault();
             openSettings('help');
@@ -3295,53 +3294,35 @@ export function App({
             )}
           </div>
 
-          {/* Selector de páginas principales al mismo nivel: Cronograma | Informes */}
+          {/* Botón único para alternar entre Cronograma y Planificación (muestra la vista de destino) */}
           <div
             data-testid="header-primary-nav"
-            role="tablist"
-            aria-label="Vistas principales"
-            className="flex items-center border border-[#0C0C09] dark:border-zinc-700 rounded-[4px] bg-white dark:bg-zinc-900 overflow-hidden shrink-0"
+            className="flex items-center shrink-0"
           >
             <button
               type="button"
-              role="tab"
-              aria-selected={currentView === 'gantt'}
-              data-testid="header-gantt-btn"
-              onClick={() => navigateToView('gantt')}
-              className={`px-2.5 py-1 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+              data-testid={currentView === 'gantt' ? 'header-reports-btn' : 'header-gantt-btn'}
+              data-view-toggle-target={currentView === 'gantt' ? 'reports' : 'gantt'}
+              onClick={togglePrimaryView}
+              className="px-2.5 py-1 text-xs font-semibold rounded-[4px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#0C0C09] dark:text-zinc-100 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 flex items-center gap-1.5 transition cursor-pointer shrink-0"
+              title={
                 currentView === 'gantt'
-                  ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
-                  : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
-              }`}
-              title="Vista principal de Cronograma Gantt (atajo: C)"
-              aria-label="Cronograma"
+                  ? 'Ir a Planificación tabular y descarga Excel (.xlsx) (atajo: V)'
+                  : 'Ir a Cronograma Gantt (atajo: V)'
+              }
+              aria-label={currentView === 'gantt' ? 'Ir a Planificación' : 'Ir a Cronograma'}
             >
-              <CalendarDays className="w-3.5 h-3.5 shrink-0" />
-              <span>Cronograma</span>
-            </button>
-            <div className="w-px h-4 bg-[#E2E2DC] dark:bg-zinc-800" />
-            <button
-              type="button"
-              role="tab"
-              aria-selected={currentView === 'reports'}
-              data-testid="header-reports-btn"
-              onClick={() => navigateToView('reports')}
-              className={`px-2.5 py-1 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
-                currentView === 'reports'
-                  ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
-                  : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
-              }`}
-              title="Planificación tabular y descarga Excel (.xlsx) (atajo: P)"
-              aria-label="Planificación"
-            >
-              <FileSpreadsheet
-                className={`w-3.5 h-3.5 shrink-0 ${
-                  currentView === 'reports'
-                    ? 'text-emerald-400 dark:text-emerald-600'
-                    : 'text-emerald-600 dark:text-emerald-400'
-                }`}
-              />
-              <span>Planificación</span>
+              {currentView === 'gantt' ? (
+                <>
+                  <FileSpreadsheet className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <span>Planificación</span>
+                </>
+              ) : (
+                <>
+                  <CalendarDays className="w-3.5 h-3.5 shrink-0" />
+                  <span>Cronograma</span>
+                </>
+              )}
             </button>
           </div>
 

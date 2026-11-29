@@ -4515,7 +4515,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.27.3', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.27.4', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5330,7 +5330,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.27.3', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.27.4', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5504,7 +5504,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.27.3', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.27.4', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6031,8 +6031,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.27.3
-  assert.equal(pkg.version, '1.27.3', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.27.4
+  assert.equal(pkg.version, '1.27.4', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6130,7 +6130,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.27.3', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.27.4', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6193,7 +6193,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.27.3') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.27.3');
+    assert.ok(settingsHtml.includes('v1.27.4') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.27.4');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6347,14 +6347,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.27.3');
+    assert.strictEqual(mod.APP_VERSION, '1.27.4');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.27.3', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.27.4', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.27.3 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.27.4 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -6521,7 +6521,7 @@ test('Test 62: Diagram project/release selection, contextual focus, moved import
     // 4. Verify top header buttons are icon-only (do not contain text labels)
     assert.ok(!appHtml.includes('>Importar</span>'), 'Header import button must be icon-only');
     assert.ok(!appHtml.includes('>JSON</span>'), 'Header export JSON button must be icon-only');
-    assert.ok(appHtml.includes('>Cronograma</span>') && appHtml.includes('>Planificación</span>'), 'Header primary page switcher must render Cronograma and Planificación labels');
+    assert.ok(appHtml.includes('>Planificación</span>') && appHtml.includes('data-view-toggle-target="reports"'), 'Header single view toggle must show destination Planificación label when on Cronograma');
 
     const settingsBtnMatch = appHtml.match(/data-testid="header-settings-btn"[^>]*>([\s\S]*?)<\/button>/);
     assert.ok(settingsBtnMatch, 'Header settings button must exist');
@@ -8189,7 +8189,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.27.3', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.27.4', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8378,7 +8378,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.27.3', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.27.4', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8463,8 +8463,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.27.3 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.27.3 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.27.4 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.27.4 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8475,7 +8475,7 @@ test('Test 75: v1.27.3 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.27.3', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.27.4', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8537,9 +8537,9 @@ test('Test 75: v1.27.3 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.27.3', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.27.3', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.27.3 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.27.4', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.27.4', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.27.4 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8736,7 +8736,7 @@ test('Test 75: v1.27.3 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.27.3 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.27.4 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -11705,11 +11705,9 @@ test('Test 99: Primary page switcher (Cronograma | Informes) and right-aligned I
 
   assert.ok(
     appSrc.includes('data-testid="header-primary-nav"') &&
-      appSrc.includes('data-testid="header-gantt-btn"') &&
-      appSrc.includes('data-testid="header-reports-btn"') &&
-      (appSrc.includes("navigateToView('gantt')") || appSrc.includes("setCurrentView('gantt')")) &&
-      (appSrc.includes("navigateToView('reports')") || appSrc.includes("setCurrentView('reports')")),
-    'App header must render equal-level Cronograma | Informes primary page switcher'
+      appSrc.includes("currentView === 'gantt' ? 'header-reports-btn' : 'header-gantt-btn'") &&
+      appSrc.includes('onClick={togglePrimaryView}'),
+    'App header must render single toggle button switching between Cronograma and Planificación'
   );
 
   const rightActionsIdx = appSrc.indexOf('data-testid="header-right-actions"');
@@ -16196,24 +16194,24 @@ test('133. Cross-page state persistence restores structure, search filters, sele
   }
 });
 
-test('134. Single-key navigation shortcuts (p, c, v, a, g) switch views and open Settings categories safely', async () => {
+test('134. Single-key navigation shortcuts (v, a, g, h) toggle view and open Settings categories safely without p/c', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
   const appSrc = await fs.readFile(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
-  assert.ok(appSrc.includes("keyLower === 'p'") && appSrc.includes("navigateToViewRef.current('reports')"), 'Shortcut p must navigate to Planificación (reports)');
-  assert.ok(appSrc.includes("keyLower === 'c'") && appSrc.includes("navigateToViewRef.current('gantt')"), 'Shortcut c must navigate to Cronograma (gantt)');
-  assert.ok(appSrc.includes("keyLower === 'v'") && appSrc.includes("openSettings('changelog')"), 'Shortcut v must open Configuración / Versiones (changelog)');
+  assert.ok(!appSrc.includes("keyLower === 'p'") && !appSrc.includes("keyLower === 'c'"), 'Legacy p and c shortcuts must be removed');
+  assert.ok(appSrc.includes("keyLower === 'v'") && appSrc.includes('togglePrimaryViewRef.current()'), 'Shortcut v must toggle between Cronograma and Planificación');
   assert.ok(appSrc.includes("keyLower === 'a'") && appSrc.includes("openSettings('help')"), 'Shortcut a must open Configuración / Ayuda (help)');
   assert.ok(appSrc.includes("keyLower === 'g'") && appSrc.includes("openSettings('general')"), 'Shortcut g must open Configuración general (general)');
   assert.ok(appSrc.includes("keyLower === 'h'") && appSrc.includes("openSettings('history')"), 'Shortcut h must open Configuración / Historial (history)');
   assert.ok(appSrc.includes("!e.metaKey &&") && appSrc.includes("!e.ctrlKey &&") && appSrc.includes("!e.altKey"), 'Single-key shortcuts must ignore modifier combinations');
 
   const helpSrc = await fs.readFile(path.resolve(__dirname, '../src/components/HelpPage.tsx'), 'utf8');
-  assert.ok(helpSrc.includes('<code>C</code>: Ir a Cronograma') && helpSrc.includes('<code>P</code>: Ir a Planificación'), 'HelpPage must document C and P shortcuts');
-  assert.ok(helpSrc.includes('<code>G</code>: Configuración general') && helpSrc.includes('<code>H</code>: Configuración · Historial') && helpSrc.includes('<code>V</code>: Configuración · Versiones') && helpSrc.includes('<code>A</code>: Configuración · Ayuda'), 'HelpPage must document G, H, V, and A shortcuts');
+  assert.ok(helpSrc.includes('<code>V</code>: Alternar Cronograma / Planificación'), 'HelpPage must document V view-toggle shortcut');
+  assert.ok(!helpSrc.includes('<code>C</code>: Ir a Cronograma') && !helpSrc.includes('<code>P</code>: Ir a Planificación'), 'HelpPage must not list removed C and P shortcuts');
+  assert.ok(helpSrc.includes('<code>G</code>: Configuración general') && helpSrc.includes('<code>H</code>: Configuración · Historial') && helpSrc.includes('<code>A</code>: Configuración · Ayuda'), 'HelpPage must document G, H, and A shortcuts');
 });
 
 test('135. PlanHistoryPage shows date/time first, supports day grouping/sorting/filtering, and explains snapshot counts with hints', async () => {
