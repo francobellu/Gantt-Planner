@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.28.5',
+    date: '29 Nov 2026',
+    title: 'Alinear barra superior izquierda entre Cronograma y Planificación',
+    isLatest: true,
+    features: [
+      'Sustituye la píldora ancha Planificación (N) por un icono compacto de 28x28px con separador vertical idéntico al de Cronograma para que el buscador y los filtros guardados no salten al cambiar de vista',
+    ],
+  },
+  {
     version: '1.28.4',
     date: '29 Nov 2026',
     title: 'Restaurar atajo V para Versiones y asignar T para alternar Cronograma / Planificación',
-    isLatest: true,
     features: [
       'Restaura el atajo V para abrir Configuración · Versiones y asigna la tecla T (Tabla / Timeline) para alternar entre Cronograma y Planificación, actualizando tooltips, barra de estado y página de Ayuda',
     ],

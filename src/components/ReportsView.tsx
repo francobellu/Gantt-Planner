@@ -3378,24 +3378,25 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               type="button"
               data-testid="reports-tab-cronograma"
               onClick={() => setActiveTab('cronograma')}
-              className="flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] bg-white dark:bg-zinc-800 border border-[#E2E2DC] dark:border-zinc-700 text-[11px] font-bold text-[#0C0C09] dark:text-zinc-100 shrink-0 h-7 cursor-pointer"
-              title="Vista tabular Planificación"
+              aria-label={`Planificación (${filteredCronoRows.length})`}
+              title={`Vista tabular Planificación (${filteredCronoRows.length} registros)`}
+              className="w-7 h-7 flex items-center justify-center rounded-[3px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-800 text-emerald-700 dark:text-emerald-400 shadow-xs transition cursor-pointer shrink-0"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
-              <span>Planificación</span>
-              <span className="px-1.5 py-0 rounded-full text-[10px] font-mono bg-[#F4F4F1] dark:bg-zinc-900 border border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-300">
-                {filteredCronoRows.length}
-              </span>
+              <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+              <span className="sr-only">Planificación</span>
             </button>
           ) : (
-            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] bg-white dark:bg-zinc-800 border border-[#E2E2DC] dark:border-zinc-700 text-[11px] font-bold text-[#0C0C09] dark:text-zinc-100 shrink-0 h-7">
-              <Layers className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
-              <span>Catálogo Releases</span>
-              <span className="px-1.5 py-0 rounded-full text-[10px] font-mono bg-[#F4F4F1] dark:bg-zinc-900 border border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-300">
-                {filteredReleaseRows.length}
-              </span>
+            <div
+              title={`Catálogo Releases (${filteredReleaseRows.length} registros)`}
+              aria-label={`Catálogo Releases (${filteredReleaseRows.length})`}
+              className="w-7 h-7 flex items-center justify-center rounded-[3px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-800 text-emerald-700 dark:text-emerald-400 shadow-xs shrink-0"
+            >
+              <Layers className="w-3.5 h-3.5 shrink-0" />
+              <span className="sr-only">Catálogo Releases</span>
             </div>
           )}
+
+          <div className="h-4 w-px bg-[#E2E2DC] dark:bg-zinc-800 shrink-0 hidden sm:block" />
 
           <SearchFilterBar
             testIdPrefix="reports"
