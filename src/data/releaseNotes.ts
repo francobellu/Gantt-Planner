@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.26.1',
+    date: '29 Nov 2026',
+    title: 'Igualar altura de etiquetas de ID en Planificación con Cronograma (h-7)',
+    isLatest: true,
+    features: [
+      'Las etiquetas coloradas de ID de proyectos, tareas e hitos en Planificación pasan de h-6 a h-7 (28px, texto 10.5px) para coincidir exactamente con Cronograma',
+    ],
+  },
+  {
     version: '1.26.0',
     date: '29 Nov 2026',
     title: 'Unificar expansión contextual (+N subtareas/proyectos) en Cronograma y simplificar panel de filtros',
-    isLatest: true,
     features: [
       'Cronograma incorpora la píldora contextual \'+N subtareas\' en proyectos y \'+N proyectos\' en releases al filtrar, desplegando hijos ocultos como contexto atenuado y recordando el estado al cambiar de vista',
       'En el panel de búsqueda avanzada \'Incluir subtareas de proyectos coincidentes\' pasa a ser el segundo elemento y la selección de campos (\'En: Nombre\') aparece colapsada por defecto',

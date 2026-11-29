@@ -3636,7 +3636,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                       )}
                                       {isProject && (
                                         <span
-                                          className={`relative h-6 min-w-[56px] px-2 rounded-[4px] overflow-hidden text-[10px] font-mono font-bold text-white shrink-0 inline-flex items-center justify-center ${projAccent.badgeBg}`}
+                                          className={`relative h-7 min-w-[56px] px-2 rounded-[4px] overflow-hidden text-[10.5px] font-mono font-bold text-white shrink-0 inline-flex items-center justify-center ${projAccent.badgeBg}`}
                                           title={`Proyecto ${row.displayId}${typeof row.progress === 'number' ? ` · ${row.progress}% completado` : ''}`}
                                         >
                                           {typeof row.progress === 'number' && row.progress > 0 && (
@@ -3662,7 +3662,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                         <span
                                           data-testid={`report-task-id-badge-${row.rowId}`}
                                           data-task-color={itemEffectiveColor}
-                                          className={`relative h-6 min-w-[56px] px-2 rounded-[4px] overflow-hidden text-[10px] font-mono font-bold text-white shrink-0 inline-flex items-center justify-center gap-1 ${itemAccent.badgeBg}`}
+                                          className={`relative h-7 min-w-[56px] px-2 rounded-[4px] overflow-hidden text-[10.5px] font-mono font-bold text-white shrink-0 inline-flex items-center justify-center gap-1 ${itemAccent.badgeBg}`}
                                           title={`ID ${row.displayId}${!isMilestone && typeof linkedItem?.progress === 'number' ? ` · Progreso ${linkedItem.progress}%` : isMilestone ? ' · Hito' : ''}`}
                                         >
                                           {!isMilestone && (linkedItem?.progress || 0) > 0 && (
