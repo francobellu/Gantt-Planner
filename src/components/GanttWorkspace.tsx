@@ -3653,7 +3653,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   }, [visibleProjectGroups]);
 
   // Unified row list (Release headers + Project group headers + Task/Milestone rows) so Left WBS Table and Right Timeline stay 100% aligned
-  const displayRows = useMemo<DisplayRow[]>(() => {
+  const { displayRows, matchedFilteredItems } = useMemo<{
+    displayRows: DisplayRow[];
+    matchedFilteredItems: ComputedGanttItem[];
+  }>(() => {
     const rows: DisplayRow[] = [];
     const effectivePlatform =
       tablePlatformFilter !== 'all'
@@ -3739,7 +3742,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     if (groupingMode === 'release' && releases.length > 0) {
       const visibleProjects = visibleProjectGroups.map((g) => g.project);
       if (visibleProjects.length === 0) {
-        return [];
+        return { displayRows: [], matchedFilteredItems: [] };
       }
       const allowedProjIds = new Set(visibleProjects.map((p) => p.id));
       const externalMilestones = effectiveItems.filter(
@@ -3804,10 +3807,32 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           expandedFilteredNodes.has(relNodeKey) &&
           !collapsedReleaseIds.has(rg.release.id);
 
+        let releaseGroupForRow = rg;
+        if (hasActiveFilters) {
+          let filteredViolationsCount = 0;
+          let filteredTasksCount = 0;
+          if (tableTypeFilter !== 'RELEASE' && tableTypeFilter !== 'PROYECTO') {
+            for (const pg of rg.projectGroups) {
+              for (const it of pg.items) {
+                if (focusRelatedSets && !focusRelatedSets.itemIds.has(it.id)) continue;
+                if (!itemMatchesFilter(it, pg.project, pg.projectIndex)) continue;
+                if (it.type !== 'milestone') filteredTasksCount++;
+                const violations = checkTaskReleaseCompliance(it, pg.project, rg.release);
+                if (violations.length > 0) filteredViolationsCount++;
+              }
+            }
+          }
+          releaseGroupForRow = {
+            ...rg,
+            violationsCount: filteredViolationsCount,
+            tasksCount: filteredTasksCount,
+          };
+        }
+
         rows.push({
           kind: 'release',
           rowId: `release:${rg.release.id}`,
-          group: rg,
+          group: releaseGroupForRow,
           hiddenChildrenCount: hiddenProjectsInRel.length,
           isShowingHiddenKids: isShowingHiddenRelProjects,
         });
@@ -3958,7 +3983,38 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         }
       }
     }
-    return rows;
+    const matchedItemsList: ComputedGanttItem[] = [];
+    if (tableTypeFilter !== 'RELEASE' && tableTypeFilter !== 'PROYECTO') {
+      const visibleProjIdSet = new Set(visibleProjectGroups.map((pg) => pg.project.id));
+      for (const pg of visibleProjectGroups) {
+        const relId = pg.project.releaseId || '__unassigned__';
+        if (groupingMode === 'release' && hiddenReleaseIds && hiddenReleaseIds.includes(relId)) {
+          continue;
+        }
+        for (const it of pg.items) {
+          if (it.type === 'milestone' && Boolean(it.isExternal)) continue;
+          if (focusRelatedSets && !focusRelatedSets.itemIds.has(it.id)) continue;
+          if (!hasActiveFilters || itemMatchesFilter(it, pg.project, pg.projectIndex)) {
+            matchedItemsList.push(it);
+          }
+        }
+      }
+      const externalDummyProj: GanttProject = {
+        id: '__external_milestones__',
+        name: 'Hitos Externos',
+        color: 'amber',
+      };
+      for (const it of effectiveItems) {
+        if (!(it.type === 'milestone' && Boolean(it.isExternal))) continue;
+        if (it.projectId && visibleProjIdSet.has(it.projectId)) continue;
+        if (focusRelatedSets && !focusRelatedSets.itemIds.has(it.id)) continue;
+        if (!hasActiveFilters || itemMatchesFilter(it, externalDummyProj, 0)) {
+          matchedItemsList.push(it);
+        }
+      }
+    }
+
+    return { displayRows: rows, matchedFilteredItems: matchedItemsList };
   }, [
     groupingMode,
     releases,
@@ -11763,7 +11819,6 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         const totalReleaseIds = new Set(
           allProjectGroups.map((pg) => pg.project.releaseId || '__unassigned__')
         );
-        const visibleProjIds = new Set(visibleProjectGroups.map((pg) => pg.project.id));
         const matchedReleaseIds = new Set<string>();
         if (tableTypeFilter === 'RELEASE') {
           for (const r of displayRows) {
@@ -11776,24 +11831,6 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             matchedReleaseIds.add(relId);
           }
         }
-        const matchedItems =
-          tableTypeFilter === 'RELEASE'
-            ? []
-            : [
-                ...effectiveItems.filter(
-                  (it) =>
-                    !(it.type === 'milestone' && Boolean(it.isExternal)) &&
-                    it.projectId &&
-                    visibleProjIds.has(it.projectId)
-                ),
-                ...effectiveItems.filter(
-                  (it) =>
-                    it.type === 'milestone' &&
-                    Boolean(it.isExternal) &&
-                    (!it.projectId || !visibleProjIds.has(it.projectId))
-                ),
-              ];
-
         return (
           <TableStatusBar
             testId="gantt-status-bar"
@@ -11804,9 +11841,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               totalReleases: totalReleaseIds.size,
               matchedProjects: tableTypeFilter === 'RELEASE' ? 0 : visibleProjectGroups.length,
               totalProjects: allProjectGroups.length,
-              matchedTasks: matchedItems.filter((it) => it.type !== 'milestone').length,
+              matchedTasks: matchedFilteredItems.filter((it) => it.type !== 'milestone').length,
               totalTasks: items.filter((it) => it.type !== 'milestone').length,
-              matchedMilestones: matchedItems.filter((it) => it.type === 'milestone').length,
+              matchedMilestones: matchedFilteredItems.filter((it) => it.type === 'milestone').length,
               totalMilestones: items.filter((it) => it.type === 'milestone').length,
             }}
             filterControls={{

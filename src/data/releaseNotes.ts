@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.31.3',
+    date: '30 Nov 2026',
+    title: 'Paridad exacta de filtros y alertas entre Cronograma y Planificación',
+    isLatest: true,
+    features: [
+      'Cronograma ahora cuenta solo tareas e hitos que cumplen el filtro activo (excluyendo subtareas ocultas por el filtro) tanto en la barra de estado inferior como en el badge de violaciones de cada Release',
+    ],
+  },
+  {
     version: '1.31.2',
     date: '29 Nov 2026',
     title: 'Barra de Release unificada entre Cronograma y Planificación',
-    isLatest: true,
     features: [
       'Extraído componente compartido ReleaseRowHeader en TableRowPrimitives.tsx usado por ambas vistas',
       'Unificado truncado a una línea, chevron, botones hover (Ocultar y Enfocar) y conteo filtrado de violaciones y proyectos',
