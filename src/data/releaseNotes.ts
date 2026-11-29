@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.25.2',
+    date: '29 Nov 2026',
+    title: 'Simplificar Detalles del Historial con total de registros de elementos',
+    isLatest: true,
+    features: [
+      'Se elimina la lista completa redundante de tareas de la instantánea dentro de Detalles dejando únicamente el resumen numérico y la tabla de cambios exactos',
+      'El indicador \'Registros\' muestra ahora el total de elementos en la tabla del plan (Releases + Proyectos + Tareas + Hitos)',
+    ],
+  },
+  {
     version: '1.25.1',
     date: '29 Nov 2026',
     title: 'Mover registro, releases, proyectos, tareas e hitos al área de Detalles del Historial',
-    isLatest: true,
     features: [
       'Se limpia la cabecera de cada tarjeta del Historial dejando fecha/hora, tipo de acción y estado actual',
       'El número de registro y los contadores desglosados de Releases, Proyectos, Tareas e Hitos se muestran en el área desplegable de Detalles con tooltips explicativos',

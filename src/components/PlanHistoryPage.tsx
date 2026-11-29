@@ -1187,12 +1187,13 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
                     </div>
                   </div>
 
-                  {/* Expanded Snapshot Details Table */}
+                  {/* Expanded Snapshot Details Area */}
                   {isExpanded && (() => {
                     const snapItems = entry.snapshot.items || [];
                     const snapProjects = entry.snapshot.projects || [];
                     const tasksOnlyCount = snapItems.filter((it) => it.type !== 'milestone').length;
                     const milestonesOnlyCount = snapItems.filter((it) => it.type === 'milestone').length;
+                    const projectsCount = snapProjects.length || entry.projectsCount;
                     const releasesCount = Array.isArray(entry.snapshot.releases)
                       ? entry.snapshot.releases.length
                       : new Set(
@@ -1201,23 +1202,28 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
                             ...snapItems.map((it) => it.releaseId),
                           ].filter(Boolean)
                         ).size;
+                    const totalTableRecords =
+                      releasesCount + projectsCount + tasksOnlyCount + milestonesOnlyCount;
 
                     return (
                     <div className="mt-3 pt-3 border-t border-[#E2E2DC] dark:border-zinc-800 space-y-3">
-                      {/* Snapshot Metadata Summary: Registro, Releases, Proyectos, Tareas, Hitos */}
+                      {/* Snapshot Metadata Summary: Registros (elementos), Releases, Proyectos, Tareas, Hitos */}
                       <div
                         data-testid={`history-entry-snapshot-size-${entry.id}`}
                         className="grid grid-cols-2 sm:grid-cols-5 gap-2"
                       >
                         <div
                           className="px-2.5 py-1.5 rounded-[3px] bg-[#F4F4F1] dark:bg-zinc-800/80 border border-[#E2E2DC] dark:border-zinc-700"
-                          title={`Número secuencial de este registro en el historial (#${originalIndex + 1} de ${history.length})`}
+                          title={`Total de registros (elementos) en la tabla del plan en esta versión: ${releasesCount} releases + ${projectsCount} proyectos + ${tasksOnlyCount} tareas + ${milestonesOnlyCount} hitos`}
                         >
                           <div className="text-[9.5px] font-mono uppercase text-[#6B6B66] dark:text-zinc-400">
-                            Registro
+                            Registros
                           </div>
-                          <div className="text-xs font-mono font-bold text-[#0C0C09] dark:text-white">
-                            {`#${originalIndex + 1} / ${history.length}`}
+                          <div
+                            data-testid={`history-entry-total-records-${entry.id}`}
+                            className="text-xs font-mono font-bold text-[#0C0C09] dark:text-white"
+                          >
+                            {totalTableRecords}
                           </div>
                         </div>
                         <div
@@ -1239,7 +1245,7 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
                             Proyectos
                           </div>
                           <div className="text-xs font-mono font-bold text-[#0C0C09] dark:text-white">
-                            {snapProjects.length || entry.projectsCount}
+                            {projectsCount}
                           </div>
                         </div>
                         <div
@@ -1321,58 +1327,6 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
                           </div>
                         </div>
                       )}
-
-                      <div>
-                        <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#6B6B66] dark:text-zinc-400 mb-2">
-                          Tareas en esta versión ({entry.snapshot.items.length})
-                        </div>
-                        <div className="max-h-48 overflow-y-auto border border-[#E2E2DC] dark:border-zinc-800 rounded-[2px]">
-                          <table className="w-full text-left text-xs">
-                            <thead className="bg-[#F4F4F1] dark:bg-zinc-800 text-[10px] font-mono uppercase text-[#6B6B66] dark:text-zinc-400 border-b border-[#E2E2DC] dark:border-zinc-800">
-                              <tr>
-                                <th className="px-2.5 py-1">Proyecto</th>
-                                <th className="px-2.5 py-1">Tarea</th>
-                                <th className="px-2.5 py-1">Inicio</th>
-                                <th className="px-2.5 py-1">Fin</th>
-                                <th className="px-2.5 py-1">Duración</th>
-                                <th className="px-2.5 py-1">Equipo</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[#E2E2DC] dark:divide-zinc-800 font-mono text-[11px]">
-                              {entry.snapshot.items.map((it) => {
-                                const projName =
-                                  entry.snapshot.projects.find((p) => p.id === it.projectId)?.name ||
-                                  entry.snapshot.projects[0]?.name ||
-                                  '—';
-                                return (
-                                  <tr
-                                    key={it.id}
-                                    className="hover:bg-[#F4F4F1]/60 dark:hover:bg-zinc-800/40"
-                                  >
-                                    <td
-                                      data-testid={`history-item-project-${it.id}`}
-                                      className="px-2.5 py-1 font-sans text-[#6B6B66] dark:text-zinc-400"
-                                    >
-                                      {projName}
-                                    </td>
-                                    <td className="px-2.5 py-1 font-sans font-medium text-[#0C0C09] dark:text-white">
-                                      {it.name}
-                                    </td>
-                                    <td className="px-2.5 py-1">{it.startDate}</td>
-                                    <td className="px-2.5 py-1">{it.endDate}</td>
-                                    <td className="px-2.5 py-1">
-                                      {it.type === 'milestone' ? 'Hito' : `${it.duration}d`}
-                                    </td>
-                                    <td className="px-2.5 py-1 text-[#6B6B66]">
-                                      {it.assignee || '—'}
-                                    </td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
                     </div>
                     );
                   })()}
