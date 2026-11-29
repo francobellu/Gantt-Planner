@@ -3608,9 +3608,12 @@ export function App({
         }`}
       >
         <main
+          data-testid="app-main-shell"
           className={`flex-1 flex flex-col w-full min-h-0 min-w-0 ${
             currentView === 'reports'
               ? 'p-0 gap-0 overflow-hidden'
+              : currentView === 'gantt'
+              ? 'p-0 gap-0'
               : 'px-2 sm:px-4 py-2 sm:py-3 gap-2'
           }`}
         >
@@ -3685,7 +3688,7 @@ export function App({
             {isFocusMode && focusEntity && (
               <div
                 data-testid="focus-mode-active-banner"
-                className="flex items-center justify-between gap-4 px-4 py-2 rounded-[4px] bg-indigo-600 text-white text-xs font-semibold shadow-md animate-fade-in"
+                className="flex items-center justify-between gap-4 px-4 py-2 rounded-none border-b border-indigo-700 bg-indigo-600 text-white text-xs font-semibold animate-fade-in"
               >
                 <div className="flex items-center gap-2 flex-wrap">
                   <Sparkles className="w-4 h-4 text-amber-300 animate-pulse shrink-0" />
@@ -3729,7 +3732,7 @@ export function App({
             {baselineSnapshot && (
               <div
                 data-testid="active-baseline-banner"
-                className="flex items-center justify-between gap-3 px-4 py-1.5 rounded-[4px] bg-slate-100 dark:bg-zinc-900 border border-[#0C0C09]/30 dark:border-zinc-700 text-xs"
+                className="flex items-center justify-between gap-3 px-4 py-1.5 rounded-none bg-slate-100 dark:bg-zinc-900 border-b border-[#0C0C09]/30 dark:border-zinc-700 text-xs"
               >
                 <span className="text-[#0C0C09] dark:text-zinc-200 truncate">
                   Comparando con Línea Base:{' '}

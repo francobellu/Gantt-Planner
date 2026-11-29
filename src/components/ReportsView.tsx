@@ -3314,7 +3314,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       className="flex flex-col flex-1 w-full h-full bg-white dark:bg-[#0C0C09] overflow-hidden min-h-0"
     >
       {/* Single Compact Full-Width Toolbar (maximizes vertical & horizontal space for the table) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#F4F4F1] dark:bg-zinc-900 border-b border-[#0C0C09] dark:border-zinc-800 text-xs shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 min-h-[42px] px-3 py-1.5 bg-[#F4F4F1] dark:bg-zinc-900 border-b border-[#0C0C09] dark:border-zinc-800 text-xs shrink-0">
         <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
           {activeTab === 'cronograma' ? (
             <button
@@ -5220,9 +5220,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           })()}
         </div>
 
-        <div className="hidden sm:flex items-center gap-3 shrink-0">
-          <span>Formato: XLSX Compatible</span>
-          <span>100% Sincronizado</span>
+        <div className="hidden sm:flex items-center gap-3 shrink-0 text-[10px]">
+          <span>V: Cronograma</span>
+          <span>/: Buscar</span>
+          <span>↑↓: Navegar</span>
         </div>
       </div>
 

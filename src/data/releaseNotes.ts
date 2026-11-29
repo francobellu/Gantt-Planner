@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.28.1',
+    date: '29 Nov 2026',
+    title: 'Contenedor full-bleed y barra de estado unificados entre Cronograma y Planificación',
+    isLatest: true,
+    features: [
+      'Elimina el margen y borde exterior del Cronograma para usar el mismo layout full-bleed que Planificación',
+      'iguala la altura de la barra superior y añade una barra de estado inferior coherente en ambas vistas con accesos rápidos',
+    ],
+  },
+  {
     version: '1.28.0',
     date: '29 Nov 2026',
     title: 'Atajos de teclado completos para navegación y acciones en tablas',
-    isLatest: true,
     features: [
       'Navegación por filas (↑/↓, J/K, Alt+↑/↓, Home/End), expansión/colapso de árbol (→/←, Espacio, Shift+→/←), panel lateral (Enter/D Detalles, C Cambios, I/] alternar, / búsqueda, Esc escalonado) y acciones contextuales (F enfoque, O/. opciones, E editar, N crear) en Cronograma y Planificación, documentados en Ayuda',
     ],

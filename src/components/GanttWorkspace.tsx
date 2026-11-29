@@ -6579,12 +6579,15 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   };
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 bg-white dark:bg-[#0C0C09] rounded-[8px] border border-[#0C0C09] dark:border-zinc-800 shadow-none">
+    <div
+      data-testid="gantt-workspace-root"
+      className="flex flex-col flex-1 w-full min-h-0 bg-white dark:bg-[#0C0C09] rounded-none border-0 shadow-none"
+    >
       {/* Barra de Herramientas Dedicada del Cronograma (Icon-Only con Hints, Sticky) */}
       <div
         ref={cronogramaToolbarRef}
         data-testid="cronograma-toolbar"
-        className="sticky top-12 z-40 min-h-10 py-1 px-3 bg-[#F4F4F1] dark:bg-zinc-900 border-b border-[#0C0C09] dark:border-zinc-800 flex items-center justify-between shrink-0 select-none gap-2 shadow-xs"
+        className="sticky top-12 z-40 min-h-[42px] py-1.5 px-3 bg-[#F4F4F1] dark:bg-zinc-900 border-b border-[#0C0C09] dark:border-zinc-800 flex items-center justify-between shrink-0 select-none gap-2"
       >
         {/* Left Side: WBS Toggle & Unified Search / Filter Bar */}
         <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -12178,6 +12181,30 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           onUnlock={(proj) => handleToggleProjectLock(proj, false)}
           onClose={() => setLockedAlertState(null)}
         />
+      </div>
+
+      {/* Unified Full-Bleed Bottom Status Bar */}
+      <div
+        data-testid="gantt-status-bar"
+        className="px-3 py-1 bg-[#F4F4F1] dark:bg-zinc-900 border-t border-[#E2E2DC] dark:border-zinc-800 flex items-center justify-between gap-2 text-[11px] font-mono text-[#6B6B66] dark:text-zinc-400 shrink-0 select-none"
+      >
+        <div className="flex items-center gap-3 min-w-0 flex-wrap">
+          <span className="inline-flex items-center gap-1.5 text-[#0C0C09] dark:text-zinc-200 font-semibold">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+            <span>Listo</span>
+          </span>
+          <span>
+            Proyectos: <strong className="text-[#0C0C09] dark:text-zinc-100">{visibleProjectGroups.length}</strong> de {allProjectGroups.length}
+          </span>
+          <span>
+            Elementos: <strong className="text-[#0C0C09] dark:text-zinc-100">{displayRows.filter((r) => r.kind === 'item').length}</strong> de {items.length}
+          </span>
+        </div>
+        <div className="hidden sm:flex items-center gap-3 shrink-0 text-[10px]">
+          <span>V: Planificación</span>
+          <span>/: Buscar</span>
+          <span>↑↓: Navegar</span>
+        </div>
       </div>
     </div>
   );
