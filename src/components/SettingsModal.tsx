@@ -255,12 +255,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <nav className="flex-1 overflow-y-auto space-y-1" aria-label="Categorías de configuración">
             {filteredCategories.map((cat) => {
               const isActive = activeCategory === cat.id;
+              const categoryHints: Record<SettingsCategory, string> = {
+                general: 'Ajustes generales de visualización, calendario laboral y copias de seguridad (atajo: G)',
+                releases: 'Catálogo de releases oficiales, fechas e hitos Quality Gate',
+                history: 'Historial cronológico y agrupado de todos los cambios del plan (atajo: H)',
+                help: 'Manual interactivo, guía de funcionalidades y atajos de teclado (atajo: A)',
+                changelog: 'Notas de versión y novedades publicadas en GanttFlow (atajo: V)',
+              };
               return (
                 <button
                   key={cat.id}
                   type="button"
                   data-testid={`settings-category-${cat.id}`}
                   onClick={() => setActiveCategory(cat.id)}
+                  title={categoryHints[cat.id]}
                   className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] text-left transition cursor-pointer ${
                     isActive
                       ? 'bg-[#007AFF] text-white shadow-xs'

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDownUp,
   ArrowLeft,
   Calendar,
   CheckCircle2,
@@ -191,6 +192,16 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
   const [viewMode, setViewMode] = useState<'chronological' | 'grouped'>(
     persistedState?.viewMode ?? initialViewMode
   );
+  const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>(
+    persistedState?.sortOrder ?? 'desc'
+  );
+  const [groupByDay, setGroupByDay] = useState<boolean>(
+    persistedState?.groupByDay ?? true
+  );
+  const [selectedDay, setSelectedDay] = useState<string>(
+    persistedState?.selectedDay ?? 'all'
+  );
+  const [collapsedDayKeys, setCollapsedDayKeys] = useState<Set<string>>(() => new Set());
   const [collapsedReleaseKeys, setCollapsedReleaseKeys] = useState<Set<string>>(
     () => new Set(persistedState?.collapsedReleaseKeys ?? [])
   );
@@ -209,6 +220,9 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
     filterType,
     expandedEntryId,
     viewMode,
+    sortOrder,
+    groupByDay,
+    selectedDay,
     collapsedReleaseKeys: Array.from(collapsedReleaseKeys),
     collapsedProjectKeys: Array.from(collapsedProjectKeys),
     expandedEntityKeys: Array.from(expandedEntityKeys),
@@ -221,6 +235,9 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
       filterType,
       expandedEntryId,
       viewMode,
+      sortOrder,
+      groupByDay,
+      selectedDay,
       collapsedReleaseKeys: Array.from(collapsedReleaseKeys),
       collapsedProjectKeys: Array.from(collapsedProjectKeys),
       expandedEntityKeys: Array.from(expandedEntityKeys),
@@ -233,6 +250,9 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
     filterType,
     expandedEntryId,
     viewMode,
+    sortOrder,
+    groupByDay,
+    selectedDay,
     collapsedReleaseKeys,
     collapsedProjectKeys,
     expandedEntityKeys,
@@ -290,8 +310,58 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
     });
   }, [history, releases]);
 
+  const getEntryDayKey = (entry: PlanHistoryEntry): string => {
+    if (entry.timestamp) {
+      const d = new Date(entry.timestamp);
+      if (!isNaN(d.getTime())) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+    }
+    const match = entry.formattedDate?.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    if (match) return `${match[3]}-${match[2]}-${match[1]}`;
+    return 'sin-fecha';
+  };
+
+  const formatDayGroupLabel = (dayKey: string): string => {
+    if (dayKey === 'sin-fecha') return 'Sin fecha';
+    const [y, m, d] = dayKey.split('-').map(Number);
+    const dateObj = new Date(y, (m || 1) - 1, d || 1);
+    const now = new Date();
+    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+      now.getDate()
+    ).padStart(2, '0')}`;
+    const yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    const yesterdayKey = `${yest.getFullYear()}-${String(yest.getMonth() + 1).padStart(
+      2,
+      '0'
+    )}-${String(yest.getDate()).padStart(2, '0')}`;
+    const formatted = `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+    const weekday = dateObj.toLocaleDateString('es-ES', { weekday: 'long' });
+    const weekdayCap = weekday.charAt(0).toUpperCase() + weekday.slice(1);
+    if (dayKey === todayKey) return `Hoy · ${weekdayCap}, ${formatted}`;
+    if (dayKey === yesterdayKey) return `Ayer · ${weekdayCap}, ${formatted}`;
+    return `${weekdayCap}, ${formatted}`;
+  };
+
+  const availableDays = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const { entry } of indexedEntries) {
+      const key = getEntryDayKey(entry);
+      map.set(key, (map.get(key) || 0) + 1);
+    }
+    return Array.from(map.entries())
+      .sort(([a], [b]) => (sortOrder === 'desc' ? b.localeCompare(a) : a.localeCompare(b)))
+      .map(([dayKey, count]) => ({ dayKey, label: formatDayGroupLabel(dayKey), count }));
+  }, [indexedEntries, sortOrder]);
+
   const filteredEntries = useMemo(() => {
     return indexedEntries.filter(({ entry, entityChanges }) => {
+      if (selectedDay !== 'all' && getEntryDayKey(entry) !== selectedDay) {
+        return false;
+      }
       if (filterType !== 'all') {
         if (filterType === 'move' && entry.actionType !== 'drag_move') return false;
         if (filterType === 'resize' && entry.actionType !== 'drag_resize') return false;
@@ -321,12 +391,32 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
       }
       return true;
     });
-  }, [indexedEntries, filterType, searchQuery]);
+  }, [indexedEntries, filterType, searchQuery, selectedDay]);
 
-  // Show newest on top
+  // Order chronological entries according to sortOrder (newest first or oldest first)
   const displayList = useMemo(() => {
-    return [...filteredEntries].reverse();
-  }, [filteredEntries]);
+    return sortOrder === 'desc' ? [...filteredEntries].reverse() : [...filteredEntries];
+  }, [filteredEntries, sortOrder]);
+
+  const entriesByDay = useMemo(() => {
+    const groups: {
+      dayKey: string;
+      label: string;
+      items: typeof displayList;
+    }[] = [];
+    const byKey = new Map<string, (typeof groups)[number]>();
+    for (const item of displayList) {
+      const dayKey = getEntryDayKey(item.entry);
+      let grp = byKey.get(dayKey);
+      if (!grp) {
+        grp = { dayKey, label: formatDayGroupLabel(dayKey), items: [] };
+        byKey.set(dayKey, grp);
+        groups.push(grp);
+      }
+      grp.items.push(item);
+    }
+    return groups;
+  }, [displayList]);
 
   const groupedHierarchy = useMemo(() => {
     const allowedIndices = new Set(filteredEntries.map((f) => f.originalIndex));
@@ -452,15 +542,23 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span
+                        className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-[#0C0C09] dark:text-zinc-200"
+                        title="Fecha y hora exacta en la que se registró este cambio"
+                      >
+                        <Clock className="w-3 h-3 text-[#6B6B66]" />
+                        {ev.formattedDate}
+                      </span>
+                      <span
                         className={`px-1.5 py-0.2 rounded-[2px] text-[9.5px] font-mono font-bold border ${evBadge.bg} ${evBadge.text} ${evBadge.border}`}
+                        title={`Tipo de operación realizada: ${ev.actionLabel}`}
                       >
                         {ev.actionLabel}
                       </span>
-                      <span className="font-mono text-[10px] text-[#6B6B66] dark:text-zinc-400">
-                        {ev.formattedDate}
-                      </span>
                       {isCurrent && (
-                        <span className="px-1 py-0.2 rounded-[2px] text-[9px] font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                        <span
+                          className="px-1 py-0.2 rounded-[2px] text-[9px] font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                          title="Este registro corresponde al estado activo actual del plan"
+                        >
                           Actual
                         </span>
                       )}
@@ -605,7 +703,10 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
       <div className="max-w-6xl w-full mx-auto p-4 sm:p-6 space-y-4">
         {/* Statistics Metric Bar */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="p-3 bg-white dark:bg-zinc-900 rounded-[4px] border border-[#0C0C09] dark:border-zinc-800">
+          <div
+            className="p-3 bg-white dark:bg-zinc-900 rounded-[4px] border border-[#0C0C09] dark:border-zinc-800"
+            title="Cantidad total de versiones/cambios guardados en el historial del plan (máximo 80 recientes)"
+          >
             <span className="text-[10px] font-mono uppercase text-[#6B6B66] dark:text-zinc-400">
               Total Modificaciones
             </span>
@@ -614,7 +715,10 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
             </div>
           </div>
 
-          <div className="p-3 bg-white dark:bg-zinc-900 rounded-[4px] border border-[#0C0C09] dark:border-zinc-800">
+          <div
+            className="p-3 bg-white dark:bg-zinc-900 rounded-[4px] border border-[#0C0C09] dark:border-zinc-800"
+            title="Número de instantánea del historial que tienes cargada actualmente en el espacio de trabajo"
+          >
             <span className="text-[10px] font-mono uppercase text-[#6B6B66] dark:text-zinc-400">
               Versión Activa
             </span>
@@ -626,7 +730,10 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
             </div>
           </div>
 
-          <div className="p-3 bg-white dark:bg-zinc-900 rounded-[4px] border border-[#0C0C09] dark:border-zinc-800">
+          <div
+            className="p-3 bg-white dark:bg-zinc-900 rounded-[4px] border border-[#0C0C09] dark:border-zinc-800"
+            title="Total de tareas e hitos existentes en el plan completo dentro de la versión activa"
+          >
             <span className="text-[10px] font-mono uppercase text-[#6B6B66] dark:text-zinc-400">
               Tareas en Versión Actual
             </span>
@@ -635,7 +742,10 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
             </div>
           </div>
 
-          <div className="p-3 bg-white dark:bg-zinc-900 rounded-[4px] border border-[#0C0C09] dark:border-zinc-800">
+          <div
+            className="p-3 bg-white dark:bg-zinc-900 rounded-[4px] border border-[#0C0C09] dark:border-zinc-800"
+            title="Total de proyectos existentes en el plan completo dentro de la versión activa"
+          >
             <span className="text-[10px] font-mono uppercase text-[#6B6B66] dark:text-zinc-400">
               Proyectos en Versión Actual
             </span>
@@ -661,33 +771,84 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
             </div>
 
             {/* View Mode Toggle: Cronológico vs Agrupado */}
-            <div className="inline-flex items-center p-0.5 rounded-[4px] bg-[#F4F4F1] dark:bg-zinc-800 border border-[#E2E2DC] dark:border-zinc-700 shrink-0 self-start sm:self-auto">
-              <button
-                type="button"
-                data-testid="history-view-chronological-btn"
-                onClick={() => setViewMode('chronological')}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] text-[11px] font-mono font-semibold transition cursor-pointer ${
-                  viewMode === 'chronological'
-                    ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
-                    : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-white'
-                }`}
-              >
-                <Clock className="w-3.5 h-3.5" />
-                <span>Cronológico</span>
-              </button>
-              <button
-                type="button"
-                data-testid="history-view-grouped-btn"
-                onClick={() => setViewMode('grouped')}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] text-[11px] font-mono font-semibold transition cursor-pointer ${
-                  viewMode === 'grouped'
-                    ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
-                    : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-white'
-                }`}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>Agrupado (Release · Proyecto · Tarea)</span>
-              </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
+              {viewMode === 'chronological' && (
+                <>
+                  <button
+                    type="button"
+                    data-testid="history-group-by-day-btn"
+                    onClick={() => setGroupByDay((prev) => !prev)}
+                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-[4px] border text-[11px] font-mono font-semibold transition cursor-pointer ${
+                      groupByDay
+                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        : 'bg-[#F4F4F1] dark:bg-zinc-800 border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-300 hover:text-[#0C0C09] dark:hover:text-white'
+                    }`}
+                    title="Agrupar los cambios por día con cabeceras desplegables"
+                  >
+                    <Calendar className="w-3.5 h-3.5" />
+                    <span>Por días</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="history-sort-order-btn"
+                    onClick={() => setSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-[#F4F4F1] dark:bg-zinc-800 text-[#0C0C09] dark:text-zinc-200 hover:border-[#0C0C09] dark:hover:border-zinc-500 text-[11px] font-mono font-semibold transition cursor-pointer"
+                    title="Cambiar el orden cronológico de los días y registros (más recientes o más antiguos primero)"
+                  >
+                    <ArrowDownUp className="w-3.5 h-3.5" />
+                    <span>{sortOrder === 'desc' ? 'Más recientes ↓' : 'Más antiguos ↑'}</span>
+                  </button>
+
+                  {availableDays.length > 0 && (
+                    <select
+                      data-testid="history-day-filter"
+                      value={selectedDay}
+                      onChange={(e) => setSelectedDay(e.target.value)}
+                      title="Filtrar el historial para ver solo los cambios de un día concreto"
+                      className="px-2 py-1.5 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-[#F4F4F1] dark:bg-zinc-800 text-[11px] font-mono text-[#0C0C09] dark:text-zinc-200 outline-none cursor-pointer"
+                    >
+                      <option value="all">Todos los días ({availableDays.length})</option>
+                      {availableDays.map((d) => (
+                        <option key={d.dayKey} value={d.dayKey}>
+                          {d.label} ({d.count})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </>
+              )}
+
+              <div className="inline-flex items-center p-0.5 rounded-[4px] bg-[#F4F4F1] dark:bg-zinc-800 border border-[#E2E2DC] dark:border-zinc-700">
+                <button
+                  type="button"
+                  data-testid="history-view-chronological-btn"
+                  onClick={() => setViewMode('chronological')}
+                  title="Ver cada cambio ordenado cronológicamente por fecha y hora"
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] text-[11px] font-mono font-semibold transition cursor-pointer ${
+                    viewMode === 'chronological'
+                      ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
+                      : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-white'
+                  }`}
+                >
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>Cronológico</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="history-view-grouped-btn"
+                  onClick={() => setViewMode('grouped')}
+                  title="Agrupar cambios acumulados por Release, Proyecto y Tarea con resumen neto"
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] text-[11px] font-mono font-semibold transition cursor-pointer ${
+                    viewMode === 'grouped'
+                      ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
+                      : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-white'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>Agrupado (Release · Proyecto · Tarea)</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -836,13 +997,17 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
             )}
           </div>
         ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           {displayList.length === 0 ? (
             <div className="bg-white dark:bg-zinc-900 border border-[#0C0C09] dark:border-zinc-800 rounded-[4px] p-8 text-center text-xs text-[#6B6B66] dark:text-zinc-400">
               No se encontraron modificaciones que coincidan con los criterios seleccionados.
             </div>
-          ) : (
-            displayList.map(({ entry, originalIndex, entityChanges }) => {
+          ) : (() => {
+            const renderHistoryCard = ({
+              entry,
+              originalIndex,
+              entityChanges,
+            }: (typeof displayList)[number]) => {
               const isCurrent = originalIndex === currentIndex;
               const badge =
                 ACTION_BADGE_CONFIG[entry.actionType] ||
@@ -861,85 +1026,102 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
                       : 'border-[#0C0C09] dark:border-zinc-800 hover:border-[#6B6B66]'
                   }`}
                 >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    {/* Left: Tag + Time + Description + Exact State Diffs */}
-                    <div className="flex items-start gap-3 min-w-0">
-                      <div className="flex flex-col items-center shrink-0 pt-0.5">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    {/* Left: Date & Time FIRST + Action Badge + Version + Description + Diffs */}
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      {/* Top line: Date & Time as first visible info */}
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          data-testid={`history-entry-date-${entry.id}`}
+                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[3px] bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] text-[11px] font-mono font-bold"
+                          title="Fecha y hora exacta en que se guardó esta versión del plan"
+                        >
+                          <Clock className="w-3 h-3 shrink-0" />
+                          <span>{entry.formattedDate}</span>
+                        </span>
+
                         <span
                           className={`px-2 py-0.5 rounded-[2px] text-[10px] font-mono font-bold uppercase tracking-wider border ${badge.bg} ${badge.text} ${badge.border}`}
+                          title={`Tipo de acción registrada: ${entry.actionLabel || badge.label}`}
                         >
                           {entry.actionLabel || badge.label}
                         </span>
-                        <span className="text-[10px] font-mono text-[#6B6B66] dark:text-zinc-500 mt-1">
+
+                        <span
+                          className="text-[10.5px] font-mono font-semibold text-[#6B6B66] dark:text-zinc-400"
+                          title={`Número secuencial de instantánea en el historial (#${originalIndex + 1} de ${history.length})`}
+                        >
                           #{originalIndex + 1}
+                        </span>
+
+                        {isCurrent && (
+                          <span
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] bg-[#16A34A] text-white text-[9px] font-mono font-bold"
+                            title="Esta es la versión actualmente cargada en el cronograma"
+                          >
+                            <CheckCircle2 className="w-2.5 h-2.5" />
+                            VERSIÓN ACTUAL
+                          </span>
+                        )}
+
+                        <span
+                          data-testid={`history-entry-snapshot-size-${entry.id}`}
+                          className="text-[10.5px] font-mono text-[#6B6B66] dark:text-zinc-400 px-1.5 py-0.5 rounded-[2px] bg-[#F4F4F1] dark:bg-zinc-800/80 border border-[#E2E2DC] dark:border-zinc-700"
+                          title={`Instantánea completa del plan en esta versión: había ${entry.itemsCount} tareas/hitos y ${entry.projectsCount} proyectos en total. Útil para comprobar el tamaño del plan antes de restaurar.`}
+                        >
+                          {`En esta versión: ${entry.itemsCount} tareas · ${entry.projectsCount} proyectos`}
                         </span>
                       </div>
 
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xs font-semibold text-[#0C0C09] dark:text-zinc-100 font-display">
-                            {entry.description}
-                          </span>
-                          {isCurrent && (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-[2px] bg-[#16A34A] text-white text-[9px] font-mono font-bold">
-                              <CheckCircle2 className="w-2.5 h-2.5" />
-                              VERSIÓN ACTUAL
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Exact State Changes Summary on the Entry Card */}
-                        {entityChanges.length > 0 && (
-                          <div
-                            data-testid={`history-entry-diff-summary-${entry.id}`}
-                            className="mt-1.5 flex flex-col gap-1"
-                          >
-                            {entityChanges.map((ec) => (
-                              <div
-                                key={`${ec.entityType}-${ec.id}`}
-                                className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono"
-                              >
-                                <span className="px-1.5 py-0.5 rounded-[2px] bg-[#F4F4F1] dark:bg-zinc-800 border border-[#E2E2DC] dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 font-semibold">
-                                  {ec.entityType === 'project'
-                                    ? `Proyecto '${ec.name}'`
-                                    : ec.entityType === 'milestone'
-                                    ? `Hito '${ec.name}'`
-                                    : `Tarea '${ec.name}'`}
-                                </span>
-                                {ec.changes.map((chg, cIdx) => (
-                                  <span
-                                    key={`${chg.field}-${cIdx}`}
-                                    data-testid={`history-diff-pill-${entry.id}-${chg.field}`}
-                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 text-[#0C0C09] dark:text-zinc-200"
-                                  >
-                                    <span className="font-semibold text-[#312C85] dark:text-indigo-300">
-                                      {`${chg.field}:`}
-                                    </span>
-                                    <span className="line-through opacity-70 text-rose-700 dark:text-rose-300">
-                                      {chg.before}
-                                    </span>
-                                    <span className="text-[#6B6B66]">→</span>
-                                    <span className="font-bold text-emerald-700 dark:text-emerald-400">
-                                      {chg.after}
-                                    </span>
-                                  </span>
-                                ))}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        <div className="flex items-center gap-3 text-[11px] font-mono text-[#6B6B66] dark:text-zinc-400 mt-1">
-                          <span className="inline-flex items-center gap-1">
-                            <Clock className="w-3 h-3" />
-                            {entry.formattedDate}
-                          </span>
-                          <span>·</span>
-                          <span>
-                            {entry.itemsCount} tareas · {entry.projectsCount} proyectos
-                          </span>
-                        </div>
+                      {/* Description */}
+                      <div className="text-xs font-semibold text-[#0C0C09] dark:text-zinc-100 font-display">
+                        {entry.description}
                       </div>
+
+                      {/* Exact State Changes Summary on the Entry Card */}
+                      {entityChanges.length > 0 && (
+                        <div
+                          data-testid={`history-entry-diff-summary-${entry.id}`}
+                          className="flex flex-col gap-1"
+                        >
+                          {entityChanges.map((ec) => (
+                            <div
+                              key={`${ec.entityType}-${ec.id}`}
+                              className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono"
+                            >
+                              <span
+                                className="px-1.5 py-0.5 rounded-[2px] bg-[#F4F4F1] dark:bg-zinc-800 border border-[#E2E2DC] dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 font-semibold"
+                                title={`Elemento modificado (${ec.entityType === 'project' ? 'Proyecto' : ec.entityType === 'milestone' ? 'Hito' : 'Tarea'})`}
+                              >
+                                {ec.entityType === 'project'
+                                  ? `Proyecto '${ec.name}'`
+                                  : ec.entityType === 'milestone'
+                                  ? `Hito '${ec.name}'`
+                                  : `Tarea '${ec.name}'`}
+                              </span>
+                              {ec.changes.map((chg, cIdx) => (
+                                <span
+                                  key={`${chg.field}-${cIdx}`}
+                                  data-testid={`history-diff-pill-${entry.id}-${chg.field}`}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 text-[#0C0C09] dark:text-zinc-200"
+                                  title={`Cambio en '${chg.field}': pasó de '${chg.before}' a '${chg.after}'`}
+                                >
+                                  <span className="font-semibold text-[#312C85] dark:text-indigo-300">
+                                    {`${chg.field}:`}
+                                  </span>
+                                  <span className="line-through opacity-70 text-rose-700 dark:text-rose-300">
+                                    {chg.before}
+                                  </span>
+                                  <span className="text-[#6B6B66]">→</span>
+                                  <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                                    {chg.after}
+                                  </span>
+                                </span>
+                              ))}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     {/* Right: Actions */}
@@ -950,7 +1132,7 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
                           setExpandedEntryId(isExpanded ? null : entry.id)
                         }
                         className="px-2 py-1 rounded-[2px] border border-[#E2E2DC] dark:border-zinc-800 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-[11px] font-mono text-[#6B6B66] dark:text-zinc-400 flex items-center gap-1 transition cursor-pointer"
-                        title="Ver detalles de los cambios y estado de esta versión"
+                        title="Desplegar tabla con los cambios exactos y la lista completa de tareas de esta instantánea"
                       >
                         {isExpanded ? (
                           <>
@@ -966,7 +1148,10 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
                       </button>
 
                       {isCurrent ? (
-                        <span className="px-3 py-1 rounded-[4px] bg-[#16A34A]/10 text-[#16A34A] dark:text-emerald-400 border border-[#16A34A]/30 text-xs font-medium">
+                        <span
+                          className="px-3 py-1 rounded-[4px] bg-[#16A34A]/10 text-[#16A34A] dark:text-emerald-400 border border-[#16A34A]/30 text-xs font-medium"
+                          title="Versión actualmente cargada en el plan"
+                        >
                           Activa
                         </span>
                       ) : (
@@ -976,7 +1161,7 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
                           data-restore-snapshot-btn={entry.id}
                           onClick={() => onRestoreSnapshot(entry, originalIndex)}
                           className="flex items-center gap-1.5 px-3 py-1 rounded-[4px] bg-[#0C0C09] hover:bg-[#312C85] dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-[#0C0C09] text-xs font-display font-semibold transition cursor-pointer"
-                          title="Restaurar el plan a este estado"
+                          title={`Restaurar el plan completo al estado exacto del ${entry.formattedDate} (${entry.itemsCount} tareas y ${entry.projectsCount} proyectos)`}
                         >
                           <RotateCcw className="w-3 h-3" />
                           <span>Restaurar versión</span>
@@ -1099,8 +1284,53 @@ export const PlanHistoryPage: React.FC<PlanHistoryPageProps> = ({
                   )}
                 </div>
               );
-            })
-          )}
+            };
+
+            if (!groupByDay) {
+              return <div className="space-y-2.5">{displayList.map(renderHistoryCard)}</div>;
+            }
+
+            return entriesByDay.map((dayGroup) => {
+              const isDayCollapsed = collapsedDayKeys.has(dayGroup.dayKey);
+              return (
+                <div
+                  key={dayGroup.dayKey}
+                  data-testid={`history-day-group-${dayGroup.dayKey}`}
+                  className="space-y-2"
+                >
+                  <button
+                    type="button"
+                    data-testid={`history-day-header-${dayGroup.dayKey}`}
+                    onClick={() => toggleSetKey(setCollapsedDayKeys, dayGroup.dayKey)}
+                    title="Haz clic para expandir o contraer los cambios de este día"
+                    className="w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-[4px] bg-[#ECECE7] dark:bg-zinc-900 border border-[#D4D4CC] dark:border-zinc-800 hover:border-[#0C0C09] dark:hover:border-zinc-600 transition cursor-pointer text-left"
+                  >
+                    <span className="inline-flex items-center gap-2 text-xs font-mono font-bold text-[#0C0C09] dark:text-zinc-100">
+                      {isDayCollapsed ? (
+                        <ChevronRight className="w-3.5 h-3.5 text-[#6B6B66]" />
+                      ) : (
+                        <ChevronDown className="w-3.5 h-3.5 text-[#6B6B66]" />
+                      )}
+                      <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                      <span>{dayGroup.label}</span>
+                    </span>
+                    <span
+                      className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-white dark:bg-zinc-800 border border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-300"
+                      title={`Total de modificaciones registradas el ${dayGroup.label}`}
+                    >
+                      {dayGroup.items.length}{' '}
+                      {dayGroup.items.length === 1 ? 'cambio' : 'cambios'}
+                    </span>
+                  </button>
+                  {!isDayCollapsed && (
+                    <div className="space-y-2 pl-2 border-l-2 border-[#D4D4CC] dark:border-zinc-800">
+                      {dayGroup.items.map(renderHistoryCard)}
+                    </div>
+                  )}
+                </div>
+              );
+            });
+          })()}
         </div>
         )}
       </div>

@@ -865,17 +865,26 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                 <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#E2E2DC] dark:border-zinc-800">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-[2px] bg-[#F4F4F1] dark:bg-zinc-800 text-[#0C0C09] dark:text-zinc-200 border border-[#E2E2DC] dark:border-zinc-700">
+                      <span
+                        className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-[2px] bg-[#F4F4F1] dark:bg-zinc-800 text-[#0C0C09] dark:text-zinc-200 border border-[#E2E2DC] dark:border-zinc-700"
+                        title="Identificador único y fijo de este elemento en el proyecto"
+                      >
                         {selectedTask.displayId ||
                           (itemProj?.projectIndex
                             ? `P${itemProj.projectIndex}T${selectedTask.taskIndex || selectedTask.wbs}`
                             : `T${selectedTask.taskIndex || selectedTask.wbs}`)}
                       </span>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                      <span
+                        className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400"
+                        title={taskType === 'milestone' ? 'Hito: punto de control de duración 0 días' : 'Tarea planificada con fecha de inicio y fin'}
+                      >
                         {taskType === 'milestone' ? 'Hito' : 'Tarea'}
                       </span>
                       {effPlatform && (
-                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[2px] border border-sky-500/20 bg-sky-500/10 text-sky-700 dark:text-sky-300">
+                        <span
+                          className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[2px] border border-sky-500/20 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+                          title={`Plataforma efectiva (propia o heredada del proyecto): ${effPlatform}`}
+                        >
                           {effPlatform}
                         </span>
                       )}
@@ -884,6 +893,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                         return (
                           <span
                             data-testid={`sidebar-task-alert-badge-${selectedTask.id}`}
+                            title={`Nivel de alerta ${lvl} (${lvl === 1 ? 'Baja' : lvl === 2 ? 'Media' : 'Alta'})`}
                             className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-[2px] border ${
                               lvl === 1
                                 ? 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
@@ -897,7 +907,10 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                         );
                       })()}
                       {isLocked && (
-                        <span className="px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9px] font-mono font-bold">
+                        <span
+                          className="px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9px] font-mono font-bold"
+                          title="El proyecto padre está bloqueado para evitar cambios accidentales"
+                        >
                           Bloqueado
                         </span>
                       )}
@@ -1398,7 +1411,10 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                       className="w-full px-1.5 py-1 rounded border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 font-mono text-[11px]"
                     />
                   </div>
-                  <div className="col-span-2 pt-1.5 border-t border-[#E2E2DC] dark:border-zinc-800 flex items-center justify-between">
+                  <div
+                    className="col-span-2 pt-1.5 border-t border-[#E2E2DC] dark:border-zinc-800 flex items-center justify-between"
+                    title="Días de margen disponible antes de afectar la fecha de inicio de la tarea sucesora directa (si es 0d, está en ruta crítica)"
+                  >
                     <span className="text-[#6B6B66] dark:text-zinc-400">Holgura Libre (FS):</span>
                     <span
                       data-testid={`panel-free-slack-${selectedTask.id}`}
@@ -1631,13 +1647,17 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                         <span>Proyecto</span>
                       </span>
                       {projPlatform && (
-                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[2px] border border-sky-500/20 bg-sky-500/10 text-sky-700 dark:text-sky-300">
+                        <span
+                          className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[2px] border border-sky-500/20 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+                          title={`Plataforma del proyecto: ${projPlatform}`}
+                        >
                           {projPlatform}
                         </span>
                       )}
                       {projAlert > 0 && (
                         <span
                           data-testid={`sidebar-project-alert-badge-${selectedProject.id}`}
+                          title={`Nivel de alerta del proyecto: ${projAlert} (${projAlert === 1 ? 'Baja' : projAlert === 2 ? 'Media' : 'Alta'})`}
                           className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-[2px] border ${
                             projAlert === 1
                               ? 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
@@ -1650,12 +1670,18 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                         </span>
                       )}
                       {projRelease && (
-                        <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-[2px] border border-indigo-500/20 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">
+                        <span
+                          className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-[2px] border border-indigo-500/20 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"
+                          title={`Release oficial asignada al proyecto: ${projRelease.name}`}
+                        >
                           {projRelease.code}
                         </span>
                       )}
                       {isProjLocked && (
-                        <span className="px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9px] font-mono font-bold">
+                        <span
+                          className="px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9px] font-mono font-bold"
+                          title="Proyecto bloqueado contra ediciones y movimientos accidentales"
+                        >
                           Bloqueado
                         </span>
                       )}

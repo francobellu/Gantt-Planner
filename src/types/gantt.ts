@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.23.0';
+export const APP_VERSION = '1.24.0';
 
 export const DEFAULT_TRUNCATE_CHAR_LIMIT = 37;
 export const TRUNCATE_LIMIT_STORAGE_KEY = 'ganttflow_truncate_char_limit';
@@ -352,6 +352,9 @@ export interface PlanHistoryViewStateSnapshot {
   filterType: string;
   expandedEntryId: string | null;
   viewMode: 'chronological' | 'grouped';
+  sortOrder?: 'desc' | 'asc';
+  groupByDay?: boolean;
+  selectedDay?: string;
   collapsedReleaseKeys: string[];
   collapsedProjectKeys: string[];
   expandedEntityKeys: string[];

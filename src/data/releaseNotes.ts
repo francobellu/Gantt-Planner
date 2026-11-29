@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.24.0',
+    date: '29 Nov 2026',
+    title: 'Atajo H para Historial, ordenación/agrupación por días y hints informativos',
+    isLatest: true,
+    features: [
+      'Se añade el atajo H para abrir Configuración/Historial directamente',
+      'En Historial la fecha y hora pasan a ser la primera información visible de cada registro y se añade agrupación por días, orden ascendente/descendente y filtro por día',
+      'Se aclara el conteo de tareas y proyectos de cada instantánea y se añaden tooltips informativos (hints) en Historial, Métricas, Configuración y Panel de Detalles',
+    ],
+  },
+  {
     version: '1.23.0',
     date: '29 Nov 2026',
     title: 'Atajos de teclado rápidos de navegación (P, C, G, V, A)',
-    isLatest: true,
     features: [
       'Se añaden atajos de una sola tecla sin modificadores fuera de campos de texto: P para ir a Planificación, C para Cronograma, G para Configuración General, V para Configuración/Versiones y A para Configuración/Ayuda',
       'Se actualizan los tooltips de cabecera y la guía de Atajos en Ayuda',

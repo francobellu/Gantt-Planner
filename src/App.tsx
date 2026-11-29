@@ -1424,6 +1424,9 @@ export function App({
           } else if (keyLower === 'g') {
             e.preventDefault();
             openSettings('general');
+          } else if (keyLower === 'h') {
+            e.preventDefault();
+            openSettings('history');
           }
         }
       }
@@ -3338,7 +3341,7 @@ export function App({
                 ? 'bg-[#0C0C09] border-[#0C0C09] text-white dark:bg-zinc-100 dark:border-white dark:text-[#0C0C09]'
                 : 'bg-white dark:bg-zinc-900 border-[#0C0C09] dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
             }`}
-            title="Configuración (General: G · Versiones: V · Ayuda: A)"
+            title="Configuración (General: G · Historial: H · Versiones: V · Ayuda: A)"
             aria-label="Ajustes"
           >
             <Settings className="w-3.5 h-3.5 text-current" />
@@ -3407,31 +3410,46 @@ export function App({
               </button>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-              <div className="p-2.5 rounded-[4px] bg-[#F4F4F1] dark:bg-zinc-900 border border-[#E2E2DC] dark:border-zinc-800">
+              <div
+                className="p-2.5 rounded-[4px] bg-[#F4F4F1] dark:bg-zinc-900 border border-[#E2E2DC] dark:border-zinc-800"
+                title="Número de proyectos visibles y duración total en días calendario desde la primera hasta la última tarea"
+              >
                 <div className="text-[#6B6B66] dark:text-zinc-400 text-[10px] font-mono uppercase">Duración Total</div>
                 <div className="font-semibold text-[#0C0C09] dark:text-white mt-0.5">
                   {metrics.projectsCount} proy · {metrics.totalDays}d
                 </div>
               </div>
-              <div className="p-2.5 rounded-[4px] bg-[#F4F4F1] dark:bg-zinc-900 border border-[#E2E2DC] dark:border-zinc-800">
+              <div
+                className="p-2.5 rounded-[4px] bg-[#F4F4F1] dark:bg-zinc-900 border border-[#E2E2DC] dark:border-zinc-800"
+                title="Total de tareas activas y porcentaje medio de progreso completado"
+              >
                 <div className="text-[#6B6B66] dark:text-zinc-400 text-[10px] font-mono uppercase">Avance Global</div>
                 <div className="font-semibold text-[#0C0C09] dark:text-white mt-0.5">
                   {metrics.tasksCount} tareas · {metrics.avgProgress}%
                 </div>
               </div>
-              <div className="p-2.5 rounded-[4px] bg-[#F4F4F1] dark:bg-zinc-900 border border-[#E2E2DC] dark:border-zinc-800">
+              <div
+                className="p-2.5 rounded-[4px] bg-[#F4F4F1] dark:bg-zinc-900 border border-[#E2E2DC] dark:border-zinc-800"
+                title="Cantidad total de hitos (fechas clave de duración 0 días) en los proyectos visibles"
+              >
                 <div className="text-[#6B6B66] dark:text-zinc-400 text-[10px] font-mono uppercase">Hitos Clave</div>
                 <div className="font-semibold text-[#D97706] mt-0.5">
                   {metrics.milestonesCount} hitos
                 </div>
               </div>
-              <div className="p-2.5 rounded-[4px] bg-[#F4F4F1] dark:bg-zinc-900 border border-[#E2E2DC] dark:border-zinc-800">
+              <div
+                className="p-2.5 rounded-[4px] bg-[#F4F4F1] dark:bg-zinc-900 border border-[#E2E2DC] dark:border-zinc-800"
+                title="Suma de días de margen o holgura configurados en las tareas del cronograma"
+              >
                 <div className="text-[#6B6B66] dark:text-zinc-400 text-[10px] font-mono uppercase">Holgura (Slack)</div>
                 <div className="font-semibold text-[#312C85] dark:text-indigo-400 mt-0.5">
                   +{metrics.totalSlackDays}d de margen
                 </div>
               </div>
-              <div className="p-2.5 rounded-[4px] bg-[#F4F4F1] dark:bg-zinc-900 border border-[#E2E2DC] dark:border-zinc-800">
+              <div
+                className="p-2.5 rounded-[4px] bg-[#F4F4F1] dark:bg-zinc-900 border border-[#E2E2DC] dark:border-zinc-800"
+                title="Número de tareas críticas (holgura total 0) cuyo retraso impactaría directamente la fecha fin del plan"
+              >
                 <div className="text-[#6B6B66] dark:text-zinc-400 text-[10px] font-mono uppercase">Ruta Crítica</div>
                 <div className="font-semibold text-[#DC2626] mt-0.5">
                   {metrics.criticalCount} críticas

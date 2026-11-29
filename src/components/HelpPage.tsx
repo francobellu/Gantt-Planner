@@ -323,6 +323,7 @@ export const HelpPage: React.FC<HelpPageProps> = ({
               <div><code>C</code>: Ir a Cronograma</div>
               <div><code>P</code>: Ir a Planificación</div>
               <div><code>G</code>: Configuración general</div>
+              <div><code>H</code>: Configuración · Historial</div>
               <div><code>V</code>: Configuración · Versiones</div>
               <div><code>A</code>: Configuración · Ayuda</div>
               <div><code>Escape</code>: Cerrar modal / salir enfoque</div>
