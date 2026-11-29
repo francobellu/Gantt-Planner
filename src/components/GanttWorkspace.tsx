@@ -310,11 +310,16 @@ type DisplayRow =
       kind: 'release';
       rowId: string;
       group: ComputedReleaseGroup;
+      hiddenChildrenCount?: number;
+      isShowingHiddenKids?: boolean;
     }
   | {
       kind: 'project';
       rowId: string;
       group: ComputedProjectGroup;
+      hiddenChildrenCount?: number;
+      isShowingHiddenKids?: boolean;
+      isFilteredContext?: boolean;
     }
   | {
       kind: 'empty-project';
@@ -336,6 +341,7 @@ type DisplayRow =
       rowId: string;
       item: ComputedGanttItem;
       group: ComputedProjectGroup;
+      isFilteredContext?: boolean;
     };
 
 const ROW_HEIGHT = 50;
@@ -837,6 +843,56 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     } catch {}
     return new Set();
   });
+
+  const [expandedFilteredNodes, setExpandedFilteredNodes] = useState<Set<string>>(
+    () => new Set(persistedState?.expandedFilteredNodes ?? [])
+  );
+  const isFirstGanttFilterRenderRef = useRef(true);
+
+  useEffect(() => {
+    if (isFirstGanttFilterRenderRef.current) {
+      isFirstGanttFilterRenderRef.current = false;
+      return;
+    }
+    setExpandedFilteredNodes(new Set());
+  }, [
+    tableSearchQuery,
+    tableExcludeQuery,
+    tableTypeFilter,
+    tablePlatformFilter,
+    selectedPlatform,
+    tableAlertFilter,
+    tableReleaseFilter,
+    tableTeamFilter,
+    tableTagFilter,
+  ]);
+
+  const toggleExpandFilteredNode = (nodeKey: string) => {
+    setExpandedFilteredNodes((prev) => {
+      const next = new Set(prev);
+      if (next.has(nodeKey)) {
+        next.delete(nodeKey);
+      } else {
+        next.add(nodeKey);
+        if (nodeKey.startsWith('proj:')) {
+          const pid = nodeKey.slice(5);
+          const projObj = projects.find((p) => p.id === pid);
+          if (projObj?.collapsed && onToggleProjectCollapse) {
+            onToggleProjectCollapse(pid);
+          }
+        } else if (nodeKey.startsWith('rel:')) {
+          const rid = nodeKey.slice(4);
+          setCollapsedReleaseIds((prevRel) => {
+            if (!prevRel.has(rid)) return prevRel;
+            const nextRel = new Set(prevRel);
+            nextRel.delete(rid);
+            return nextRel;
+          });
+        }
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     try {
@@ -3199,6 +3255,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     showSubtasksOnFilter,
     activeSavedFilterId,
     collapsedReleaseIds: Array.from(collapsedReleaseIds),
+    expandedFilteredNodes: Array.from(expandedFilteredNodes),
     splitWidth,
     splitExpandedPrevWidth,
     wheelZoomEnabled,
@@ -3226,6 +3283,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       showSubtasksOnFilter,
       activeSavedFilterId,
       collapsedReleaseIds: Array.from(collapsedReleaseIds),
+      expandedFilteredNodes: Array.from(expandedFilteredNodes),
       splitWidth,
       splitExpandedPrevWidth,
       wheelZoomEnabled,
@@ -3258,6 +3316,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     showSubtasksOnFilter,
     activeSavedFilterId,
     collapsedReleaseIds,
+    expandedFilteredNodes,
     splitWidth,
     splitExpandedPrevWidth,
     wheelZoomEnabled,
@@ -3643,6 +3702,15 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         : 'all';
     const query = tableSearchQuery.trim().toLowerCase();
     const excludeQ = tableExcludeQuery.trim().toLowerCase();
+    const hasActiveFilters =
+      tableTypeFilter !== 'all' ||
+      tableReleaseFilter !== 'all' ||
+      tableTeamFilter !== 'all' ||
+      tableTagFilter !== 'all' ||
+      tableAlertFilter !== 'all' ||
+      effectivePlatform !== 'all' ||
+      Boolean(query) ||
+      Boolean(excludeQ);
 
     const targetRelForFilter =
       tableReleaseFilter !== 'all'
@@ -3764,22 +3832,71 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         if (focusRelatedSets && !focusRelatedSets.releaseIds.has(rg.release.id)) {
           continue;
         }
+        const relNodeKey = `rel:${rg.release.id}`;
+        const matchedProjIdsInRel = new Set(rg.projectGroups.map((pg) => pg.project.id));
+        const hiddenProjectsInRel = hasActiveFilters
+          ? allProjectGroups.filter((pg) => {
+              const pgRelId = pg.project.releaseId || '__unassigned__';
+              if (pgRelId !== rg.release.id) return false;
+              if (focusRelatedSets && !focusRelatedSets.projectIds.has(pg.project.id)) return false;
+              if (tableTypeFilter === 'RELEASE') return true;
+              return !matchedProjIdsInRel.has(pg.project.id);
+            })
+          : [];
+        const isShowingHiddenRelProjects =
+          hasActiveFilters &&
+          expandedFilteredNodes.has(relNodeKey) &&
+          !collapsedReleaseIds.has(rg.release.id);
+
         rows.push({
           kind: 'release',
           rowId: `release:${rg.release.id}`,
           group: rg,
+          hiddenChildrenCount: hiddenProjectsInRel.length,
+          isShowingHiddenKids: isShowingHiddenRelProjects,
         });
-        if (tableTypeFilter === 'RELEASE') {
+        if (tableTypeFilter === 'RELEASE' && !isShowingHiddenRelProjects) {
           continue;
         }
         if (!collapsedReleaseIds.has(rg.release.id) || recentlyCollapsedParentIds.has(`rel:${rg.release.id}`)) {
-          for (const group of rg.projectGroups) {
+          const projectGroupsToRender: { group: ComputedProjectGroup; isContext: boolean }[] = [
+            ...(tableTypeFilter === 'RELEASE'
+              ? []
+              : rg.projectGroups.map((g) => ({ group: g, isContext: false }))),
+            ...(isShowingHiddenRelProjects
+              ? hiddenProjectsInRel.map((g) => ({ group: g, isContext: true }))
+              : []),
+          ];
+
+          for (const { group, isContext: isProjContext } of projectGroupsToRender) {
+            const projNodeKey = `proj:${group.project.id}`;
+            const eligibleItems = group.items.filter(
+              (item) => !focusRelatedSets || focusRelatedSets.itemIds.has(item.id)
+            );
+            const matchedItems =
+              tableTypeFilter === 'PROYECTO' || isProjContext
+                ? []
+                : eligibleItems.filter((item) =>
+                    itemMatchesFilter(item, group.project, group.projectIndex)
+                  );
+            const matchedItemIdSet = new Set(matchedItems.map((it) => it.id));
+            const hiddenItemsInProj = hasActiveFilters
+              ? eligibleItems.filter((it) => !matchedItemIdSet.has(it.id))
+              : [];
+            const isShowingHiddenProjItems =
+              hasActiveFilters &&
+              expandedFilteredNodes.has(projNodeKey) &&
+              !group.project.collapsed;
+
             rows.push({
               kind: 'project',
               rowId: `proj-${group.project.id}`,
               group,
+              hiddenChildrenCount: hiddenItemsInProj.length,
+              isShowingHiddenKids: isShowingHiddenProjItems,
+              isFilteredContext: isProjContext,
             });
-            if (tableTypeFilter === 'PROYECTO') {
+            if (tableTypeFilter === 'PROYECTO' && !isShowingHiddenProjItems) {
               continue;
             }
             if (!group.project.collapsed || recentlyCollapsedParentIds.has(`proj:${group.project.id}`)) {
@@ -3790,11 +3907,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                   group,
                 });
               } else {
-                for (const item of group.items) {
-                  if (focusRelatedSets && !focusRelatedSets.itemIds.has(item.id)) {
-                    continue;
-                  }
-                  if (!itemMatchesFilter(item, group.project, group.projectIndex)) {
+                for (const item of eligibleItems) {
+                  const isMatched = matchedItemIdSet.has(item.id);
+                  if (!isMatched && !isShowingHiddenProjItems) {
                     continue;
                   }
                   rows.push({
@@ -3802,6 +3917,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                     rowId: item.id,
                     item,
                     group,
+                    isFilteredContext: !isMatched,
                   });
                 }
                 rows.push({
@@ -3824,12 +3940,33 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     } else if (groupByProject) {
       if (tableTypeFilter !== 'RELEASE') {
         for (const group of visibleProjectGroups) {
+          const projNodeKey = `proj:${group.project.id}`;
+          const eligibleItems = group.items.filter(
+            (item) => !focusRelatedSets || focusRelatedSets.itemIds.has(item.id)
+          );
+          const matchedItems =
+            tableTypeFilter === 'PROYECTO'
+              ? []
+              : eligibleItems.filter((item) =>
+                  itemMatchesFilter(item, group.project, group.projectIndex)
+                );
+          const matchedItemIdSet = new Set(matchedItems.map((it) => it.id));
+          const hiddenItemsInProj = hasActiveFilters
+            ? eligibleItems.filter((it) => !matchedItemIdSet.has(it.id))
+            : [];
+          const isShowingHiddenProjItems =
+            hasActiveFilters &&
+            expandedFilteredNodes.has(projNodeKey) &&
+            !group.project.collapsed;
+
           rows.push({
             kind: 'project',
             rowId: `proj-${group.project.id}`,
             group,
+            hiddenChildrenCount: hiddenItemsInProj.length,
+            isShowingHiddenKids: isShowingHiddenProjItems,
           });
-          if (tableTypeFilter === 'PROYECTO') {
+          if (tableTypeFilter === 'PROYECTO' && !isShowingHiddenProjItems) {
             continue;
           }
           if (!group.project.collapsed || recentlyCollapsedParentIds.has(`proj:${group.project.id}`)) {
@@ -3840,11 +3977,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                 group,
               });
             } else {
-              for (const item of group.items) {
-                if (focusRelatedSets && !focusRelatedSets.itemIds.has(item.id)) {
-                  continue;
-                }
-                if (!itemMatchesFilter(item, group.project, group.projectIndex)) {
+              for (const item of eligibleItems) {
+                const isMatched = matchedItemIdSet.has(item.id);
+                if (!isMatched && !isShowingHiddenProjItems) {
                   continue;
                 }
                 rows.push({
@@ -3852,6 +3987,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                   rowId: item.id,
                   item,
                   group,
+                  isFilteredContext: !isMatched,
                 });
               }
               rows.push({
@@ -3907,6 +4043,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     showSubtasksOnFilter,
     searchFields,
     enrichedItemById,
+    allProjectGroups,
+    expandedFilteredNodes,
   ]);
 
   useLayoutEffect(() => {
@@ -6868,6 +7006,33 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 {rGroup.duration}d
                               </span>
 
+                              {(row.hiddenChildrenCount ?? 0) > 0 && (
+                                <button
+                                  type="button"
+                                  data-testid={`gantt-expand-hidden-rel:${rGroup.release.id}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleExpandFilteredNode(`rel:${rGroup.release.id}`);
+                                  }}
+                                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full font-mono text-[9.5px] font-semibold shrink-0 cursor-pointer transition ${
+                                    row.isShowingHiddenKids
+                                      ? 'bg-indigo-500 text-white border border-indigo-400'
+                                      : 'bg-white/15 text-white dark:bg-black/10 dark:text-[#0C0C09] border border-dashed border-white/50 dark:border-black/30 hover:bg-indigo-500 hover:text-white hover:border-solid'
+                                  }`}
+                                  title={
+                                    row.isShowingHiddenKids
+                                      ? 'Ocultar proyectos fuera del filtro'
+                                      : 'Expandir proyectos ocultos por el filtro como contexto'
+                                  }
+                                >
+                                  {row.isShowingHiddenKids
+                                    ? `▾ Ocultar ${row.hiddenChildrenCount}`
+                                    : `▸ +${row.hiddenChildrenCount} ${
+                                        row.hiddenChildrenCount === 1 ? 'proyecto' : 'proyectos'
+                                      }`}
+                                </button>
+                              )}
+
                               {onToggleHideRelease && (
                                 <button
                                   type="button"
@@ -7348,6 +7513,32 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               >
                                 {group.items.length} ítems
                               </span>
+                              {(row.hiddenChildrenCount ?? 0) > 0 && (
+                                <button
+                                  type="button"
+                                  data-testid={`gantt-expand-hidden-proj:${group.project.id}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleExpandFilteredNode(`proj:${group.project.id}`);
+                                  }}
+                                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full font-mono text-[9.5px] font-semibold shrink-0 cursor-pointer transition ${
+                                    row.isShowingHiddenKids
+                                      ? 'bg-indigo-600 text-white border border-indigo-600'
+                                      : 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-dashed border-indigo-400 dark:border-indigo-700 hover:bg-indigo-600 hover:text-white hover:border-solid'
+                                  }`}
+                                  title={
+                                    row.isShowingHiddenKids
+                                      ? 'Ocultar subtareas fuera del filtro'
+                                      : 'Expandir subtareas ocultas por el filtro como contexto'
+                                  }
+                                >
+                                  {row.isShowingHiddenKids
+                                    ? `▾ Ocultar ${row.hiddenChildrenCount}`
+                                    : `▸ +${row.hiddenChildrenCount} ${
+                                        row.hiddenChildrenCount === 1 ? 'subtarea' : 'subtareas'
+                                      }`}
+                                </button>
+                              )}
                               {group.items.length === 0 && (
                                 <button
                                   type="button"
@@ -7720,6 +7911,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               ? 'z-10 bg-indigo-100/75 dark:bg-indigo-950/45 text-[#0C0C09] dark:text-white'
                               : item.hidden
                               ? 'opacity-60 bg-zinc-50/70 dark:bg-zinc-900/30'
+                              : row.isFilteredContext
+                              ? 'opacity-75 bg-indigo-50/30 dark:bg-indigo-950/20 text-slate-600 dark:text-zinc-300'
                               : isHovered
                               ? 'bg-[#F4F4F1] dark:bg-zinc-900/60'
                               : isCrit

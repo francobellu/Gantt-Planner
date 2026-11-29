@@ -189,6 +189,9 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
   const [panelOpen, setPanelOpen] = useState<boolean>(
     initialShowAdvancedPanel || initialShowSearchFieldsMenu
   );
+  const [searchFieldsExpanded, setSearchFieldsExpanded] = useState<boolean>(
+    initialShowSearchFieldsMenu
+  );
   const [columnsExpanded, setColumnsExpanded] = useState<boolean>(false);
   const [showSaveRow, setShowSaveRow] = useState<boolean>(false);
   const [newFilterName, setNewFilterName] = useState<string>('');
@@ -606,73 +609,120 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
             />
           </div>
 
-          {/* Row 2: Buscar en campos */}
-          <div className="grid grid-cols-12 items-start gap-2">
-            <div className="col-span-4 pt-0.5 space-y-0.5">
-              <span
-                data-testid={`${testIdPrefix}-search-fields-btn`}
-                className="block text-[11px] font-medium text-[#6B6B66] dark:text-zinc-400"
-              >
-                {`En: ${searchFieldsSummaryLabel}`}
+          {/* Row 2: Incluir subtareas de proyectos coincidentes */}
+          {showSubtasksToggle && (
+            <div className="grid grid-cols-12 items-center gap-2">
+              <span className="col-span-4 text-[11px] font-medium text-[#6B6B66] dark:text-zinc-400">
+                Subtareas
               </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  data-testid={`${testIdPrefix}-search-fields-reset-btn`}
-                  onClick={() => onChangeSearchFields({ ...DEFAULT_GANTT_SEARCH_FIELDS })}
-                  className="text-[9px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-                >
-                  Nombre
-                </button>
-                <button
-                  type="button"
-                  data-testid={`${testIdPrefix}-search-fields-all-btn`}
-                  onClick={() =>
-                    onChangeSearchFields({
-                      name: true,
-                      description: true,
-                      assignee: true,
-                      platform: true,
-                      predecessors: true,
-                      displayId: true,
-                    })
-                  }
-                  className="text-[9px] font-semibold text-zinc-500 hover:underline cursor-pointer"
-                >
-                  Todos
-                </button>
-              </div>
+              <label
+                data-testid={`${testIdPrefix}-show-subtasks-label`}
+                className="col-span-8 inline-flex items-center gap-2 text-[11px] text-zinc-700 dark:text-zinc-200 cursor-pointer select-none"
+                title="Al buscar o filtrar proyectos, mostrar automáticamente todas sus tareas e hitos hijos"
+              >
+                <input
+                  type="checkbox"
+                  data-testid={`${testIdPrefix}-show-subtasks-checkbox`}
+                  checked={showSubtasksOnFilter}
+                  onChange={(e) => onChangeShowSubtasksOnFilter(e.target.checked)}
+                  className="w-3.5 h-3.5 rounded border-zinc-300 accent-indigo-600 cursor-pointer"
+                />
+                <span>Incluir subtareas de proyectos coincidentes</span>
+              </label>
+            </div>
+          )}
+
+          {/* Row 3: Buscar en campos (collapsible, collapsed by default) */}
+          <div
+            data-testid={`${testIdPrefix}-search-fields-section`}
+            className="pt-1 border-t border-[#E2E2DC]/70 dark:border-zinc-800/70"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                data-testid={`${testIdPrefix}-search-fields-btn`}
+                data-expanded={searchFieldsExpanded ? 'true' : 'false'}
+                onClick={() => setSearchFieldsExpanded((prev) => !prev)}
+                className="flex items-center gap-1.5 text-[11px] font-medium text-[#6B6B66] dark:text-zinc-300 hover:text-[#0C0C09] dark:hover:text-white cursor-pointer select-none"
+                title="Elegir en qué campos buscar el texto introducido"
+              >
+                <ChevronRight
+                  className={`w-3.5 h-3.5 transition-transform duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    searchFieldsExpanded ? 'rotate-90' : 'rotate-0'
+                  }`}
+                />
+                <span>{`En: ${searchFieldsSummaryLabel}`}</span>
+              </button>
+              {searchFieldsExpanded && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid={`${testIdPrefix}-search-fields-reset-btn`}
+                    onClick={() => onChangeSearchFields({ ...DEFAULT_GANTT_SEARCH_FIELDS })}
+                    className="text-[9.5px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                  >
+                    Solo Nombre
+                  </button>
+                  <button
+                    type="button"
+                    data-testid={`${testIdPrefix}-search-fields-all-btn`}
+                    onClick={() =>
+                      onChangeSearchFields({
+                        name: true,
+                        description: true,
+                        assignee: true,
+                        platform: true,
+                        predecessors: true,
+                        displayId: true,
+                      })
+                    }
+                    className="text-[9.5px] font-semibold text-zinc-500 hover:underline cursor-pointer"
+                  >
+                    Todos
+                  </button>
+                </div>
+              )}
             </div>
             <div
-              data-testid={`${testIdPrefix}-search-fields-menu`}
-              className="col-span-8 grid grid-cols-2 gap-1"
+              className={`grid transition-[grid-template-rows,opacity] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                searchFieldsExpanded
+                  ? 'grid-rows-[1fr] opacity-100 mt-2'
+                  : 'grid-rows-[0fr] opacity-0'
+              }`}
             >
-              {(Object.keys(SEARCH_FIELD_LABELS) as (keyof GanttSearchFieldsConfig)[]).map(
-                (fieldKey) => {
-                  const isChecked = searchFields[fieldKey];
-                  const isOnlyActive = isChecked && activeSearchFieldKeys.length <= 1;
-                  return (
-                    <label
-                      key={fieldKey}
-                      className={`flex items-center gap-1.5 text-[10px] font-medium ${
-                        isOnlyActive
-                          ? 'text-zinc-400 cursor-not-allowed'
-                          : 'text-zinc-700 dark:text-zinc-200 cursor-pointer'
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        data-testid={`${testIdPrefix}-search-field-checkbox-${fieldKey}`}
-                        checked={isChecked}
-                        disabled={isOnlyActive}
-                        onChange={() => toggleSearchField(fieldKey)}
-                        className="w-3 h-3 rounded border-zinc-300 accent-indigo-600 cursor-pointer disabled:cursor-not-allowed"
-                      />
-                      <span className="truncate">{SEARCH_FIELD_LABELS[fieldKey]}</span>
-                    </label>
-                  );
-                }
-              )}
+              <div className="overflow-hidden">
+                <div
+                  data-testid={`${testIdPrefix}-search-fields-menu`}
+                  className="grid grid-cols-2 gap-1.5 pl-5 pb-1"
+                >
+                  {(Object.keys(SEARCH_FIELD_LABELS) as (keyof GanttSearchFieldsConfig)[]).map(
+                    (fieldKey) => {
+                      const isChecked = searchFields[fieldKey];
+                      const isOnlyActive = isChecked && activeSearchFieldKeys.length <= 1;
+                      return (
+                        <label
+                          key={fieldKey}
+                          className={`flex items-center gap-1.5 text-[10px] font-medium ${
+                            isOnlyActive
+                              ? 'text-zinc-400 cursor-not-allowed'
+                              : 'text-zinc-700 dark:text-zinc-200 cursor-pointer'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            data-testid={`${testIdPrefix}-search-field-checkbox-${fieldKey}`}
+                            checked={isChecked}
+                            disabled={isOnlyActive}
+                            onChange={() => toggleSearchField(fieldKey)}
+                            className="w-3 h-3 rounded border-zinc-300 accent-indigo-600 cursor-pointer disabled:cursor-not-allowed"
+                          />
+                          <span className="truncate">{SEARCH_FIELD_LABELS[fieldKey]}</span>
+                        </label>
+                      );
+                    }
+                  )}
+                </div>
+              </div>
             </div>
           </div>
 
@@ -945,28 +995,6 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
                   </option>
                 ))}
               </select>
-            </div>
-          )}
-
-          {/* Row 8: Subtareas */}
-          {showSubtasksToggle && (
-            <div className="grid grid-cols-12 items-center gap-2">
-              <span className="col-span-4 text-[11px] font-medium text-[#6B6B66] dark:text-zinc-400">
-                Opciones
-              </span>
-              <label
-                data-testid={`${testIdPrefix}-show-subtasks-label`}
-                className="col-span-8 inline-flex items-center gap-2 text-[11px] text-zinc-700 dark:text-zinc-200 cursor-pointer select-none"
-              >
-                <input
-                  type="checkbox"
-                  data-testid={`${testIdPrefix}-show-subtasks-checkbox`}
-                  checked={showSubtasksOnFilter}
-                  onChange={(e) => onChangeShowSubtasksOnFilter(e.target.checked)}
-                  className="w-3.5 h-3.5 rounded border-zinc-300 accent-indigo-600 cursor-pointer"
-                />
-                <span>Incluir subtareas de proyectos coincidentes</span>
-              </label>
             </div>
           )}
 

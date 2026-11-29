@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.26.0',
+    date: '29 Nov 2026',
+    title: 'Unificar expansión contextual (+N subtareas/proyectos) en Cronograma y simplificar panel de filtros',
+    isLatest: true,
+    features: [
+      'Cronograma incorpora la píldora contextual \'+N subtareas\' en proyectos y \'+N proyectos\' en releases al filtrar, desplegando hijos ocultos como contexto atenuado y recordando el estado al cambiar de vista',
+      'En el panel de búsqueda avanzada \'Incluir subtareas de proyectos coincidentes\' pasa a ser el segundo elemento y la selección de campos (\'En: Nombre\') aparece colapsada por defecto',
+    ],
+  },
+  {
     version: '1.25.2',
     date: '29 Nov 2026',
     title: 'Simplificar Detalles del Historial con total de registros de elementos',
-    isLatest: true,
     features: [
       'Se elimina la lista completa redundante de tareas de la instantánea dentro de Detalles dejando únicamente el resumen numérico y la tabla de cambios exactos',
       'El indicador \'Registros\' muestra ahora el total de elementos en la tabla del plan (Releases + Proyectos + Tareas + Hitos)',
