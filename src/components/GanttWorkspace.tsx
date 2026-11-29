@@ -7040,13 +7040,20 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                     ? handleSelectProject(group.project)
                                     : setInspectingProject(group.project)
                                 }
-                                className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold text-white shrink-0 hover:opacity-85 transition cursor-pointer ${projTheme.badge}`}
+                                className={`relative h-7 min-w-[56px] px-2 rounded-[4px] overflow-hidden text-[10.5px] font-mono font-bold text-white shrink-0 inline-flex items-center justify-center hover:opacity-85 transition cursor-pointer ${projTheme.badge}`}
                                 title={
                                   group.project.id === EXTERNAL_MILESTONES_GROUP_ID
                                     ? 'Hitos externos independientes de proyectos y releases'
-                                    : `Configuración de ${group.project.name} (Release, descripción, color)`
+                                    : `Configuración de ${group.project.name} (Release, descripción, color · ${group.progress}% completado)`
                                 }
                               >
+                                {group.progress > 0 && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute left-0 bottom-0 h-[2px] bg-white/65 pointer-events-none"
+                                    style={{ width: `${Math.min(100, Math.max(0, group.progress))}%` }}
+                                  />
+                                )}
                                 {group.project.id === EXTERNAL_MILESTONES_GROUP_ID
                                   ? '◆ EXT'
                                   : `P${group.projectIndex}`}
@@ -7665,13 +7672,22 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 <div className="flex items-center gap-1 shrink-0">
                                   <span
                                     data-testid={`task-id-badge-${item.id}`}
-                                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold text-white shrink-0 inline-flex items-center gap-1 ${badgeBg}`}
-                                    title={`ID ${taskDisplayId} · WBS ${item.wbsCode || item.wbs}`}
+                                    className={`relative h-7 min-w-[56px] px-2 rounded-[4px] overflow-hidden text-[10.5px] font-mono font-bold text-white shrink-0 inline-flex items-center justify-center gap-1 ${badgeBg}`}
+                                    title={`ID ${taskDisplayId} · WBS ${item.wbsCode || item.wbs}${item.type === 'task' ? ` · Progreso ${item.progress || 0}%` : ' · Hito'}`}
                                   >
-                                    {item.type === 'milestone' && (
-                                      <Diamond className="w-2.5 h-2.5 fill-current shrink-0" />
+                                    {item.type === 'task' && (item.progress || 0) > 0 && (
+                                      <span
+                                        aria-hidden="true"
+                                        className="absolute left-0 bottom-0 h-[2px] bg-white/65 pointer-events-none"
+                                        style={{
+                                          width: `${Math.min(100, Math.max(0, item.progress || 0))}%`,
+                                        }}
+                                      />
                                     )}
-                                    <span>{taskDisplayId}</span>
+                                    {item.type === 'milestone' && (
+                                      <Diamond className="w-2.5 h-2.5 fill-current shrink-0 relative z-10" />
+                                    )}
+                                    <span className="relative z-10">{taskDisplayId}</span>
                                   </span>
                                   {item.type === 'milestone' && item.isExternal && (
                                     <span

@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.24.1',
+    date: '29 Nov 2026',
+    title: 'Etiquetas de ID con ancho uniforme, misma altura que la barra y micro-progreso',
+    isLatest: true,
+    features: [
+      'Las etiquetas de proyecto y tarea en Cronograma igualan la altura de las barras del diagrama (h-7) con ancho mínimo uniforme (56px) y micro-barra de progreso integrada',
+      'Se aplica la misma alineación uniforme con micro-progreso en Planificación (h-6, min-w 56px)',
+    ],
+  },
+  {
     version: '1.24.0',
     date: '29 Nov 2026',
     title: 'Atajo H para Historial, ordenación/agrupación por días y hints informativos',
-    isLatest: true,
     features: [
       'Se añade el atajo H para abrir Configuración/Historial directamente',
       'En Historial la fecha y hora pasan a ser la primera información visible de cada registro y se añade agrupación por días, orden ascendente/descendente y filtro por día',

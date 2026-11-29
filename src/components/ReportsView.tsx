@@ -3636,9 +3636,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                       )}
                                       {isProject && (
                                         <span
-                                          className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold text-white shrink-0 ${projAccent.badgeBg}`}
+                                          className={`relative h-6 min-w-[56px] px-2 rounded-[4px] overflow-hidden text-[10px] font-mono font-bold text-white shrink-0 inline-flex items-center justify-center ${projAccent.badgeBg}`}
+                                          title={`Proyecto ${row.displayId}${typeof row.progress === 'number' ? ` · ${row.progress}% completado` : ''}`}
                                         >
-                                          {row.displayId}
+                                          {typeof row.progress === 'number' && row.progress > 0 && (
+                                            <span
+                                              aria-hidden="true"
+                                              className="absolute left-0 bottom-0 h-[2px] bg-white/65 pointer-events-none"
+                                              style={{ width: `${Math.min(100, Math.max(0, row.progress))}%` }}
+                                            />
+                                          )}
+                                          <span className="relative z-10">{row.displayId}</span>
                                         </span>
                                       )}
                                       {!isRelease && !isProject && canDragRow && (
@@ -3654,12 +3662,22 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                         <span
                                           data-testid={`report-task-id-badge-${row.rowId}`}
                                           data-task-color={itemEffectiveColor}
-                                          className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold text-white shrink-0 inline-flex items-center gap-0.5 ${itemAccent.badgeBg}`}
+                                          className={`relative h-6 min-w-[56px] px-2 rounded-[4px] overflow-hidden text-[10px] font-mono font-bold text-white shrink-0 inline-flex items-center justify-center gap-1 ${itemAccent.badgeBg}`}
+                                          title={`ID ${row.displayId}${!isMilestone && typeof linkedItem?.progress === 'number' ? ` · Progreso ${linkedItem.progress}%` : isMilestone ? ' · Hito' : ''}`}
                                         >
-                                          {isMilestone && (
-                                            <Diamond className="w-2.5 h-2.5 fill-current shrink-0" />
+                                          {!isMilestone && (linkedItem?.progress || 0) > 0 && (
+                                            <span
+                                              aria-hidden="true"
+                                              className="absolute left-0 bottom-0 h-[2px] bg-white/65 pointer-events-none"
+                                              style={{
+                                                width: `${Math.min(100, Math.max(0, linkedItem?.progress || 0))}%`,
+                                              }}
+                                            />
                                           )}
-                                          <span>{row.displayId}</span>
+                                          {isMilestone && (
+                                            <Diamond className="w-2.5 h-2.5 fill-current shrink-0 relative z-10" />
+                                          )}
+                                          <span className="relative z-10">{row.displayId}</span>
                                         </span>
                                       )}
                                       {!isRelease && !isProject && isMilestone && linkedItem?.isExternal && (
