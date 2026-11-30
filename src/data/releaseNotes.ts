@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.33.4',
+    date: '30 Nov 2026',
+    title: 'Hook compartido useSavedFilters para filtros guardados en ambas vistas',
+    isLatest: true,
+    features: [
+      'Creado src/hooks/useSavedFilters.ts (upsertFilter, patchFilter, removeFilter, reload sobre SAVED_FILTERS_STORAGE_KEY) y migrados SearchFilterBar y ReportsView, eliminando ~150 líneas duplicadas de CRUD/localStorage y preservando selectedTeam y selectedTag al crear nuevos filtros en Planificación',
+    ],
+  },
+  {
     version: '1.33.3',
     date: '30 Nov 2026',
     title: 'Estilos de selección de fila unificados entre Cronograma y Planificación',
-    isLatest: true,
     features: [
       'Añadido src/utils/rowStyleTokens.ts con barra lateral de selección de 5px, fondo de selección y bandas de proyecto compartidos',
       'Cronograma ahora usa la misma barra de 5px y el mismo fondo de selección que Planificación',

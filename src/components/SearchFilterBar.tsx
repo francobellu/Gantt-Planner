@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ProjectAlertLevel, ProjectPlatform, Release } from '../types/gantt';
 import { AndroidIcon, AppleIosIcon } from './PlatformIcons';
+import { SAVED_FILTERS_STORAGE_KEY, useSavedFilters } from '../hooks/useSavedFilters';
 
 export interface GanttSearchFieldsConfig {
   name: boolean;
@@ -84,7 +85,7 @@ export interface StoredSavedFilter {
   ganttVisibleColumns?: Record<string, boolean>;
 }
 
-export const SHARED_SAVED_FILTERS_KEY = 'gantt_report_saved_filters_v1';
+export const SHARED_SAVED_FILTERS_KEY = SAVED_FILTERS_STORAGE_KEY;
 
 export interface SearchFilterBarProps {
   testIdPrefix: 'table' | 'reports';
@@ -218,19 +219,14 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
     setBuiltInActiveIdState(nextId);
     onBuiltInActiveFilterIdChange?.(nextId);
   };
-  const [builtInFilters, setBuiltInFilters] = useState<StoredSavedFilter[]>(() => {
-    if (!enableBuiltInSavedFilters || externalSavedFilters) return [];
-    try {
-      const raw =
-        typeof localStorage !== 'undefined'
-          ? localStorage.getItem(SHARED_SAVED_FILTERS_KEY)
-          : null;
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {}
-    return [];
+  const {
+    filters: builtInFilters,
+    upsertFilter: upsertBuiltInFilter,
+    patchFilter: patchBuiltInFilter,
+    removeFilter: removeBuiltInFilter,
+    reload: refreshBuiltInFilters,
+  } = useSavedFilters<StoredSavedFilter>({
+    enabled: enableBuiltInSavedFilters && !externalSavedFilters,
   });
 
   const panelContainerRef = useRef<HTMLDivElement>(null);
@@ -314,20 +310,6 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
 
   const hasActiveFilters = Boolean(searchQuery.trim()) || activeCriteriaCount > 0;
 
-  const refreshBuiltInFilters = () => {
-    if (externalSavedFilters) return;
-    try {
-      const raw =
-        typeof localStorage !== 'undefined'
-          ? localStorage.getItem(SHARED_SAVED_FILTERS_KEY)
-          : null;
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) setBuiltInFilters(parsed);
-      }
-    } catch {}
-  };
-
   const applyFilter = (f: StoredSavedFilter) => {
     if (onSelectExternalSavedFilter) {
       onSelectExternalSavedFilter(f);
@@ -372,18 +354,8 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
       return;
     }
     if (!builtInActiveId || onSaveExternalSavedFilter) return;
-    setBuiltInFilters((prev) => {
-      const idx = prev.findIndex((f) => f.id === builtInActiveId);
-      if (idx < 0) return prev;
-      const updated = prev.map((f, i) =>
-        i === idx ? { ...f, ganttVisibleColumns: { ...ganttVisibleColumns } } : f
-      );
-      try {
-        localStorage.setItem(SHARED_SAVED_FILTERS_KEY, JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
-  }, [ganttVisibleColumns, builtInActiveId, onSaveExternalSavedFilter]);
+    patchBuiltInFilter(builtInActiveId, { ganttVisibleColumns: { ...ganttVisibleColumns } });
+  }, [ganttVisibleColumns, builtInActiveId, onSaveExternalSavedFilter, patchBuiltInFilter]);
 
   const saveCurrentAsFilter = (name: string, existingId?: string) => {
     const trimmed = name.trim();
@@ -396,58 +368,38 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
       return;
     }
     const visibleColKeys = columns ? columns.filter((c) => c.visible).map((c) => c.key) : undefined;
-    let next: StoredSavedFilter[];
-    let savedId: string;
-    if (existingId) {
-      savedId = existingId;
-      next = builtInFilters.map((f) =>
-        f.id === existingId
-          ? {
-              ...f,
-              name: trimmed,
-              searchQuery,
-              excludeQuery: excludeQuery || undefined,
-              searchFields: { ...searchFields },
-              selectedType,
-              selectedPlatform,
-              selectedAlert,
-              selectedRelease,
-              selectedTeam,
-              selectedTag,
-              showSubtasksOnFilter,
-              ...(visibleColKeys ? { visibleColKeys } : {}),
-              ...(ganttVisibleColumns ? { ganttVisibleColumns: { ...ganttVisibleColumns } } : {}),
-            }
-          : f
-      );
-    } else {
-      const created: StoredSavedFilter = {
+    const baseFields = {
+      searchQuery,
+      excludeQuery: excludeQuery || undefined,
+      searchFields: { ...searchFields },
+      selectedType,
+      selectedPlatform,
+      selectedAlert,
+      selectedRelease,
+      selectedTeam,
+      selectedTag,
+      showSubtasksOnFilter,
+      ...(visibleColKeys ? { visibleColKeys } : {}),
+      ...(ganttVisibleColumns ? { ganttVisibleColumns: { ...ganttVisibleColumns } } : {}),
+    };
+    const savedId = upsertBuiltInFilter({
+      name: trimmed,
+      existingId,
+      buildUpdate: (existing, cleanName) => ({
+        ...existing,
+        name: cleanName,
+        ...baseFields,
+      }),
+      buildCreate: (cleanName) => ({
         id: `filter-custom-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-        name: trimmed,
-        searchQuery,
-        excludeQuery: excludeQuery || undefined,
-        searchFields: { ...searchFields },
-        selectedType,
-        selectedPlatform,
-        selectedAlert,
-        selectedRelease,
-        selectedTeam,
-        selectedTag,
-        showSubtasksOnFilter,
-        ...(visibleColKeys ? { visibleColKeys } : {}),
-        ...(ganttVisibleColumns ? { ganttVisibleColumns: { ...ganttVisibleColumns } } : {}),
-      };
-      savedId = created.id;
-      next = [...builtInFilters, created];
-    }
-    setBuiltInFilters(next);
-    setBuiltInActiveId(savedId);
+        name: cleanName,
+        ...baseFields,
+      }),
+    });
+    if (savedId) setBuiltInActiveId(savedId);
     setShowSaveRow(false);
     setNewFilterName('');
     setPanelOpen(false);
-    try {
-      localStorage.setItem(SHARED_SAVED_FILTERS_KEY, JSON.stringify(next));
-    } catch {}
   };
 
   const deleteFilter = (id: string) => {
@@ -455,12 +407,8 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
       onDeleteExternalSavedFilter(id);
       return;
     }
-    const next = builtInFilters.filter((f) => f.id !== id);
-    setBuiltInFilters(next);
+    removeBuiltInFilter(id);
     if (builtInActiveId === id) setBuiltInActiveId(null);
-    try {
-      localStorage.setItem(SHARED_SAVED_FILTERS_KEY, JSON.stringify(next));
-    } catch {}
   };
 
   // Active chips summary

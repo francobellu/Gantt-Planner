@@ -78,6 +78,7 @@ import {
 } from './TableRowPrimitives';
 import { TableRowContextMenu } from './TableRowContextMenu';
 import { useTableKeyboardNavigation, TableNavRow } from '../hooks/useTableKeyboardNavigation';
+import { SAVED_FILTERS_STORAGE_KEY, useSavedFilters } from '../hooks/useSavedFilters';
 import { collectAvailableTeams, evaluateTableHierarchyFilter } from '../utils/tableFilterEngine';
 import { getProjectAccent } from '../utils/themeTokens';
 import {
@@ -429,7 +430,7 @@ export function computeHiddenColsFromPreset(
   return hidden;
 }
 
-export const REPORT_SAVED_FILTERS_KEY = 'gantt_report_saved_filters_v1';
+export const REPORT_SAVED_FILTERS_KEY = SAVED_FILTERS_STORAGE_KEY;
 export const REPORT_ACTIVE_FILTER_KEY = 'gantt_report_active_filter_v1';
 
 export interface ReportSavedFilter {
@@ -778,20 +779,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [newFilterName, setNewFilterName] = useState<string>('');
   const [newFilterFormatChoice, setNewFilterFormatChoice] = useState<string>('__current__');
 
-  const [savedFilters, setSavedFilters] = useState<ReportSavedFilter[]>(() => {
-    if (initialSavedFilters && Array.isArray(initialSavedFilters)) {
-      return initialSavedFilters;
-    }
-    try {
-      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(REPORT_SAVED_FILTERS_KEY) : null;
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          return parsed;
-        }
-      }
-    } catch {}
-    return [];
+  const {
+    filters: savedFilters,
+    upsertFilter: upsertSavedFilter,
+    patchFilter: patchSavedFilter,
+    removeFilter: removeSavedFilter,
+  } = useSavedFilters<ReportSavedFilter>({
+    initial: initialSavedFilters,
   });
 
   const [activeSavedFilterId, setActiveSavedFilterId] = useState<string | null>(() => {
@@ -1637,42 +1631,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     };
   };
 
-  const handleSaveFilter = () => {
-    const trimmed = newFilterName.trim();
-    if (!trimmed) return;
-
-    const formatFields = resolveFormatFieldsFromChoice(newFilterFormatChoice);
-    const existingIdx = savedFilters.findIndex(
-      (f) => f.name.toLowerCase() === trimmed.toLowerCase()
-    );
-    let savedId: string;
-    let nextFilters: ReportSavedFilter[];
-
-    if (existingIdx >= 0) {
-      savedId = savedFilters[existingIdx].id;
-      nextFilters = savedFilters.map((f, idx) =>
-        idx === existingIdx
-          ? {
-              ...f,
-              name: trimmed,
-              searchQuery,
-              excludeQuery,
-              searchFields: { ...searchFields },
-              showSubtasksOnFilter,
-              showParentsOnFilter,
-              selectedType,
-              selectedPlatform,
-              selectedAlert,
-              selectedRelease,
-              selectedTeam,
-              selectedTag,
-              ...formatFields,
-            }
-          : f
-      );
-    } else {
-      const created = createSavedFilter({
-        name: trimmed,
+  const persistSavedFilter = (
+    name: string,
+    formatChoice: string,
+    toastMessageText: string,
+    existingId?: string
+  ): boolean => {
+    const trimmed = name.trim();
+    if (!trimmed) return false;
+    const formatFields = resolveFormatFieldsFromChoice(formatChoice);
+    const savedId = upsertSavedFilter({
+      name: trimmed,
+      existingId,
+      buildUpdate: (existing, cleanName) => ({
+        ...existing,
+        name: cleanName,
         searchQuery,
         excludeQuery,
         searchFields: { ...searchFields },
@@ -1682,87 +1655,48 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         selectedPlatform,
         selectedAlert,
         selectedRelease,
+        selectedTeam,
+        selectedTag,
         ...formatFields,
-      });
-      savedId = created.id;
-      nextFilters = [...savedFilters, created];
-    }
-
-    setSavedFilters(nextFilters);
-    try {
-      localStorage.setItem(REPORT_SAVED_FILTERS_KEY, JSON.stringify(nextFilters));
-    } catch {}
+      }),
+      buildCreate: (cleanName) =>
+        createSavedFilter({
+          name: cleanName,
+          searchQuery,
+          excludeQuery,
+          searchFields: { ...searchFields },
+          showSubtasksOnFilter,
+          showParentsOnFilter,
+          selectedType,
+          selectedPlatform,
+          selectedAlert,
+          selectedRelease,
+          selectedTeam,
+          selectedTag,
+          ...formatFields,
+        }),
+    });
+    if (!savedId) return false;
 
     setActiveSavedFilterId(savedId);
     try {
       localStorage.setItem(REPORT_ACTIVE_FILTER_KEY, savedId);
     } catch {}
-
-    setNewFilterName('');
-    setToastMessage(`Filtro "${trimmed}" guardado correctamente.`);
+    setToastMessage(toastMessageText);
     setTimeout(() => setToastMessage(null), 3000);
+    return true;
+  };
+
+  const handleSaveFilter = () => {
+    const trimmed = newFilterName.trim();
+    if (persistSavedFilter(trimmed, newFilterFormatChoice, `Filtro "${trimmed}" guardado correctamente.`)) {
+      setNewFilterName('');
+    }
   };
 
   const handleSaveExternalSavedFilter = (name: string, existingId?: string) => {
     const trimmed = name.trim();
-    if (!trimmed) return;
-    const formatFields = resolveFormatFieldsFromChoice('__current__');
-    const targetIdx = existingId
-      ? savedFilters.findIndex((f) => f.id === existingId)
-      : savedFilters.findIndex((f) => f.name.toLowerCase() === trimmed.toLowerCase());
-
-    let savedId: string;
-    let nextFilters: ReportSavedFilter[];
-    if (targetIdx >= 0) {
-      savedId = savedFilters[targetIdx].id;
-      nextFilters = savedFilters.map((f, idx) =>
-        idx === targetIdx
-          ? {
-              ...f,
-              name: trimmed,
-              searchQuery,
-              excludeQuery,
-              searchFields: { ...searchFields },
-              showSubtasksOnFilter,
-              showParentsOnFilter,
-              selectedType,
-              selectedPlatform,
-              selectedAlert,
-              selectedRelease,
-              selectedTeam,
-              selectedTag,
-              ...formatFields,
-            }
-          : f
-      );
-    } else {
-      const created = createSavedFilter({
-        name: trimmed,
-        searchQuery,
-        excludeQuery,
-        searchFields: { ...searchFields },
-        showSubtasksOnFilter,
-        showParentsOnFilter,
-        selectedType,
-        selectedPlatform,
-        selectedAlert,
-        selectedRelease,
-        ...formatFields,
-      });
-      savedId = created.id;
-      nextFilters = [...savedFilters, created];
-    }
-
-    setSavedFilters(nextFilters);
-    try {
-      localStorage.setItem(REPORT_SAVED_FILTERS_KEY, JSON.stringify(nextFilters));
-    } catch {}
-    setActiveSavedFilterId(savedId);
-    try {
-      localStorage.setItem(REPORT_ACTIVE_FILTER_KEY, savedId);
-    } catch {}
-    setToastMessage(`Filtro "${trimmed}" guardado con criterios y columnas.`);
-    setTimeout(() => setToastMessage(null), 3000);
+    persistSavedFilter(trimmed, '__current__', `Filtro "${trimmed}" guardado con criterios y columnas.`, existingId);
   };
 
   const startRenameSavedFilter = (filter: ReportSavedFilter, e: React.MouseEvent) => {
@@ -1777,19 +1711,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     if (trimmed) {
       const target = savedFilters.find((f) => f.id === filterId);
       const formatFields = resolveFormatFieldsFromChoice(editingFilterFormatChoice, target);
-      const nextFilters = savedFilters.map((f) =>
-        f.id === filterId
-          ? {
-              ...f,
-              name: trimmed,
-              ...formatFields,
-            }
-          : f
-      );
-      setSavedFilters(nextFilters);
-      try {
-        localStorage.setItem(REPORT_SAVED_FILTERS_KEY, JSON.stringify(nextFilters));
-      } catch {}
+      patchSavedFilter(filterId, { name: trimmed, ...formatFields });
       setToastMessage(`Filtro actualizado a "${trimmed}".`);
       setTimeout(() => setToastMessage(null), 3000);
     }
@@ -1805,11 +1727,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   };
 
   const handleDeleteSavedFilter = (filterId: string) => {
-    const nextFilters = savedFilters.filter((f) => f.id !== filterId);
-    setSavedFilters(nextFilters);
-    try {
-      localStorage.setItem(REPORT_SAVED_FILTERS_KEY, JSON.stringify(nextFilters));
-    } catch {}
+    removeSavedFilter(filterId);
     if (activeSavedFilterId === filterId) {
       setActiveSavedFilterId(null);
       try {
@@ -1826,24 +1744,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     colOrder?: string[]
   ) => {
     if (tab !== 'cronograma' || !activeSavedFilterId) return;
-    setSavedFilters((prevFilters) => {
-      const idx = prevFilters.findIndex((f) => f.id === activeSavedFilterId);
-      if (idx < 0) return prevFilters;
-      const updated = prevFilters.map((f, i) =>
-        i === idx
-          ? {
-              ...f,
-              visibleColKeys: [...visibleColKeys],
-              colOrder: colOrder ? [...colOrder] : f.colOrder,
-              formatPresetId: '__current__',
-              formatLabel: `${visibleColKeys.length} cols`,
-            }
-          : f
-      );
-      try {
-        localStorage.setItem(REPORT_SAVED_FILTERS_KEY, JSON.stringify(updated));
-      } catch {}
-      return updated;
+    patchSavedFilter(activeSavedFilterId, {
+      visibleColKeys: [...visibleColKeys],
+      ...(colOrder ? { colOrder: [...colOrder] } : {}),
+      formatPresetId: '__current__',
+      formatLabel: `${visibleColKeys.length} cols`,
     });
   };
 
