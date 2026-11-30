@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.33.2',
+    date: '30 Nov 2026',
+    title: 'Badges de alerta y comentarios unificados entre Cronograma y Planificación',
+    isLatest: true,
+    features: [
+      'Añadidos AlertLevelBadge y CommentsCountBadge compartidos en TableRowPrimitives.tsx y usados en filas de proyecto y tarea de Cronograma y en las columnas Proyecto y Comentarios de Planificación',
+      'Mismo aspecto y etiqueta Nivel N en ambas vistas',
+    ],
+  },
+  {
     version: '1.33.1',
     date: '30 Nov 2026',
     title: 'Unificación sin riesgo de tokens de color, drawer de comentarios y equipos',
-    isLatest: true,
     features: [
       'Extraídos PROJECT_ACCENT_COLORS, getProjectAccent y ALERT_LEVEL_CONFIG a src/utils/themeTokens.ts',
       'Extraído EntityCommentsDrawer compartido en StatusCommentsPanel.tsx y collectAvailableTeams en tableFilterEngine.ts, eliminando duplicación en GanttWorkspace y ReportsView',

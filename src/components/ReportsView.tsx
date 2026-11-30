@@ -70,6 +70,8 @@ import {
 } from './SearchFilterBar';
 import { TableStatusBar } from './TableStatusBar';
 import {
+  AlertLevelBadge,
+  CommentsCountBadge,
   ProjectRowHeader,
   ReleaseRowHeader,
   TaskRowHeader,
@@ -3810,32 +3812,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                     <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                                       <span className="break-words">{row.projectName}</span>
                                       {(isProject || (row.alertLevel !== undefined && row.alertLevel > 0)) && row.alertLevel !== undefined && (
-                                        <span
-                                          data-testid={`cronograma-project-alert-badge-${row.wbsCode}`}
-                                          className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-mono font-bold border shrink-0 ${
-                                            row.alertLevel === 1
-                                              ? 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
-                                              : row.alertLevel === 2
-                                              ? 'bg-orange-50 text-orange-800 border-orange-300 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800'
-                                              : row.alertLevel === 3
-                                              ? 'bg-rose-50 text-rose-800 border-rose-300 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800'
-                                              : 'bg-zinc-100 text-zinc-600 border-zinc-300 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700'
-                                          }`}
-                                          title={`Nivel de alerta: ${row.alertLevel}`}
-                                        >
-                                          <span
-                                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                              row.alertLevel === 1
-                                                ? 'bg-amber-500'
-                                                : row.alertLevel === 2
-                                                ? 'bg-orange-500'
-                                                : row.alertLevel === 3
-                                                ? 'bg-rose-500'
-                                                : 'bg-zinc-400'
-                                            }`}
-                                          />
-                                          <span>{row.alertLevel}</span>
-                                        </span>
+                                        <AlertLevelBadge
+                                          level={row.alertLevel as ProjectAlertLevel}
+                                          testId={`cronograma-project-alert-badge-${row.wbsCode}`}
+                                        />
                                       )}
                                     </div>
                                   </td>
@@ -4357,13 +4337,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                               )}
                                             </div>
                                           </div>
-                                          <span
-                                            data-testid={`report-comments-count-proj-${linkedProject.id}`}
-                                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-mono text-[10px] font-bold shrink-0"
-                                          >
-                                            <MessageSquare className="w-2.5 h-2.5" />
-                                            <span>{count}</span>
-                                          </span>
+                                          <CommentsCountBadge
+                                            count={count}
+                                            testId={`report-comments-count-proj-${linkedProject.id}`}
+                                          />
                                         </button>
                                       ) : (
                                         <button
@@ -4427,13 +4404,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                               )}
                                             </div>
                                           </div>
-                                          <span
-                                            data-testid={`report-comments-count-item-${linkedItem.id}`}
-                                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-mono text-[10px] font-bold shrink-0"
-                                          >
-                                            <MessageSquare className="w-2.5 h-2.5" />
-                                            <span>{count}</span>
-                                          </span>
+                                          <CommentsCountBadge
+                                            count={count}
+                                            testId={`report-comments-count-item-${linkedItem.id}`}
+                                          />
                                         </button>
                                       ) : (
                                         <button

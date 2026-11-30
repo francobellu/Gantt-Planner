@@ -1,5 +1,115 @@
 import React from 'react';
-import { AlertTriangle, ChevronRight, Diamond, EyeOff, GripVertical, Sparkles } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Diamond, EyeOff, GripVertical, MessageSquare, Sparkles } from 'lucide-react';
+import type { ProjectAlertLevel } from '../types/gantt';
+import { ALERT_LEVEL_CONFIG } from '../utils/themeTokens';
+
+export interface AlertLevelBadgeProps {
+  level: ProjectAlertLevel;
+  testId?: string;
+  onClick?: (e: React.MouseEvent) => void;
+  titleHint?: string;
+}
+
+/**
+ * Shared Alert Level badge ("Nivel N" with colored dot) used identically by
+ * Cronograma (interactive button) and Planificación (static span).
+ */
+export const AlertLevelBadge: React.FC<AlertLevelBadgeProps> = ({
+  level,
+  testId,
+  onClick,
+  titleHint,
+}) => {
+  const cfg = ALERT_LEVEL_CONFIG[level] ?? ALERT_LEVEL_CONFIG[0];
+  const title = titleHint ? `${cfg.title} (${titleHint})` : cfg.title;
+  const baseClass = `inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold shrink-0 border ${cfg.className}`;
+  const inner = (
+    <>
+      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${cfg.dotColor}`} />
+      <span>{cfg.label}</span>
+    </>
+  );
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        data-testid={testId}
+        data-alert-level={level}
+        onClick={onClick}
+        className={`${baseClass} cursor-pointer hover:opacity-85 transition`}
+        title={title}
+        aria-label={cfg.title}
+      >
+        {inner}
+      </button>
+    );
+  }
+  return (
+    <span
+      data-testid={testId}
+      data-alert-level={level}
+      className={baseClass}
+      title={title}
+      aria-label={cfg.title}
+    >
+      {inner}
+    </span>
+  );
+};
+
+export interface CommentsCountBadgeProps {
+  count: number;
+  testId?: string;
+  onClick?: (e: React.MouseEvent) => void;
+  ariaLabel?: string;
+}
+
+/**
+ * Shared follow-up comments pill (💬 N). With count 0 it only appears on row hover
+ * (requires the parent row to have the `group` class). Interactive when onClick is set,
+ * static otherwise (e.g. when nested inside another button in Planificación).
+ */
+export const CommentsCountBadge: React.FC<CommentsCountBadgeProps> = ({
+  count,
+  testId,
+  onClick,
+  ariaLabel = 'Seguimiento',
+}) => {
+  const baseClass = `inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold shrink-0 border transition ${
+    count > 0
+      ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100'
+      : 'opacity-0 group-hover:opacity-75 hover:!opacity-100 bg-white/80 dark:bg-zinc-900 border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-700 hover:border-indigo-300'
+  }`;
+  const title =
+    count > 0
+      ? `${count} comentarios de seguimiento (clic para abrir)`
+      : 'Añadir comentario de seguimiento';
+  const inner = (
+    <>
+      <MessageSquare className="w-2.5 h-2.5 shrink-0" />
+      {count > 0 && <span>{count}</span>}
+    </>
+  );
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        data-testid={testId}
+        onClick={onClick}
+        className={`${baseClass} cursor-pointer`}
+        title={title}
+        aria-label={ariaLabel}
+      >
+        {inner}
+      </button>
+    );
+  }
+  return (
+    <span data-testid={testId} className={baseClass} title={title} aria-label={ariaLabel}>
+      {inner}
+    </span>
+  );
+};
 
 interface RowDragHandleProps {
   testId?: string;

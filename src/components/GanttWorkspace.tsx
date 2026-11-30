@@ -37,7 +37,6 @@ import {
   GripVertical,
   Lock,
   Maximize2,
-  MessageSquare,
   Minus,
   MoreHorizontal,
   MousePointer,
@@ -134,6 +133,8 @@ import {
 } from './SearchFilterBar';
 import { TableStatusBar } from './TableStatusBar';
 import {
+  AlertLevelBadge,
+  CommentsCountBadge,
   ProjectRowHeader,
   ReleaseRowHeader,
   TaskRowHeader,
@@ -144,7 +145,7 @@ import {
 } from './TableRowContextMenu';
 import { useTableKeyboardNavigation, TableNavRow } from '../hooks/useTableKeyboardNavigation';
 import { collectAvailableTeams, evaluateTableHierarchyFilter } from '../utils/tableFilterEngine';
-import { ALERT_LEVEL_CONFIG, getProjectAccent } from '../utils/themeTokens';
+import { getProjectAccent } from '../utils/themeTokens';
 export type { GanttSearchFieldsConfig };
 export { DEFAULT_GANTT_SEARCH_FIELDS };
 import { ProjectLockedAlertModal } from './ProjectLockedAlertModal';
@@ -7251,60 +7252,30 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                     </span>
                                   )}
 
-                                  {(() => {
-                                    const alertLevel = group.project.alertLevel ?? 0;
-                                    const alertConfig = ALERT_LEVEL_CONFIG[alertLevel];
-                                    return (
-                                      <button
-                                        type="button"
-                                        data-testid={`project-alert-badge-${group.project.id}`}
-                                        data-alert-level={alertLevel}
-                                        onClick={() =>
-                                          useRightSidebarInspector
-                                            ? handleSelectProject(group.project)
-                                            : setInspectingProject(group.project)
-                                        }
-                                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold shrink-0 border cursor-pointer hover:opacity-85 transition ${alertConfig.className}`}
-                                        title={`${alertConfig.title} (clic para configurar)`}
-                                        aria-label={alertConfig.title}
-                                      >
-                                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${alertConfig.dotColor}`} />
-                                        <span>{alertConfig.label}</span>
-                                      </button>
-                                    );
-                                  })()}
+                                  <AlertLevelBadge
+                                    level={(group.project.alertLevel ?? 0) as ProjectAlertLevel}
+                                    testId={`project-alert-badge-${group.project.id}`}
+                                    titleHint="clic para configurar"
+                                    onClick={() =>
+                                      useRightSidebarInspector
+                                        ? handleSelectProject(group.project)
+                                        : setInspectingProject(group.project)
+                                    }
+                                  />
 
-                                  {(() => {
-                                    const commentsCount = group.project.statusComments?.length ?? 0;
-                                    return (
-                                      <button
-                                        type="button"
-                                        data-testid={`project-comments-badge-${group.project.id}`}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setCommentsDrawerTarget({
-                                            entityType: 'project',
-                                            id: group.project.id,
-                                            code: `P${group.projectIndex}`,
-                                          });
-                                        }}
-                                        className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold shrink-0 border cursor-pointer transition ${
-                                          commentsCount > 0
-                                            ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100'
-                                            : 'opacity-0 group-hover:opacity-75 hover:!opacity-100 bg-white/80 dark:bg-zinc-900 border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-700 hover:border-indigo-300'
-                                        }`}
-                                        title={
-                                          commentsCount > 0
-                                            ? `${commentsCount} comentarios de seguimiento (clic para abrir)`
-                                            : 'Añadir comentario de seguimiento'
-                                        }
-                                        aria-label="Seguimiento del proyecto"
-                                      >
-                                        <MessageSquare className="w-2.5 h-2.5 shrink-0" />
-                                        {commentsCount > 0 && <span>{commentsCount}</span>}
-                                      </button>
-                                    );
-                                  })()}
+                                  <CommentsCountBadge
+                                    count={group.project.statusComments?.length ?? 0}
+                                    testId={`project-comments-badge-${group.project.id}`}
+                                    ariaLabel="Seguimiento del proyecto"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setCommentsDrawerTarget({
+                                        entityType: 'project',
+                                        id: group.project.id,
+                                        code: `P${group.projectIndex}`,
+                                      });
+                                    }}
+                                  />
 
                                   <span
                                     className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono border shrink-0 ${projTheme.groupBadgeBg}`}
@@ -7845,62 +7816,34 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 }
                                 trailingSlot={
                                   <>
-                                    {(item.alertLevel ?? 0) > 0 && (() => {
-                                      const taskAlert = (item.alertLevel ?? 0) as ProjectAlertLevel;
-                                      const alertCfg = ALERT_LEVEL_CONFIG[taskAlert];
-                                      return (
-                                        <button
-                                          type="button"
-                                          data-testid={`task-alert-badge-${item.id}`}
-                                          data-alert-level={taskAlert}
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setSelectedDepLink(null);
-                                            setSelectedDiagramProjectId(null);
-                                            setSelectedDiagramReleaseId(null);
-                                            setSelectedItemId(item.id);
-                                            onSelectEntity?.({ type: 'task', id: item.id, name: item.name });
-                                          }}
-                                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold shrink-0 border cursor-pointer hover:opacity-85 transition ${alertCfg.className}`}
-                                          title={`${alertCfg.title} (clic para ver detalles)`}
-                                          aria-label={alertCfg.title}
-                                        >
-                                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${alertCfg.dotColor}`} />
-                                          <span>{alertCfg.label}</span>
-                                        </button>
-                                      );
-                                    })()}
-                                    {(() => {
-                                      const commentsCount = item.statusComments?.length ?? 0;
-                                      return (
-                                        <button
-                                          type="button"
-                                          data-testid={`task-comments-badge-${item.id}`}
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setCommentsDrawerTarget({
-                                              entityType: 'item',
-                                              id: item.id,
-                                              code: item.displayId || item.wbsCode || String(item.wbs),
-                                            });
-                                          }}
-                                          className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold shrink-0 border cursor-pointer transition ${
-                                            commentsCount > 0
-                                              ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100'
-                                              : 'opacity-0 group-hover:opacity-75 hover:!opacity-100 bg-white/80 dark:bg-zinc-900 border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-700 hover:border-indigo-300'
-                                          }`}
-                                          title={
-                                            commentsCount > 0
-                                              ? `${commentsCount} comentarios de seguimiento (clic para abrir)`
-                                              : 'Añadir comentario de seguimiento'
-                                          }
-                                          aria-label="Seguimiento del elemento"
-                                        >
-                                          <MessageSquare className="w-2.5 h-2.5 shrink-0" />
-                                          {commentsCount > 0 && <span>{commentsCount}</span>}
-                                        </button>
-                                      );
-                                    })()}
+                                    {(item.alertLevel ?? 0) > 0 && (
+                                      <AlertLevelBadge
+                                        level={(item.alertLevel ?? 0) as ProjectAlertLevel}
+                                        testId={`task-alert-badge-${item.id}`}
+                                        titleHint="clic para ver detalles"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setSelectedDepLink(null);
+                                          setSelectedDiagramProjectId(null);
+                                          setSelectedDiagramReleaseId(null);
+                                          setSelectedItemId(item.id);
+                                          onSelectEntity?.({ type: 'task', id: item.id, name: item.name });
+                                        }}
+                                      />
+                                    )}
+                                    <CommentsCountBadge
+                                      count={item.statusComments?.length ?? 0}
+                                      testId={`task-comments-badge-${item.id}`}
+                                      ariaLabel="Seguimiento del elemento"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setCommentsDrawerTarget({
+                                          entityType: 'item',
+                                          id: item.id,
+                                          code: item.displayId || item.wbsCode || String(item.wbs),
+                                        });
+                                      }}
+                                    />
                                     {item.hidden && (
                                       <span
                                         data-testid={`task-hidden-badge-${item.id}`}
