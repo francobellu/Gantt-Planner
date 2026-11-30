@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.33.0',
+    date: '30 Nov 2026',
+    title: 'Componente único compartido para cada fila (Release, Proyecto y Tarea)',
+    isLatest: true,
+    features: [
+      'Creados ProjectRowHeader y TaskRowHeader junto a ReleaseRowHeader en TableRowPrimitives.tsx y usados en ambas vistas (Cronograma y Planificación)',
+      'Alineación horizontal idéntica píxel a píxel con TreeBranchRail inline y espaciador fijo de chevron en proyectos sin hijos',
+    ],
+  },
+  {
     version: '1.32.2',
     date: '30 Nov 2026',
     title: 'Sincronización automática de columnas visibles con el filtro guardado activo',
-    isLatest: true,
     features: [
       'Al cambiar columnas visibles en Cronograma (Equipo, Fechas, Dur, Slack, Deps) se actualiza automáticamente ganttVisibleColumns en el filtro guardado activo',
       'En Planificación también se sincroniza el filtro guardado activo al aplicar presets de columnas y al reordenar columnas',

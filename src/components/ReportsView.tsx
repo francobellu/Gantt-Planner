@@ -70,12 +70,9 @@ import {
 } from './SearchFilterBar';
 import { TableStatusBar } from './TableStatusBar';
 import {
-  EntityIdBadge,
-  FilteredContextExpandPill,
+  ProjectRowHeader,
   ReleaseRowHeader,
-  RowCollapseChevron,
-  RowDragHandle,
-  TreeBranchRail,
+  TaskRowHeader,
 } from './TableRowPrimitives';
 import { TableRowContextMenu } from './TableRowContextMenu';
 import { useTableKeyboardNavigation, TableNavRow } from '../hooks/useTableKeyboardNavigation';
@@ -3625,20 +3622,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                 return (
                                   <td
                                     key={col.key}
-                                    className={`relative px-3 py-1.5 border-r font-sans text-xs font-medium align-middle ${
+                                    className={`relative px-3 py-0 border-r font-sans text-xs font-medium align-middle ${
                                       isRelease
                                         ? 'border-white/15 dark:border-zinc-300 text-white dark:text-[#0C0C09]'
                                         : 'border-[#E2E2DC] dark:border-zinc-800 text-[#0C0C09] dark:text-zinc-100'
                                     }`}
                                   >
-                                    {!isRelease && !isProject && (
-                                      <TreeBranchRail
-                                        testId={`report-tree-rail-${row.rowId}`}
-                                        isLastInProject={isLastChildInProject}
-                                        accentRgb={projAccent.rgb}
-                                        mode="overlay"
-                                      />
-                                    )}
                                     {isRelease ? (() => {
                                       const relId = linkedRelease?.id || row.rowId;
                                       const relCode = linkedRelease?.code || row.releaseCode;
@@ -3697,96 +3686,99 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                           className="flex-1"
                                         />
                                       );
-                                    })() : (
-                                    <div
-                                      className={`flex gap-2 min-w-0 ${
-                                        isProject ? 'items-center pl-1' : 'items-center pl-8'
-                                      }`}
-                                    >
-                                      {isProject && canDragRow && (
-                                        <RowDragHandle
-                                          testId={`report-row-drag-handle-${row.rowId}`}
-                                          title="Arrastra para mover o reordenar el proyecto"
-                                        />
-                                      )}
-                                      {nodeKey && hasChildren && (!hasCronoFilters || hasVisibleKids || isNodeVisuallyCollapsed) && (
-                                        <RowCollapseChevron
-                                          testId={`report-tree-toggle-${nodeKey}`}
-                                          isCollapsed={isNodeVisuallyCollapsed}
-                                          variant="project"
-                                          style={isProject ? { color: projAccent.hex } : undefined}
-                                          onClick={() => toggleCollapseNode(nodeKey)}
-                                          title={isNodeVisuallyCollapsed ? 'Expandir hijos' : 'Colapsar hijos'}
-                                        />
-                                      )}
-                                      {isProject && (
-                                        <EntityIdBadge
-                                          label={row.displayId}
-                                          badgeBgClass={projAccent.badgeBg}
-                                          progress={typeof row.progress === 'number' ? row.progress : undefined}
-                                          title={`Proyecto ${row.displayId}${typeof row.progress === 'number' ? ` · ${row.progress}% completado` : ''}`}
-                                        />
-                                      )}
-                                      {!isProject && canDragRow && (
-                                        <RowDragHandle
-                                          testId={`report-row-drag-handle-${row.rowId}`}
-                                          title="Arrastra para mover o reordenar la tarea"
-                                        />
-                                      )}
-                                      {!isProject && row.displayId && (
-                                        <EntityIdBadge
-                                          label={row.displayId}
-                                          badgeBgClass={itemAccent.badgeBg}
-                                          progress={linkedItem?.progress}
-                                          isMilestone={isMilestone}
-                                          isExternal={Boolean(linkedItem?.isExternal)}
-                                          testId={`report-task-id-badge-${row.rowId}`}
-                                          dataTaskColor={itemEffectiveColor}
-                                          title={`ID ${row.displayId}${!isMilestone && typeof linkedItem?.progress === 'number' ? ` · Progreso ${linkedItem.progress}%` : isMilestone ? ' · Hito' : ''}`}
-                                        />
-                                      )}
-                                      <div className="flex-1 min-w-0">
-                                        {linkedItem && onUpdateItem && !isDepSubRow ? (
-                                          <EditableReportTextCell
-                                            testId={`report-crono-name-${linkedItem.id}`}
-                                            value={linkedItem.name}
-                                            className={isContext ? 'text-slate-500 dark:text-zinc-400' : ''}
-                                            onCommit={(next) =>
-                                              onUpdateItem({ ...linkedItem, name: next || linkedItem.name }, false)
-                                            }
-                                          />
-                                        ) : linkedProject && onUpdateProject ? (
-                                          <EditableReportTextCell
-                                            testId={`report-crono-proj-name-${linkedProject.id}`}
-                                            value={linkedProject.name}
-                                            className={`font-semibold ${isContext ? 'text-slate-500 dark:text-zinc-400' : ''}`}
-                                            onCommit={(next) =>
-                                              onUpdateProject({ ...linkedProject, name: next || linkedProject.name })
-                                            }
-                                          />
-                                        ) : (
-                                          <span className="whitespace-normal break-words leading-snug block px-1.5">{row.name}</span>
+                                    })() : isProject ? (
+                                      <ProjectRowHeader
+                                        showDragHandle={canDragRow}
+                                        dragTestId={`report-row-drag-handle-${row.rowId}`}
+                                        dragTitle="Arrastra para mover o reordenar el proyecto"
+                                        showCollapseToggle={Boolean(
+                                          nodeKey && hasChildren && (!hasCronoFilters || hasVisibleKids || isNodeVisuallyCollapsed)
                                         )}
-                                      </div>
-                                      {hasCronoFilters && nodeKey && hiddenChildrenCount > 0 && (
-                                        <FilteredContextExpandPill
-                                          testId={`report-expand-hidden-${nodeKey}`}
-                                          hiddenCount={hiddenChildrenCount}
-                                          isShowingHidden={isShowingHiddenKids}
-                                          childKind="subtask"
-                                          variant="project"
-                                          onToggle={() => toggleExpandFilteredNode(nodeKey)}
-                                        />
-                                      )}
-                                      {isContext && (
-                                        <span
-                                          data-testid={`report-context-badge-${row.rowId}`}
-                                          className="px-1.5 py-0 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-mono text-[9px] font-semibold shrink-0"
-                                        >
-                                          contexto
-                                        </span>
-                                      )}
-                                    </div>
+                                        isCollapsed={isNodeVisuallyCollapsed}
+                                        collapseTestId={nodeKey ? `report-tree-toggle-${nodeKey}` : undefined}
+                                        collapseColorHex={projAccent.hex}
+                                        collapseTitle={isNodeVisuallyCollapsed ? 'Expandir hijos' : 'Colapsar hijos'}
+                                        onToggleCollapse={() => {
+                                          if (nodeKey) toggleCollapseNode(nodeKey);
+                                        }}
+                                        idBadge={{
+                                          label: row.displayId,
+                                          badgeBgClass: projAccent.badgeBg,
+                                          progress: typeof row.progress === 'number' ? row.progress : undefined,
+                                          title: `Proyecto ${row.displayId}${typeof row.progress === 'number' ? ` · ${row.progress}% completado` : ''}`,
+                                        }}
+                                        nameSlot={
+                                          <div className="flex-1 min-w-0">
+                                            {linkedProject && onUpdateProject ? (
+                                              <EditableReportTextCell
+                                                testId={`report-crono-proj-name-${linkedProject.id}`}
+                                                value={linkedProject.name}
+                                                className={`font-bold ${isContext ? 'text-slate-500 dark:text-zinc-400' : ''}`}
+                                                onCommit={(next) =>
+                                                  onUpdateProject({ ...linkedProject, name: next || linkedProject.name })
+                                                }
+                                              />
+                                            ) : (
+                                              <span className="whitespace-normal break-words leading-snug block px-1.5 font-bold">
+                                                {row.name}
+                                              </span>
+                                            )}
+                                          </div>
+                                        }
+                                        hiddenChildrenCount={hasCronoFilters ? hiddenChildrenCount : 0}
+                                        isShowingHiddenKids={isShowingHiddenKids}
+                                        expandHiddenTestId={nodeKey ? `report-expand-hidden-${nodeKey}` : undefined}
+                                        onToggleExpandHidden={
+                                          nodeKey ? () => toggleExpandFilteredNode(nodeKey) : undefined
+                                        }
+                                        isContext={isContext}
+                                        contextBadgeTestId={`report-context-badge-${row.rowId}`}
+                                      />
+                                    ) : (
+                                      <TaskRowHeader
+                                        treeRail={{
+                                          testId: `report-tree-rail-${row.rowId}`,
+                                          isLastInProject: isLastChildInProject,
+                                          accentRgb: projAccent.rgb,
+                                        }}
+                                        showDragHandle={canDragRow}
+                                        dragTestId={`report-row-drag-handle-${row.rowId}`}
+                                        dragTitle="Arrastra para mover o reordenar la tarea"
+                                        idBadge={
+                                          row.displayId
+                                            ? {
+                                                label: row.displayId,
+                                                badgeBgClass: itemAccent.badgeBg,
+                                                progress: linkedItem?.progress,
+                                                isMilestone,
+                                                isExternal: Boolean(linkedItem?.isExternal),
+                                                testId: `report-task-id-badge-${row.rowId}`,
+                                                dataTaskColor: itemEffectiveColor,
+                                                title: `ID ${row.displayId}${!isMilestone && typeof linkedItem?.progress === 'number' ? ` · Progreso ${linkedItem.progress}%` : isMilestone ? ' · Hito' : ''}`,
+                                              }
+                                            : undefined
+                                        }
+                                        nameSlot={
+                                          <div className="flex-1 min-w-0 py-1.5">
+                                            {linkedItem && onUpdateItem && !isDepSubRow ? (
+                                              <EditableReportTextCell
+                                                testId={`report-crono-name-${linkedItem.id}`}
+                                                value={linkedItem.name}
+                                                className={isContext ? 'text-slate-500 dark:text-zinc-400' : ''}
+                                                onCommit={(next) =>
+                                                  onUpdateItem({ ...linkedItem, name: next || linkedItem.name }, false)
+                                                }
+                                              />
+                                            ) : (
+                                              <span className="whitespace-normal break-words leading-snug block px-1.5">
+                                                {row.name}
+                                              </span>
+                                            )}
+                                          </div>
+                                        }
+                                        isContext={isContext}
+                                        contextBadgeTestId={`report-context-badge-${row.rowId}`}
+                                      />
                                     )}
                                   </td>
                                 );

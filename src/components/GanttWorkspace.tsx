@@ -134,12 +134,9 @@ import {
 } from './SearchFilterBar';
 import { TableStatusBar } from './TableStatusBar';
 import {
-  EntityIdBadge,
-  FilteredContextExpandPill,
+  ProjectRowHeader,
   ReleaseRowHeader,
-  RowCollapseChevron,
-  RowDragHandle,
-  TreeBranchRail,
+  TaskRowHeader,
 } from './TableRowPrimitives';
 import {
   TableRowContextMenu,
@@ -7190,227 +7187,214 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 : projTheme.groupRowBg
                             }`}
                           >
-                            {/* Project Header Title + Collapse Toggle */}
-                            <div
+                            {/* Unified Project Row Header (shared with Planificación) */}
+                            <ProjectRowHeader
                               style={{ width: nameColumnWidth }}
-                              className={`flex items-center gap-2 pr-2 shrink-0 pl-1 min-w-0 ${
-                                isProjectNameExpanded ? '' : 'overflow-hidden'
-                              }`}
-                            >
-                              {/* Multi-select checkbox for project (only visible when selected via Ctrl/Cmd+Click) */}
-                              {isProjectMultiSelected && (
-                                <button
-                                  type="button"
-                                  data-testid={`multi-select-project-${group.project.id}`}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    toggleMultiSelectProject(group.project.id, e.shiftKey);
-                                  }}
-                                  title="Quitar proyecto de la selección múltiple"
-                                  aria-label={`Quitar selección del proyecto ${group.project.name}`}
-                                  className="w-3.5 h-3.5 rounded-[2px] border flex items-center justify-center shrink-0 transition cursor-pointer bg-indigo-600 border-indigo-600 text-white"
-                                >
-                                  <Check className="w-2.5 h-2.5 stroke-[3]" />
-                                </button>
-                              )}
-                              {/* Drag handle for project reordering (unified with Planificación) */}
-                              <RowDragHandle
-                                testId={`project-drag-handle-${group.project.id}`}
-                                title="Arrastrar proyecto para reordenarlo dentro de su release"
-                                onMouseDown={(e) =>
-                                  handleProjectRowPointerMouseDown(e, group.project.id, true)
-                                }
-                              />
-
-                              <RowCollapseChevron
-                                isCollapsed={isCollapsed}
-                                variant="project"
-                                style={{ color: projAccent.hex }}
-                                onClick={() => handleToggleProjectCollapse(group.project.id, isCollapsed)}
-                                title={
-                                  isCollapsed ? 'Expandir proyecto' : 'Colapsar proyecto'
-                                }
-                              />
-
-                              <EntityIdBadge
-                                label={
-                                  group.project.id === EXTERNAL_MILESTONES_GROUP_ID
-                                    ? '◆ EXT'
-                                    : `P${group.projectIndex}`
-                                }
-                                badgeBgClass={projTheme.badge}
-                                progress={group.progress}
-                                testId={`project-id-badge-${group.project.id}`}
-                                title={
-                                  group.project.id === EXTERNAL_MILESTONES_GROUP_ID
-                                    ? 'Hitos externos independientes de proyectos y releases'
-                                    : `Configuración de ${group.project.name} (Release, descripción, color · ${group.progress}% completado)`
-                                }
-                                onClick={() =>
-                                  useRightSidebarInspector
-                                    ? handleSelectProject(group.project)
-                                    : setInspectingProject(group.project)
-                                }
-                              />
-
-                              <div
-                                className={`inline-grid items-center transition-all duration-150 ${
-                                  isProjectNameExpanded
-                                    ? 'relative z-50 shrink-0 bg-white dark:bg-zinc-900 shadow-md ring-1 ring-[#0C0C09]/15 dark:ring-zinc-700 rounded-[3px]'
-                                    : 'min-w-0 shrink max-w-full'
-                                }`}
-                                data-testid={`project-name-container-${group.project.id}`}
-                                data-name-truncated={group.project.name && group.project.name.length > displayTruncateLimit}
-                                data-name-expanded={isProjectNameExpanded}
-                                onMouseEnter={() => setHoveredNameId(group.project.id)}
-                                onMouseLeave={() => setHoveredNameId((prev) => (prev === group.project.id ? null : prev))}
-                              >
-                                <span
-                                  aria-hidden="true"
-                                  className={`invisible col-start-1 row-start-1 font-bold text-xs px-1.5 py-0.5 pointer-events-none select-none ${
-                                    isProjectNameExpanded ? 'whitespace-pre' : 'truncate'
-                                  }`}
-                                >
-                                  {displayProjectName}
-                                </span>
-                                <input
-                                  type="text"
-                                  value={displayProjectName}
-                                  onFocus={() => setFocusedProjectInputId(group.project.id)}
-                                  onChange={(e) =>
-                                    guardedUpdateProject(
-                                      {
-                                        ...group.project,
-                                        name: e.target.value,
-                                      },
-                                      'renombrar proyecto bloqueado'
-                                    )
-                                  }
-                                  onBlur={(e) => {
-                                    setFocusedProjectInputId(null);
-                                    if (group.project.locked) return;
-                                    const trimmed = e.target.value.trim();
-                                    if (!trimmed) {
-                                      guardedUpdateProject(
-                                        {
-                                          ...group.project,
-                                          name: `Proyecto ${group.projectIndex}`,
-                                        },
-                                        'renombrar proyecto bloqueado'
-                                      );
-                                    } else if (trimmed !== group.project.name) {
-                                      guardedUpdateProject(
-                                        {
-                                          ...group.project,
-                                          name: trimmed,
-                                        },
-                                        'renombrar proyecto bloqueado'
-                                      );
-                                    }
-                                  }}
-                                  className={`col-start-1 row-start-1 w-full min-w-[24px] bg-transparent font-bold text-[#0C0C09] dark:text-white focus:bg-white dark:focus:bg-zinc-800 px-1.5 py-0.5 rounded-[2px] outline-none focus:ring-1 focus:ring-indigo-500 transition-all ${
-                                    draggingRowId ? 'pointer-events-none' : ''
-                                  }`}
-                                  title="Haz clic para renombrar este proyecto"
-                                  data-project-name-input={group.project.id}
-                                />
-                              </div>
-
-                              {group.project.locked && (
-                                <span
-                                  data-project-locked="true"
-                                  title="Proyecto bloqueado en el cronograma (clic derecho para desbloquear)"
-                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[3px] text-[9px] font-semibold bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/40 shrink-0"
-                                >
-                                  <Lock className="w-2.5 h-2.5 shrink-0" />
-                                </span>
-                              )}
-
-                              {(() => {
-                                const alertLevel = group.project.alertLevel ?? 0;
-                                const alertConfig = ALERT_LEVEL_CONFIG[alertLevel];
-                                return (
+                              className={`pr-2 shrink-0 ${isProjectNameExpanded ? '' : 'overflow-hidden'}`}
+                              multiSelectSlot={
+                                isProjectMultiSelected ? (
                                   <button
                                     type="button"
-                                    data-testid={`project-alert-badge-${group.project.id}`}
-                                    data-alert-level={alertLevel}
-                                    onClick={() =>
-                                      useRightSidebarInspector
-                                        ? handleSelectProject(group.project)
-                                        : setInspectingProject(group.project)
-                                    }
-                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold shrink-0 border cursor-pointer hover:opacity-85 transition ${alertConfig.className}`}
-                                    title={`${alertConfig.title} (clic para configurar)`}
-                                    aria-label={alertConfig.title}
-                                  >
-                                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${alertConfig.dotColor}`} />
-                                    <span>{alertConfig.label}</span>
-                                  </button>
-                                );
-                              })()}
-
-                              {(() => {
-                                const commentsCount = group.project.statusComments?.length ?? 0;
-                                return (
-                                  <button
-                                    type="button"
-                                    data-testid={`project-comments-badge-${group.project.id}`}
+                                    data-testid={`multi-select-project-${group.project.id}`}
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      setCommentsDrawerTarget({
-                                        entityType: 'project',
-                                        id: group.project.id,
-                                        code: `P${group.projectIndex}`,
-                                      });
+                                      toggleMultiSelectProject(group.project.id, e.shiftKey);
                                     }}
-                                    className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold shrink-0 border cursor-pointer transition ${
-                                      commentsCount > 0
-                                        ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100'
-                                        : 'opacity-0 group-hover:opacity-75 hover:!opacity-100 bg-white/80 dark:bg-zinc-900 border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-700 hover:border-indigo-300'
-                                    }`}
-                                    title={
-                                      commentsCount > 0
-                                        ? `${commentsCount} comentarios de seguimiento (clic para abrir)`
-                                        : 'Añadir comentario de seguimiento'
-                                    }
-                                    aria-label="Seguimiento del proyecto"
+                                    title="Quitar proyecto de la selección múltiple"
+                                    aria-label={`Quitar selección del proyecto ${group.project.name}`}
+                                    className="w-3.5 h-3.5 rounded-[2px] border flex items-center justify-center shrink-0 transition cursor-pointer bg-indigo-600 border-indigo-600 text-white"
                                   >
-                                    <MessageSquare className="w-2.5 h-2.5 shrink-0" />
-                                    {commentsCount > 0 && <span>{commentsCount}</span>}
+                                    <Check className="w-2.5 h-2.5 stroke-[3]" />
                                   </button>
-                                );
-                              })()}
-
-                              <span
-                                className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono border shrink-0 ${projTheme.groupBadgeBg}`}
-                                title={`${group.tasksCount} tarea(s) y ${group.milestonesCount} hito(s)`}
-                              >
-                                {group.items.length} ítems
-                              </span>
-                              <FilteredContextExpandPill
-                                testId={`gantt-expand-hidden-proj:${group.project.id}`}
-                                hiddenCount={row.hiddenChildrenCount ?? 0}
-                                isShowingHidden={Boolean(row.isShowingHiddenKids)}
-                                childKind="subtask"
-                                variant="project"
-                                onToggle={() => toggleExpandFilteredNode(`proj:${group.project.id}`)}
-                              />
-                              {group.items.length === 0 && (
-                                <button
-                                  type="button"
-                                  data-testid={`project-header-add-task-btn-${group.project.id}`}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    guardedQuickAdd('task', group.project.id);
-                                  }}
-                                  className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer flex items-center gap-0.5 shrink-0"
-                                  title="Añadir primera tarea a este proyecto"
+                                ) : undefined
+                              }
+                              dragTestId={`project-drag-handle-${group.project.id}`}
+                              dragTitle="Arrastrar proyecto para reordenarlo dentro de su release"
+                              onDragMouseDown={(e) =>
+                                handleProjectRowPointerMouseDown(e, group.project.id, true)
+                              }
+                              showCollapseToggle={true}
+                              isCollapsed={isCollapsed}
+                              collapseColorHex={projAccent.hex}
+                              collapseTitle={isCollapsed ? 'Expandir proyecto' : 'Colapsar proyecto'}
+                              onToggleCollapse={() => handleToggleProjectCollapse(group.project.id, isCollapsed)}
+                              idBadge={{
+                                label:
+                                  group.project.id === EXTERNAL_MILESTONES_GROUP_ID
+                                    ? '◆ EXT'
+                                    : `P${group.projectIndex}`,
+                                badgeBgClass: projTheme.badge,
+                                progress: group.progress,
+                                testId: `project-id-badge-${group.project.id}`,
+                                title:
+                                  group.project.id === EXTERNAL_MILESTONES_GROUP_ID
+                                    ? 'Hitos externos independientes de proyectos y releases'
+                                    : `Configuración de ${group.project.name} (Release, descripción, color · ${group.progress}% completado)`,
+                                onClick: () =>
+                                  useRightSidebarInspector
+                                    ? handleSelectProject(group.project)
+                                    : setInspectingProject(group.project),
+                              }}
+                              nameSlot={
+                                <div
+                                  className={`inline-grid items-center transition-all duration-150 ${
+                                    isProjectNameExpanded
+                                      ? 'relative z-50 shrink-0 bg-white dark:bg-zinc-900 shadow-md ring-1 ring-[#0C0C09]/15 dark:ring-zinc-700 rounded-[3px]'
+                                      : 'min-w-0 shrink max-w-full'
+                                  }`}
+                                  data-testid={`project-name-container-${group.project.id}`}
+                                  data-name-truncated={group.project.name && group.project.name.length > displayTruncateLimit}
+                                  data-name-expanded={isProjectNameExpanded}
+                                  onMouseEnter={() => setHoveredNameId(group.project.id)}
+                                  onMouseLeave={() => setHoveredNameId((prev) => (prev === group.project.id ? null : prev))}
                                 >
-                                  <Plus className="w-3 h-3" />
-                                  <span>Tarea</span>
-                                </button>
-                              )}
-                            </div>
+                                  <span
+                                    aria-hidden="true"
+                                    className={`invisible col-start-1 row-start-1 font-bold text-xs px-1.5 py-0.5 pointer-events-none select-none ${
+                                      isProjectNameExpanded ? 'whitespace-pre' : 'truncate'
+                                    }`}
+                                  >
+                                    {displayProjectName}
+                                  </span>
+                                  <input
+                                    type="text"
+                                    value={displayProjectName}
+                                    onFocus={() => setFocusedProjectInputId(group.project.id)}
+                                    onChange={(e) =>
+                                      guardedUpdateProject(
+                                        {
+                                          ...group.project,
+                                          name: e.target.value,
+                                        },
+                                        'renombrar proyecto bloqueado'
+                                      )
+                                    }
+                                    onBlur={(e) => {
+                                      setFocusedProjectInputId(null);
+                                      if (group.project.locked) return;
+                                      const trimmed = e.target.value.trim();
+                                      if (!trimmed) {
+                                        guardedUpdateProject(
+                                          {
+                                            ...group.project,
+                                            name: `Proyecto ${group.projectIndex}`,
+                                          },
+                                          'renombrar proyecto bloqueado'
+                                        );
+                                      } else if (trimmed !== group.project.name) {
+                                        guardedUpdateProject(
+                                          {
+                                            ...group.project,
+                                            name: trimmed,
+                                          },
+                                          'renombrar proyecto bloqueado'
+                                        );
+                                      }
+                                    }}
+                                    className={`col-start-1 row-start-1 w-full min-w-[24px] bg-transparent font-bold text-[#0C0C09] dark:text-white focus:bg-white dark:focus:bg-zinc-800 px-1.5 py-0.5 rounded-[2px] outline-none focus:ring-1 focus:ring-indigo-500 transition-all ${
+                                      draggingRowId ? 'pointer-events-none' : ''
+                                    }`}
+                                    title="Haz clic para renombrar este proyecto"
+                                    data-project-name-input={group.project.id}
+                                  />
+                                </div>
+                              }
+                              trailingSlot={
+                                <>
+                                  {group.project.locked && (
+                                    <span
+                                      data-project-locked="true"
+                                      title="Proyecto bloqueado en el cronograma (clic derecho para desbloquear)"
+                                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[3px] text-[9px] font-semibold bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/40 shrink-0"
+                                    >
+                                      <Lock className="w-2.5 h-2.5 shrink-0" />
+                                    </span>
+                                  )}
+
+                                  {(() => {
+                                    const alertLevel = group.project.alertLevel ?? 0;
+                                    const alertConfig = ALERT_LEVEL_CONFIG[alertLevel];
+                                    return (
+                                      <button
+                                        type="button"
+                                        data-testid={`project-alert-badge-${group.project.id}`}
+                                        data-alert-level={alertLevel}
+                                        onClick={() =>
+                                          useRightSidebarInspector
+                                            ? handleSelectProject(group.project)
+                                            : setInspectingProject(group.project)
+                                        }
+                                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold shrink-0 border cursor-pointer hover:opacity-85 transition ${alertConfig.className}`}
+                                        title={`${alertConfig.title} (clic para configurar)`}
+                                        aria-label={alertConfig.title}
+                                      >
+                                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${alertConfig.dotColor}`} />
+                                        <span>{alertConfig.label}</span>
+                                      </button>
+                                    );
+                                  })()}
+
+                                  {(() => {
+                                    const commentsCount = group.project.statusComments?.length ?? 0;
+                                    return (
+                                      <button
+                                        type="button"
+                                        data-testid={`project-comments-badge-${group.project.id}`}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setCommentsDrawerTarget({
+                                            entityType: 'project',
+                                            id: group.project.id,
+                                            code: `P${group.projectIndex}`,
+                                          });
+                                        }}
+                                        className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold shrink-0 border cursor-pointer transition ${
+                                          commentsCount > 0
+                                            ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100'
+                                            : 'opacity-0 group-hover:opacity-75 hover:!opacity-100 bg-white/80 dark:bg-zinc-900 border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-700 hover:border-indigo-300'
+                                        }`}
+                                        title={
+                                          commentsCount > 0
+                                            ? `${commentsCount} comentarios de seguimiento (clic para abrir)`
+                                            : 'Añadir comentario de seguimiento'
+                                        }
+                                        aria-label="Seguimiento del proyecto"
+                                      >
+                                        <MessageSquare className="w-2.5 h-2.5 shrink-0" />
+                                        {commentsCount > 0 && <span>{commentsCount}</span>}
+                                      </button>
+                                    );
+                                  })()}
+
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono border shrink-0 ${projTheme.groupBadgeBg}`}
+                                    title={`${group.tasksCount} tarea(s) y ${group.milestonesCount} hito(s)`}
+                                  >
+                                    {group.items.length} ítems
+                                  </span>
+
+                                  {group.items.length === 0 && (
+                                    <button
+                                      type="button"
+                                      data-testid={`project-header-add-task-btn-${group.project.id}`}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        guardedQuickAdd('task', group.project.id);
+                                      }}
+                                      className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer flex items-center gap-0.5 shrink-0"
+                                      title="Añadir primera tarea a este proyecto"
+                                    >
+                                      <Plus className="w-3 h-3" />
+                                      <span>Tarea</span>
+                                    </button>
+                                  )}
+                                </>
+                              }
+                              hiddenChildrenCount={row.hiddenChildrenCount ?? 0}
+                              isShowingHiddenKids={Boolean(row.isShowingHiddenKids)}
+                              expandHiddenTestId={`gantt-expand-hidden-proj:${group.project.id}`}
+                              onToggleExpandHidden={() => toggleExpandFilteredNode(`proj:${group.project.id}`)}
+                            />
 
                             {/* Aligned Columns matching header */}
                             <div className="flex items-center shrink-0">
@@ -7776,290 +7760,284 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               : 'bg-white dark:bg-[#0C0C09] hover:bg-[#F4F4F1] dark:hover:bg-zinc-900/40 text-[#0C0C09] dark:text-zinc-100'
                           }`}
                         >
-                          {/* WBS + Reorder Controls + Name */}
-                          <div
-                            style={{ width: nameColumnWidth }}
-                            className={`h-full flex items-center gap-2 pr-2 shrink-0 ${
-                              groupByProject ? 'pl-2' : ''
-                            } ${
-                              focusedTaskInputId === item.id || hoveredNameId === item.id
-                                ? ''
-                                : 'overflow-hidden'
-                            }`}
-                          >
-                            {groupByProject && (
-                              <TreeBranchRail
-                                testId={`project-tree-rail-${item.id}`}
-                                isLastInProject={isLastRowInProject}
-                                accentRgb={projAccent.rgb}
-                                mode="inline"
-                              />
-                            )}
-                            {/* Multi-select checkbox for task/milestone (only visible when selected via Ctrl/Cmd+Click) */}
-                            {isMultiSelectedItem && (
-                              <button
-                                type="button"
-                                data-testid={`multi-select-item-${item.id}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  toggleMultiSelectItem(item.id, e.shiftKey);
-                                }}
-                                title="Quitar de la selección múltiple"
-                                aria-label={`Quitar selección de ${item.name}`}
-                                className="w-3.5 h-3.5 rounded-[2px] border flex items-center justify-center shrink-0 transition cursor-pointer bg-indigo-600 border-indigo-600 text-white"
-                              >
-                                <Check className="w-2.5 h-2.5 stroke-[3]" />
-                              </button>
-                            )}
-                            <RowDragHandle
-                              draggable={true}
-                              dataRowDragHandle={item.id}
-                              onMouseDown={(e) => handleRowPointerMouseDown(e, item.id, true)}
-                              onDragStart={(e) => handleDragRowStart(e, item.id)}
-                              onDragEnd={handleDragRowEnd}
-                              title="Arrastra para reordenar la posición de la tarea"
-                            />
-
-                            {(() => {
-                              const taskDisplayId =
-                                item.displayId ||
-                                (groupByProject && group.projectIndex
-                                  ? `P${group.projectIndex}T${item.taskIndex || item.wbs}`
-                                  : `T${item.taskIndex || item.wbs}`);
-                              const badgeBg =
-                                COLOR_STYLES[itemEffectiveColor]?.badge || 'bg-indigo-500';
-                              return (
-                                <EntityIdBadge
-                                  label={taskDisplayId}
-                                  badgeBgClass={badgeBg}
-                                  progress={item.progress}
-                                  isMilestone={item.type === 'milestone'}
-                                  isExternal={Boolean(item.isExternal)}
-                                  externalTestId={`milestone-external-badge-${item.id}`}
-                                  testId={`task-id-badge-${item.id}`}
-                                  title={`ID ${taskDisplayId} · WBS ${item.wbsCode || item.wbs}${item.type === 'task' ? ` · Progreso ${item.progress || 0}%` : ' · Hito'}`}
-                                />
-                              );
-                            })()}
-                            {(() => {
-                              const isTaskNameExpanded =
-                                focusedTaskInputId === item.id ||
-                                hoveredNameId === item.id;
-                              const displayTaskName =
-                                isTaskNameExpanded || !item.name || item.name.length <= displayTruncateLimit
-                                  ? item.name || 'Tarea'
-                                  : item.name.slice(0, displayTruncateLimit) + '…';
+                          {/* Unified Task / Milestone Row Header (shared with Planificación) */}
+                          {(() => {
+                            const taskDisplayId =
+                              item.displayId ||
+                              (groupByProject && group.projectIndex
+                                ? `P${group.projectIndex}T${item.taskIndex || item.wbs}`
+                                : `T${item.taskIndex || item.wbs}`);
+                            const badgeBg =
+                              COLOR_STYLES[itemEffectiveColor]?.badge || 'bg-indigo-500';
+                            const isTaskNameExpanded =
+                              focusedTaskInputId === item.id ||
+                              hoveredNameId === item.id;
+                            const displayTaskName =
+                              isTaskNameExpanded || !item.name || item.name.length <= displayTruncateLimit
+                                ? item.name || 'Tarea'
+                                : item.name.slice(0, displayTruncateLimit) + '…';
 
                             return (
-                              <React.Fragment key="task-name-block">
-                                <div
-                                  className={`inline-grid items-center transition-all duration-150 ${
-                                    isTaskNameExpanded
-                                      ? 'relative z-50 bg-white dark:bg-zinc-900 shadow-md ring-1 ring-[#0C0C09]/15 dark:ring-zinc-700 rounded-[3px] shrink-0'
-                                      : 'min-w-0 shrink max-w-full'
-                                  }`}
-                                  data-testid={`task-name-container-${item.id}`}
-                                  data-name-truncated={item.name && item.name.length > displayTruncateLimit}
-                                  data-name-expanded={isTaskNameExpanded}
-                                  onMouseEnter={() => setHoveredNameId(item.id)}
-                                  onMouseLeave={() => setHoveredNameId((prev) => (prev === item.id ? null : prev))}
-                                >
-                                  <span
-                                    aria-hidden="true"
-                                    className={`invisible col-start-1 row-start-1 font-medium text-xs px-1.5 py-0.5 pointer-events-none select-none ${
-                                      isTaskNameExpanded ? 'whitespace-pre' : 'truncate'
+                              <TaskRowHeader
+                                style={{ width: nameColumnWidth }}
+                                className={`pr-2 shrink-0 ${
+                                  focusedTaskInputId === item.id || hoveredNameId === item.id
+                                    ? ''
+                                    : 'overflow-hidden'
+                                }`}
+                                treeRail={
+                                  groupByProject
+                                    ? {
+                                        testId: `project-tree-rail-${item.id}`,
+                                        isLastInProject: isLastRowInProject,
+                                        accentRgb: projAccent.rgb,
+                                      }
+                                    : undefined
+                                }
+                                multiSelectSlot={
+                                  isMultiSelectedItem ? (
+                                    <button
+                                      type="button"
+                                      data-testid={`multi-select-item-${item.id}`}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        toggleMultiSelectItem(item.id, e.shiftKey);
+                                      }}
+                                      title="Quitar de la selección múltiple"
+                                      aria-label={`Quitar selección de ${item.name}`}
+                                      className="w-3.5 h-3.5 rounded-[2px] border flex items-center justify-center shrink-0 transition cursor-pointer bg-indigo-600 border-indigo-600 text-white"
+                                    >
+                                      <Check className="w-2.5 h-2.5 stroke-[3]" />
+                                    </button>
+                                  ) : undefined
+                                }
+                                draggable={true}
+                                dataRowDragHandle={item.id}
+                                onDragMouseDown={(e) => handleRowPointerMouseDown(e, item.id, true)}
+                                onDragStart={(e) => handleDragRowStart(e, item.id)}
+                                onDragEnd={handleDragRowEnd}
+                                dragTitle="Arrastra para reordenar la posición de la tarea"
+                                idBadge={{
+                                  label: taskDisplayId,
+                                  badgeBgClass: badgeBg,
+                                  progress: item.progress,
+                                  isMilestone: item.type === 'milestone',
+                                  isExternal: Boolean(item.isExternal),
+                                  externalTestId: `milestone-external-badge-${item.id}`,
+                                  testId: `task-id-badge-${item.id}`,
+                                  title: `ID ${taskDisplayId} · WBS ${item.wbsCode || item.wbs}${item.type === 'task' ? ` · Progreso ${item.progress || 0}%` : ' · Hito'}`,
+                                }}
+                                nameSlot={
+                                  <div
+                                    className={`inline-grid items-center transition-all duration-150 ${
+                                      isTaskNameExpanded
+                                        ? 'relative z-50 bg-white dark:bg-zinc-900 shadow-md ring-1 ring-[#0C0C09]/15 dark:ring-zinc-700 rounded-[3px] shrink-0'
+                                        : 'min-w-0 shrink max-w-full'
                                     }`}
+                                    data-testid={`task-name-container-${item.id}`}
+                                    data-name-truncated={item.name && item.name.length > displayTruncateLimit}
+                                    data-name-expanded={isTaskNameExpanded}
+                                    onMouseEnter={() => setHoveredNameId(item.id)}
+                                    onMouseLeave={() => setHoveredNameId((prev) => (prev === item.id ? null : prev))}
                                   >
-                                    {displayTaskName}
-                                  </span>
-                                  <input
-                                    type="text"
-                                    value={displayTaskName}
-                                    onFocus={() => setFocusedTaskInputId(item.id)}
-                                    onChange={(e) =>
-                                      guardedUpdateItem({ ...item, name: e.target.value }, false)
-                                    }
-                                    onBlur={(e) => {
-                                      setFocusedTaskInputId(null);
-                                      if (group.project.locked) return;
-                                      const trimmed = e.target.value.trim();
-                                      if (!trimmed) {
-                                        guardedUpdateItem(
-                                          {
-                                            ...item,
-                                            name:
-                                              item.type === 'milestone'
-                                                ? 'Nuevo Hito'
-                                                : 'Nueva Tarea',
-                                          },
-                                          false
-                                        );
-                                      } else if (trimmed !== item.name || isReleaseAssociatedTask({ name: trimmed, assignee: item.assignee })) {
-                                        if (isReleaseAssociatedTask({ name: trimmed, assignee: item.assignee })) {
-                                          const targetRelId = item.releaseId || group.project.releaseId || releases?.[0]?.id;
-                                          const targetRelObj = targetRelId ? releases?.find((r) => r.id === targetRelId) : undefined;
-                                          const span = targetRelObj ? getReleaseDateSpan(targetRelObj) : null;
+                                    <span
+                                      aria-hidden="true"
+                                      className={`invisible col-start-1 row-start-1 font-medium text-xs px-1.5 py-0.5 pointer-events-none select-none ${
+                                        isTaskNameExpanded ? 'whitespace-pre' : 'truncate'
+                                      }`}
+                                    >
+                                      {displayTaskName}
+                                    </span>
+                                    <input
+                                      type="text"
+                                      value={displayTaskName}
+                                      onFocus={() => setFocusedTaskInputId(item.id)}
+                                      onChange={(e) =>
+                                        guardedUpdateItem({ ...item, name: e.target.value }, false)
+                                      }
+                                      onBlur={(e) => {
+                                        setFocusedTaskInputId(null);
+                                        if (group.project.locked) return;
+                                        const trimmed = e.target.value.trim();
+                                        if (!trimmed) {
                                           guardedUpdateItem(
                                             {
                                               ...item,
-                                              name: trimmed,
-                                              releaseId: targetRelId || item.releaseId,
-                                              ...(span
-                                                ? {
-                                                    startDate: span.startDate,
-                                                    endDate: span.endDate,
-                                                    duration: Math.max(1, span.duration),
-                                                  }
-                                                : {}),
+                                              name:
+                                                item.type === 'milestone'
+                                                  ? 'Nuevo Hito'
+                                                  : 'Nueva Tarea',
                                             },
                                             false
                                           );
-                                        } else {
-                                          guardedUpdateItem({ ...item, name: trimmed }, false);
+                                        } else if (trimmed !== item.name || isReleaseAssociatedTask({ name: trimmed, assignee: item.assignee })) {
+                                          if (isReleaseAssociatedTask({ name: trimmed, assignee: item.assignee })) {
+                                            const targetRelId = item.releaseId || group.project.releaseId || releases?.[0]?.id;
+                                            const targetRelObj = targetRelId ? releases?.find((r) => r.id === targetRelId) : undefined;
+                                            const span = targetRelObj ? getReleaseDateSpan(targetRelObj) : null;
+                                            guardedUpdateItem(
+                                              {
+                                                ...item,
+                                                name: trimmed,
+                                                releaseId: targetRelId || item.releaseId,
+                                                ...(span
+                                                  ? {
+                                                      startDate: span.startDate,
+                                                      endDate: span.endDate,
+                                                      duration: Math.max(1, span.duration),
+                                                    }
+                                                  : {}),
+                                              },
+                                              false
+                                            );
+                                          } else {
+                                            guardedUpdateItem({ ...item, name: trimmed }, false);
+                                          }
                                         }
-                                      }
-                                    }}
-                                    className={`col-start-1 row-start-1 w-full min-w-[24px] bg-transparent text-xs font-medium text-[#0C0C09] dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-800 px-1.5 py-0.5 rounded-[2px] outline-none focus:ring-1 focus:ring-[#0C0C09] ${
-                                      draggingRowId ? 'pointer-events-none' : ''
-                                    }`}
-                                    title={`${item.name} (${group.project.name})`}
-                                    data-task-name-input={item.id}
-                                  />
-                                </div>
-                              </React.Fragment>
+                                      }}
+                                      className={`col-start-1 row-start-1 w-full min-w-[24px] bg-transparent text-xs font-medium text-[#0C0C09] dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-800 px-1.5 py-0.5 rounded-[2px] outline-none focus:ring-1 focus:ring-[#0C0C09] ${
+                                        draggingRowId ? 'pointer-events-none' : ''
+                                      }`}
+                                      title={`${item.name} (${group.project.name})`}
+                                      data-task-name-input={item.id}
+                                    />
+                                  </div>
+                                }
+                                trailingSlot={
+                                  <>
+                                    {(item.alertLevel ?? 0) > 0 && (() => {
+                                      const taskAlert = (item.alertLevel ?? 0) as ProjectAlertLevel;
+                                      const alertCfg = ALERT_LEVEL_CONFIG[taskAlert];
+                                      return (
+                                        <button
+                                          type="button"
+                                          data-testid={`task-alert-badge-${item.id}`}
+                                          data-alert-level={taskAlert}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setSelectedDepLink(null);
+                                            setSelectedDiagramProjectId(null);
+                                            setSelectedDiagramReleaseId(null);
+                                            setSelectedItemId(item.id);
+                                            onSelectEntity?.({ type: 'task', id: item.id, name: item.name });
+                                          }}
+                                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold shrink-0 border cursor-pointer hover:opacity-85 transition ${alertCfg.className}`}
+                                          title={`${alertCfg.title} (clic para ver detalles)`}
+                                          aria-label={alertCfg.title}
+                                        >
+                                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${alertCfg.dotColor}`} />
+                                          <span>{alertCfg.label}</span>
+                                        </button>
+                                      );
+                                    })()}
+                                    {(() => {
+                                      const commentsCount = item.statusComments?.length ?? 0;
+                                      return (
+                                        <button
+                                          type="button"
+                                          data-testid={`task-comments-badge-${item.id}`}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setCommentsDrawerTarget({
+                                              entityType: 'item',
+                                              id: item.id,
+                                              code: item.displayId || item.wbsCode || String(item.wbs),
+                                            });
+                                          }}
+                                          className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold shrink-0 border cursor-pointer transition ${
+                                            commentsCount > 0
+                                              ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100'
+                                              : 'opacity-0 group-hover:opacity-75 hover:!opacity-100 bg-white/80 dark:bg-zinc-900 border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-700 hover:border-indigo-300'
+                                          }`}
+                                          title={
+                                            commentsCount > 0
+                                              ? `${commentsCount} comentarios de seguimiento (clic para abrir)`
+                                              : 'Añadir comentario de seguimiento'
+                                          }
+                                          aria-label="Seguimiento del elemento"
+                                        >
+                                          <MessageSquare className="w-2.5 h-2.5 shrink-0" />
+                                          {commentsCount > 0 && <span>{commentsCount}</span>}
+                                        </button>
+                                      );
+                                    })()}
+                                    {item.hidden && (
+                                      <span
+                                        data-testid={`task-hidden-badge-${item.id}`}
+                                        title="Oculta del diagrama de cronograma"
+                                        className="px-1 py-0.5 rounded-[2px] bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 text-[9px] font-mono shrink-0 border border-zinc-300 dark:border-zinc-700"
+                                      >
+                                        Oculta
+                                      </span>
+                                    )}
+                                    {itemRelease && (Boolean(item.releaseId) || isReleaseAssociatedTask(item)) && (
+                                      <span
+                                        data-testid={`task-release-badge-${item.id}`}
+                                        title={`Release asociada: ${itemRelease.code}`}
+                                        className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-semibold shrink-0 border bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700"
+                                      >
+                                        {itemRelease.code}
+                                      </span>
+                                    )}
+                                    {isCrit && (
+                                      <span
+                                        title="En Ruta Crítica (Slack = 0)"
+                                        className="px-1 py-0.5 rounded-[2px] bg-[#DC2626]/10 text-[#DC2626] text-[9px] font-mono font-bold shrink-0 border border-[#DC2626]/20"
+                                      >
+                                        CRÍT
+                                      </span>
+                                    )}
+                                    {item.hasConflict && (
+                                      <span
+                                        title={item.conflictMessage}
+                                        className="text-[#DC2626] shrink-0"
+                                      >
+                                        <AlertTriangle className="w-3.5 h-3.5" />
+                                      </span>
+                                    )}
+                                    {releaseViolations.length > 0 && (
+                                      <span
+                                        data-testid={`task-release-violation-${item.id}`}
+                                        title={`Excede hito de ${itemRelease?.code}: ${releaseViolations
+                                          .map((v) => `${v.milestoneCode} (+${v.daysLate}d)`)
+                                          .join(', ')}`}
+                                        className="px-1.5 py-0.5 rounded-[2px] bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9px] font-mono font-bold flex items-center gap-1 shrink-0"
+                                      >
+                                        <AlertTriangle className="w-2.5 h-2.5 text-amber-600" />
+                                        <span>+{releaseViolations[0].daysLate}d {releaseViolations[0].milestoneCode}</span>
+                                      </span>
+                                    )}
+                                    {visibleColumns.team && (
+                                      item.assignee ? (
+                                        <span
+                                          data-assignee-badge={item.assignee}
+                                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] text-[10px] font-mono font-medium truncate max-w-[120px] shrink-0 border ${
+                                            (TEAM_BADGE_STYLES[itemEffectiveColor] || TEAM_BADGE_STYLES.indigo).container
+                                          }`}
+                                          title={`Equipo / Responsable: ${item.assignee}`}
+                                        >
+                                          <span
+                                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                              (TEAM_BADGE_STYLES[itemEffectiveColor] || TEAM_BADGE_STYLES.indigo).dot
+                                            }`}
+                                          />
+                                          <span className="truncate">{item.assignee}</span>
+                                        </span>
+                                      ) : (
+                                        <span
+                                          data-assignee-badge="Sin asignar"
+                                          className="px-1.5 py-0.5 rounded-[2px] bg-[#F4F4F1] dark:bg-zinc-800 text-[#0C0C09]/60 dark:text-zinc-400 text-[10px] font-mono shrink-0 border border-[#E2E2DC] dark:border-zinc-700"
+                                          title="Sin asignar"
+                                        >
+                                          —
+                                        </span>
+                                      )
+                                    )}
+                                  </>
+                                }
+                              />
                             );
                           })()}
-                            {(item.alertLevel ?? 0) > 0 && (() => {
-                              const taskAlert = (item.alertLevel ?? 0) as ProjectAlertLevel;
-                              const alertCfg = ALERT_LEVEL_CONFIG[taskAlert];
-                              return (
-                                <button
-                                  type="button"
-                                  data-testid={`task-alert-badge-${item.id}`}
-                                  data-alert-level={taskAlert}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setSelectedDepLink(null);
-                                    setSelectedDiagramProjectId(null);
-                                    setSelectedDiagramReleaseId(null);
-                                    setSelectedItemId(item.id);
-                                    onSelectEntity?.({ type: 'task', id: item.id, name: item.name });
-                                  }}
-                                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold shrink-0 border cursor-pointer hover:opacity-85 transition ${alertCfg.className}`}
-                                  title={`${alertCfg.title} (clic para ver detalles)`}
-                                  aria-label={alertCfg.title}
-                                >
-                                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${alertCfg.dotColor}`} />
-                                  <span>{alertCfg.label}</span>
-                                </button>
-                              );
-                            })()}
-                            {(() => {
-                              const commentsCount = item.statusComments?.length ?? 0;
-                              return (
-                                <button
-                                  type="button"
-                                  data-testid={`task-comments-badge-${item.id}`}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setCommentsDrawerTarget({
-                                      entityType: 'item',
-                                      id: item.id,
-                                      code: item.displayId || item.wbsCode || String(item.wbs),
-                                    });
-                                  }}
-                                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold shrink-0 border cursor-pointer transition ${
-                                    commentsCount > 0
-                                      ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100'
-                                      : 'opacity-0 group-hover:opacity-75 hover:!opacity-100 bg-white/80 dark:bg-zinc-900 border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-700 hover:border-indigo-300'
-                                  }`}
-                                  title={
-                                    commentsCount > 0
-                                      ? `${commentsCount} comentarios de seguimiento (clic para abrir)`
-                                      : 'Añadir comentario de seguimiento'
-                                  }
-                                  aria-label="Seguimiento del elemento"
-                                >
-                                  <MessageSquare className="w-2.5 h-2.5 shrink-0" />
-                                  {commentsCount > 0 && <span>{commentsCount}</span>}
-                                </button>
-                              );
-                            })()}
-                            {item.hidden && (
-                              <span
-                                data-testid={`task-hidden-badge-${item.id}`}
-                                title="Oculta del diagrama de cronograma"
-                                className="px-1 py-0.5 rounded-[2px] bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 text-[9px] font-mono shrink-0 border border-zinc-300 dark:border-zinc-700"
-                              >
-                                Oculta
-                              </span>
-                            )}
-                            {itemRelease && (Boolean(item.releaseId) || isReleaseAssociatedTask(item)) && (
-                              <span
-                                data-testid={`task-release-badge-${item.id}`}
-                                title={`Release asociada: ${itemRelease.code}`}
-                                className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-semibold shrink-0 border bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700"
-                              >
-                                {itemRelease.code}
-                              </span>
-                            )}
-                            {isCrit && (
-                              <span
-                                title="En Ruta Crítica (Slack = 0)"
-                                className="px-1 py-0.5 rounded-[2px] bg-[#DC2626]/10 text-[#DC2626] text-[9px] font-mono font-bold shrink-0 border border-[#DC2626]/20"
-                              >
-                                CRÍT
-                              </span>
-                            )}
-                            {item.hasConflict && (
-                              <span
-                                title={item.conflictMessage}
-                                className="text-[#DC2626] shrink-0"
-                              >
-                                <AlertTriangle className="w-3.5 h-3.5" />
-                              </span>
-                            )}
-                            {releaseViolations.length > 0 && (
-                              <span
-                                data-testid={`task-release-violation-${item.id}`}
-                                title={`Excede hito de ${itemRelease?.code}: ${releaseViolations
-                                  .map((v) => `${v.milestoneCode} (+${v.daysLate}d)`)
-                                  .join(', ')}`}
-                                className="px-1.5 py-0.5 rounded-[2px] bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9px] font-mono font-bold flex items-center gap-1 shrink-0"
-                              >
-                                <AlertTriangle className="w-2.5 h-2.5 text-amber-600" />
-                                <span>+{releaseViolations[0].daysLate}d {releaseViolations[0].milestoneCode}</span>
-                              </span>
-                            )}
-
-                            {/* Equipo Badge: INLINE inmediatamente después del nombre con espacio mínimo */}
-                            {visibleColumns.team && (
-                              item.assignee ? (
-                                <span
-                                  data-assignee-badge={item.assignee}
-                                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] text-[10px] font-mono font-medium truncate max-w-[120px] shrink-0 border ${
-                                    (TEAM_BADGE_STYLES[itemEffectiveColor] || TEAM_BADGE_STYLES.indigo).container
-                                  }`}
-                                  title={`Equipo / Responsable: ${item.assignee}`}
-                                >
-                                  <span
-                                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                      (TEAM_BADGE_STYLES[itemEffectiveColor] || TEAM_BADGE_STYLES.indigo).dot
-                                    }`}
-                                  />
-                                  <span className="truncate">{item.assignee}</span>
-                                </span>
-                              ) : (
-                                <span
-                                  data-assignee-badge="Sin asignar"
-                                  className="px-1.5 py-0.5 rounded-[2px] bg-[#F4F4F1] dark:bg-zinc-800 text-[#0C0C09]/60 dark:text-zinc-400 text-[10px] font-mono shrink-0 border border-[#E2E2DC] dark:border-zinc-700"
-                                  title="Sin asignar"
-                                >
-                                  —
-                                </span>
-                              )
-                            )}
-                          </div>
 
                           {/* Aligned Columns */}
                           <div className={`flex items-center shrink-0 ${draggingRowId ? 'pointer-events-none' : ''}`}>

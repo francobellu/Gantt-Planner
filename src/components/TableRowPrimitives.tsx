@@ -468,3 +468,210 @@ export const ReleaseRowHeader: React.FC<ReleaseRowHeaderProps> = ({
     </div>
   );
 };
+
+export interface ProjectRowHeaderProps {
+  multiSelectSlot?: React.ReactNode;
+  showDragHandle?: boolean;
+  dragTestId?: string;
+  dragTitle?: string;
+  onDragMouseDown?: (e: React.MouseEvent) => void;
+  showCollapseToggle?: boolean;
+  isCollapsed: boolean;
+  collapseTestId?: string;
+  collapseColorHex?: string;
+  collapseTitle?: string;
+  onToggleCollapse?: () => void;
+  idBadge: EntityIdBadgeProps;
+  nameSlot: React.ReactNode;
+  trailingSlot?: React.ReactNode;
+  hiddenChildrenCount?: number;
+  isShowingHiddenKids?: boolean;
+  expandHiddenTestId?: string;
+  onToggleExpandHidden?: () => void;
+  isContext?: boolean;
+  contextBadgeTestId?: string;
+  style?: React.CSSProperties;
+  className?: string;
+}
+
+/**
+ * Single unified Project row header component shared by Cronograma (GanttWorkspace)
+ * and Planificación (ReportsView). Guarantees identical left-to-right alignment:
+ * [DragHandle] [CollapseChevron (or 24px spacer)] [EntityIdBadge] [Name] [Trailing] [+N subtareas]
+ */
+export const ProjectRowHeader: React.FC<ProjectRowHeaderProps> = ({
+  multiSelectSlot,
+  showDragHandle = true,
+  dragTestId,
+  dragTitle = 'Arrastra para mover o reordenar el proyecto',
+  onDragMouseDown,
+  showCollapseToggle = true,
+  isCollapsed,
+  collapseTestId,
+  collapseColorHex,
+  collapseTitle,
+  onToggleCollapse,
+  idBadge,
+  nameSlot,
+  trailingSlot,
+  hiddenChildrenCount = 0,
+  isShowingHiddenKids = false,
+  expandHiddenTestId,
+  onToggleExpandHidden,
+  isContext = false,
+  contextBadgeTestId,
+  style,
+  className = '',
+}) => (
+  <div
+    style={style}
+    className={`h-full min-h-[50px] flex items-center gap-2 pl-1 min-w-0 ${className}`}
+  >
+    {multiSelectSlot}
+
+    {showDragHandle ? (
+      <RowDragHandle
+        testId={dragTestId}
+        title={dragTitle}
+        onMouseDown={onDragMouseDown}
+      />
+    ) : (
+      <span className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+    )}
+
+    {showCollapseToggle && onToggleCollapse ? (
+      <RowCollapseChevron
+        testId={collapseTestId}
+        isCollapsed={isCollapsed}
+        variant="project"
+        style={collapseColorHex ? { color: collapseColorHex } : undefined}
+        onClick={onToggleCollapse}
+        title={collapseTitle}
+      />
+    ) : (
+      <span className="w-6 h-6 shrink-0" aria-hidden="true" />
+    )}
+
+    <EntityIdBadge {...idBadge} />
+
+    {nameSlot}
+
+    {trailingSlot}
+
+    {expandHiddenTestId && onToggleExpandHidden && hiddenChildrenCount > 0 && (
+      <FilteredContextExpandPill
+        testId={expandHiddenTestId}
+        hiddenCount={hiddenChildrenCount}
+        isShowingHidden={isShowingHiddenKids}
+        childKind="subtask"
+        variant="project"
+        onToggle={onToggleExpandHidden}
+      />
+    )}
+
+    {isContext && (
+      <span
+        data-testid={contextBadgeTestId}
+        className="px-1.5 py-0 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-mono text-[9px] font-semibold shrink-0"
+      >
+        contexto
+      </span>
+    )}
+  </div>
+);
+
+export interface TaskRowHeaderProps {
+  treeRail?: {
+    testId: string;
+    isLastInProject: boolean;
+    accentRgb: string;
+  };
+  multiSelectSlot?: React.ReactNode;
+  showDragHandle?: boolean;
+  dragTestId?: string;
+  dataRowDragHandle?: string;
+  dragTitle?: string;
+  draggable?: boolean;
+  onDragMouseDown?: (e: React.MouseEvent) => void;
+  onDragStart?: (e: React.DragEvent) => void;
+  onDragEnd?: (e: React.DragEvent) => void;
+  idBadge?: EntityIdBadgeProps;
+  nameSlot: React.ReactNode;
+  trailingSlot?: React.ReactNode;
+  isContext?: boolean;
+  contextBadgeTestId?: string;
+  style?: React.CSSProperties;
+  className?: string;
+}
+
+/**
+ * Single unified Task / Milestone row header component shared by Cronograma (GanttWorkspace)
+ * and Planificación (ReportsView). Uses inline TreeBranchRail in both views so the rail,
+ * drag handle, ID badge, and task name sit at identical X coordinates across both pages.
+ */
+export const TaskRowHeader: React.FC<TaskRowHeaderProps> = ({
+  treeRail,
+  multiSelectSlot,
+  showDragHandle = true,
+  dragTestId,
+  dataRowDragHandle,
+  dragTitle = 'Arrastra para mover o reordenar la tarea',
+  draggable,
+  onDragMouseDown,
+  onDragStart,
+  onDragEnd,
+  idBadge,
+  nameSlot,
+  trailingSlot,
+  isContext = false,
+  contextBadgeTestId,
+  style,
+  className = '',
+}) => (
+  <div
+    style={style}
+    className={`h-full min-h-[50px] flex items-center gap-2 ${
+      treeRail ? 'pl-2' : 'pl-1'
+    } min-w-0 ${className}`}
+  >
+    {treeRail && (
+      <TreeBranchRail
+        testId={treeRail.testId}
+        isLastInProject={treeRail.isLastInProject}
+        accentRgb={treeRail.accentRgb}
+        mode="inline"
+      />
+    )}
+
+    {multiSelectSlot}
+
+    {showDragHandle ? (
+      <RowDragHandle
+        testId={dragTestId}
+        dataRowDragHandle={dataRowDragHandle}
+        title={dragTitle}
+        draggable={draggable}
+        onMouseDown={onDragMouseDown}
+        onDragStart={onDragStart}
+        onDragEnd={onDragEnd}
+      />
+    ) : (
+      <span className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+    )}
+
+    {idBadge && <EntityIdBadge {...idBadge} />}
+
+    {nameSlot}
+
+    {trailingSlot}
+
+    {isContext && (
+      <span
+        data-testid={contextBadgeTestId}
+        className="px-1.5 py-0 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-mono text-[9px] font-semibold shrink-0"
+      >
+        contexto
+      </span>
+    )}
+  </div>
+);
