@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.33.3',
+    date: '30 Nov 2026',
+    title: 'Estilos de selección de fila unificados entre Cronograma y Planificación',
+    isLatest: true,
+    features: [
+      'Añadido src/utils/rowStyleTokens.ts con barra lateral de selección de 5px, fondo de selección y bandas de proyecto compartidos',
+      'Cronograma ahora usa la misma barra de 5px y el mismo fondo de selección que Planificación',
+    ],
+  },
+  {
     version: '1.33.2',
     date: '30 Nov 2026',
     title: 'Badges de alerta y comentarios unificados entre Cronograma y Planificación',
-    isLatest: true,
     features: [
       'Añadidos AlertLevelBadge y CommentsCountBadge compartidos en TableRowPrimitives.tsx y usados en filas de proyecto y tarea de Cronograma y en las columnas Proyecto y Comentarios de Planificación',
       'Mismo aspecto y etiqueta Nivel N en ambas vistas',

@@ -146,6 +146,14 @@ import {
 import { useTableKeyboardNavigation, TableNavRow } from '../hooks/useTableKeyboardNavigation';
 import { collectAvailableTeams, evaluateTableHierarchyFilter } from '../utils/tableFilterEngine';
 import { getProjectAccent } from '../utils/themeTokens';
+import {
+  ROW_PROJECT_BAND_PX,
+  ROW_SELECTED_BG_CLASS,
+  ROW_SELECTED_COLORS,
+  getChildBandShadow,
+  getProjectBandShadow,
+  getSelectedFrameShadow,
+} from '../utils/rowStyleTokens';
 export type { GanttSearchFieldsConfig };
 export { DEFAULT_GANTT_SEARCH_FIELDS };
 import { ProjectLockedAlertModal } from './ProjectLockedAlertModal';
@@ -6905,7 +6913,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               height: ROW_HEIGHT,
                               minWidth: tableMinWidth,
                               ...(isReleaseSelected
-                                ? { boxShadow: 'inset 5px 0 0 #818CF8, inset 0 0 0 2px #818CF8' }
+                                ? { boxShadow: getSelectedFrameShadow(ROW_SELECTED_COLORS.release) }
                                 : {}),
                             }}
                             className={`group/release absolute left-0 right-0 z-20 flex items-center justify-start px-3 text-xs font-bold cursor-pointer ${rowShiftClass} ${
@@ -7065,12 +7073,12 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               height: ROW_HEIGHT,
                               minWidth: tableMinWidth,
                               boxShadow: isProjectSelected
-                                ? 'inset 5px 0 0 #4F46E5, inset 0 0 0 2px #4F46E5'
+                                ? getSelectedFrameShadow(ROW_SELECTED_COLORS.item)
                                 : isProjectMultiSelected
-                                ? 'inset 5px 0 0 #6366F1, inset 0 0 0 1.5px #6366F1'
+                                ? getSelectedFrameShadow(ROW_SELECTED_COLORS.multi, ROW_SELECTED_COLORS.multi, 1.5)
                                 : isProjectDragTarget
-                                ? 'inset 4px 0 0 #4F46E5, inset 0 0 0 2px #6366F1'
-                                : `inset 4px 0 0 ${projAccent.hex}`,
+                                ? getSelectedFrameShadow(ROW_SELECTED_COLORS.item, ROW_SELECTED_COLORS.multi, 2, ROW_PROJECT_BAND_PX)
+                                : getProjectBandShadow(projAccent.hex),
                               ...(hasProjectStateBg
                                 ? {}
                                 : { backgroundColor: `rgba(${projAccent.rgb}, 0.09)` }),
@@ -7600,16 +7608,16 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                             ...(isRowSelected
                               ? {
                                   boxShadow: item.hasConflict
-                                    ? 'inset 4px 0 0 #E11D48, inset 0 0 0 2px #F43F5E'
-                                    : 'inset 4px 0 0 #4F46E5, inset 0 0 0 2px #4F46E5',
+                                    ? getSelectedFrameShadow(ROW_SELECTED_COLORS.conflict, ROW_SELECTED_COLORS.conflictRing)
+                                    : getSelectedFrameShadow(ROW_SELECTED_COLORS.item),
                                 }
                               : isMultiSelectedItem
                               ? {
-                                  boxShadow: 'inset 4px 0 0 #6366F1, inset 0 0 0 1.5px #6366F1',
+                                  boxShadow: getSelectedFrameShadow(ROW_SELECTED_COLORS.multi, ROW_SELECTED_COLORS.multi, 1.5),
                                 }
                               : groupByProject
                               ? {
-                                  boxShadow: `inset 3px 0 0 rgba(${projAccent.rgb}, 0.65)`,
+                                  boxShadow: getChildBandShadow(projAccent.rgb),
                                   ...(!hasItemStateBg
                                     ? { backgroundColor: `rgba(${projAccent.rgb}, 0.045)` }
                                     : {}),
@@ -7657,7 +7665,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                             isRowSelected
                               ? item.hasConflict
                                 ? 'z-10 bg-rose-100/90 dark:bg-rose-950/55 text-[#0C0C09] dark:text-white'
-                                : 'z-10 bg-indigo-100/90 dark:bg-indigo-950/60 text-[#0C0C09] dark:text-white'
+                                : `z-10 ${ROW_SELECTED_BG_CLASS} text-[#0C0C09] dark:text-white`
                               : isMultiSelectedItem
                               ? 'z-10 bg-indigo-100/75 dark:bg-indigo-950/45 text-[#0C0C09] dark:text-white'
                               : item.hidden

@@ -81,6 +81,11 @@ import { useTableKeyboardNavigation, TableNavRow } from '../hooks/useTableKeyboa
 import { collectAvailableTeams, evaluateTableHierarchyFilter } from '../utils/tableFilterEngine';
 import { getProjectAccent } from '../utils/themeTokens';
 import {
+  ROW_SELECTED_COLORS,
+  getProjectBandShadow,
+  getSelectedFrameShadow,
+} from '../utils/rowStyleTokens';
+import {
   ProjectWizardModal,
   ProjectWizardPayload,
 } from './ProjectWizardModal';
@@ -3534,12 +3539,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           {
                             ...(isSelectedRow
                               ? {
-                                  boxShadow: isRelease
-                                    ? 'inset 5px 0 0 #818CF8, inset 0 0 0 2px #818CF8'
-                                    : 'inset 5px 0 0 #4F46E5, inset 0 0 0 2px #4F46E5',
+                                  boxShadow: getSelectedFrameShadow(
+                                    isRelease ? ROW_SELECTED_COLORS.release : ROW_SELECTED_COLORS.item
+                                  ),
                                 }
                               : isProject && !isContext
-                              ? { boxShadow: `inset 4px 0 0 ${projAccent.hex}` }
+                              ? { boxShadow: getProjectBandShadow(projAccent.hex) }
                               : {}),
                             ...(isRowCollapsing || isRowExpanding
                               ? { '--row-depth-idx': childDepthIdx }
