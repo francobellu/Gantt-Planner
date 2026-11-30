@@ -6291,6 +6291,22 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             enableBuiltInSavedFilters={true}
             initialBuiltInActiveFilterId={activeSavedFilterId}
             onBuiltInActiveFilterIdChange={setActiveSavedFilterId}
+            ganttVisibleColumns={visibleColumns}
+            onApplyGanttVisibleColumns={(cols) => {
+              setVisibleColumns((prev) => {
+                const next = {
+                  team: typeof cols.team === 'boolean' ? cols.team : prev.team,
+                  dates: typeof cols.dates === 'boolean' ? cols.dates : prev.dates,
+                  dur: typeof cols.dur === 'boolean' ? cols.dur : prev.dur,
+                  slack: typeof cols.slack === 'boolean' ? cols.slack : prev.slack,
+                  deps: typeof cols.deps === 'boolean' ? cols.deps : prev.deps,
+                };
+                try {
+                  localStorage.setItem('ganttflow_visible_cols', JSON.stringify(next));
+                } catch {}
+                return next;
+              });
+            }}
             onClearFilters={() => {
               setTableSearchQuery('');
               setTableExcludeQuery('');

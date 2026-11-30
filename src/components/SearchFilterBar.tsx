@@ -81,6 +81,7 @@ export interface StoredSavedFilter {
   colOrder?: string[];
   formatPresetId?: string;
   formatLabel?: string;
+  ganttVisibleColumns?: Record<string, boolean>;
 }
 
 export const SHARED_SAVED_FILTERS_KEY = 'gantt_report_saved_filters_v1';
@@ -134,6 +135,10 @@ export interface SearchFilterBarProps {
   onBuiltInActiveFilterIdChange?: (id: string | null) => void;
   /** Optional callback when a saved filter with visibleColKeys is applied */
   onApplySavedColumns?: (visibleColKeys: string[], colOrder?: string[]) => void;
+  /** Optional Cronograma visible columns map to persist & auto-sync with the active saved filter */
+  ganttVisibleColumns?: Record<string, boolean>;
+  /** Optional callback when a saved filter with ganttVisibleColumns is applied */
+  onApplyGanttVisibleColumns?: (cols: Record<string, boolean>) => void;
   /** Optional external saved filters list (syncs with ReportsView) */
   externalSavedFilters?: StoredSavedFilter[];
   externalActiveSavedFilterId?: string | null;
@@ -188,6 +193,8 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
   initialBuiltInActiveFilterId = null,
   onBuiltInActiveFilterIdChange,
   onApplySavedColumns,
+  ganttVisibleColumns,
+  onApplyGanttVisibleColumns,
   externalSavedFilters,
   externalActiveSavedFilterId,
   onSelectExternalSavedFilter,
@@ -343,8 +350,40 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
     if (f.visibleColKeys && f.visibleColKeys.length > 0 && onApplySavedColumns) {
       onApplySavedColumns(f.visibleColKeys, f.colOrder);
     }
+    if (f.ganttVisibleColumns && onApplyGanttVisibleColumns) {
+      skipNextGanttColsSyncRef.current = true;
+      onApplyGanttVisibleColumns(f.ganttVisibleColumns);
+    }
     setBuiltInActiveId(f.id);
   };
+
+  // Auto-sync Cronograma visible column toggles into the active saved filter (both state & localStorage)
+  const prevGanttColsJsonRef = useRef<string | null>(
+    ganttVisibleColumns ? JSON.stringify(ganttVisibleColumns) : null
+  );
+  const skipNextGanttColsSyncRef = useRef(false);
+  useEffect(() => {
+    if (!ganttVisibleColumns) return;
+    const nextJson = JSON.stringify(ganttVisibleColumns);
+    if (prevGanttColsJsonRef.current === nextJson) return;
+    prevGanttColsJsonRef.current = nextJson;
+    if (skipNextGanttColsSyncRef.current) {
+      skipNextGanttColsSyncRef.current = false;
+      return;
+    }
+    if (!builtInActiveId || onSaveExternalSavedFilter) return;
+    setBuiltInFilters((prev) => {
+      const idx = prev.findIndex((f) => f.id === builtInActiveId);
+      if (idx < 0) return prev;
+      const updated = prev.map((f, i) =>
+        i === idx ? { ...f, ganttVisibleColumns: { ...ganttVisibleColumns } } : f
+      );
+      try {
+        localStorage.setItem(SHARED_SAVED_FILTERS_KEY, JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+  }, [ganttVisibleColumns, builtInActiveId, onSaveExternalSavedFilter]);
 
   const saveCurrentAsFilter = (name: string, existingId?: string) => {
     const trimmed = name.trim();
@@ -377,6 +416,7 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
               selectedTag,
               showSubtasksOnFilter,
               ...(visibleColKeys ? { visibleColKeys } : {}),
+              ...(ganttVisibleColumns ? { ganttVisibleColumns: { ...ganttVisibleColumns } } : {}),
             }
           : f
       );
@@ -391,8 +431,11 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
         selectedPlatform,
         selectedAlert,
         selectedRelease,
+        selectedTeam,
+        selectedTag,
         showSubtasksOnFilter,
         ...(visibleColKeys ? { visibleColKeys } : {}),
+        ...(ganttVisibleColumns ? { ganttVisibleColumns: { ...ganttVisibleColumns } } : {}),
       };
       savedId = created.id;
       next = [...builtInFilters, created];

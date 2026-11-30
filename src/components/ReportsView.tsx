@@ -1421,6 +1421,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       }),
       prevLayout
     );
+    syncActiveSavedFilterColumns(preset.tab, preset.visibleColKeys, nextOrder);
     setShowFormatColumnsMenu(false);
   };
 
@@ -2019,6 +2020,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       }),
       prevLayout
     );
+    syncActiveSavedFilterColumns(tab, nextVisibleInOrder, nextOrder);
   };
 
   useIsomorphicLayoutEffect(() => {
