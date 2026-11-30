@@ -15,6 +15,19 @@ import { checkTaskReleaseCompliance } from './releaseEngine';
 import type { GanttSearchFieldsConfig, UnifiedRowTypeFilter } from '../components/SearchFilterBar';
 
 /**
+ * Collects unique, trimmed, locale-sorted team/assignee names from items.
+ * Shared across Cronograma (GanttWorkspace) and Planificación (ReportsView).
+ */
+export function collectAvailableTeams(items: ComputedGanttItem[]): string[] {
+  const set = new Set<string>();
+  for (const it of items) {
+    const t = it.assignee?.trim();
+    if (t) set.add(t);
+  }
+  return Array.from(set).sort((a, b) => a.localeCompare(b, 'es'));
+}
+
+/**
  * Shared platform matcher for Cronograma & Planificación.
  * Treats 'iOS/Android' and 'Multiplataforma' identically and matches iOS/Android
  * against multi-platform entities when appropriate.

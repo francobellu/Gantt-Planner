@@ -566,3 +566,74 @@ export const StatusCommentsDrawer: React.FC<StatusCommentsDrawerProps> = ({
     </div>
   );
 };
+
+export interface EntityCommentsDrawerTarget {
+  entityType: 'project' | 'item';
+  id: string;
+  code?: string;
+  defaultScope?: 'own' | 'all';
+}
+
+interface EntityCommentsDrawerProps {
+  target: EntityCommentsDrawerTarget | null;
+  projects: GanttProject[];
+  items: ComputedGanttItem[];
+  defaultProjectScope?: 'own' | 'all';
+  onClose: () => void;
+  onUpdateProject?: (project: GanttProject) => void;
+  onUpdateItem?: (item: GanttItem, autoCascade: boolean) => void;
+}
+
+/**
+ * Shared EntityCommentsDrawer wrapper that resolves project/item target + progress
+ * identically for both Cronograma (GanttWorkspace) and Planificación (ReportsView).
+ */
+export const EntityCommentsDrawer: React.FC<EntityCommentsDrawerProps> = ({
+  target,
+  projects,
+  items,
+  defaultProjectScope = 'all',
+  onClose,
+  onUpdateProject,
+  onUpdateItem,
+}) => {
+  if (!target) return null;
+
+  if (target.entityType === 'project') {
+    const targetProj = projects.find((p) => p.id === target.id);
+    if (!targetProj) return null;
+    const projItems = items.filter((it) => it.projectId === targetProj.id);
+    const avgProg =
+      projItems.length > 0
+        ? Math.round(projItems.reduce((acc, it) => acc + (it.progress || 0), 0) / projItems.length)
+        : 0;
+    return (
+      <StatusCommentsDrawer
+        isOpen={true}
+        onClose={onClose}
+        entityType="project"
+        code={target.code}
+        project={targetProj}
+        projectItems={projItems}
+        projectIndex={targetProj.projectIndex}
+        projectProgress={avgProg}
+        defaultScope={target.defaultScope || defaultProjectScope}
+        onUpdateProject={onUpdateProject}
+        onUpdateItem={onUpdateItem}
+      />
+    );
+  }
+
+  const targetItem = items.find((it) => it.id === target.id);
+  if (!targetItem) return null;
+  return (
+    <StatusCommentsDrawer
+      isOpen={true}
+      onClose={onClose}
+      entityType="item"
+      code={target.code}
+      item={targetItem}
+      onUpdateItem={onUpdateItem}
+    />
+  );
+};

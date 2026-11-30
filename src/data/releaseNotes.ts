@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.33.1',
+    date: '30 Nov 2026',
+    title: 'Unificación sin riesgo de tokens de color, drawer de comentarios y equipos',
+    isLatest: true,
+    features: [
+      'Extraídos PROJECT_ACCENT_COLORS, getProjectAccent y ALERT_LEVEL_CONFIG a src/utils/themeTokens.ts',
+      'Extraído EntityCommentsDrawer compartido en StatusCommentsPanel.tsx y collectAvailableTeams en tableFilterEngine.ts, eliminando duplicación en GanttWorkspace y ReportsView',
+    ],
+  },
+  {
     version: '1.33.0',
     date: '30 Nov 2026',
     title: 'Componente único compartido para cada fila (Release, Proyecto y Tarea)',
-    isLatest: true,
     features: [
       'Creados ProjectRowHeader y TaskRowHeader junto a ReleaseRowHeader en TableRowPrimitives.tsx y usados en ambas vistas (Cronograma y Planificación)',
       'Alineación horizontal idéntica píxel a píxel con TreeBranchRail inline y espaciador fijo de chevron en proyectos sin hijos',

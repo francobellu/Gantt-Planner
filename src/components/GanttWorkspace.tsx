@@ -143,11 +143,12 @@ import {
   TableRowContextMenuState,
 } from './TableRowContextMenu';
 import { useTableKeyboardNavigation, TableNavRow } from '../hooks/useTableKeyboardNavigation';
-import { evaluateTableHierarchyFilter } from '../utils/tableFilterEngine';
+import { collectAvailableTeams, evaluateTableHierarchyFilter } from '../utils/tableFilterEngine';
+import { ALERT_LEVEL_CONFIG, getProjectAccent } from '../utils/themeTokens';
 export type { GanttSearchFieldsConfig };
 export { DEFAULT_GANTT_SEARCH_FIELDS };
 import { ProjectLockedAlertModal } from './ProjectLockedAlertModal';
-import { StatusCommentsDrawer } from './StatusCommentsPanel';
+import { EntityCommentsDrawer } from './StatusCommentsPanel';
 
 
 function computePolylineMidpoint(pts: OrthogonalPoint[]): OrthogonalPoint {
@@ -559,26 +560,6 @@ const COLOR_STYLES: Record<
   },
 };
 
-const PROJECT_ACCENT_COLORS: Record<TaskColor, { hex: string; rgb: string }> = {
-  indigo: { hex: '#4F46E5', rgb: '79, 70, 229' },
-  blue: { hex: '#2563EB', rgb: '37, 99, 235' },
-  emerald: { hex: '#16A34A', rgb: '22, 163, 74' },
-  amber: { hex: '#D97706', rgb: '217, 119, 6' },
-  rose: { hex: '#DC2626', rgb: '220, 38, 38' },
-  violet: { hex: '#7C3AED', rgb: '124, 58, 237' },
-  cyan: { hex: '#0891B2', rgb: '8, 145, 178' },
-  teal: { hex: '#0D9488', rgb: '13, 148, 136' },
-  orange: { hex: '#EA580C', rgb: '234, 88, 12' },
-  pink: { hex: '#DB2777', rgb: '219, 39, 119' },
-  slate: { hex: '#475569', rgb: '71, 85, 105' },
-  sky: { hex: '#0284C7', rgb: '2, 132, 199' },
-  lime: { hex: '#65A30D', rgb: '101, 163, 13' },
-};
-
-function getProjectAccent(color?: TaskColor): { hex: string; rgb: string } {
-  return PROJECT_ACCENT_COLORS[color || 'indigo'] || PROJECT_ACCENT_COLORS.indigo;
-}
-
 export const TEAM_BADGE_STYLES: Record<
   TaskColor,
   {
@@ -637,40 +618,6 @@ export const TEAM_BADGE_STYLES: Record<
   slate: {
     container: 'bg-slate-100 dark:bg-slate-900/60 border-slate-400/80 dark:border-slate-700 text-slate-800 dark:text-slate-200',
     dot: 'bg-[#475569] dark:bg-[#64748B]',
-  },
-};
-
-const ALERT_LEVEL_CONFIG: Record<
-  ProjectAlertLevel,
-  { label: string; title: string; className: string; dotColor: string }
-> = {
-  0: {
-    label: 'Nivel 0',
-    title: 'Nivel de Alerta 0: Normal / Sin alerta',
-    className:
-      'bg-zinc-100 text-zinc-600 border-zinc-300 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700',
-    dotColor: 'bg-zinc-400',
-  },
-  1: {
-    label: 'Nivel 1',
-    title: 'Nivel de Alerta 1: Baja / Leve',
-    className:
-      'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800',
-    dotColor: 'bg-amber-500',
-  },
-  2: {
-    label: 'Nivel 2',
-    title: 'Nivel de Alerta 2: Media / Moderada',
-    className:
-      'bg-orange-50 text-orange-800 border-orange-300 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800',
-    dotColor: 'bg-orange-500',
-  },
-  3: {
-    label: 'Nivel 3',
-    title: 'Nivel de Alerta 3: Alta / Crítica',
-    className:
-      'bg-rose-50 text-rose-800 border-rose-300 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800',
-    dotColor: 'bg-rose-500',
   },
 };
 
@@ -807,14 +754,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   const [activeSavedFilterId, setActiveSavedFilterId] = useState<string | null>(
     persistedState?.activeSavedFilterId ?? null
   );
-  const availableTeams = useMemo(() => {
-    const set = new Set<string>();
-    for (const it of items) {
-      const t = it.assignee?.trim();
-      if (t) set.add(t);
-    }
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'es'));
-  }, [items]);
+  const availableTeams = useMemo(() => collectAvailableTeams(items), [items]);
   const availableTags = useMemo(() => collectAllTags(projects, items), [projects, items]);
 
   const [tablePlatformFilter, setTablePlatformFilter] = useState<'all' | ProjectPlatform>(
@@ -11427,45 +11367,15 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           );
         })()}
 
-        {(() => {
-          if (!commentsDrawerTarget) return null;
-          if (commentsDrawerTarget.entityType === 'project') {
-            const targetProj = projects.find((p) => p.id === commentsDrawerTarget.id);
-            if (!targetProj) return null;
-            const projItems = items.filter((it) => it.projectId === targetProj.id);
-            const avgProg =
-              projItems.length > 0
-                ? Math.round(projItems.reduce((acc, it) => acc + (it.progress || 0), 0) / projItems.length)
-                : 0;
-            return (
-              <StatusCommentsDrawer
-                isOpen={true}
-                onClose={() => setCommentsDrawerTarget(null)}
-                entityType="project"
-                code={commentsDrawerTarget.code}
-                project={targetProj}
-                projectItems={projItems}
-                projectIndex={targetProj.projectIndex}
-                projectProgress={avgProg}
-                defaultScope="all"
-                onUpdateProject={onUpdateProject}
-                onUpdateItem={onUpdateItem}
-              />
-            );
-          }
-          const targetItem = items.find((it) => it.id === commentsDrawerTarget.id);
-          if (!targetItem) return null;
-          return (
-            <StatusCommentsDrawer
-              isOpen={true}
-              onClose={() => setCommentsDrawerTarget(null)}
-              entityType="item"
-              code={commentsDrawerTarget.code}
-              item={targetItem}
-              onUpdateItem={onUpdateItem}
-            />
-          );
-        })()}
+        <EntityCommentsDrawer
+          target={commentsDrawerTarget}
+          projects={projects}
+          items={items}
+          defaultProjectScope="all"
+          onClose={() => setCommentsDrawerTarget(null)}
+          onUpdateProject={onUpdateProject}
+          onUpdateItem={onUpdateItem}
+        />
 
         <ProjectLockedAlertModal
           project={lockedAlertState?.project || null}

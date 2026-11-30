@@ -58,7 +58,7 @@ import {
   normalizePlatform,
 } from '../utils/ganttEngine';
 import {
-  StatusCommentsDrawer,
+  EntityCommentsDrawer,
   formatCommentShortDate,
 } from './StatusCommentsPanel';
 import { TagInput } from './TagInput';
@@ -76,7 +76,8 @@ import {
 } from './TableRowPrimitives';
 import { TableRowContextMenu } from './TableRowContextMenu';
 import { useTableKeyboardNavigation, TableNavRow } from '../hooks/useTableKeyboardNavigation';
-import { evaluateTableHierarchyFilter } from '../utils/tableFilterEngine';
+import { collectAvailableTeams, evaluateTableHierarchyFilter } from '../utils/tableFilterEngine';
+import { getProjectAccent } from '../utils/themeTokens';
 import {
   ProjectWizardModal,
   ProjectWizardPayload,
@@ -90,22 +91,6 @@ import {
   ProjectSummaryReportRow,
   ReleaseSummaryReportRow,
 } from '../utils/excelExportEngine';
-
-const PROJECT_ACCENT_COLORS: Record<string, { hex: string; rgb: string; badgeBg: string }> = {
-  indigo: { hex: '#4F46E5', rgb: '79, 70, 229', badgeBg: 'bg-indigo-600' },
-  violet: { hex: '#7C3AED', rgb: '124, 58, 237', badgeBg: 'bg-violet-600' },
-  emerald: { hex: '#059669', rgb: '5, 150, 105', badgeBg: 'bg-emerald-600' },
-  blue: { hex: '#2563EB', rgb: '37, 99, 235', badgeBg: 'bg-blue-600' },
-  teal: { hex: '#0D9488', rgb: '13, 148, 136', badgeBg: 'bg-teal-600' },
-  amber: { hex: '#D97706', rgb: '217, 119, 6', badgeBg: 'bg-amber-600' },
-  orange: { hex: '#EA580C', rgb: '234, 88, 12', badgeBg: 'bg-orange-600' },
-  rose: { hex: '#E11D48', rgb: '225, 29, 72', badgeBg: 'bg-rose-600' },
-  pink: { hex: '#DB2777', rgb: '219, 39, 119', badgeBg: 'bg-pink-600' },
-  cyan: { hex: '#0891B2', rgb: '8, 145, 178', badgeBg: 'bg-cyan-600' },
-  sky: { hex: '#0284C7', rgb: '2, 132, 199', badgeBg: 'bg-sky-600' },
-  lime: { hex: '#65A30D', rgb: '101, 163, 13', badgeBg: 'bg-lime-600' },
-  slate: { hex: '#475569', rgb: '71, 85, 105', badgeBg: 'bg-slate-600' },
-};
 
 type ReportTab = 'cronograma' | 'projects' | 'releases';
 
@@ -1095,14 +1080,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [selectedTag, setSelectedTag] = useState<string>(
     persistedState?.selectedTag ?? initialMatchedSavedFilter?.selectedTag ?? 'all'
   );
-  const availableTeams = useMemo(() => {
-    const set = new Set<string>();
-    for (const it of items) {
-      const t = it.assignee?.trim();
-      if (t) set.add(t);
-    }
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'es'));
-  }, [items]);
+  const availableTeams = useMemo(() => collectAvailableTeams(items), [items]);
   const availableTags = useMemo(() => collectAllTags(projects, items), [projects, items]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<ReportRowContextMenuState | null>(initialContextMenu);
@@ -3321,16 +3299,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         : row.projectId
                         ? projectById.get(row.projectId)
                         : undefined;
-                    const projAccent =
-                      PROJECT_ACCENT_COLORS[rowProjectObj?.color || 'indigo'] ||
-                      PROJECT_ACCENT_COLORS.indigo;
+                    const projAccent = getProjectAccent(rowProjectObj?.color);
                     const itemEffectiveColor =
                       !isRelease && !isProject && linkedItem
                         ? getItemEffectiveColor(linkedItem)
                         : undefined;
-                    const itemAccent =
-                      (itemEffectiveColor && PROJECT_ACCENT_COLORS[itemEffectiveColor]) ||
-                      projAccent;
+                    const itemAccent = itemEffectiveColor
+                      ? getProjectAccent(itemEffectiveColor)
+                      : projAccent;
                     const isShowingHiddenKids = Boolean(
                       nodeKey && expandedFilteredNodes.has(nodeKey) && !isNodeVisuallyCollapsed
                     );
@@ -4971,45 +4947,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       })()}
 
       {/* Status Comments Drawer */}
-      {(() => {
-        if (!commentsDrawerTarget) return null;
-        if (commentsDrawerTarget.entityType === 'project') {
-          const targetProj = projects.find((p) => p.id === commentsDrawerTarget.id);
-          if (!targetProj) return null;
-          const projItems = items.filter((it) => it.projectId === targetProj.id);
-          const avgProg =
-            projItems.length > 0
-              ? Math.round(projItems.reduce((acc, it) => acc + (it.progress || 0), 0) / projItems.length)
-              : 0;
-          return (
-            <StatusCommentsDrawer
-              isOpen={true}
-              onClose={() => setCommentsDrawerTarget(null)}
-              entityType="project"
-              code={commentsDrawerTarget.code}
-              project={targetProj}
-              projectItems={projItems}
-              projectIndex={targetProj.projectIndex}
-              projectProgress={avgProg}
-              defaultScope={commentsDrawerTarget.defaultScope || 'own'}
-              onUpdateProject={onUpdateProject}
-              onUpdateItem={onUpdateItem}
-            />
-          );
-        }
-        const targetItem = items.find((it) => it.id === commentsDrawerTarget.id);
-        if (!targetItem) return null;
-        return (
-          <StatusCommentsDrawer
-            isOpen={true}
-            onClose={() => setCommentsDrawerTarget(null)}
-            entityType="item"
-            code={commentsDrawerTarget.code}
-            item={targetItem}
-            onUpdateItem={onUpdateItem}
-          />
-        );
-      })()}
+      <EntityCommentsDrawer
+        target={commentsDrawerTarget}
+        projects={projects}
+        items={items}
+        defaultProjectScope="own"
+        onClose={() => setCommentsDrawerTarget(null)}
+        onUpdateProject={onUpdateProject}
+        onUpdateItem={onUpdateItem}
+      />
 
       {/* 3-Step Project Creation Wizard Modal */}
       <ProjectWizardModal
