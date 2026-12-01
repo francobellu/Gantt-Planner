@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.34.1',
+    date: '01 Dic 2026',
+    title: 'Animación de altura de filas y anclaje de scroll en Tabla Única',
+    isLatest: true,
+    features: [
+      'Añadido anclaje de scroll (0px de salto vertical) y animación FLIP de 180ms entre filas multilínea y 50px fijos al cambiar formato o modo multilínea en el prototipo Tabla Única',
+      'Añadida entrada suave del panel Timeline y barra superior compacta de altura fija (42px) en una sola línea',
+    ],
+  },
+  {
     version: '1.34.0',
     date: '01 Dic 2026',
     title: 'Prototipo aislado de Tabla Única (Tabla ↔ Cronograma sin desmontar)',
-    isLatest: true,
     features: [
       'Creado src/components/UnifiedTablePrototype.tsx con una única tabla flex-grid que alterna instantáneamente entre formato Tabla completa (12 columnas, multilínea opcional) y Tabla + Timeline con flechas SVG, scroll vertical nativo compartido, divisores redimensionables y todos los componentes compartidos',
       'Accesible desde el icono de laboratorio en la barra superior sin afectar las vistas actuales',

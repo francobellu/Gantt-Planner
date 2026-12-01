@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { addDays, differenceInCalendarDays, format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import {
@@ -106,6 +106,15 @@ const GANTT_DEFAULT_COLS: UnifiedColumnKey[] = ['name', 'team', 'duration'];
 
 const ROW_HEIGHT = 50;
 const HEADER_HEIGHT = 40;
+const ROW_HEIGHT_TRANSITION_MS = 180;
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+interface RowTransitionSnapshot {
+  anchorRowId: string | null;
+  anchorOffsetFromTop: number;
+  prevHeights: Map<string, number>;
+}
 
 type UnifiedRow =
   | {
@@ -286,8 +295,162 @@ export const UnifiedTablePrototype: React.FC<UnifiedTablePrototypeProps> = ({
   const [commentsDrawerTarget, setCommentsDrawerTarget] =
     useState<EntityCommentsDrawerTarget | null>(null);
 
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const timelineScrollRef = useRef<HTMLDivElement>(null);
   const columnsMenuRef = useRef<HTMLDivElement>(null);
+  const pendingRowTransitionRef = useRef<RowTransitionSnapshot | null>(null);
+  const rowAnimTimerRef = useRef<number | null>(null);
+  const animatedElsRef = useRef<HTMLElement[]>([]);
+
+  const isFixedRowHeight = viewFormat === 'gantt' || !multilineInTable;
+
+  const captureRowTransitionSnapshot = useCallback(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const containerRect = container.getBoundingClientRect();
+    const visibleTopEdge = containerRect.top + HEADER_HEIGHT;
+    const rowEls = Array.from(container.querySelectorAll<HTMLElement>('[data-proto-row]'));
+
+    let anchorRowId: string | null = null;
+    let anchorOffsetFromTop = HEADER_HEIGHT;
+    let anchorIndex = -1;
+    const prevHeights = new Map<string, number>();
+
+    for (let i = 0; i < rowEls.length; i++) {
+      const el = rowEls[i];
+      const rowId = el.dataset.protoRow;
+      if (!rowId) continue;
+      const rect = el.getBoundingClientRect();
+      if (anchorIndex === -1 && rect.bottom > visibleTopEdge + 2) {
+        anchorIndex = i;
+        anchorRowId = rowId;
+        anchorOffsetFromTop = rect.top - containerRect.top;
+      }
+      // Capture heights only from the anchor row downward within the viewport
+      // so rows above the anchor snap silently under scroll-anchor compensation
+      if (anchorIndex !== -1 && rect.top <= containerRect.bottom + ROW_HEIGHT) {
+        prevHeights.set(rowId, rect.height);
+      }
+    }
+
+    pendingRowTransitionRef.current = {
+      anchorRowId,
+      anchorOffsetFromTop,
+      prevHeights,
+    };
+  }, []);
+
+  const switchViewFormat = useCallback(
+    (next: UnifiedViewFormat) => {
+      if (next === viewFormat) return;
+      captureRowTransitionSnapshot();
+      setViewFormat(next);
+    },
+    [viewFormat, captureRowTransitionSnapshot]
+  );
+
+  const toggleMultiline = useCallback(() => {
+    captureRowTransitionSnapshot();
+    setMultilineInTable((v) => !v);
+  }, [captureRowTransitionSnapshot]);
+
+  // Keep the visible anchor row pinned (0px vertical jump) and smoothly FLIP-animate
+  // height transitions (180ms) for visible rows when toggling Tabla <-> Cronograma or Multilínea.
+  useIsomorphicLayoutEffect(() => {
+    const snapshot = pendingRowTransitionRef.current;
+    if (!snapshot) return;
+    pendingRowTransitionRef.current = null;
+
+    if (rowAnimTimerRef.current !== null) {
+      window.clearTimeout(rowAnimTimerRef.current);
+      rowAnimTimerRef.current = null;
+    }
+
+    // Reset any in-flight inline animation styles so the DOM reflects true post-render heights
+    if (animatedElsRef.current.length > 0) {
+      for (const el of animatedElsRef.current) {
+        el.style.transition = '';
+        el.style.overflow = '';
+        el.style.height = isFixedRowHeight ? `${ROW_HEIGHT}px` : '';
+      }
+      animatedElsRef.current = [];
+    }
+
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const rowEls = Array.from(container.querySelectorAll<HTMLElement>('[data-proto-row]'));
+    const rowById = new Map<string, HTMLElement>();
+    for (const el of rowEls) {
+      if (el.dataset.protoRow) rowById.set(el.dataset.protoRow, el);
+    }
+
+    // 1. Scroll-anchor compensation: pin the first visible row to the exact same Y pixel
+    if (snapshot.anchorRowId) {
+      const anchorEl = rowById.get(snapshot.anchorRowId);
+      if (anchorEl) {
+        const containerRect = container.getBoundingClientRect();
+        const newOffsetFromTop = anchorEl.getBoundingClientRect().top - containerRect.top;
+        const delta = newOffsetFromTop - snapshot.anchorOffsetFromTop;
+        if (Math.abs(delta) > 0.5) {
+          container.scrollTop += delta;
+        }
+      }
+    }
+
+    // Respect prefers-reduced-motion (keep scroll anchor, skip height animation)
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+
+    // 2. Measure target heights and collect visible rows whose height actually changed
+    const animating: { el: HTMLElement; prevHeight: number; nextHeight: number }[] = [];
+    for (const [rowId, prevHeight] of snapshot.prevHeights.entries()) {
+      const el = rowById.get(rowId);
+      if (!el) continue;
+      const nextHeight = el.getBoundingClientRect().height;
+      if (Math.abs(prevHeight - nextHeight) > 0.75) {
+        animating.push({ el, prevHeight, nextHeight });
+      }
+    }
+
+    if (animating.length === 0) return;
+
+    // 3. Batch-write start state, force one reflow, then transition to target heights
+    for (const { el, prevHeight } of animating) {
+      el.style.transition = 'none';
+      el.style.overflow = 'hidden';
+      el.style.height = `${prevHeight}px`;
+    }
+    void container.offsetHeight;
+
+    for (const { el, nextHeight } of animating) {
+      el.style.transition = `height ${ROW_HEIGHT_TRANSITION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+      el.style.height = `${nextHeight}px`;
+    }
+
+    animatedElsRef.current = animating.map((a) => a.el);
+    rowAnimTimerRef.current = window.setTimeout(() => {
+      for (const el of animatedElsRef.current) {
+        el.style.transition = '';
+        el.style.overflow = '';
+        el.style.height = isFixedRowHeight ? `${ROW_HEIGHT}px` : '';
+      }
+      animatedElsRef.current = [];
+      rowAnimTimerRef.current = null;
+    }, ROW_HEIGHT_TRANSITION_MS + 25);
+  }, [viewFormat, multilineInTable, isFixedRowHeight]);
+
+  useEffect(() => {
+    return () => {
+      if (rowAnimTimerRef.current !== null) {
+        window.clearTimeout(rowAnimTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!showColumnsMenu) return;
@@ -315,12 +478,12 @@ export const UnifiedTablePrototype: React.FC<UnifiedTablePrototypeProps> = ({
       }
       if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 't' || e.key === 'T')) {
         e.preventDefault();
-        setViewFormat((prev) => (prev === 'gantt' ? 'table' : 'gantt'));
+        switchViewFormat(viewFormat === 'gantt' ? 'table' : 'gantt');
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [viewFormat, switchViewFormat]);
 
   const availableTeams = useMemo(() => collectAvailableTeams(items), [items]);
   const availableTags = useMemo(() => collectAllTags(projects, items), [projects, items]);
@@ -625,25 +788,26 @@ export const UnifiedTablePrototype: React.FC<UnifiedTablePrototypeProps> = ({
     });
   };
 
-  const isFixedRowHeight = viewFormat === 'gantt' || !multilineInTable;
-
   return (
     <div
       data-testid="unified-table-prototype"
       data-view-format={viewFormat}
       className="flex flex-col flex-1 min-h-0 bg-white dark:bg-[#0C0C09] select-none"
     >
-      {/* Top Prototype Toolbar */}
-      <div className="min-h-[42px] px-3 py-1.5 border-b border-[#E2E2DC] dark:border-zinc-800 bg-[#F4F4F1]/80 dark:bg-zinc-900/90 flex items-center justify-between gap-2 flex-wrap shrink-0">
-        <div className="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
+      {/* Top Prototype Toolbar — fixed single-line height so format switches never shift the grid */}
+      <div
+        data-testid="prototype-toolbar"
+        className="h-[42px] px-3 border-b border-[#E2E2DC] dark:border-zinc-800 bg-[#F4F4F1]/80 dark:bg-zinc-900/90 flex items-center justify-between gap-2 flex-nowrap shrink-0"
+      >
+        <div className="flex items-center gap-2 min-w-0 flex-1 flex-nowrap">
           {/* Prototype badge */}
           <span
             data-testid="prototype-lab-badge"
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-indigo-600 text-white text-[10px] font-mono font-bold tracking-tight shrink-0"
-            title="Prototipo aislado: usa una única tabla que cambia de formato sin desmontar el componente ni duplicar estado"
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] bg-indigo-600 text-white text-[10px] font-mono font-bold tracking-tight shrink-0"
+            title="Prototipo aislado (LAB · Tabla Única): usa una única tabla que cambia de formato sin desmontar el componente ni duplicar estado"
           >
             <FlaskConical className="w-3 h-3 shrink-0" />
-            <span>LAB · TABLA ÚNICA</span>
+            <span>LAB</span>
           </span>
 
           {/* Instant Format Toggle: Tabla <-> Cronograma (NO unmount!) */}
@@ -654,7 +818,7 @@ export const UnifiedTablePrototype: React.FC<UnifiedTablePrototypeProps> = ({
             <button
               type="button"
               data-testid="prototype-mode-table-btn"
-              onClick={() => setViewFormat('table')}
+              onClick={() => switchViewFormat('table')}
               className={`px-2 py-1 text-[11px] font-semibold flex items-center gap-1 transition cursor-pointer ${
                 viewFormat === 'table'
                   ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
@@ -669,7 +833,7 @@ export const UnifiedTablePrototype: React.FC<UnifiedTablePrototypeProps> = ({
             <button
               type="button"
               data-testid="prototype-mode-gantt-btn"
-              onClick={() => setViewFormat('gantt')}
+              onClick={() => switchViewFormat('gantt')}
               className={`px-2 py-1 text-[11px] font-semibold flex items-center gap-1 transition cursor-pointer ${
                 viewFormat === 'gantt'
                   ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
@@ -798,13 +962,13 @@ export const UnifiedTablePrototype: React.FC<UnifiedTablePrototypeProps> = ({
             <button
               type="button"
               data-testid="prototype-multiline-toggle"
-              onClick={() => setMultilineInTable((v) => !v)}
+              onClick={toggleMultiline}
               className={`h-7 px-2 rounded-[4px] border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition ${
                 multilineInTable
                   ? 'bg-[#0C0C09] text-white border-[#0C0C09] dark:bg-zinc-100 dark:text-[#0C0C09]'
                   : 'bg-white dark:bg-zinc-900 text-[#6B6B66] dark:text-zinc-400 border-[#E2E2DC] dark:border-zinc-700'
               }`}
-              title="En modo Tabla las filas pueden crecer en multilínea; al cambiar a Cronograma vuelven a 50px fijos"
+              title="En modo Tabla las filas pueden crecer en multilínea; al cambiar a Cronograma vuelven a 50px fijos con animación"
             >
               <WrapText className="w-3.5 h-3.5" />
               <span className="hidden md:inline">
@@ -862,7 +1026,11 @@ export const UnifiedTablePrototype: React.FC<UnifiedTablePrototypeProps> = ({
       </div>
 
       {/* SINGLE SHARED VERTICAL SCROLL CONTAINER — Left Table + Optional Right Timeline stay 100% synced natively */}
-      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex items-start bg-white dark:bg-[#0C0C09]">
+      <div
+        ref={scrollContainerRef}
+        data-testid="prototype-scroll-container"
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex items-start bg-white dark:bg-[#0C0C09]"
+      >
         {/* LEFT PANE: Unified Flex-Grid Data Table (100% width in Tabla mode, resizable split pane in Cronograma mode) */}
         <div
           style={viewFormat === 'gantt' ? { width: splitPaneWidth, flexShrink: 0 } : undefined}
@@ -1611,12 +1779,12 @@ export const UnifiedTablePrototype: React.FC<UnifiedTablePrototypeProps> = ({
               onMouseDown={startResizeSplitPane}
               data-testid="prototype-split-divider"
               title="Arrastra para ajustar el ancho de la tabla respecto al Timeline"
-              className="w-1.5 self-stretch shrink-0 cursor-col-resize bg-[#E2E2DC] dark:bg-zinc-800 hover:bg-indigo-500 active:bg-indigo-600 transition-colors"
+              className="w-1.5 self-stretch shrink-0 cursor-col-resize bg-[#E2E2DC] dark:bg-zinc-800 hover:bg-indigo-500 active:bg-indigo-600 transition-colors animate-proto-timeline-enter"
             />
             <div
               ref={timelineScrollRef}
               data-testid="prototype-timeline-pane"
-              className="flex-1 min-w-0 overflow-x-auto bg-[#FAFAF8] dark:bg-[#09090B]"
+              className="flex-1 min-w-0 overflow-x-auto bg-[#FAFAF8] dark:bg-[#09090B] animate-proto-timeline-enter"
             >
               <div style={{ width: timelineWidth }} className="relative">
                 {/* Sticky 40px Timeline Month Header */}
