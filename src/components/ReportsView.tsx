@@ -4,12 +4,10 @@ const useIsomorphicLayoutEffect =
   typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 import {
   FileSpreadsheet,
-  Download,
   Search,
   Filter,
   Layers,
   FolderKanban,
-  FolderPlus,
   Flag,
   Eye,
   Crosshair,
@@ -94,7 +92,6 @@ import {
   generateCronogramaCompletoRows,
   generateProjectSummaryRows,
   generateReleaseSummaryRows,
-  downloadGanttExcelFile,
   CronogramaReportRow,
   ProjectSummaryReportRow,
   ReleaseSummaryReportRow,
@@ -2913,19 +2910,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     });
   }, [releaseRows, selectedPlatform, selectedAlert, selectedRelease, searchQuery, excludeQuery, searchFields]);
 
-  const handleDownloadExcel = () => {
-    try {
-      downloadGanttExcelFile(releases, projects, items, undefined, {
-        rollupProjectSubtasks: selectedType === 'PROYECTO' && !showSubtasksOnFilter,
-      });
-      setToastMessage('Archivo Excel descargado correctamente (Informe Planificación y Catálogo Releases).');
-      setTimeout(() => setToastMessage(null), 3500);
-    } catch {
-      setToastMessage('Error al generar el archivo Excel.');
-      setTimeout(() => setToastMessage(null), 3500);
-    }
-  };
-
   return (
     <div
       data-testid="reports-view"
@@ -3027,9 +3011,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           />
         </div>
 
-        {/* Right side: Toast + Project Wizard + Download Excel */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          {toastMessage && (
+        {/* Right side: Toast feedback (Nuevo Proyecto & Excel live in the top header bar) */}
+        {toastMessage && (
+          <div className="flex items-center gap-1.5 shrink-0">
             <span
               className={`px-2 py-0.5 rounded-[3px] text-[11px] font-medium animate-fade-in ${
                 toastMessage.includes('Error')
@@ -3039,40 +3023,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             >
               {toastMessage}
             </span>
-          )}
-
-          {activeTab === 'cronograma' && (onCreateProjectFromWizard || onCreateProject) && (
-            <button
-              type="button"
-              data-testid="reports-open-wizard-btn"
-              onClick={() => {
-                const relMatch =
-                  selectedRelease !== 'all'
-                    ? releases.find((r) => r.code === selectedRelease)?.id
-                    : undefined;
-                setWizardInitialReleaseId(relMatch);
-                setWizardOpen(true);
-              }}
-              className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-[4px] border border-[#0C0C09] dark:border-zinc-600 bg-[#0C0C09] dark:bg-zinc-100 text-white dark:text-[#0C0C09] hover:opacity-90 text-[11px] font-semibold transition cursor-pointer h-7"
-              title="Crear nuevo proyecto con subtareas mediante asistente guiado"
-            >
-              <FolderPlus className="w-3.5 h-3.5 shrink-0" />
-              <span>Nuevo Proyecto</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            data-testid="reports-download-excel-btn"
-            onClick={handleDownloadExcel}
-            className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-[4px] bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold transition shadow-xs cursor-pointer h-7"
-            title="Exportar libro completo (.xlsx) con las 3 pestañas"
-            aria-label="Descargar Excel (.xlsx)"
-          >
-            <Download className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden sm:inline">Excel</span>
-          </button>
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Multi-Project Focus Banner (Informe Planificación) */}

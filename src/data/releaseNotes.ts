@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.33.5',
+    date: '01 Dic 2026',
+    title: 'Botones Nuevo Proyecto y Excel movidos a la barra superior como iconos',
+    isLatest: true,
+    features: [
+      'Movido Nuevo Proyecto (solo icono FolderPlus, abriendo el asistente guiado desde cualquier vista) a la izquierda de la botonera superior derecha',
+      'Movido Excel (solo icono con emblema verde X de hoja de cálculo) junto al grupo Importar/Exportar y eliminados de la barra secundaria de Planificación',
+    ],
+  },
+  {
     version: '1.33.4',
     date: '30 Nov 2026',
     title: 'Hook compartido useSavedFilters para filtros guardados en ambas vistas',
-    isLatest: true,
     features: [
       'Creado src/hooks/useSavedFilters.ts (upsertFilter, patchFilter, removeFilter, reload sobre SAVED_FILTERS_STORAGE_KEY) y migrados SearchFilterBar y ReportsView, eliminando ~150 líneas duplicadas de CRUD/localStorage y preservando selectedTeam y selectedTag al crear nuevos filtros en Planificación',
     ],

@@ -19,6 +19,7 @@ import {
   FileSpreadsheet,
   Flame,
   FolderKanban,
+  FolderPlus,
   Layers,
   Lock,
   Maximize2,
@@ -127,7 +128,9 @@ import { ReleaseNotesModal } from './components/ReleaseNotesModal';
 import { ReportsView } from './components/ReportsView';
 import { ProjectLockedAlertModal } from './components/ProjectLockedAlertModal';
 import { RightSidePanel, RightSidebarTab } from './components/RightSidePanel';
-import { ProjectWizardPayload } from './components/ProjectWizardModal';
+import { ProjectWizardModal, ProjectWizardPayload } from './components/ProjectWizardModal';
+import { downloadGanttExcelFile } from './utils/excelExportEngine';
+import { collectAvailableTeams } from './utils/tableFilterEngine';
 import {
   DEFAULT_PREDEFINED_RELEASES,
   getReleaseDateSpan,
@@ -1415,6 +1418,7 @@ export function App({
   const [showMetricsDrawer, setShowMetricsDrawer] = useState<boolean>(false);
   const [projectMenuOpen, setProjectMenuOpen] = useState<boolean>(initialProjectMenuOpen);
   const [createProjectModalOpen, setCreateProjectModalOpen] = useState<boolean>(false);
+  const [headerWizardOpen, setHeaderWizardOpen] = useState<boolean>(false);
   const [newProjectFormName, setNewProjectFormName] = useState<string>('');
   const [newProjectFormReleaseId, setNewProjectFormReleaseId] = useState<string>('');
   const [newProjectFormColor, setNewProjectFormColor] = useState<string>('indigo');
@@ -3000,6 +3004,21 @@ export function App({
   };
   handleExportJSONRef.current = handleExportJSON;
 
+  const handleExportExcel = () => {
+    try {
+      const reportSnap = pageViewStateRef.current.reports;
+      downloadGanttExcelFile(releases, effectiveProjects, computedItems, undefined, {
+        rollupProjectSubtasks:
+          reportSnap?.selectedType === 'PROYECTO' && !reportSnap?.showSubtasksOnFilter,
+      });
+      setScenarioSavedToast('Excel (.xlsx) descargado');
+      setTimeout(() => setScenarioSavedToast(null), 2500);
+    } catch {
+      setScenarioSavedToast('Error al generar Excel');
+      setTimeout(() => setScenarioSavedToast(null), 3000);
+    }
+  };
+
   const handleExportCSV = () => {
     const projectMap = new Map(
       projectGroups.map((g) => [g.project.id, g.project.name])
@@ -3428,10 +3447,22 @@ export function App({
           )}
         </div>
 
-        {/* RIGHT: Import/Export + Quick Theme Toggle + Unified Tools & Settings Dropdown Menu */}
+        {/* RIGHT: Nuevo Proyecto (icon-only) + Import/Export/Excel + Quick Theme Toggle + Unified Tools & Settings */}
         <div data-testid="header-right-actions" className="flex items-center gap-2 shrink-0">
 
-          {/* Botones de Importar y Exportar a la derecha de la barra superior */}
+          {/* Botón Nuevo Proyecto (solo icono) a la izquierda de la botonera superior */}
+          <button
+            type="button"
+            data-testid="header-new-project-wizard-btn"
+            onClick={() => setHeaderWizardOpen(true)}
+            className="p-1.5 rounded-[4px] border border-[#0C0C09] dark:border-zinc-700 bg-[#0C0C09] hover:bg-[#312C85] dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-[#0C0C09] transition shadow-none cursor-pointer flex items-center justify-center shrink-0"
+            title="Nuevo Proyecto (asistente guiado)"
+            aria-label="Nuevo Proyecto"
+          >
+            <FolderPlus className="w-3.5 h-3.5" />
+          </button>
+
+          {/* Botones de Importar, Exportar JSON y Descargar Excel a la derecha de la barra superior */}
           <div
             data-testid="header-import-export-group"
             className="flex items-center border border-[#0C0C09] dark:border-zinc-700 rounded-[4px] bg-white dark:bg-zinc-900 overflow-hidden shrink-0"
@@ -3456,6 +3487,42 @@ export function App({
               aria-label="Exportar"
             >
               <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            </button>
+            <div className="w-px h-3.5 bg-[#E2E2DC] dark:bg-zinc-800" />
+            <button
+              type="button"
+              data-testid="header-export-excel-btn"
+              onClick={handleExportExcel}
+              className="p-1.5 text-[#0C0C09] dark:text-zinc-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition cursor-pointer flex items-center justify-center"
+              title="Descargar Excel (.xlsx)"
+              aria-label="Descargar Excel (.xlsx)"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400"
+                aria-hidden="true"
+              >
+                <path
+                  d="M11 3.5H19.5C20.3284 3.5 21 4.17157 21 5V19C21 19.8284 20.3284 20.5 19.5 20.5H11"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M15 9H18.5M15 12.5H18.5M15 16H18.5"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
+                <rect x="2.5" y="5" width="11.5" height="14" rx="2" fill="currentColor" />
+                <path
+                  d="M6 9L10.5 15M10.5 9L6 15"
+                  className="stroke-white dark:stroke-[#0C0C09]"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                />
+              </svg>
             </button>
           </div>
 
@@ -4132,6 +4199,28 @@ export function App({
           showToast(`Proyecto "${proj.name}" desbloqueado.`);
         }}
         onClose={() => setAppLockedAlert(null)}
+      />
+
+      {/* Global 3-Step Project Creation Wizard Modal (opened from top header button) */}
+      <ProjectWizardModal
+        isOpen={headerWizardOpen}
+        onClose={() => setHeaderWizardOpen(false)}
+        releases={releases}
+        existingTeams={collectAvailableTeams(computedItems)}
+        initialReleaseId={(() => {
+          const activeRelCode =
+            currentView === 'reports'
+              ? pageViewStateRef.current.reports?.selectedRelease
+              : pageViewStateRef.current.gantt?.tableReleaseFilter;
+          if (activeRelCode && activeRelCode !== 'all') {
+            return releases.find((r) => r.code === activeRelCode)?.id;
+          }
+          return undefined;
+        })()}
+        onCreate={(payload: ProjectWizardPayload) => {
+          handleCreateProjectFromWizard(payload);
+          setHeaderWizardOpen(false);
+        }}
       />
 
       {/* Hidden File Input for JSON / CSV Import */}
