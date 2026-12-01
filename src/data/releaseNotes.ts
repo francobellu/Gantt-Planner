@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.34.2',
+    date: '01 Dic 2026',
+    title: 'Seguimiento completo, notas y paridad visual en prototipo Tabla Única',
+    isLatest: true,
+    features: [
+      'Restaurada la columna Seguimiento completa (texto íntegro multilínea, origen rollup en proyectos colapsados, fecha, deltas de progreso/alerta, contador y botón + Comentar) igual que en Planificación',
+      'Añadida columna Notas multilínea, etiquetas completas y badges rápidos de Alerta/Seguimiento en Cronograma cuando esas columnas están ocultas',
+    ],
+  },
+  {
     version: '1.34.1',
     date: '01 Dic 2026',
     title: 'Animación de altura de filas y anclaje de scroll en Tabla Única',
-    isLatest: true,
     features: [
       'Añadido anclaje de scroll (0px de salto vertical) y animación FLIP de 180ms entre filas multilínea y 50px fijos al cambiar formato o modo multilínea en el prototipo Tabla Única',
       'Añadida entrada suave del panel Timeline y barra superior compacta de altura fija (42px) en una sola línea',

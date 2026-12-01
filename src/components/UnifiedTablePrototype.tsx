@@ -6,6 +6,7 @@ import {
   Columns,
   Diamond,
   FlaskConical,
+  MessageSquare,
   Minus,
   Plus,
   Table2,
@@ -26,9 +27,11 @@ import {
   calculateDurationFromDates,
   calculateEndDateFromDuration,
   collectAllTags,
+  collectProjectRollupComments,
   formatDateDisplay,
   formatDateISO,
   getItemEffectiveColor,
+  getLatestStatusComment,
   groupItemsByReleaseAndProject,
   normalizePlatform,
   parseDateSafe,
@@ -60,7 +63,11 @@ import {
   ReleaseRowHeader,
   TaskRowHeader,
 } from './TableRowPrimitives';
-import { EntityCommentsDrawer, EntityCommentsDrawerTarget } from './StatusCommentsPanel';
+import {
+  EntityCommentsDrawer,
+  EntityCommentsDrawerTarget,
+  formatCommentShortDate,
+} from './StatusCommentsPanel';
 
 export type UnifiedViewFormat = 'table' | 'gantt';
 
@@ -76,7 +83,8 @@ type UnifiedColumnKey =
   | 'progress'
   | 'dependencies'
   | 'tags'
-  | 'comments';
+  | 'comments'
+  | 'notes';
 
 interface UnifiedColumnDef {
   key: UnifiedColumnKey;
@@ -97,8 +105,9 @@ const UNIFIED_COLUMNS: UnifiedColumnDef[] = [
   { key: 'duration', label: 'Dur.', defaultWidth: 64, minWidth: 52 },
   { key: 'progress', label: 'Progreso', defaultWidth: 102, minWidth: 82 },
   { key: 'dependencies', label: 'Dependencias', defaultWidth: 150, minWidth: 100 },
-  { key: 'tags', label: 'Etiquetas', defaultWidth: 140, minWidth: 90 },
-  { key: 'comments', label: 'Seguimiento', defaultWidth: 94, minWidth: 76 },
+  { key: 'tags', label: 'Etiquetas', defaultWidth: 150, minWidth: 90 },
+  { key: 'comments', label: 'Seguimiento', defaultWidth: 260, minWidth: 180 },
+  { key: 'notes', label: 'Notas', defaultWidth: 220, minWidth: 140 },
 ];
 
 const TABLE_DEFAULT_COLS: UnifiedColumnKey[] = UNIFIED_COLUMNS.map((c) => c.key);
@@ -235,6 +244,93 @@ const InlineClickTextCell: React.FC<{
     >
       {value || <span className="opacity-45 font-normal">{placeholder}</span>}
     </div>
+  );
+};
+
+interface StatusCommentsInlineEntry {
+  text: string;
+  createdAt: string;
+  progressBefore?: number;
+  progressAfter?: number;
+  alertLevelBefore?: ProjectAlertLevel;
+  alertLevelAfter?: ProjectAlertLevel;
+  sourceCode?: string;
+  sourceName?: string;
+}
+
+const StatusCommentsInlineCell: React.FC<{
+  latest: StatusCommentsInlineEntry | undefined;
+  count: number;
+  compact: boolean;
+  openTestId?: string;
+  countTestId?: string;
+  rollupOriginTestId?: string;
+  onOpen: () => void;
+}> = ({ latest, count, compact, openTestId, countTestId, rollupOriginTestId, onOpen }) => {
+  if (!latest) {
+    return (
+      <button
+        type="button"
+        data-testid={openTestId}
+        onClick={(e) => {
+          e.stopPropagation();
+          onOpen();
+        }}
+        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] border border-dashed border-[#E2E2DC] dark:border-zinc-700 text-[11px] text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:border-indigo-300 dark:hover:border-indigo-700 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 transition cursor-pointer"
+      >
+        <MessageSquare className="w-3 h-3 shrink-0" />
+        <span>+ Comentar</span>
+      </button>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      data-testid={openTestId}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen();
+      }}
+      className={`w-full text-left flex ${
+        compact ? 'items-center' : 'items-start'
+      } justify-between gap-2 px-1.5 py-1 rounded-[4px] border border-transparent hover:border-indigo-200 dark:hover:border-indigo-800 hover:bg-indigo-50/70 dark:hover:bg-indigo-950/30 transition cursor-pointer min-w-0`}
+      title={latest.text}
+    >
+      <div className="min-w-0 flex-1 space-y-0.5">
+        {!compact && latest.sourceCode && (
+          <div
+            data-testid={rollupOriginTestId}
+            className="inline-flex items-center px-1 py-0 rounded-[2px] bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-[9px] font-mono font-bold text-indigo-700 dark:text-indigo-300 max-w-full truncate"
+          >
+            {`↳ ${latest.sourceCode}${latest.sourceName ? ` · ${latest.sourceName}` : ''}`}
+          </div>
+        )}
+        <div
+          className={`text-[11.5px] text-[#0C0C09] dark:text-zinc-200 leading-snug ${
+            compact ? 'truncate' : 'whitespace-pre-wrap break-words'
+          }`}
+        >
+          {latest.text}
+        </div>
+        {!compact && (
+          <div className="flex items-center gap-1.5 flex-wrap font-mono text-[9.5px] text-[#6B6B66] dark:text-zinc-400">
+            <span>{formatCommentShortDate(latest.createdAt)}</span>
+            {latest.progressAfter !== undefined && (
+              <span className="px-1 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold">
+                {`${latest.progressBefore ?? 0}%→${latest.progressAfter}%`}
+              </span>
+            )}
+            {latest.alertLevelAfter !== undefined && (
+              <span className="px-1 rounded bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 font-bold">
+                {`N${latest.alertLevelBefore ?? 0}→N${latest.alertLevelAfter}`}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+      <CommentsCountBadge count={count} testId={countTestId} />
+    </button>
   );
 };
 
@@ -489,6 +585,16 @@ export const UnifiedTablePrototype: React.FC<UnifiedTablePrototypeProps> = ({
   const availableTags = useMemo(() => collectAllTags(projects, items), [projects, items]);
   const itemById = useMemo(() => new Map(items.map((it) => [it.id, it])), [items]);
   const releaseById = useMemo(() => new Map(releases.map((r) => [r.id, r])), [releases]);
+  const itemsByProjectId = useMemo(() => {
+    const map = new Map<string, ComputedGanttItem[]>();
+    for (const it of items) {
+      if (!it.projectId) continue;
+      const list = map.get(it.projectId);
+      if (list) list.push(it);
+      else map.set(it.projectId, [it]);
+    }
+    return map;
+  }, [items]);
 
   // Single unified filtering & counting engine!
   const hierarchyFilter = useMemo(
@@ -640,6 +746,8 @@ export const UnifiedTablePrototype: React.FC<UnifiedTablePrototypeProps> = ({
   ]);
 
   const activeColKeys = visibleColsByFormat[viewFormat];
+  const hasAlertCol = activeColKeys.includes('alert');
+  const hasCommentsCol = activeColKeys.includes('comments');
   const visibleCols = useMemo(
     () => UNIFIED_COLUMNS.filter((c) => activeColKeys.includes(c.key)),
     [activeColKeys]
@@ -1239,6 +1347,42 @@ export const UnifiedTablePrototype: React.FC<UnifiedTablePrototypeProps> = ({
                                 isShowingHiddenKids={row.isShowingHiddenKids}
                                 expandHiddenTestId={`proto-expand-${row.nodeKey}`}
                                 onToggleExpandHidden={() => toggleExpandFilteredNode(row.nodeKey)}
+                                trailingSlot={
+                                  !hasAlertCol || !hasCommentsCol ? (
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      {!hasAlertCol && (
+                                        <AlertLevelBadge
+                                          level={projAlert}
+                                          titleHint="clic para cambiar nivel"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            const next = ((projAlert + 1) % 4) as ProjectAlertLevel;
+                                            onUpdateProject?.({ ...row.project, alertLevel: next });
+                                          }}
+                                        />
+                                      )}
+                                      {!hasCommentsCol && (
+                                        <CommentsCountBadge
+                                          count={projCommentsCount}
+                                          ariaLabel="Seguimiento del proyecto"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setCommentsDrawerTarget({
+                                              entityType: 'project',
+                                              id: row.project.id,
+                                              code: `P${row.projectIndex}`,
+                                              defaultScope:
+                                                collapsedNodes.has(row.nodeKey) ||
+                                                selectedType === 'PROYECTO'
+                                                  ? 'all'
+                                                  : 'own',
+                                            });
+                                          }}
+                                        />
+                                      )}
+                                    </div>
+                                  ) : undefined
+                                }
                                 isContext={row.isContext}
                                 className="flex-1"
                               />
@@ -1360,16 +1504,20 @@ export const UnifiedTablePrototype: React.FC<UnifiedTablePrototypeProps> = ({
                           );
                         }
                         if (col.key === 'tags') {
+                          const projTags = row.project.tags || [];
+                          const shownTags = isFixedRowHeight ? projTags.slice(0, 2) : projTags;
                           return (
                             <div
                               key={col.key}
                               style={{ width: colWidths[col.key] }}
-                              className="shrink-0 px-2 flex items-center gap-1 flex-wrap overflow-hidden border-r border-[#E2E2DC] dark:border-zinc-800"
+                              className={`shrink-0 px-2 flex ${
+                                isFixedRowHeight ? 'items-center overflow-hidden' : 'items-start py-1.5'
+                              } gap-1 flex-wrap border-r border-[#E2E2DC] dark:border-zinc-800`}
                             >
-                              {(row.project.tags || []).slice(0, 2).map((t) => (
+                              {shownTags.map((t) => (
                                 <span
                                   key={t}
-                                  className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-mono text-[9.5px] truncate max-w-[110px]"
+                                  className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-mono text-[9.5px] truncate max-w-[120px]"
                                 >
                                   {t}
                                 </span>
@@ -1378,22 +1526,63 @@ export const UnifiedTablePrototype: React.FC<UnifiedTablePrototypeProps> = ({
                           );
                         }
                         if (col.key === 'comments') {
+                          const isProjectRollupMode =
+                            collapsedNodes.has(row.nodeKey) || selectedType === 'PROYECTO';
+                          const projItems = itemsByProjectId.get(row.project.id) || [];
+                          const rollupComments = isProjectRollupMode
+                            ? collectProjectRollupComments(row.project, projItems, row.projectIndex)
+                            : (row.project.statusComments || []).map((c) => ({
+                                ...c,
+                                sourceCode: undefined as string | undefined,
+                                sourceName: undefined as string | undefined,
+                              }));
+                          const latest = rollupComments[0];
+                          const count = rollupComments.length;
                           return (
                             <div
                               key={col.key}
+                              data-testid={`proto-comments-proj-${row.project.id}`}
                               style={{ width: colWidths[col.key] }}
-                              className="shrink-0 px-2.5 flex items-center border-r border-[#E2E2DC] dark:border-zinc-800"
+                              className={`shrink-0 px-2 flex ${
+                                isFixedRowHeight ? 'items-center overflow-hidden' : 'items-start py-1.5'
+                              } border-r border-[#E2E2DC] dark:border-zinc-800 min-w-0`}
                             >
-                              <CommentsCountBadge
-                                count={projCommentsCount}
-                                onClick={(e) => {
-                                  e.stopPropagation();
+                              <StatusCommentsInlineCell
+                                latest={latest}
+                                count={count}
+                                compact={isFixedRowHeight}
+                                openTestId={`proto-open-comments-proj-${row.project.id}`}
+                                countTestId={`proto-comments-count-proj-${row.project.id}`}
+                                rollupOriginTestId={`proto-rollup-origin-proj-${row.project.id}`}
+                                onOpen={() =>
                                   setCommentsDrawerTarget({
                                     entityType: 'project',
                                     id: row.project.id,
                                     code: `P${row.projectIndex}`,
-                                  });
-                                }}
+                                    defaultScope: isProjectRollupMode ? 'all' : 'own',
+                                  })
+                                }
+                              />
+                            </div>
+                          );
+                        }
+                        if (col.key === 'notes') {
+                          return (
+                            <div
+                              key={col.key}
+                              style={{ width: colWidths[col.key] }}
+                              className={`shrink-0 px-2 flex ${
+                                isFixedRowHeight ? 'items-center overflow-hidden' : 'items-start py-1.5'
+                              } border-r border-[#E2E2DC] dark:border-zinc-800 min-w-0`}
+                            >
+                              <InlineClickTextCell
+                                value={row.project.description || ''}
+                                placeholder="Sin notas"
+                                className="text-[11.5px] text-[#6B6B66] dark:text-zinc-300"
+                                multiline={!isFixedRowHeight}
+                                onCommit={(next) =>
+                                  onUpdateProject?.({ ...row.project, description: next })
+                                }
                               />
                             </div>
                           );
@@ -1495,13 +1684,42 @@ export const UnifiedTablePrototype: React.FC<UnifiedTablePrototypeProps> = ({
                                 </div>
                               }
                               trailingSlot={
-                                violations.length > 0 ? (
-                                  <span
-                                    title={`Excede hito: ${violations.map((v) => `${v.milestoneCode} +${v.daysLate}d`).join(', ')}`}
-                                    className="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 font-mono text-[9px] font-bold shrink-0"
-                                  >
-                                    +{violations[0].daysLate}d
-                                  </span>
+                                violations.length > 0 || !hasAlertCol || !hasCommentsCol ? (
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    {!hasAlertCol && (
+                                      <AlertLevelBadge
+                                        level={itemAlert}
+                                        titleHint="clic para cambiar nivel"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          const next = ((itemAlert + 1) % 4) as ProjectAlertLevel;
+                                          onUpdateItem?.({ ...item, alertLevel: next }, false);
+                                        }}
+                                      />
+                                    )}
+                                    {!hasCommentsCol && (
+                                      <CommentsCountBadge
+                                        count={itemCommentsCount}
+                                        ariaLabel="Seguimiento de la tarea"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setCommentsDrawerTarget({
+                                            entityType: 'item',
+                                            id: item.id,
+                                            code: displayId,
+                                          });
+                                        }}
+                                      />
+                                    )}
+                                    {violations.length > 0 && (
+                                      <span
+                                        title={`Excede hito: ${violations.map((v) => `${v.milestoneCode} +${v.daysLate}d`).join(', ')}`}
+                                        className="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 font-mono text-[9px] font-bold shrink-0"
+                                      >
+                                        +{violations[0].daysLate}d
+                                      </span>
+                                    )}
+                                  </div>
                                 ) : undefined
                               }
                               isContext={row.isContext}
@@ -1725,16 +1943,20 @@ export const UnifiedTablePrototype: React.FC<UnifiedTablePrototypeProps> = ({
                         );
                       }
                       if (col.key === 'tags') {
+                        const itemTags = item.tags || [];
+                        const shownTags = isFixedRowHeight ? itemTags.slice(0, 2) : itemTags;
                         return (
                           <div
                             key={col.key}
                             style={{ width: colWidths[col.key] }}
-                            className="shrink-0 px-2 flex items-center gap-1 flex-wrap overflow-hidden border-r border-[#E2E2DC] dark:border-zinc-800"
+                            className={`shrink-0 px-2 flex ${
+                              isFixedRowHeight ? 'items-center overflow-hidden' : 'items-start py-1.5'
+                            } gap-1 flex-wrap border-r border-[#E2E2DC] dark:border-zinc-800`}
                           >
-                            {(item.tags || []).slice(0, 2).map((t) => (
+                            {shownTags.map((t) => (
                               <span
                                 key={t}
-                                className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-mono text-[9.5px] truncate max-w-[110px]"
+                                className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-mono text-[9.5px] truncate max-w-[120px]"
                               >
                                 {t}
                               </span>
@@ -1743,22 +1965,50 @@ export const UnifiedTablePrototype: React.FC<UnifiedTablePrototypeProps> = ({
                         );
                       }
                       if (col.key === 'comments') {
+                        const latest = getLatestStatusComment(item.statusComments);
                         return (
                           <div
                             key={col.key}
+                            data-testid={`proto-comments-item-${item.id}`}
                             style={{ width: colWidths[col.key] }}
-                            className="shrink-0 px-2.5 flex items-center border-r border-[#E2E2DC] dark:border-zinc-800"
+                            className={`shrink-0 px-2 flex ${
+                              isFixedRowHeight ? 'items-center overflow-hidden' : 'items-start py-1.5'
+                            } border-r border-[#E2E2DC] dark:border-zinc-800 min-w-0`}
                           >
-                            <CommentsCountBadge
+                            <StatusCommentsInlineCell
+                              latest={latest}
                               count={itemCommentsCount}
-                              onClick={(e) => {
-                                e.stopPropagation();
+                              compact={isFixedRowHeight}
+                              openTestId={`proto-open-comments-item-${item.id}`}
+                              countTestId={`proto-comments-count-item-${item.id}`}
+                              onOpen={() =>
                                 setCommentsDrawerTarget({
                                   entityType: 'item',
                                   id: item.id,
                                   code: displayId,
-                                });
-                              }}
+                                })
+                              }
+                            />
+                          </div>
+                        );
+                      }
+                      if (col.key === 'notes') {
+                        return (
+                          <div
+                            key={col.key}
+                            style={{ width: colWidths[col.key] }}
+                            className={`shrink-0 px-2 flex ${
+                              isFixedRowHeight ? 'items-center overflow-hidden' : 'items-start py-1.5'
+                            } border-r border-[#E2E2DC] dark:border-zinc-800 min-w-0`}
+                          >
+                            <InlineClickTextCell
+                              value={item.notes || ''}
+                              placeholder="Sin notas"
+                              className="text-[11.5px] text-[#6B6B66] dark:text-zinc-300"
+                              multiline={!isFixedRowHeight}
+                              onCommit={(next) =>
+                                onUpdateItem?.({ ...item, notes: next }, false)
+                              }
                             />
                           </div>
                         );
