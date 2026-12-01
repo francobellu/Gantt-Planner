@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.35.1',
+    date: '01 Dic 2026',
+    title: 'Botón único Tabla/Cronograma y badges de ID sin micro-progreso',
+    isLatest: true,
+    features: [
+      'Restaurado el botón único compacto en la barra superior que muestra el formato de destino (Tabla o Cronograma) con el mismo clic, atajo T y animación FLIP',
+      'Eliminada la micro-barra inferior de progreso dentro de los badges de ID de tarea y proyecto (EntityIdBadge)',
+    ],
+  },
+  {
     version: '1.35.0',
     date: '01 Dic 2026',
     title: 'Tabla Única (Tabla ↔ Cronograma) y eliminación de Planificación redundante',
-    isLatest: true,
     features: [
       'Sustituida la página duplicada Planificación (ReportsView.tsx) y el prototipo LAB por un único GanttWorkspace vivo con selector superior Tabla | Cronograma (atajo T), compensación de ancla de scroll (0px) y animación FLIP de 180ms',
       'Mantenido Seguimiento multilínea completo, notas, etiquetas y todas las ediciones inline',

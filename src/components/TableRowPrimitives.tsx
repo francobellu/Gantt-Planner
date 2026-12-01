@@ -253,13 +253,12 @@ export interface EntityIdBadgeProps {
 }
 
 /**
- * Shared Project / Task / Milestone ID badge with progress underline,
- * milestone diamond icon, and optional EXT chip across Cronograma and Planificación.
+ * Shared Project / Task / Milestone ID badge with milestone diamond icon
+ * and optional EXT chip across Tabla and Cronograma.
  */
 export const EntityIdBadge: React.FC<EntityIdBadgeProps> = ({
   label,
   badgeBgClass,
-  progress,
   isMilestone = false,
   isExternal = false,
   externalTestId,
@@ -268,17 +267,9 @@ export const EntityIdBadge: React.FC<EntityIdBadgeProps> = ({
   title,
   onClick,
 }) => {
-  const showProgress = !isMilestone && typeof progress === 'number' && progress > 0;
   const baseClass = `relative h-7 min-w-[56px] px-2 rounded-[4px] overflow-hidden text-[10.5px] font-mono font-bold text-white shrink-0 inline-flex items-center justify-center gap-1 ${badgeBgClass}`;
   const inner = (
     <>
-      {showProgress && (
-        <span
-          aria-hidden="true"
-          className="absolute left-0 bottom-0 h-[2px] bg-white/65 pointer-events-none"
-          style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
-        />
-      )}
       {isMilestone && <Diamond className="w-2.5 h-2.5 fill-current shrink-0 relative z-10" />}
       {label}
     </>

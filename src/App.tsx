@@ -3390,47 +3390,46 @@ export function App({
             )}
           </div>
 
-          {/* Selector único de formato de la Tabla Única: Tabla | Cronograma (atajo: T) */}
+          {/* Botón único para alternar entre Cronograma y Tabla (muestra el formato de destino; atajo: T) */}
           <div
             data-testid="header-primary-nav"
             className="flex items-center shrink-0"
           >
-            <div
-              data-testid="header-format-toggle"
-              className="inline-flex items-center rounded-[4px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-hidden shrink-0"
-            >
-              <button
-                type="button"
-                data-testid="header-mode-table-btn"
-                onClick={() => switchViewFormat('table')}
-                aria-pressed={currentView === 'gantt' && viewFormat === 'table'}
-                className={`px-2.5 py-1 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
-                  currentView === 'gantt' && viewFormat === 'table'
-                    ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
-                    : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
-                }`}
-                title="Formato Tabla completa multilínea con Seguimiento íntegro (atajo: T)"
-              >
-                <Table2 className="w-3.5 h-3.5 shrink-0" />
-                <span>Tabla</span>
-              </button>
-              <div className="w-px h-4 bg-[#E2E2DC] dark:bg-zinc-700" />
-              <button
-                type="button"
-                data-testid="header-mode-gantt-btn"
-                onClick={() => switchViewFormat('gantt')}
-                aria-pressed={currentView === 'gantt' && viewFormat === 'gantt'}
-                className={`px-2.5 py-1 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
-                  currentView === 'gantt' && viewFormat === 'gantt'
-                    ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
-                    : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
-                }`}
-                title="Formato Tabla + Timeline interactivo (atajo: T)"
-              >
-                <CalendarDays className="w-3.5 h-3.5 shrink-0" />
-                <span>Cronograma</span>
-              </button>
-            </div>
+            {(() => {
+              const targetFormat: UnifiedViewFormat =
+                currentView !== 'gantt'
+                  ? viewFormat
+                  : viewFormat === 'gantt'
+                  ? 'table'
+                  : 'gantt';
+              const showTableTarget = targetFormat === 'table';
+              return (
+                <button
+                  type="button"
+                  data-testid="header-format-toggle"
+                  data-view-toggle-target={targetFormat}
+                  onClick={togglePrimaryView}
+                  className="px-2.5 py-1 text-xs font-semibold rounded-[4px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#0C0C09] dark:text-zinc-100 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 flex items-center gap-1.5 transition cursor-pointer shrink-0"
+                  title={
+                    showTableTarget
+                      ? 'Cambiar a formato Tabla completa multilínea con Seguimiento íntegro (atajo: T)'
+                      : 'Cambiar a formato Cronograma con Timeline interactivo (atajo: T)'
+                  }
+                >
+                  {showTableTarget ? (
+                    <>
+                      <Table2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>Tabla</span>
+                    </>
+                  ) : (
+                    <>
+                      <CalendarDays className="w-3.5 h-3.5 shrink-0" />
+                      <span>Cronograma</span>
+                    </>
+                  )}
+                </button>
+              );
+            })()}
           </div>
 
           {/* Botón para restablecer releases ocultas cuando hay alguna oculta (Icon-Only) */}
