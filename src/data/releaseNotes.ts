@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.35.2',
+    date: '01 Dic 2026',
+    title: 'Respetar Mostrar padres desmarcado en búsquedas con Tipo=Todos',
+    isLatest: true,
+    features: [
+      'Corregido evaluateTableHierarchyFilter para que con Mostrar padres desmarcado en Tipo=Todos solo incluya proyectos y releases que coincidan directamente sin arrastrar padres de subtareas coincidentes',
+      'Actualizado GanttWorkspace (displayRows y visibleProjectGroups) para ocultar cabeceras de release/proyecto padre no coincidentes y suprimir la guía de árbol colgante en filas planas',
+    ],
+  },
+  {
     version: '1.35.1',
     date: '01 Dic 2026',
     title: 'Botón único Tabla/Cronograma y badges de ID sin micro-progreso',
-    isLatest: true,
     features: [
       'Restaurado el botón único compacto en la barra superior que muestra el formato de destino (Tabla o Cronograma) con el mismo clic, atajo T y animación FLIP',
       'Eliminada la micro-barra inferior de progreso dentro de los badges de ID de tarea y proyecto (EntityIdBadge)',

@@ -338,6 +338,7 @@ interface GanttWorkspaceProps {
   initialTypeFilter?: UnifiedRowTypeFilter;
   initialReleaseFilter?: string;
   initialShowSubtasksOnFilter?: boolean;
+  initialShowParentsOnFilter?: boolean;
   initialSearchFields?: Partial<GanttSearchFieldsConfig>;
   initialShowSearchFieldsMenu?: boolean;
   initialShowAdvancedPanel?: boolean;
@@ -388,6 +389,7 @@ type DisplayRow =
       item: ComputedGanttItem;
       group: ComputedProjectGroup;
       isFilteredContext?: boolean;
+      hideTreeRail?: boolean;
     };
 
 const ROW_HEIGHT = 50;
@@ -748,6 +750,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   initialTypeFilter = 'all',
   initialReleaseFilter = 'all',
   initialShowSubtasksOnFilter = false,
+  initialShowParentsOnFilter,
   initialSearchFields,
   initialShowSearchFieldsMenu = false,
   initialShowAdvancedPanel = false,
@@ -767,7 +770,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     persistedState?.multilineInTable ?? true
   );
   const [showParentsOnFilter, setShowParentsOnFilter] = useState<boolean>(
-    persistedState?.showParentsOnFilter ?? true
+    initialShowParentsOnFilter ?? persistedState?.showParentsOnFilter ?? true
   );
   const isFixedRowHeight = viewFormat === 'gantt' || !multilineInTable;
   const tableRootRef = useRef<HTMLDivElement>(null);
@@ -3654,7 +3657,22 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         return hierarchyFilter.matchedReleaseIds.has(relId);
       });
     }
-    return selectedGroups.filter((g) => hierarchyFilter.matchedProjectIds.has(g.project.id));
+    return selectedGroups.filter((g) => {
+      if (hierarchyFilter.matchedProjectIds.has(g.project.id)) return true;
+      // When "Mostrar padres" is unchecked, keep groups that contain matching child items
+      // or belong to a directly matching release so those matching rows still render.
+      if (hierarchyFilter.hasActiveFilters && !showParentsOnFilter) {
+        const relId = g.project.releaseId || '__unassigned__';
+        if (
+          (!hiddenReleaseIds || !hiddenReleaseIds.includes(relId)) &&
+          hierarchyFilter.matchedReleaseIds.has(relId)
+        ) {
+          return true;
+        }
+        return g.items.some((it) => hierarchyFilter.matchedItemIds.has(it.id));
+      }
+      return false;
+    });
   }, [
     allProjectGroups,
     selectedProjectIds,
@@ -3663,6 +3681,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     hiddenReleaseIds,
     focusRelatedSets,
     hierarchyFilter,
+    showParentsOnFilter,
   ]);
 
   // All milestones in visible projects for full-canvas vertical alignment guides
@@ -3684,11 +3703,6 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     const hasActiveFilters = hierarchyFilter.hasActiveFilters;
 
     if (groupingMode === 'release' && releases.length > 0) {
-      const visibleProjects = visibleProjectGroups.map((g) => g.project);
-      if (visibleProjects.length === 0) {
-        return [];
-      }
-      const allowedProjIds = new Set(visibleProjects.map((p) => p.id));
       const externalMilestones = effectiveItems.filter(
         (it) => it.type === 'milestone' && Boolean(it.isExternal)
       );
@@ -3698,21 +3712,30 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           hierarchyFilter.matchedItemIds.has(item.id)
         );
         if (matchingExternalItems.length > 0) {
-          rows.push({
-            kind: 'project',
-            rowId: `proj-${externalGroup.project.id}`,
-            group: externalGroup,
-          });
+          const showExtHeader = !hasActiveFilters || showParentsOnFilter;
+          if (showExtHeader) {
+            rows.push({
+              kind: 'project',
+              rowId: `proj-${externalGroup.project.id}`,
+              group: externalGroup,
+            });
+          }
           for (const item of matchingExternalItems) {
             rows.push({
               kind: 'item',
               rowId: item.id,
               item,
               group: externalGroup,
+              hideTreeRail: !showExtHeader,
             });
           }
         }
       }
+      const visibleProjects = visibleProjectGroups.map((g) => g.project);
+      if (visibleProjects.length === 0) {
+        return rows;
+      }
+      const allowedProjIds = new Set(visibleProjects.map((p) => p.id));
       const visibleItems = effectiveItems.filter(
         (it) =>
           !(it.type === 'milestone' && Boolean(it.isExternal)) &&
@@ -3759,17 +3782,28 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             }
           : rg;
 
-        rows.push({
-          kind: 'release',
-          rowId: `release:${rg.release.id}`,
-          group: releaseGroupForRow,
-          hiddenChildrenCount: hiddenProjectsInRel.length,
-          isShowingHiddenKids: isShowingHiddenRelProjects,
-        });
+        const showReleaseHeaderRow =
+          !hasActiveFilters ||
+          showParentsOnFilter ||
+          hierarchyFilter.matchedReleaseIds.has(rg.release.id);
+
+        if (showReleaseHeaderRow) {
+          rows.push({
+            kind: 'release',
+            rowId: `release:${rg.release.id}`,
+            group: releaseGroupForRow,
+            hiddenChildrenCount: hiddenProjectsInRel.length,
+            isShowingHiddenKids: isShowingHiddenRelProjects,
+          });
+        }
         if (tableTypeFilter === 'RELEASE' && !isShowingHiddenRelProjects) {
           continue;
         }
-        if (!collapsedReleaseIds.has(rg.release.id) || recentlyCollapsedParentIds.has(`rel:${rg.release.id}`)) {
+        if (
+          !showReleaseHeaderRow ||
+          !collapsedReleaseIds.has(rg.release.id) ||
+          recentlyCollapsedParentIds.has(`rel:${rg.release.id}`)
+        ) {
           const projectGroupsToRender: { group: ComputedProjectGroup; isContext: boolean }[] = [
             ...(tableTypeFilter === 'RELEASE'
               ? []
@@ -3797,24 +3831,38 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               expandedFilteredNodes.has(projNodeKey) &&
               !group.project.collapsed;
 
-            rows.push({
-              kind: 'project',
-              rowId: `proj-${group.project.id}`,
-              group,
-              hiddenChildrenCount: hiddenItemsInProj.length,
-              isShowingHiddenKids: isShowingHiddenProjItems,
-              isFilteredContext: isProjContext,
-            });
+            const showProjectHeaderRow =
+              !hasActiveFilters ||
+              showParentsOnFilter ||
+              isProjContext ||
+              hierarchyFilter.matchedProjectIds.has(group.project.id);
+
+            if (showProjectHeaderRow) {
+              rows.push({
+                kind: 'project',
+                rowId: `proj-${group.project.id}`,
+                group,
+                hiddenChildrenCount: hiddenItemsInProj.length,
+                isShowingHiddenKids: isShowingHiddenProjItems,
+                isFilteredContext: isProjContext,
+              });
+            }
             if (tableTypeFilter === 'PROYECTO' && !isShowingHiddenProjItems) {
               continue;
             }
-            if (!group.project.collapsed || recentlyCollapsedParentIds.has(`proj:${group.project.id}`)) {
+            if (
+              !showProjectHeaderRow ||
+              !group.project.collapsed ||
+              recentlyCollapsedParentIds.has(`proj:${group.project.id}`)
+            ) {
               if (group.items.length === 0) {
-                rows.push({
-                  kind: 'empty-project',
-                  rowId: `empty-proj-${group.project.id}`,
-                  group,
-                });
+                if (showProjectHeaderRow) {
+                  rows.push({
+                    kind: 'empty-project',
+                    rowId: `empty-proj-${group.project.id}`,
+                    group,
+                  });
+                }
               } else {
                 for (const item of eligibleItems) {
                   const isMatched = matchedItemIdSet.has(item.id);
@@ -3827,6 +3875,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                     item,
                     group,
                     isFilteredContext: !isMatched,
+                    hideTreeRail: !showProjectHeaderRow,
                   });
                 }
               }
@@ -3854,23 +3903,36 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             expandedFilteredNodes.has(projNodeKey) &&
             !group.project.collapsed;
 
-          rows.push({
-            kind: 'project',
-            rowId: `proj-${group.project.id}`,
-            group,
-            hiddenChildrenCount: hiddenItemsInProj.length,
-            isShowingHiddenKids: isShowingHiddenProjItems,
-          });
+          const showProjectHeaderRow =
+            !hasActiveFilters ||
+            showParentsOnFilter ||
+            hierarchyFilter.matchedProjectIds.has(group.project.id);
+
+          if (showProjectHeaderRow) {
+            rows.push({
+              kind: 'project',
+              rowId: `proj-${group.project.id}`,
+              group,
+              hiddenChildrenCount: hiddenItemsInProj.length,
+              isShowingHiddenKids: isShowingHiddenProjItems,
+            });
+          }
           if (tableTypeFilter === 'PROYECTO' && !isShowingHiddenProjItems) {
             continue;
           }
-          if (!group.project.collapsed || recentlyCollapsedParentIds.has(`proj:${group.project.id}`)) {
+          if (
+            !showProjectHeaderRow ||
+            !group.project.collapsed ||
+            recentlyCollapsedParentIds.has(`proj:${group.project.id}`)
+          ) {
             if (group.items.length === 0) {
-              rows.push({
-                kind: 'empty-project',
-                rowId: `empty-proj-${group.project.id}`,
-                group,
-              });
+              if (showProjectHeaderRow) {
+                rows.push({
+                  kind: 'empty-project',
+                  rowId: `empty-proj-${group.project.id}`,
+                  group,
+                });
+              }
             } else {
               for (const item of eligibleItems) {
                 const isMatched = matchedItemIdSet.has(item.id);
@@ -3883,6 +3945,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                   item,
                   group,
                   isFilteredContext: !isMatched,
+                  hideTreeRail: !showProjectHeaderRow,
                 });
               }
             }
@@ -3925,6 +3988,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     allProjectGroups,
     expandedFilteredNodes,
     hierarchyFilter,
+    showParentsOnFilter,
   ]);
 
   useIsomorphicLayoutEffect(() => {
@@ -8104,7 +8168,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                       : 'overflow-hidden'
                                   }`}
                                 treeRail={
-                                  groupByProject
+                                  groupByProject && !row.hideTreeRail
                                     ? {
                                         testId: `project-tree-rail-${item.id}`,
                                         isLastInProject: isLastRowInProject,

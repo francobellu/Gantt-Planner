@@ -492,12 +492,42 @@ export function evaluateTableHierarchyFilter(
         }
       }
     } else {
-      for (const pg of scopedProjectGroups) {
-        const hasMatchedChild = (itemsMatchedPerProject.get(pg.project.id) || 0) > 0;
-        if (directlyMatchedProjectIds.has(pg.project.id) || hasMatchedChild) {
-          matchedProjectIds.add(pg.project.id);
-          const relId = pg.project.releaseId || '__unassigned__';
-          if (!hiddenReleaseSet?.has(relId) && (!allowedReleaseIds || allowedReleaseIds.has(relId))) {
+      if (criteria.showParentsOnFilter) {
+        for (const pg of scopedProjectGroups) {
+          const hasMatchedChild = (itemsMatchedPerProject.get(pg.project.id) || 0) > 0;
+          if (directlyMatchedProjectIds.has(pg.project.id) || hasMatchedChild) {
+            matchedProjectIds.add(pg.project.id);
+            const relId = pg.project.releaseId || '__unassigned__';
+            if (!hiddenReleaseSet?.has(relId) && (!allowedReleaseIds || allowedReleaseIds.has(relId))) {
+              matchedReleaseIds.add(relId);
+            }
+          }
+        }
+      } else {
+        // Without "Mostrar padres", include ONLY projects and releases that directly match the filters
+        for (const pg of scopedProjectGroups) {
+          if (directlyMatchedProjectIds.has(pg.project.id)) {
+            matchedProjectIds.add(pg.project.id);
+          }
+        }
+        const hasSubEntityOnlyFilters =
+          criteria.platform !== 'all' ||
+          criteria.alertLevel !== 'all' ||
+          criteria.team !== 'all' ||
+          criteria.tag !== 'all';
+        if (!hasSubEntityOnlyFilters) {
+          const candidateReleaseIds = new Set<string>();
+          for (const pg of scopedProjectGroups) {
+            candidateReleaseIds.add(pg.project.releaseId || '__unassigned__');
+          }
+          for (const relId of candidateReleaseIds) {
+            if (hiddenReleaseSet?.has(relId)) continue;
+            if (allowedReleaseIds && !allowedReleaseIds.has(relId)) continue;
+            const rel = releaseById.get(relId);
+            if (!rel) continue;
+            if (criteria.releaseCode !== 'all' && rel.code !== criteria.releaseCode) continue;
+            if (query && !doesReleaseTextMatch(rel, query)) continue;
+            if (excludeQ && doesReleaseTextMatch(rel, excludeQ)) continue;
             matchedReleaseIds.add(relId);
           }
         }
