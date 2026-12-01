@@ -15,6 +15,7 @@ import { es } from 'date-fns/locale';
 import {
   AlertTriangle,
   BarChart3,
+  Bookmark,
   Calendar,
   CalendarDays,
   Check,
@@ -22,6 +23,7 @@ import {
   ChevronRight,
   ChevronUp,
   Clock,
+  Columns,
   Compass,
   Copy,
   Diamond,
@@ -54,6 +56,7 @@ import {
   Trash2,
   Unlock,
   User,
+  WrapText,
   X,
 } from 'lucide-react';
 import {
@@ -158,6 +161,23 @@ export type { GanttSearchFieldsConfig };
 export { DEFAULT_GANTT_SEARCH_FIELDS };
 import { ProjectLockedAlertModal } from './ProjectLockedAlertModal';
 import { EntityCommentsDrawer } from './StatusCommentsPanel';
+import {
+  UNIFIED_COLUMNS,
+  UnifiedColumnKey,
+  UnifiedViewFormat,
+} from './UnifiedTableColumns';
+import {
+  renderUnifiedItemCell,
+  renderUnifiedProjectCell,
+  renderUnifiedReleaseCell,
+} from './UnifiedTableCells';
+import { useUnifiedTableLayout } from '../hooks/useUnifiedTableLayout';
+import { useRowHeightTransition } from '../hooks/useRowHeightTransition';
+import {
+  readSavedFiltersFromStorage,
+  writeSavedFiltersToStorage,
+} from '../hooks/useSavedFilters';
+import type { FilteredExcelExportPayload } from '../utils/excelExportEngine';
 
 
 function computePolylineMidpoint(pts: OrthogonalPoint[]): OrthogonalPoint {
@@ -321,6 +341,11 @@ interface GanttWorkspaceProps {
   initialSearchFields?: Partial<GanttSearchFieldsConfig>;
   initialShowSearchFieldsMenu?: boolean;
   initialShowAdvancedPanel?: boolean;
+  viewFormat?: UnifiedViewFormat;
+  initialViewFormat?: UnifiedViewFormat;
+  onChangeViewFormat?: (next: UnifiedViewFormat) => void;
+  beforeViewFormatChangeRef?: React.MutableRefObject<(() => void) | null>;
+  registerFilteredExcelGetter?: (getter: () => FilteredExcelExportPayload) => void;
   persistedState?: Partial<GanttViewStateSnapshot>;
   onPersistState?: (snapshot: GanttViewStateSnapshot) => void;
 }
@@ -726,9 +751,32 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   initialSearchFields,
   initialShowSearchFieldsMenu = false,
   initialShowAdvancedPanel = false,
+  viewFormat: viewFormatProp,
+  initialViewFormat,
+  onChangeViewFormat,
+  beforeViewFormatChangeRef,
+  registerFilteredExcelGetter,
   persistedState,
   onPersistState,
 }) => {
+  const [internalViewFormat, setInternalViewFormat] = useState<UnifiedViewFormat>(
+    initialViewFormat ?? persistedState?.viewFormat ?? 'gantt'
+  );
+  const viewFormat: UnifiedViewFormat = viewFormatProp ?? internalViewFormat;
+  const [multilineInTable, setMultilineInTable] = useState<boolean>(
+    persistedState?.multilineInTable ?? true
+  );
+  const [showParentsOnFilter, setShowParentsOnFilter] = useState<boolean>(
+    persistedState?.showParentsOnFilter ?? true
+  );
+  const isFixedRowHeight = viewFormat === 'gantt' || !multilineInTable;
+  const tableRootRef = useRef<HTMLDivElement>(null);
+  const [newPresetName, setNewPresetName] = useState('');
+  const [headerColMenu, setHeaderColMenu] = useState<{
+    colKey: UnifiedColumnKey;
+    x: number;
+    y: number;
+  } | null>(null);
   const [focusedProjectInputId, setFocusedProjectInputId] = useState<string | null>(null);
   const [tableSearchQuery, setTableSearchQuery] = useState<string>(
     initialSearchQuery || persistedState?.tableSearchQuery || ''
@@ -1652,75 +1700,134 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   const [internalShowTable, setInternalShowTable] = useState<boolean>(true);
   const showTable = showTableProp !== undefined ? showTableProp : internalShowTable;
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    let rafId: number | null = null;
-
-    const syncStickyHeaders = () => {
-      rafId = null;
-      const splitEl = splitPaneRef.current;
-      if (!splitEl) return;
-      const splitRect = splitEl.getBoundingClientRect();
-      const toolbarEl = cronogramaToolbarRef.current;
-      const anchorTop = toolbarEl ? toolbarEl.getBoundingClientRect().bottom : 88;
-      const maxOffset = Math.max(0, splitRect.height - HEADER_HEIGHT);
-      const offsetY =
-        splitRect.top < anchorTop
-          ? Math.min(maxOffset, Math.max(0, Math.round(anchorTop - splitRect.top)))
-          : 0;
-      const transformVal = offsetY > 0 ? `translateY(${offsetY}px)` : '';
-      if (calendarHeaderRef.current) {
-        calendarHeaderRef.current.style.transform = transformVal;
-      }
-      if (tableHeaderRef.current) {
-        tableHeaderRef.current.style.transform = transformVal;
-      }
-    };
-
-    const handleScrollOrResize = () => {
-      if (rafId === null) {
-        rafId = window.requestAnimationFrame(syncStickyHeaders);
-      }
-    };
-
-    syncStickyHeaders();
-    window.addEventListener('scroll', handleScrollOrResize, { passive: true });
-    window.addEventListener('resize', handleScrollOrResize, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', handleScrollOrResize);
-      window.removeEventListener('resize', handleScrollOrResize);
-      if (rafId !== null) {
-        window.cancelAnimationFrame(rafId);
-      }
-    };
-  }, [showTable, items.length, projects.length]);
-
   const [wheelZoomEnabled, setWheelZoomEnabled] = useState<boolean>(
     persistedState?.wheelZoomEnabled ?? true
   );
-  const [visibleColumns, setVisibleColumns] = useState<{
-    team: boolean;
-    dates: boolean;
-    dur: boolean;
-    slack: boolean;
-    deps: boolean;
-  }>(() => {
-    if (initialVisibleColumns) {
-      return {
-        team: true,
-        deps: true,
-        dates: false,
-        dur: false,
-        slack: false,
-        ...initialVisibleColumns,
-      };
-    }
-    try {
-      const saved = localStorage.getItem('ganttflow_visible_cols');
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return { team: true, deps: true, dates: false, dur: false, slack: false };
+
+  const activeSavedFilterIdRef = useRef<string | null>(activeSavedFilterId);
+  activeSavedFilterIdRef.current = activeSavedFilterId;
+
+  const unifiedLayout = useUnifiedTableLayout({
+    viewFormat,
+    initialLegacyGanttCols: initialVisibleColumns,
+    tableRootRef,
+    onLayoutChanged: ({ format, visibleColKeys, colOrder }) => {
+      const fid = activeSavedFilterIdRef.current;
+      if (!fid) return;
+      const stored = readSavedFiltersFromStorage<Record<string, unknown>>();
+      if (!stored.some((f) => f.id === fid)) return;
+      const next = stored.map((f) => {
+        if (f.id !== fid) return f;
+        if (format === 'table') {
+          const visMap: Record<string, boolean> = {};
+          const visSet = new Set(visibleColKeys);
+          for (const col of UNIFIED_COLUMNS) {
+            visMap[col.key] = col.key === 'name' || visSet.has(col.key);
+          }
+          return { ...f, columnVisibility: visMap, columnOrder: colOrder };
+        }
+        const ganttSet = new Set(visibleColKeys);
+        const ganttVis: Record<string, boolean> = {
+          team: ganttSet.has('team'),
+          dates: ganttSet.has('dates'),
+          dur: ganttSet.has('duration'),
+          slack: ganttSet.has('slack'),
+          deps: ganttSet.has('dependency'),
+        };
+        for (const k of visibleColKeys) {
+          ganttVis[k] = true;
+        }
+        return { ...f, ganttVisibleColumns: ganttVis };
+      });
+      writeSavedFiltersToStorage(next);
+    },
   });
+
+  const {
+    colWidths: unifiedColWidths,
+    orderedAllCols: unifiedOrderedAllCols,
+    visibleCols: unifiedVisibleCols,
+    activeVisibleKeySet: unifiedActiveColSet,
+    totalColumnsWidth: unifiedTotalColumnsWidth,
+    legacyGanttVisibleColumns: visibleColumns,
+    presetsForFormat: unifiedPresets,
+    dragColKey,
+    setDragColKey,
+    dragOverColKey,
+    setDragOverColKey,
+    toggleColumn: toggleUnifiedColumn,
+    hideColumn: hideUnifiedColumn,
+    showAllColumns: showAllUnifiedColumns,
+    resetColumnsForFormat: resetUnifiedColumns,
+    reorderColumns: reorderUnifiedColumns,
+    setColumnWidth: setUnifiedColumnWidth,
+    autoFitColumn: autoFitUnifiedColumn,
+    applyPreset: applyUnifiedPreset,
+    saveCustomPreset: saveUnifiedCustomPreset,
+    deleteCustomPreset: deleteUnifiedCustomPreset,
+    applySavedFilterColumns: applyUnifiedSavedFilterColumns,
+  } = unifiedLayout;
+
+  const { captureSnapshot: captureRowHeightSnapshot } = useRowHeightTransition({
+    scrollContainerRef: splitPaneRef,
+    headerHeight: HEADER_HEIGHT,
+    fixedRowHeight: ROW_HEIGHT,
+    isFixedRowHeight,
+    transitionDeps: [viewFormat, multilineInTable],
+  });
+
+  useEffect(() => {
+    if (!beforeViewFormatChangeRef) return;
+    beforeViewFormatChangeRef.current = captureRowHeightSnapshot;
+    return () => {
+      if (beforeViewFormatChangeRef.current === captureRowHeightSnapshot) {
+        beforeViewFormatChangeRef.current = null;
+      }
+    };
+  }, [beforeViewFormatChangeRef, captureRowHeightSnapshot]);
+
+  const handleToggleMultiline = () => {
+    captureRowHeightSnapshot();
+    setMultilineInTable((v) => !v);
+  };
+
+  const handleSwitchViewFormat = (next: UnifiedViewFormat) => {
+    if (next === viewFormat) return;
+    captureRowHeightSnapshot();
+    if (onChangeViewFormat) onChangeViewFormat(next);
+    else setInternalViewFormat(next);
+  };
+
+  const startResizeUnifiedColumn = (colKey: UnifiedColumnKey, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startW = unifiedColWidths[colKey] ?? 120;
+    const onMove = (ev: MouseEvent) => {
+      setUnifiedColumnWidth(colKey, startW + (ev.clientX - startX));
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
+  useEffect(() => {
+    if (!headerColMenu) return;
+    const close = () => setHeaderColMenu(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setHeaderColMenu(null);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [headerColMenu]);
+
   const [showColumnsMenu, setShowColumnsMenu] = useState<boolean>(false);
   const columnsMenuRef = useRef<HTMLDivElement>(null);
 
@@ -1975,14 +2082,11 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     };
   }, [connectModeSource, reconnectMode]);
 
-  const toggleVisibleColumn = (key: keyof typeof visibleColumns) => {
-    setVisibleColumns((prev) => {
-      const next = { ...prev, [key]: !prev[key] };
-      try {
-        localStorage.setItem('ganttflow_visible_cols', JSON.stringify(next));
-      } catch {}
-      return next;
-    });
+  // Legacy helper kept for backward compatibility with internal callers
+  const toggleVisibleColumn = (key: 'team' | 'dates' | 'dur' | 'slack' | 'deps') => {
+    const mapped: UnifiedColumnKey =
+      key === 'dur' ? 'duration' : key === 'deps' ? 'dependency' : key;
+    toggleUnifiedColumn(mapped);
   };
 
   // State and refs for drag-and-drop row reordering in the WBS table (supports both mouse/pointer drag and HTML5 DnD)
@@ -2170,7 +2274,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       ? Math.min(Math.max(8, startY - rowRect.top), ROW_HEIGHT - 8)
       : ROW_HEIGHT / 2;
 
-    const initialScrollTop = scrollContainerRef.current?.scrollTop ?? 0;
+    const initialScrollTop = splitPaneRef.current?.scrollTop ?? 0;
     const tableSnapshots = Array.from(
       document.querySelectorAll<HTMLElement>('[data-task-row], [data-project-group]')
     ).map((node) => {
@@ -2238,7 +2342,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     };
 
     const updateHitTarget = (clientX: number, clientY: number) => {
-      const scrollDelta = (scrollContainerRef.current?.scrollTop ?? 0) - initialScrollTop;
+      const scrollDelta = (splitPaneRef.current?.scrollTop ?? 0) - initialScrollTop;
       setDragVerticalDeltaY(clientY - startY + scrollDelta);
       if (!fromTimeline) {
         setDragRowPreview({
@@ -2456,7 +2560,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
 
     const sourceProj = projects.find((p) => p.id === projectId);
     const sourceReleaseId = sourceProj?.releaseId || '';
-    const initialScrollTop = scrollContainerRef.current?.scrollTop ?? 0;
+    const initialScrollTop = splitPaneRef.current?.scrollTop ?? 0;
 
     const tableProjSnapshots = Array.from(
       document.querySelectorAll<HTMLElement>('[data-project-group]')
@@ -2525,7 +2629,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         });
       }
 
-      const scrollDelta = (scrollContainerRef.current?.scrollTop ?? 0) - initialScrollTop;
+      const scrollDelta = (splitPaneRef.current?.scrollTop ?? 0) - initialScrollTop;
       const moveY = clientY + scrollDelta;
 
       let matched: (typeof projSnapshots)[number] | null = null;
@@ -2858,23 +2962,27 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   }, [baseNameColumnWidth, items, projects, releases, visibleColumns.team]);
 
   const otherTableColumnsWidth = useMemo(() => {
-    let w = 24; // table px-3 padding
-    if (visibleColumns.dates) w += 176; // w-44 = 176px
-    if (visibleColumns.dur) w += 64; // w-16 = 64px
-    if (visibleColumns.slack) w += 56; // w-14 = 56px
-    if (visibleColumns.deps) w += 80; // w-20 = 80px
-    w += 112; // Action/config buttons column w-28 = 112px
+    let w = 44; // compact trailing actions column
+    for (const col of unifiedVisibleCols) {
+      if (col.key === 'name') continue;
+      w += unifiedColWidths[col.key] ?? col.defaultWidth;
+    }
     return w;
-  }, [visibleColumns]);
+  }, [unifiedVisibleCols, unifiedColWidths]);
 
-  // As the split divider moves right past default width, expand the name column with priority up to fullNameColumnWidth
+  // Unified name column width (user-resizable, and expands smoothly in Cronograma when dragging the split handle)
   const nameColumnWidth = useMemo(() => {
+    const baseW = unifiedColWidths.name ?? 340;
+    if (viewFormat === 'table') return baseW;
     const extraSplitPx = Math.max(0, splitWidth - DEFAULT_SPLIT_WIDTH);
-    return Math.min(fullNameColumnWidth, baseNameColumnWidth + extraSplitPx);
-  }, [baseNameColumnWidth, fullNameColumnWidth, splitWidth]);
+    return Math.max(baseW, Math.min(fullNameColumnWidth, baseNameColumnWidth + extraSplitPx));
+  }, [unifiedColWidths.name, viewFormat, baseNameColumnWidth, fullNameColumnWidth, splitWidth]);
 
   // Dynamic truncation limit that progressively reveals full names as the divider expands the name column
   const displayTruncateLimit = useMemo(() => {
+    if (viewFormat === 'table' && !isFixedRowHeight) {
+      return Number.POSITIVE_INFINITY;
+    }
     if (splitWidth <= DEFAULT_SPLIT_WIDTH && splitExpandedPrevWidth === null) {
       return effectiveTruncateLimit;
     }
@@ -2884,6 +2992,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     const extraChars = Math.floor((nameColumnWidth - baseNameColumnWidth) / 6.2);
     return effectiveTruncateLimit + Math.max(0, extraChars);
   }, [
+    viewFormat,
+    isFixedRowHeight,
     splitWidth,
     splitExpandedPrevWidth,
     effectiveTruncateLimit,
@@ -3170,7 +3280,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       container.removeEventListener('wheel', handleWheel);
       container.removeEventListener('scroll', handleScroll);
     };
-  }, [scrollContainerRef]);
+  }, [scrollContainerRef, viewFormat]);
 
   // Synchronize scrollLeft synchronously BEFORE browser paint whenever dayWidth updates
   useIsomorphicLayoutEffect(() => {
@@ -3204,6 +3314,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   });
 
   const currentViewStateRef = useRef<GanttViewStateSnapshot>({
+    viewFormat,
+    multilineInTable,
+    showParentsOnFilter,
     tableSearchQuery,
     tableExcludeQuery,
     searchFields,
@@ -3232,6 +3345,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
 
   useEffect(() => {
     const snapshot: GanttViewStateSnapshot = {
+      viewFormat,
+      multilineInTable,
+      showParentsOnFilter,
       tableSearchQuery,
       tableExcludeQuery,
       searchFields: { ...searchFields },
@@ -3256,15 +3372,16 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       timelineScrollLeft:
         scrollContainerRef.current?.scrollLeft ?? lastScrollSnapshotRef.current.timelineScrollLeft,
       timelineScrollTop:
-        scrollContainerRef.current?.scrollTop ?? lastScrollSnapshotRef.current.timelineScrollTop,
+        splitPaneRef.current?.scrollTop ?? lastScrollSnapshotRef.current.timelineScrollTop,
       windowScrollY:
-        typeof window !== 'undefined'
-          ? window.scrollY
-          : lastScrollSnapshotRef.current.windowScrollY,
+        splitPaneRef.current?.scrollTop ?? lastScrollSnapshotRef.current.windowScrollY,
     };
     currentViewStateRef.current = snapshot;
     onPersistStateRef.current?.(snapshot);
   }, [
+    viewFormat,
+    multilineInTable,
+    showParentsOnFilter,
     tableSearchQuery,
     tableExcludeQuery,
     searchFields,
@@ -3292,23 +3409,18 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const container = scrollContainerRef.current;
+    const verticalScroller = splitPaneRef.current;
 
     const savedLeft = persistedState?.timelineScrollLeft;
-    const savedTop = persistedState?.timelineScrollTop;
-    const savedWindowY = persistedState?.windowScrollY;
+    const savedTop = persistedState?.timelineScrollTop || persistedState?.windowScrollY;
 
     const restoreScroll = () => {
-      if (container) {
-        if (typeof savedLeft === 'number' && savedLeft > 0) {
-          container.scrollLeft = savedLeft;
-          virtualScrollLeftRef.current = savedLeft;
-        }
-        if (typeof savedTop === 'number' && savedTop > 0) {
-          container.scrollTop = savedTop;
-        }
+      if (container && typeof savedLeft === 'number' && savedLeft > 0) {
+        container.scrollLeft = savedLeft;
+        virtualScrollLeftRef.current = savedLeft;
       }
-      if (typeof savedWindowY === 'number' && savedWindowY > 0) {
-        window.scrollTo(window.scrollX, savedWindowY);
+      if (verticalScroller && typeof savedTop === 'number' && savedTop > 0) {
+        verticalScroller.scrollTop = savedTop;
       }
     };
 
@@ -3317,36 +3429,36 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
 
     const handleScrollCapture = () => {
       const nextLeft = container?.scrollLeft ?? lastScrollSnapshotRef.current.timelineScrollLeft;
-      const nextTop = container?.scrollTop ?? lastScrollSnapshotRef.current.timelineScrollTop;
-      const nextWinY = window.scrollY;
+      const nextTop = verticalScroller?.scrollTop ?? lastScrollSnapshotRef.current.timelineScrollTop;
       lastScrollSnapshotRef.current = {
         timelineScrollLeft: nextLeft,
         timelineScrollTop: nextTop,
-        windowScrollY: nextWinY,
+        windowScrollY: nextTop,
       };
       const nextSnap: GanttViewStateSnapshot = {
         ...currentViewStateRef.current,
         timelineScrollLeft: nextLeft,
         timelineScrollTop: nextTop,
-        windowScrollY: nextWinY,
+        windowScrollY: nextTop,
       };
       currentViewStateRef.current = nextSnap;
       onPersistStateRef.current?.(nextSnap);
     };
 
     container?.addEventListener('scroll', handleScrollCapture, { passive: true });
-    window.addEventListener('scroll', handleScrollCapture, { passive: true });
+    verticalScroller?.addEventListener('scroll', handleScrollCapture, { passive: true });
     return () => {
       window.cancelAnimationFrame(rafId);
       container?.removeEventListener('scroll', handleScrollCapture);
-      window.removeEventListener('scroll', handleScrollCapture);
+      verticalScroller?.removeEventListener('scroll', handleScrollCapture);
       onPersistStateRef.current?.({
         ...currentViewStateRef.current,
         timelineScrollLeft:
           container?.scrollLeft ?? lastScrollSnapshotRef.current.timelineScrollLeft,
         timelineScrollTop:
-          container?.scrollTop ?? lastScrollSnapshotRef.current.timelineScrollTop,
-        windowScrollY: lastScrollSnapshotRef.current.windowScrollY,
+          verticalScroller?.scrollTop ?? lastScrollSnapshotRef.current.timelineScrollTop,
+        windowScrollY:
+          verticalScroller?.scrollTop ?? lastScrollSnapshotRef.current.windowScrollY,
       });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3503,7 +3615,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         excludeQuery: tableExcludeQuery,
         searchFields,
         showSubtasksOnFilter,
-        showParentsOnFilter: true,
+        showParentsOnFilter,
       },
     });
   }, [
@@ -3525,6 +3637,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     tableExcludeQuery,
     searchFields,
     showSubtasksOnFilter,
+    showParentsOnFilter,
   ]);
 
   const visibleProjectGroups = useMemo(() => {
@@ -3814,9 +3927,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     hierarchyFilter,
   ]);
 
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const anchor = collapseScrollAnchorRef.current;
-    if (!anchor || typeof document === 'undefined' || typeof window === 'undefined') return;
+    const scroller = splitPaneRef.current;
+    if (!anchor || !scroller || typeof document === 'undefined') return;
     const el = document.querySelector<HTMLElement>(anchor.selector);
     if (!el) {
       collapseScrollAnchorRef.current = null;
@@ -3824,16 +3938,16 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     }
     const newTop = el.getBoundingClientRect().top;
     const delta = newTop - anchor.viewportTop;
-    const desiredScrollY = Math.max(0, window.scrollY + delta);
-    const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const desiredScrollTop = Math.max(0, scroller.scrollTop + delta);
+    const maxScrollTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
 
-    if (desiredScrollY > maxScrollY + 1) {
-      setCollapseBottomSpacerPx((prev) => prev + Math.ceil(desiredScrollY - maxScrollY) + 16);
+    if (desiredScrollTop > maxScrollTop + 1) {
+      setCollapseBottomSpacerPx((prev) => prev + Math.ceil(desiredScrollTop - maxScrollTop) + 16);
       return;
     }
 
     if (Math.abs(delta) > 0.5) {
-      window.scrollTo(window.scrollX, desiredScrollY);
+      scroller.scrollTop = desiredScrollTop;
     }
     collapseScrollAnchorRef.current = null;
   }, [displayRows, recentlyCollapsedParentIds, collapseBottomSpacerPx]);
@@ -4030,16 +4144,19 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           name: row.item.name,
         });
       }
-      const scroller = scrollContainerRef.current;
+      const scroller = splitPaneRef.current;
       if (scroller) {
-        const rowTop = rowIndex * ROW_HEIGHT;
-        const rowBottom = rowTop + ROW_HEIGHT;
-        const viewTop = scroller.scrollTop;
-        const viewBottom = viewTop + scroller.clientHeight - HEADER_HEIGHT;
-        if (rowTop < viewTop) {
-          scroller.scrollTop = Math.max(0, rowTop - 8);
-        } else if (rowBottom > viewBottom) {
-          scroller.scrollTop = Math.max(0, rowBottom - (scroller.clientHeight - HEADER_HEIGHT) + 8);
+        const rowEl = scroller.querySelector<HTMLElement>(
+          `[data-unified-row-id="${row.rowId.replace(/"/g, '\\"')}"]`
+        );
+        if (rowEl) {
+          const sRect = scroller.getBoundingClientRect();
+          const rRect = rowEl.getBoundingClientRect();
+          if (rRect.top < sRect.top + HEADER_HEIGHT) {
+            scroller.scrollTop = Math.max(0, scroller.scrollTop + (rRect.top - (sRect.top + HEADER_HEIGHT)) - 8);
+          } else if (rRect.bottom > sRect.bottom) {
+            scroller.scrollTop = scroller.scrollTop + (rRect.bottom - sRect.bottom) + 8;
+          }
         }
       }
     },
@@ -6159,22 +6276,111 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     setCursorScrubber(null);
   };
 
+  const itemsByProjectId = useMemo(() => {
+    const map = new Map<string, ComputedGanttItem[]>();
+    for (const it of effectiveItems) {
+      if (!it.projectId) continue;
+      const list = map.get(it.projectId);
+      if (list) list.push(it);
+      else map.set(it.projectId, [it]);
+    }
+    return map;
+  }, [effectiveItems]);
+
+  const releaseById = useMemo(
+    () => new Map((releases || []).map((r) => [r.id, r])),
+    [releases]
+  );
+
+  const collectColumnSampleTexts = (colKey: UnifiedColumnKey): string[] => {
+    const samples: string[] = [];
+    for (const row of displayRows) {
+      if (row.kind === 'release') {
+        if (colKey === 'name') samples.push(`${row.group.release.code} ${row.group.release.name || ''}`);
+        else if (colKey === 'releaseCode' || colKey === 'displayId') samples.push(row.group.release.code);
+      } else if (row.kind === 'project') {
+        if (colKey === 'name' || colKey === 'projectName') samples.push(row.group.project.name);
+        else if (colKey === 'notes') samples.push(row.group.project.description || '');
+        else if (colKey === 'statusComments') {
+          const latest = row.group.project.statusComments?.[row.group.project.statusComments.length - 1];
+          if (latest?.text) samples.push(latest.text);
+        } else if (colKey === 'tags') samples.push((row.group.project.tags || []).join(' '));
+      } else if (row.kind === 'item') {
+        if (colKey === 'name') samples.push(row.item.name);
+        else if (colKey === 'team') samples.push(row.item.assignee || '');
+        else if (colKey === 'notes') samples.push(row.item.notes || '');
+        else if (colKey === 'tags') samples.push((row.item.tags || []).join(' '));
+        else if (colKey === 'statusComments') {
+          const latest = row.item.statusComments?.[row.item.statusComments.length - 1];
+          if (latest?.text) samples.push(latest.text);
+        } else if (colKey === 'dependency') {
+          samples.push(
+            row.item.dependencies
+              .map((d) => {
+                const pred = enrichedItemById.get(d);
+                return pred ? `${pred.displayId || pred.wbsCode} · ${pred.name}` : d;
+              })
+              .join(', ')
+          );
+        }
+      }
+    }
+    return samples;
+  };
+
+  // Expose live visible rows & columns getter to App.tsx for "Exportar Excel (vista actual)"
+  useEffect(() => {
+    if (!registerFilteredExcelGetter) return;
+    registerFilteredExcelGetter(() => {
+      const visibleReleaseIds = new Set<string>();
+      const visibleProjectIds = new Set<string>();
+      const visibleItemIds = new Set<string>();
+      for (const r of displayRows) {
+        if (r.kind === 'release') visibleReleaseIds.add(r.group.release.id);
+        else if (r.kind === 'project') visibleProjectIds.add(r.group.project.id);
+        else if (r.kind === 'item') visibleItemIds.add(r.item.id);
+      }
+      return {
+        visibleReleaseIds,
+        visibleProjectIds,
+        visibleItemIds,
+        columns: unifiedVisibleCols.map((c) => ({ key: c.key, label: c.label })),
+        rollupProjectSubtasks: tableTypeFilter === 'PROYECTO' && !showSubtasksOnFilter,
+      };
+    });
+  }, [
+    registerFilteredExcelGetter,
+    displayRows,
+    unifiedVisibleCols,
+    tableTypeFilter,
+    showSubtasksOnFilter,
+  ]);
+
+  const hasAlertCol = unifiedActiveColSet.has('alertLevel');
+  const hasCommentsCol = unifiedActiveColSet.has('statusComments');
+  const hasTeamCol = unifiedActiveColSet.has('team');
+  const nonNameVisibleCols = useMemo(
+    () => unifiedVisibleCols.filter((c) => c.key !== 'name'),
+    [unifiedVisibleCols]
+  );
+
   return (
     <div
       data-testid="gantt-workspace-root"
-      className="flex flex-col flex-1 w-full min-h-0 bg-white dark:bg-[#0C0C09] rounded-none border-0 shadow-none"
+      data-view-format={viewFormat}
+      className="flex flex-col flex-1 w-full min-h-0 bg-white dark:bg-[#0C0C09] rounded-none border-0 shadow-none overflow-hidden"
     >
-      {/* Barra de Herramientas Dedicada del Cronograma (Icon-Only con Hints, Sticky) */}
+      {/* Barra de Herramientas Unificada (altura fija 42px en una sola línea — 0 salto al cambiar formato) */}
       <div
         ref={cronogramaToolbarRef}
         data-testid="cronograma-toolbar"
-        className="sticky top-12 z-40 min-h-[42px] py-1.5 px-3 bg-[#F4F4F1] dark:bg-zinc-900 border-b border-[#0C0C09] dark:border-zinc-800 flex items-center justify-between shrink-0 select-none gap-2"
+        className="h-[42px] px-3 bg-[#F4F4F1] dark:bg-zinc-900 border-b border-[#0C0C09] dark:border-zinc-800 flex items-center justify-between flex-nowrap shrink-0 select-none gap-2 z-40"
       >
-        {/* Left Side: WBS Toggle & Unified Search / Filter Bar */}
-        <div className="flex items-center gap-2 min-w-0 flex-1">
-          {/* Toggle WBS Table button (Icon-only with hint) */}
-          {onToggleShowTable && (
-            <div className="relative group inline-flex items-center">
+        {/* Left Side: WBS Toggle (in Cronograma) & Unified Search / Filter Bar */}
+        <div className="flex items-center gap-2 min-w-0 flex-1 flex-nowrap">
+          {/* Toggle WBS Table button (only relevant in Cronograma split mode) */}
+          {viewFormat === 'gantt' && onToggleShowTable && (
+            <div className="relative group inline-flex items-center shrink-0">
               <button
                 type="button"
                 data-testid="cronograma-toggle-table-btn"
@@ -6202,9 +6408,11 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             </div>
           )}
 
-          <div className="h-4 w-px bg-[#E2E2DC] dark:bg-zinc-800 shrink-0 hidden sm:block" />
+          {viewFormat === 'gantt' && onToggleShowTable && (
+            <div className="h-4 w-px bg-[#E2E2DC] dark:bg-zinc-800 shrink-0 hidden sm:block" />
+          )}
 
-          {/* Unified Gmail-style Search & Filter Bar (shared with Planificación) */}
+          {/* Unified Gmail-style Search & Filter Bar */}
           <SearchFilterBar
             testIdPrefix="table"
             searchQuery={tableSearchQuery}
@@ -6230,8 +6438,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             onChangeSelectedTag={setTableTagFilter}
             showSubtasksOnFilter={showSubtasksOnFilter}
             onChangeShowSubtasksOnFilter={setShowSubtasksOnFilter}
-            showParentsOnFilter={true}
-            showParentsReadOnly={true}
+            showParentsOnFilter={showParentsOnFilter}
+            onChangeShowParentsOnFilter={setShowParentsOnFilter}
+            showParentsReadOnly={false}
             initialShowSearchFieldsMenu={initialShowSearchFieldsMenu}
             initialShowAdvancedPanel={initialShowAdvancedPanel}
             enableBuiltInSavedFilters={true}
@@ -6239,19 +6448,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             onBuiltInActiveFilterIdChange={setActiveSavedFilterId}
             ganttVisibleColumns={visibleColumns}
             onApplyGanttVisibleColumns={(cols) => {
-              setVisibleColumns((prev) => {
-                const next = {
-                  team: typeof cols.team === 'boolean' ? cols.team : prev.team,
-                  dates: typeof cols.dates === 'boolean' ? cols.dates : prev.dates,
-                  dur: typeof cols.dur === 'boolean' ? cols.dur : prev.dur,
-                  slack: typeof cols.slack === 'boolean' ? cols.slack : prev.slack,
-                  deps: typeof cols.deps === 'boolean' ? cols.deps : prev.deps,
-                };
-                try {
-                  localStorage.setItem('ganttflow_visible_cols', JSON.stringify(next));
-                } catch {}
-                return next;
-              });
+              applyUnifiedSavedFilterColumns({ ganttVisibleColumns: cols });
             }}
             onClearFilters={() => {
               setTableSearchQuery('');
@@ -6263,14 +6460,218 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               setTableTeamFilter('all');
               setTableTagFilter('all');
               setShowSubtasksOnFilter(false);
+              setShowParentsOnFilter(true);
               setSearchFields({ ...DEFAULT_GANTT_SEARCH_FIELDS });
               setActiveSavedFilterId(null);
             }}
           />
         </div>
 
-        {/* Right Side: Dedicated Icon-Only Buttons with Tooltip Hints */}
+        {/* Right Side: Unified Columns/Presets Picker + Mode-Specific Controls */}
         <div className="flex items-center gap-1.5 shrink-0">
+          {/* Unified Column & Preset Picker (works in BOTH Tabla and Cronograma!) */}
+          <div ref={columnsMenuRef} className="relative" data-dropdown-container="true">
+            <button
+              type="button"
+              data-testid="unified-columns-btn"
+              onClick={() => setShowColumnsMenu((prev) => !prev)}
+              aria-label="Configurar columnas"
+              title={`Columnas visibles (${unifiedVisibleCols.length}/${UNIFIED_COLUMNS.length}) y presets`}
+              className={`h-7 px-2 flex items-center gap-1 rounded-[3px] border text-[11px] font-semibold transition cursor-pointer shrink-0 ${
+                showColumnsMenu
+                  ? 'bg-[#0C0C09] border-[#0C0C09] text-white dark:bg-zinc-100 dark:border-white dark:text-[#0C0C09]'
+                  : 'bg-white dark:bg-zinc-800 border-[#E2E2DC] dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 hover:border-[#0C0C09] dark:hover:border-zinc-500'
+              }`}
+            >
+              <Columns className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <span className="font-mono text-[10.5px]">{`${unifiedVisibleCols.length}/${UNIFIED_COLUMNS.length}`}</span>
+            </button>
+
+            {showColumnsMenu && (
+              <div
+                data-testid="unified-columns-popover"
+                className="absolute right-0 top-full mt-1.5 w-64 p-2 bg-white dark:bg-zinc-900 border border-[#0C0C09] dark:border-zinc-700 rounded-[5px] shadow-xl z-50 text-xs flex flex-col gap-2"
+              >
+                {/* Presets section */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between px-1">
+                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#6B6B66] dark:text-zinc-400 flex items-center gap-1">
+                      <Bookmark className="w-3 h-3" />
+                      <span>{`Presets (${viewFormat === 'gantt' ? 'Crono' : 'Tabla'})`}</span>
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="unified-columns-reset-btn"
+                      onClick={resetUnifiedColumns}
+                      className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                    >
+                      Restablecer
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1 px-1">
+                    {unifiedPresets.map((preset) => (
+                      <div
+                        key={preset.id}
+                        className="inline-flex items-center rounded-[3px] border border-[#E2E2DC] dark:border-zinc-700 bg-[#F4F4F1] dark:bg-zinc-800 overflow-hidden"
+                      >
+                        <button
+                          type="button"
+                          data-testid={`unified-preset-${preset.id}`}
+                          onClick={() => applyUnifiedPreset(preset)}
+                          className="px-1.5 py-0.5 text-[10px] font-medium text-[#0C0C09] dark:text-zinc-200 hover:bg-indigo-100 dark:hover:bg-indigo-950/60 cursor-pointer transition"
+                        >
+                          {preset.name}
+                        </button>
+                        {preset.isCustom && (
+                          <button
+                            type="button"
+                            onClick={() => deleteUnifiedCustomPreset(preset.id)}
+                            className="px-1 py-0.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                            title="Eliminar preset personalizado"
+                          >
+                            <X className="w-2.5 h-2.5" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-1 px-1 pt-0.5">
+                    <input
+                      type="text"
+                      value={newPresetName}
+                      onChange={(e) => setNewPresetName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && newPresetName.trim()) {
+                          saveUnifiedCustomPreset(newPresetName);
+                          setNewPresetName('');
+                        }
+                      }}
+                      placeholder="Guardar preset actual..."
+                      className="flex-1 min-w-0 px-1.5 py-0.5 text-[10.5px] rounded border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-950 outline-none focus:border-indigo-500"
+                    />
+                    <button
+                      type="button"
+                      disabled={!newPresetName.trim()}
+                      onClick={() => {
+                        if (!newPresetName.trim()) return;
+                        saveUnifiedCustomPreset(newPresetName);
+                        setNewPresetName('');
+                      }}
+                      className="px-2 py-0.5 rounded bg-[#0C0C09] dark:bg-zinc-100 text-white dark:text-[#0C0C09] text-[10px] font-semibold disabled:opacity-40 cursor-pointer"
+                    >
+                      Guardar
+                    </button>
+                  </div>
+                </div>
+
+                {/* Column checkboxes */}
+                <div className="border-t border-[#E2E2DC] dark:border-zinc-800 pt-1.5">
+                  <div className="flex items-center justify-between px-1 pb-1">
+                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#6B6B66] dark:text-zinc-400">
+                      Columnas Visibles
+                    </span>
+                    <button
+                      type="button"
+                      onClick={showAllUnifiedColumns}
+                      className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                    >
+                      Mostrar todas
+                    </button>
+                  </div>
+                  <div className="max-h-56 overflow-y-auto space-y-0.5">
+                    {unifiedOrderedAllCols.map((col) => {
+                      const checked = col.key === 'name' || unifiedActiveColSet.has(col.key);
+                      return (
+                        <label
+                          key={col.key}
+                          className={`flex items-center gap-2 px-2 py-1 rounded-[2px] ${
+                            col.locked
+                              ? 'opacity-60 cursor-not-allowed'
+                              : 'hover:bg-[#F4F4F1] dark:hover:bg-zinc-800/60 cursor-pointer'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={col.locked}
+                            onChange={() => toggleUnifiedColumn(col.key)}
+                            className="rounded-[2px] border-[#0C0C09] dark:border-zinc-700 accent-indigo-600"
+                          />
+                          <span className="text-[#0C0C09] dark:text-zinc-300 font-medium text-[11.5px]">
+                            {col.label}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Truncation limit (applies in Cronograma fixed-height mode) */}
+                {viewFormat === 'gantt' && (
+                  <div className="pt-1.5 border-t border-[#E2E2DC] dark:border-zinc-800 flex flex-col gap-1">
+                    <div className="px-1 text-[10px] font-mono font-bold uppercase tracking-wider text-[#6B6B66] dark:text-zinc-400">
+                      Truncar Nombres (Crono)
+                    </div>
+                    <div className="flex items-center justify-between px-1 py-0.5 gap-2">
+                      <span className="text-[11px] text-[#0C0C09] dark:text-zinc-300">Límite car.:</span>
+                      <input
+                        type="number"
+                        min={10}
+                        max={120}
+                        data-testid="columns-truncate-input"
+                        value={effectiveTruncateLimit}
+                        onChange={(e) => {
+                          const val = parseInt(e.target.value, 10);
+                          if (Number.isFinite(val)) {
+                            handleUpdateTruncateLimit(val);
+                          }
+                        }}
+                        className="w-14 px-1 py-0.5 rounded border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-800 text-[11px] font-mono text-center font-bold"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between px-1 pb-0.5 gap-1">
+                      {[25, 37, 50, 75].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          data-testid={`truncate-preset-btn-${preset}`}
+                          onClick={() => handleUpdateTruncateLimit(preset)}
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-mono transition cursor-pointer ${
+                            effectiveTruncateLimit === preset
+                              ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
+                              : 'bg-[#F4F4F1] dark:bg-zinc-800 text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09]'
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Multiline toggle in Tabla format */}
+          {viewFormat === 'table' && (
+            <button
+              type="button"
+              data-testid="unified-multiline-toggle"
+              onClick={handleToggleMultiline}
+              className={`h-7 px-2 rounded-[3px] border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition shrink-0 ${
+                multilineInTable
+                  ? 'bg-[#0C0C09] text-white border-[#0C0C09] dark:bg-zinc-100 dark:text-[#0C0C09]'
+                  : 'bg-white dark:bg-zinc-800 text-[#6B6B66] dark:text-zinc-400 border-[#E2E2DC] dark:border-zinc-700 hover:border-[#0C0C09]'
+              }`}
+              title="En modo Tabla las filas se expanden para mostrar el Seguimiento íntegro; en Cronograma se compactan suavemente a 50px"
+            >
+              <WrapText className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden md:inline">
+                {multilineInTable ? 'Multilínea' : '50px fijo'}
+              </span>
+            </button>
+          )}
+
           {/* 1. Líneas Filas (Separators) */}
           <div className="relative group inline-flex items-center">
             <button
@@ -6295,8 +6696,11 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             </div>
           </div>
 
-          {/* 2. Fines de Semana */}
-          <div className="relative group inline-flex items-center">
+          {/* 2-5. Controles específicos del Timeline (solo en formato Cronograma) */}
+          {viewFormat === 'gantt' && (
+            <>
+              {/* 2. Fines de Semana */}
+              <div className="relative group inline-flex items-center">
             <button
               type="button"
               data-testid="header-toggle-weekend-shading-btn"
@@ -6519,6 +6923,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               </div>
             </div>
           </div>
+            </>
+          )}
 
           {/* 6. Métricas del Proyecto */}
           <div className="relative group inline-flex items-center">
@@ -6547,175 +6953,135 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         </div>
       </div>
 
-      {/* Main Synchronized Split View */}
-      <div ref={splitPaneRef} className="flex flex-1 min-h-0 overflow-hidden relative">
-        {/* LEFT PANE: WBS Editable Data Grid */}
-        {showTable && (
+      {/* Main Synchronized Single-Vertical-Scroll Split View */}
+      <div
+        ref={splitPaneRef}
+        data-testid="unified-scroll-container"
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex items-start relative bg-white dark:bg-[#0C0C09]"
+      >
+        {/* LEFT PANE: Unified Editable Data Table (100% width in Tabla, resizable split in Cronograma) */}
+        {(showTable || viewFormat === 'table') && (
           <>
             <div
-              style={{ width: splitWidth }}
-              className={`relative shrink-0 flex flex-col border-r border-[#0C0C09] dark:border-zinc-800 bg-white dark:bg-[#0C0C09] overflow-hidden select-none ${
-                isDraggingSplit ? '' : 'transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
+              ref={tableRootRef}
+              style={viewFormat === 'gantt' ? { width: splitWidth } : undefined}
+              className={`relative flex flex-col bg-white dark:bg-[#0C0C09] overflow-x-auto select-none ${
+                viewFormat === 'table'
+                  ? 'flex-1 min-w-0'
+                  : `shrink-0 border-r border-[#0C0C09] dark:border-zinc-800 ${
+                      isDraggingSplit ? '' : 'transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                    }`
               }`}
             >
-              {/* Botón de Columnas siempre visible a la izquierda del separador */}
-              <div
-                style={{ height: HEADER_HEIGHT }}
-                className="absolute top-0 right-0 z-30 flex items-center justify-center pr-2 pl-1.5 bg-[#F4F4F1] dark:bg-[#18181b] border-b border-[#0C0C09] dark:border-zinc-800"
-              >
-                <div ref={columnsMenuRef} className="relative" data-dropdown-container="true">
-                  <button
-                    type="button"
-                    onClick={() => setShowColumnsMenu((prev) => !prev)}
-                    className="p-1 rounded-[4px] hover:bg-black/5 dark:hover:bg-white/10 text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-white transition cursor-pointer"
-                    aria-label="Configurar columnas"
-                    title="Columnas visibles"
-                  >
-                    <SlidersHorizontal className="w-3.5 h-3.5" />
-                  </button>
-
-                  {showColumnsMenu && (
-                    <div className="absolute right-0 top-8 w-44 p-1.5 bg-white dark:bg-zinc-900 border border-[#0C0C09] dark:border-zinc-700 rounded-[4px] shadow-xl z-50 text-xs flex flex-col gap-1">
-                      <div className="px-2 py-1 text-[10px] font-mono font-bold uppercase tracking-wider text-[#6B6B66] dark:text-zinc-400 border-b border-[#E2E2DC] dark:border-zinc-800">
-                        Mostrar Columnas
-                      </div>
-                      <label className="flex items-center gap-2 px-2 py-1 rounded-[2px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800/60 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={visibleColumns.team}
-                          onChange={() => toggleVisibleColumn('team')}
-                          className="rounded-[2px] border-[#0C0C09] dark:border-zinc-700 text-[#0C0C09]"
-                        />
-                        <span className="text-[#0C0C09] dark:text-zinc-300 font-medium">Equipo</span>
-                      </label>
-                      <label className="flex items-center gap-2 px-2 py-1 rounded-[2px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800/60 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={visibleColumns.dates}
-                          onChange={() => toggleVisibleColumn('dates')}
-                          className="rounded-[2px] border-[#0C0C09] dark:border-zinc-700 text-[#0C0C09]"
-                        />
-                        <span className="text-[#0C0C09] dark:text-zinc-300 font-medium">Fechas</span>
-                      </label>
-                      <label className="flex items-center gap-2 px-2 py-1 rounded-[2px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800/60 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={visibleColumns.dur}
-                          onChange={() => toggleVisibleColumn('dur')}
-                          className="rounded-[2px] border-[#0C0C09] dark:border-zinc-700 text-[#0C0C09]"
-                        />
-                        <span className="text-[#0C0C09] dark:text-zinc-300 font-medium">Duración</span>
-                      </label>
-                      <label className="flex items-center gap-2 px-2 py-1 rounded-[2px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800/60 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={visibleColumns.slack}
-                          onChange={() => toggleVisibleColumn('slack')}
-                          className="rounded-[2px] border-[#0C0C09] dark:border-zinc-700 text-[#0C0C09]"
-                        />
-                        <span className="text-[#0C0C09] dark:text-zinc-300 font-medium">Slack</span>
-                      </label>
-                      <label className="flex items-center gap-2 px-2 py-1 rounded-[2px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800/60 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={visibleColumns.deps}
-                          onChange={() => toggleVisibleColumn('deps')}
-                          className="rounded-[2px] border-[#0C0C09] dark:border-zinc-700 text-[#0C0C09]"
-                        />
-                        <span className="text-[#0C0C09] dark:text-zinc-300 font-medium">Dependencias</span>
-                      </label>
-
-                      {/* Configuración de Truncamiento de Nombres */}
-                      <div className="pt-1.5 mt-1 border-t border-[#E2E2DC] dark:border-zinc-800 flex flex-col gap-1">
-                        <div className="px-2 text-[10px] font-mono font-bold uppercase tracking-wider text-[#6B6B66] dark:text-zinc-400">
-                          Truncar Nombres
-                        </div>
-                        <div className="flex items-center justify-between px-2 py-0.5 gap-2">
-                          <span className="text-[11px] text-[#0C0C09] dark:text-zinc-300">Límite car.:</span>
-                          <input
-                            type="number"
-                            min={10}
-                            max={120}
-                            data-testid="columns-truncate-input"
-                            value={effectiveTruncateLimit}
-                            onChange={(e) => {
-                              const val = parseInt(e.target.value, 10);
-                              if (Number.isFinite(val)) {
-                                handleUpdateTruncateLimit(val);
-                              }
-                            }}
-                            className="w-14 px-1 py-0.5 rounded border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-800 text-[11px] font-mono text-center font-bold"
-                          />
-                        </div>
-                        <div className="flex items-center justify-between px-2 pt-0.5 pb-1 gap-1">
-                          {[25, 37, 50, 75].map((preset) => (
-                            <button
-                              key={preset}
-                              type="button"
-                              data-testid={`truncate-preset-btn-${preset}`}
-                              onClick={() => handleUpdateTruncateLimit(preset)}
-                              className={`px-1.5 py-0.5 rounded text-[10px] font-mono transition cursor-pointer ${
-                                effectiveTruncateLimit === preset
-                                  ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
-                                  : 'bg-[#F4F4F1] dark:bg-zinc-800 text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09]'
-                              }`}
-                            >
-                              {preset}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="overflow-x-auto flex-1 flex flex-col">
-                <div className="min-w-full flex-1 flex flex-col">
-                  {/* Minimalist Table Header (matches timeline HEADER_HEIGHT = 60px) */}
+              <div style={{ minWidth: tableMinWidth }} className="flex flex-col">
+                {/* Sticky 40px Unified Column Header (supports resize, double-click auto-fit, drag reorder & right-click menu) */}
+                <div
+                  ref={tableHeaderRef}
+                  data-testid="wbs-table-header"
+                  style={{ height: HEADER_HEIGHT, minWidth: tableMinWidth }}
+                  className="flex items-stretch bg-[#F4F4F1] dark:bg-[#18181b] border-b border-[#0C0C09] dark:border-zinc-800 text-[10px] font-mono font-bold uppercase tracking-wider text-[#0C0C09] dark:text-zinc-300 shrink-0 select-none shadow-xs sticky top-0 z-30"
+                >
+                  {/* Frozen Elemento Header (sticky left-0 in Tabla mode!) */}
                   <div
-                    ref={tableHeaderRef}
-                    data-testid="wbs-table-header"
-                    style={{ height: HEADER_HEIGHT, minWidth: tableMinWidth }}
-                    className="flex items-center justify-between px-3 bg-[#F4F4F1] dark:bg-[#18181b] border-b border-[#0C0C09] dark:border-zinc-800 text-[10px] font-mono font-bold uppercase tracking-wider text-[#0C0C09] dark:text-zinc-300 shrink-0 select-none shadow-xs sticky top-0 z-20"
+                    data-unified-col-header="name"
+                    style={{ width: nameColumnWidth }}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setHeaderColMenu({ colKey: 'name', x: e.clientX, y: e.clientY });
+                    }}
+                    className={`relative shrink-0 px-3 flex items-center border-r border-[#E2E2DC] dark:border-zinc-800 bg-[#F4F4F1] dark:bg-[#18181b] ${
+                      viewFormat === 'table'
+                        ? 'sticky left-0 z-40 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)]'
+                        : ''
+                    }`}
                   >
+                    <span className="truncate">Elemento</span>
                     <div
-                      style={{ width: nameColumnWidth }}
-                      className="flex items-center gap-2 shrink-0"
+                      onMouseDown={(e) => startResizeUnifiedColumn('name', e)}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        autoFitUnifiedColumn('name', collectColumnSampleTexts('name'));
+                      }}
+                      title="Arrastra para redimensionar · Doble clic para auto-ajustar"
+                      className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-indigo-500/70 transition-colors"
                     />
-
-                    {/* Column Titles */}
-                    <div className="flex items-center shrink-0">
-                      {visibleColumns.dates && (
-                        <span className="w-44 text-center text-[10px] font-mono text-[#6B6B66] dark:text-zinc-400 uppercase font-bold">
-                          Fechas
-                        </span>
-                      )}
-                      {visibleColumns.dur && (
-                        <span className="w-16 text-center text-[10px] font-mono text-[#6B6B66] dark:text-zinc-400 uppercase font-bold">
-                          Dur.
-                        </span>
-                      )}
-                      {visibleColumns.slack && (
-                        <span
-                          className="w-14 text-center text-[10px] font-mono text-[#6B6B66] dark:text-zinc-400 uppercase font-bold"
-                          title="Holgura Libre calculada automáticamente dadas las tareas siguientes (sucesoras)"
-                        >
-                          Slack
-                        </span>
-                      )}
-                      {visibleColumns.deps && (
-                        <span className="w-20 text-center text-[10px] font-mono text-[#6B6B66] dark:text-zinc-400 uppercase font-bold">
-                          Deps
-                        </span>
-                      )}
-
-                      {/* Spacer matching w-28 action column */}
-                      <div className="w-28 shrink-0 pr-1" />
-                    </div>
                   </div>
 
-                  {/* Banner de Releases Ocultas con botón para restablecer visibilidad */}
+                  {/* Dynamic Reorderable & Resizable Column Headers */}
+                  {nonNameVisibleCols.map((col) => {
+                    const colW = unifiedColWidths[col.key] ?? col.defaultWidth;
+                    const isDragTarget = dragOverColKey === col.key && dragColKey !== col.key;
+                    return (
+                      <div
+                        key={col.key}
+                        data-unified-col-header={col.key}
+                        draggable={true}
+                        onDragStart={(e) => {
+                          setDragColKey(col.key);
+                          e.dataTransfer.effectAllowed = 'move';
+                          try {
+                            e.dataTransfer.setData('text/plain', col.key);
+                          } catch {}
+                        }}
+                        onDragOver={(e) => {
+                          if (!dragColKey || dragColKey === col.key) return;
+                          e.preventDefault();
+                          setDragOverColKey(col.key);
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverColKey === col.key) setDragOverColKey(null);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          if (dragColKey && dragColKey !== col.key) {
+                            reorderUnifiedColumns(dragColKey, col.key);
+                          }
+                          setDragColKey(null);
+                          setDragOverColKey(null);
+                        }}
+                        onDragEnd={() => {
+                          setDragColKey(null);
+                          setDragOverColKey(null);
+                        }}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          setHeaderColMenu({ colKey: col.key, x: e.clientX, y: e.clientY });
+                        }}
+                        style={{ width: colW }}
+                        className={`relative shrink-0 px-2.5 flex items-center ${
+                          col.align === 'right'
+                            ? 'justify-end'
+                            : col.align === 'center'
+                            ? 'justify-center'
+                            : 'justify-start'
+                        } border-r border-[#E2E2DC] dark:border-zinc-800 text-[#6B6B66] dark:text-zinc-400 cursor-grab active:cursor-grabbing truncate ${
+                          isDragTarget
+                            ? 'bg-indigo-100/80 dark:bg-indigo-950/60 border-l-2 border-l-indigo-600'
+                            : col.key === 'dependency'
+                            ? 'bg-amber-50/40 dark:bg-amber-950/20 text-amber-950 dark:text-amber-200'
+                            : ''
+                        }`}
+                        title={`${col.label} · Arrastra para reordenar · Clic derecho para ocultar`}
+                      >
+                        <span className="truncate">{col.shortLabel && colW < 92 ? col.shortLabel : col.label}</span>
+                        <div
+                          onMouseDown={(e) => startResizeUnifiedColumn(col.key, e)}
+                          onDoubleClick={(e) => {
+                            e.stopPropagation();
+                            autoFitUnifiedColumn(col.key, collectColumnSampleTexts(col.key));
+                          }}
+                          title="Arrastra para redimensionar · Doble clic para auto-ajustar"
+                          className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-indigo-500/70 transition-colors"
+                        />
+                      </div>
+                    );
+                  })}
+
+                  {/* Compact trailing actions spacer */}
+                  <div className="w-[44px] shrink-0" />
+                </div>
+
+                {/* Banner de Releases Ocultas con botón para restablecer visibilidad */}
                   {hiddenReleaseIds && hiddenReleaseIds.length > 0 && onResetHiddenReleases && (
                     <div
                       data-testid="hidden-releases-banner"
@@ -6843,12 +7209,11 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                     )}
                     {displayRows.length > 0 && (
                       <div
-                        style={{ height: displayRows.length * ROW_HEIGHT, minWidth: tableMinWidth }}
-                        className={`relative ${
-                          isCollapseAnimating
-                            ? 'transition-[height] duration-[140ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
-                            : ''
-                        }`}
+                        style={{
+                          ...(isFixedRowHeight ? { minHeight: displayRows.length * ROW_HEIGHT } : {}),
+                          minWidth: tableMinWidth,
+                        }}
+                        className="relative flex flex-col"
                       >
                         {displayRows.map((row, rowIndex) => {
                       const rowShiftY = rowDragShiftYByRowId.get(row.rowId) || 0;
@@ -6870,8 +7235,6 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                           : undefined;
                       const rowShiftClass = isAnyRowOrProjectDragging
                         ? 'transition-transform duration-200 ease-out'
-                        : isCollapseAnimating
-                        ? 'transition-[top] duration-[140ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
                         : '';
 
                       const rowExpandClass = collapsingThisRow
@@ -6884,9 +7247,13 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                         const { group: rGroup } = row;
                         const isCollapsed = collapsedReleaseIds.has(rGroup.release.id);
                         const isReleaseSelected = effectiveSelectedReleaseId === rGroup.release.id;
+                        const relStickyBg = isReleaseSelected
+                          ? 'bg-[#1E1B4B] dark:bg-indigo-200'
+                          : 'bg-[#0C0C09] dark:bg-zinc-100';
                         return (
                           <div
                             key={row.rowId}
+                            data-unified-row-id={row.rowId}
                             data-release-group={rGroup.release.id}
                             data-selected-release-row={isReleaseSelected ? 'true' : undefined}
                             onClick={(e) => {
@@ -6909,14 +7276,14 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               });
                             }}
                             style={{
-                              top: rowIndex * ROW_HEIGHT,
                               height: ROW_HEIGHT,
                               minWidth: tableMinWidth,
                               ...(isReleaseSelected
                                 ? { boxShadow: getSelectedFrameShadow(ROW_SELECTED_COLORS.release) }
                                 : {}),
+                              ...rowShiftStyle,
                             }}
-                            className={`group/release absolute left-0 right-0 z-20 flex items-center justify-start px-3 text-xs font-bold cursor-pointer ${rowShiftClass} ${
+                            className={`group/release relative z-20 flex items-stretch shrink-0 text-xs font-bold cursor-pointer ${rowShiftClass} ${
                               showRowSeparators
                                 ? 'border-y border-[#0C0C09] dark:border-zinc-700'
                                 : 'border-y-0'
@@ -6926,93 +7293,85 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 : 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
                             }`}
                           >
-                            {/* Unified Release Row Header shared with Planificación */}
-                            {(() => {
-                              const isCurrentRelFocused =
-                                Boolean(isFocusMode && focusEntity?.type === 'release' && focusEntity?.id === rGroup.release.id);
-                              return (
-                                <ReleaseRowHeader
-                                  releaseId={rGroup.release.id}
-                                  releaseCode={rGroup.release.code}
-                                  releaseName={rGroup.release.name}
-                                  isCollapsed={isCollapsed}
-                                  onToggleCollapse={() => handleToggleReleaseCollapse(rGroup.release.id)}
-                                  toggleTestId={`toggle-collapse-release-${rGroup.release.id}`}
-                                  nameTestId={`gantt-release-name-${rGroup.release.id}`}
-                                  violationsCount={rGroup.violationsCount}
-                                  violationsTestId={`release-violations-badge-${rGroup.release.code}`}
-                                  projectsCount={rGroup.projectGroups.length}
-                                  tasksCount={rGroup.tasksCount}
-                                  projCountTestId={`gantt-release-proj-count-${rGroup.release.id}`}
-                                  hiddenChildrenCount={row.hiddenChildrenCount ?? 0}
-                                  isShowingHiddenKids={Boolean(row.isShowingHiddenKids)}
-                                  expandHiddenTestId={`gantt-expand-hidden-rel:${rGroup.release.id}`}
-                                  onToggleExpandHidden={() => toggleExpandFilteredNode(`rel:${rGroup.release.id}`)}
-                                  onToggleHideRelease={onToggleHideRelease}
-                                  hideTestId={`hide-release-${rGroup.release.id}`}
-                                  isFocused={isCurrentRelFocused}
-                                  onToggleFocusRelease={
-                                    onSetFocusEntity
-                                      ? () => {
-                                          if (isCurrentRelFocused) {
-                                            onExitFocusMode ? onExitFocusMode() : onSetFocusEntity(null);
-                                          } else {
-                                            onSetFocusEntity({
-                                              type: 'release',
-                                              id: rGroup.release.id,
-                                              name: rGroup.release.name,
-                                            });
+                            {/* Frozen Elemento cell for Release */}
+                            <div
+                              data-unified-col-cell="name"
+                              style={{ width: nameColumnWidth }}
+                              className={`shrink-0 px-3 flex items-center border-r border-white/15 dark:border-zinc-300 min-w-0 ${relStickyBg} ${
+                                viewFormat === 'table'
+                                  ? 'sticky left-0 z-20 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.2)]'
+                                  : ''
+                              }`}
+                            >
+                              {(() => {
+                                const isCurrentRelFocused =
+                                  Boolean(isFocusMode && focusEntity?.type === 'release' && focusEntity?.id === rGroup.release.id);
+                                return (
+                                  <ReleaseRowHeader
+                                    releaseId={rGroup.release.id}
+                                    releaseCode={rGroup.release.code}
+                                    releaseName={rGroup.release.name}
+                                    isCollapsed={isCollapsed}
+                                    onToggleCollapse={() => handleToggleReleaseCollapse(rGroup.release.id)}
+                                    toggleTestId={`toggle-collapse-release-${rGroup.release.id}`}
+                                    nameTestId={`gantt-release-name-${rGroup.release.id}`}
+                                    violationsCount={rGroup.violationsCount}
+                                    violationsTestId={`release-violations-badge-${rGroup.release.code}`}
+                                    projectsCount={rGroup.projectGroups.length}
+                                    tasksCount={rGroup.tasksCount}
+                                    projCountTestId={`gantt-release-proj-count-${rGroup.release.id}`}
+                                    hiddenChildrenCount={row.hiddenChildrenCount ?? 0}
+                                    isShowingHiddenKids={Boolean(row.isShowingHiddenKids)}
+                                    expandHiddenTestId={`gantt-expand-hidden-rel:${rGroup.release.id}`}
+                                    onToggleExpandHidden={() => toggleExpandFilteredNode(`rel:${rGroup.release.id}`)}
+                                    onToggleHideRelease={onToggleHideRelease}
+                                    hideTestId={`hide-release-${rGroup.release.id}`}
+                                    isFocused={isCurrentRelFocused}
+                                    onToggleFocusRelease={
+                                      onSetFocusEntity
+                                        ? () => {
+                                            if (isCurrentRelFocused) {
+                                              onExitFocusMode ? onExitFocusMode() : onSetFocusEntity(null);
+                                            } else {
+                                              onSetFocusEntity({
+                                                type: 'release',
+                                                id: rGroup.release.id,
+                                                name: rGroup.release.name,
+                                              });
+                                            }
                                           }
-                                        }
-                                      : undefined
-                                  }
-                                  focusTestId={`focus-release-${rGroup.release.id}`}
-                                  style={{ width: nameColumnWidth }}
-                                  className="pr-2 shrink-0"
-                                />
-                              );
-                            })()}
+                                        : undefined
+                                    }
+                                    focusTestId={`focus-release-${rGroup.release.id}`}
+                                    className="flex-1 min-w-0"
+                                  />
+                                );
+                              })()}
+                            </div>
 
-                            {/* Aligned Columns matching header (Dates & Full Duration of Release) */}
-                            <div className="flex items-center shrink-0">
-                              {visibleColumns.dates && (
-                                <div
-                                  className="w-44 shrink-0 text-center font-mono text-[10px] opacity-90"
-                                  data-release-dates-cell={rGroup.release.id}
-                                  title={`Fechas de la Release: ${rGroup.startDate} → ${rGroup.endDate} (${rGroup.duration} días)`}
-                                >
-                                  {`${formatDateDisplay(rGroup.startDate, 'dd/MM')} → ${formatDateDisplay(rGroup.endDate, 'dd/MM')}`}
-                                </div>
-                              )}
+                            {/* Dynamic Unified Columns for Release */}
+                            {nonNameVisibleCols.map((col) =>
+                              renderUnifiedReleaseCell({
+                                colKey: col.key,
+                                width: unifiedColWidths[col.key] ?? col.defaultWidth,
+                                isFixedRowHeight: true,
+                                releases,
+                                releaseById,
+                                itemById: enrichedItemById,
+                                autoCascade,
+                                onOpenCommentsDrawer: setCommentsDrawerTarget,
+                                release: rGroup.release,
+                                startDate: rGroup.startDate,
+                                endDate: rGroup.endDate,
+                                duration: rGroup.duration,
+                              })
+                            )}
 
-                              {visibleColumns.dur && (
-                                <div
-                                  className="w-16 shrink-0 text-center"
-                                  data-release-duration-cell={rGroup.release.id}
-                                  title={`Duración completa de la release: ${rGroup.duration} días`}
-                                >
-                                  <span
-                                    data-release-duration-badge={rGroup.release.id}
-                                    className="px-1.5 py-0.5 rounded bg-white/20 dark:bg-black/15 font-mono text-[10px] font-bold"
-                                  >
-                                    {rGroup.duration}d
-                                  </span>
-                                </div>
-                              )}
-
-                              {visibleColumns.slack && (
-                                <div className="w-14 shrink-0 text-center font-mono text-[10px] opacity-40">—</div>
-                              )}
-
-                              {visibleColumns.deps && (
-                                <div className="w-20 shrink-0 text-center font-mono text-[10px] opacity-40">—</div>
-                              )}
-
-                              <div className="w-28 shrink-0 flex items-center justify-end pr-2 font-mono text-[11px] font-bold">
-                                <span className="px-1.5 py-0.5 rounded bg-white/20 dark:bg-black/15">
-                                  {rGroup.progress}%
-                                </span>
-                              </div>
+                            {/* Compact trailing progress badge */}
+                            <div className="w-[44px] shrink-0 flex items-center justify-center font-mono text-[10px] font-bold">
+                              <span className="px-1 py-0.5 rounded bg-white/20 dark:bg-black/15">
+                                {rGroup.progress}%
+                              </span>
                             </div>
                           </div>
                         );
@@ -7063,14 +7422,14 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                         return (
                           <div
                             key={row.rowId}
+                            data-unified-row-id={row.rowId}
                             data-project-group={group.project.id}
                             data-selected-project-row={isProjectSelected ? 'true' : undefined}
                             data-project-locked={group.project.locked ? 'true' : 'false'}
                             data-multi-selected={isProjectMultiSelected ? 'true' : 'false'}
                             data-project-accent-rail={group.project.id}
                             style={{
-                              top: rowIndex * ROW_HEIGHT,
-                              height: ROW_HEIGHT,
+                              ...(isFixedRowHeight ? { height: ROW_HEIGHT } : { minHeight: ROW_HEIGHT }),
                               minWidth: tableMinWidth,
                               boxShadow: isProjectSelected
                                 ? getSelectedFrameShadow(ROW_SELECTED_COLORS.item)
@@ -7116,7 +7475,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                             onDrop={(e) =>
                               handleDropRow(e, `project:${group.project.id}`)
                             }
-                            className={`absolute left-0 right-0 group flex items-center justify-start px-3 text-xs font-semibold ${rowShiftClass} ${rowExpandClass} ${
+                            className={`relative shrink-0 group flex items-stretch text-xs font-semibold ${rowShiftClass} ${rowExpandClass} ${
                               showRowSeparators
                                 ? 'border-y border-slate-200/80 dark:border-zinc-800/80'
                                 : 'border-y-0'
@@ -7136,10 +7495,31 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 : projTheme.groupRowBg
                             }`}
                           >
-                            {/* Unified Project Row Header (shared with Planificación) */}
-                            <ProjectRowHeader
-                              style={{ width: nameColumnWidth }}
-                              className={`pr-2 shrink-0 ${isProjectNameExpanded ? '' : 'overflow-hidden'}`}
+                            {/* Frozen Elemento cell for Project */}
+                            <div
+                              data-unified-col-cell="name"
+                              style={{
+                                width: nameColumnWidth,
+                                ...(viewFormat === 'table' && !hasProjectStateBg
+                                  ? {
+                                      backgroundImage: `linear-gradient(rgba(${projAccent.rgb}, 0.09), rgba(${projAccent.rgb}, 0.09))`,
+                                    }
+                                  : {}),
+                              }}
+                              className={`shrink-0 px-3 flex ${
+                                isFixedRowHeight ? 'items-center' : 'items-start py-2'
+                              } border-r border-[#E2E2DC] dark:border-zinc-800 min-w-0 ${
+                                viewFormat === 'table'
+                                  ? `sticky left-0 z-20 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)] ${
+                                      isProjectSelected
+                                        ? 'bg-indigo-100 dark:bg-indigo-950'
+                                        : 'bg-white dark:bg-[#0C0C09]'
+                                    }`
+                                  : ''
+                              }`}
+                            >
+                              <ProjectRowHeader
+                                className={`flex-1 min-w-0 ${isProjectNameExpanded ? '' : 'overflow-hidden'}`}
                               multiSelectSlot={
                                 isProjectMultiSelected ? (
                                   <button
@@ -7260,30 +7640,34 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                     </span>
                                   )}
 
-                                  <AlertLevelBadge
-                                    level={(group.project.alertLevel ?? 0) as ProjectAlertLevel}
-                                    testId={`project-alert-badge-${group.project.id}`}
-                                    titleHint="clic para configurar"
-                                    onClick={() =>
-                                      useRightSidebarInspector
-                                        ? handleSelectProject(group.project)
-                                        : setInspectingProject(group.project)
-                                    }
-                                  />
+                                  {!hasAlertCol && (
+                                    <AlertLevelBadge
+                                      level={(group.project.alertLevel ?? 0) as ProjectAlertLevel}
+                                      testId={`project-alert-badge-${group.project.id}`}
+                                      titleHint="clic para configurar"
+                                      onClick={() =>
+                                        useRightSidebarInspector
+                                          ? handleSelectProject(group.project)
+                                          : setInspectingProject(group.project)
+                                      }
+                                    />
+                                  )}
 
-                                  <CommentsCountBadge
-                                    count={group.project.statusComments?.length ?? 0}
-                                    testId={`project-comments-badge-${group.project.id}`}
-                                    ariaLabel="Seguimiento del proyecto"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setCommentsDrawerTarget({
-                                        entityType: 'project',
-                                        id: group.project.id,
-                                        code: `P${group.projectIndex}`,
-                                      });
-                                    }}
-                                  />
+                                  {!hasCommentsCol && (
+                                    <CommentsCountBadge
+                                      count={group.project.statusComments?.length ?? 0}
+                                      testId={`project-comments-badge-${group.project.id}`}
+                                      ariaLabel="Seguimiento del proyecto"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setCommentsDrawerTarget({
+                                          entityType: 'project',
+                                          id: group.project.id,
+                                          code: `P${group.projectIndex}`,
+                                        });
+                                      }}
+                                    />
+                                  )}
 
                                   <span
                                     className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono border shrink-0 ${projTheme.groupBadgeBg}`}
@@ -7314,63 +7698,53 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               expandHiddenTestId={`gantt-expand-hidden-proj:${group.project.id}`}
                               onToggleExpandHidden={() => toggleExpandFilteredNode(`proj:${group.project.id}`)}
                             />
+                            </div>
 
-                            {/* Aligned Columns matching header */}
-                            <div className="flex items-center shrink-0">
+                            {/* Dynamic Unified Columns for Project */}
+                            {nonNameVisibleCols.map((col) =>
+                              renderUnifiedProjectCell({
+                                colKey: col.key,
+                                width: unifiedColWidths[col.key] ?? col.defaultWidth,
+                                isFixedRowHeight,
+                                releases,
+                                releaseById,
+                                itemById: enrichedItemById,
+                                autoCascade,
+                                onUpdateProject: (updatedProj) =>
+                                  guardedUpdateProject(updatedProj, 'editar proyecto bloqueado'),
+                                onOpenCommentsDrawer: setCommentsDrawerTarget,
+                                project: group.project,
+                                projectIndex: group.projectIndex,
+                                projectItems: itemsByProjectId.get(group.project.id) || group.items,
+                                startDate: group.startDate,
+                                endDate: group.endDate,
+                                duration: group.duration,
+                                progress: group.progress,
+                                isProjectRollupMode:
+                                  isCollapsed || tableTypeFilter === 'PROYECTO',
+                              })
+                            )}
 
-                              {visibleColumns.dates && (
-                                <div className="w-44 shrink-0 text-center font-mono text-[10px] text-slate-600 dark:text-zinc-400">
-                                  {group.items.length > 0
-                                    ? `${formatDateDisplay(group.startDate, 'dd/MM')} → ${formatDateDisplay(group.endDate, 'dd/MM')}`
-                                    : '—'}
-                                </div>
-                              )}
-
-                              {visibleColumns.dur && (
-                                <div className="w-16 shrink-0 text-center">
-                                  <span className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-zinc-800 font-mono text-[10px] font-bold text-slate-800 dark:text-zinc-200 border border-slate-200/70 dark:border-zinc-700">
-                                    {group.duration}d
-                                  </span>
-                                </div>
-                              )}
-
-                              {visibleColumns.slack && (
-                                <div
-                                  className="w-14 shrink-0 text-center font-mono text-[10px] text-amber-600 dark:text-amber-400 font-semibold"
-                                  title={`Holgura acumulada del proyecto: +${group.totalFreeSlack ?? group.totalSlack}d`}
-                                >
-                                  +{(group.totalFreeSlack ?? group.totalSlack)}d
-                                </div>
-                              )}
-
-                              {visibleColumns.deps && (
-                                <div className="w-20 shrink-0 text-slate-400 text-center text-[10px]">—</div>
-                              )}
-
-                              {/* Project Context Menu Trigger (all actions moved to right-click menu) */}
-                              <div className="w-28 shrink-0 flex items-center justify-end gap-1.5 pr-2">
-                                <span className="font-mono text-[10px] font-bold text-slate-500 dark:text-zinc-400">
-                                  {group.progress}%
-                                </span>
-                                <button
-                                  type="button"
-                                  data-testid={`project-context-menu-btn-${group.project.id}`}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    const rect = e.currentTarget.getBoundingClientRect();
-                                    setContextMenu({
-                                      type: 'project',
-                                      id: group.project.id,
-                                      x: rect.right - 220,
-                                      y: rect.bottom + 4,
-                                    });
-                                  }}
-                                  className="p-1 rounded hover:bg-black/5 dark:hover:bg-white/10 text-slate-400 hover:text-[#0C0C09] dark:hover:text-white transition cursor-pointer opacity-70 group-hover:opacity-100"
-                                  title="Acciones del proyecto (o clic derecho en la fila)"
-                                >
-                                  <MoreHorizontal className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
+                            {/* Compact Project Context Menu Trigger */}
+                            <div className="w-[44px] shrink-0 flex items-center justify-center">
+                              <button
+                                type="button"
+                                data-testid={`project-context-menu-btn-${group.project.id}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  setContextMenu({
+                                    type: 'project',
+                                    id: group.project.id,
+                                    x: rect.right - 220,
+                                    y: rect.bottom + 4,
+                                  });
+                                }}
+                                className="p-1 rounded hover:bg-black/5 dark:hover:bg-white/10 text-slate-400 hover:text-[#0C0C09] dark:hover:text-white transition cursor-pointer opacity-70 group-hover:opacity-100"
+                                title="Acciones del proyecto (o clic derecho en la fila)"
+                              >
+                                <MoreHorizontal className="w-3.5 h-3.5" />
+                              </button>
                             </div>
                           </div>
                         );
@@ -7383,10 +7757,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                         return (
                           <div
                             key={row.rowId}
+                            data-unified-row-id={row.rowId}
                             data-empty-project-row={group.project.id}
                             data-project-child-band={group.project.id}
                             style={{
-                              top: rowIndex * ROW_HEIGHT,
                               height: ROW_HEIGHT,
                               minWidth: tableMinWidth,
                               boxShadow: `inset 3px 0 0 rgba(${projAccent.rgb}, 0.65)`,
@@ -7396,13 +7770,13 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 : {}),
                               ...rowShiftStyle,
                             }}
-                            className={`absolute left-0 right-0 flex items-center justify-start px-3 text-xs ${rowShiftClass} ${rowExpandClass} ${
+                            className={`relative shrink-0 flex items-center justify-start px-3 text-xs ${rowShiftClass} ${rowExpandClass} ${
                               showRowSeparators
                                 ? 'border-b border-[#E2E2DC] dark:border-zinc-800/60'
                                 : 'border-b-0'
                             }`}
                           >
-                            <div className="h-full flex items-center gap-1.5 pl-2 pr-3">
+                            <div className="h-full flex items-center gap-1.5 pl-2 pr-3 sticky left-0">
                               <div
                                 data-testid={`project-tree-rail-footer-${group.project.id}`}
                                 aria-hidden="true"
@@ -7444,10 +7818,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                         return (
                           <div
                             key={row.rowId}
+                            data-unified-row-id={row.rowId}
                             data-add-task-row={group.project.id}
                             data-project-child-band={group.project.id}
                             style={{
-                              top: rowIndex * ROW_HEIGHT,
                               height: ROW_HEIGHT,
                               minWidth: tableMinWidth,
                               boxShadow: `inset 3px 0 0 rgba(${projAccent.rgb}, 0.65)`,
@@ -7457,13 +7831,13 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 : {}),
                               ...rowShiftStyle,
                             }}
-                            className={`absolute left-0 right-0 flex items-center justify-start px-3 text-xs ${rowShiftClass} ${rowExpandClass} ${
+                            className={`relative shrink-0 flex items-center justify-start px-3 text-xs ${rowShiftClass} ${rowExpandClass} ${
                               showRowSeparators
                                 ? 'border-b border-[#E2E2DC] dark:border-zinc-800/60'
                                 : 'border-b-0'
                             }`}
                           >
-                            <div className="h-full flex items-center gap-1.5 pl-2 pr-3 shrink-0">
+                            <div className="h-full flex items-center gap-1.5 pl-2 pr-3 shrink-0 sticky left-0">
                               <div
                                 data-testid={`project-tree-rail-footer-${group.project.id}`}
                                 aria-hidden="true"
@@ -7513,15 +7887,16 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                         return (
                           <div
                             key={row.rowId}
+                            data-unified-row-id={row.rowId}
                             data-add-project-row={rGroup.release.id}
-                            style={{ top: rowIndex * ROW_HEIGHT, height: ROW_HEIGHT, minWidth: tableMinWidth }}
-                            className={`absolute left-0 right-0 flex items-center justify-start px-3 text-xs bg-indigo-50/20 dark:bg-zinc-900/40 ${rowShiftClass} ${rowExpandClass} ${
+                            style={{ height: ROW_HEIGHT, minWidth: tableMinWidth, ...rowShiftStyle }}
+                            className={`relative shrink-0 flex items-center justify-start px-3 text-xs bg-indigo-50/20 dark:bg-zinc-900/40 ${rowShiftClass} ${rowExpandClass} ${
                               showRowSeparators
                                 ? 'border-b border-[#E2E2DC] dark:border-zinc-800/60'
                                 : 'border-b-0'
                             } pl-6`}
                           >
-                            <div className="flex items-center gap-2 pr-3 shrink-0">
+                            <div className="flex items-center gap-2 pr-3 shrink-0 sticky left-0">
                               <button
                                 type="button"
                                 data-testid={`release-add-project-btn-${rGroup.release.id}`}
@@ -7593,17 +7968,23 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                         isHovered ||
                         isCrit;
 
+                      const taskDisplayId =
+                        item.displayId ||
+                        (groupByProject && group.projectIndex
+                          ? `P${group.projectIndex}T${item.taskIndex || item.wbs}`
+                          : `T${item.taskIndex || item.wbs}`);
+
                       return (
                         <div
                           key={row.rowId}
+                          data-unified-row-id={row.rowId}
                           data-task-row={item.id}
                           data-selected-task-row={isRowSelected ? 'true' : undefined}
                           data-multi-selected={isMultiSelectedItem ? 'true' : 'false'}
                           data-project-child-band={groupByProject ? group.project.id : undefined}
                           draggable={true}
                           style={{
-                            top: rowIndex * ROW_HEIGHT,
-                            height: ROW_HEIGHT,
+                            ...(isFixedRowHeight ? { height: ROW_HEIGHT } : { minHeight: ROW_HEIGHT }),
                             minWidth: tableMinWidth,
                             ...(isRowSelected
                               ? {
@@ -7647,7 +8028,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                           onDragOver={(e) => handleDragRowOver(e, item.id)}
                           onDragLeave={handleDragRowLeave}
                           onDrop={(e) => handleDropRow(e, item.id)}
-                          className={`absolute left-0 right-0 group flex items-center justify-start px-3 text-xs ${rowShiftClass} ${rowExpandClass} ${
+                          className={`relative shrink-0 group flex items-stretch text-xs ${rowShiftClass} ${rowExpandClass} ${
                             showRowSeparators
                               ? 'border-b border-[#E2E2DC] dark:border-zinc-800'
                               : 'border-b-0'
@@ -7679,31 +8060,49 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               : 'bg-white dark:bg-[#0C0C09] hover:bg-[#F4F4F1] dark:hover:bg-zinc-900/40 text-[#0C0C09] dark:text-zinc-100'
                           }`}
                         >
-                          {/* Unified Task / Milestone Row Header (shared with Planificación) */}
-                          {(() => {
-                            const taskDisplayId =
-                              item.displayId ||
-                              (groupByProject && group.projectIndex
-                                ? `P${group.projectIndex}T${item.taskIndex || item.wbs}`
-                                : `T${item.taskIndex || item.wbs}`);
-                            const badgeBg =
-                              COLOR_STYLES[itemEffectiveColor]?.badge || 'bg-indigo-500';
-                            const isTaskNameExpanded =
-                              focusedTaskInputId === item.id ||
-                              hoveredNameId === item.id;
-                            const displayTaskName =
-                              isTaskNameExpanded || !item.name || item.name.length <= displayTruncateLimit
-                                ? item.name || 'Tarea'
-                                : item.name.slice(0, displayTruncateLimit) + '…';
+                          {/* Frozen Elemento cell for Task / Milestone */}
+                          <div
+                            data-unified-col-cell="name"
+                            style={{
+                              width: nameColumnWidth,
+                              ...(viewFormat === 'table' && groupByProject && !hasItemStateBg
+                                ? {
+                                    backgroundImage: `linear-gradient(rgba(${projAccent.rgb}, 0.045), rgba(${projAccent.rgb}, 0.045))`,
+                                  }
+                                : {}),
+                            }}
+                            className={`shrink-0 px-3 flex ${
+                              isFixedRowHeight ? 'items-center' : 'items-start py-2'
+                            } border-r border-[#E2E2DC] dark:border-zinc-800 min-w-0 ${
+                              viewFormat === 'table'
+                                ? `sticky left-0 z-20 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)] ${
+                                    isRowSelected
+                                      ? 'bg-indigo-100 dark:bg-indigo-950'
+                                      : isHovered
+                                      ? 'bg-[#F4F4F1] dark:bg-zinc-900'
+                                      : 'bg-white dark:bg-[#0C0C09]'
+                                  }`
+                                : ''
+                            }`}
+                          >
+                            {(() => {
+                              const badgeBg =
+                                COLOR_STYLES[itemEffectiveColor]?.badge || 'bg-indigo-500';
+                              const isTaskNameExpanded =
+                                focusedTaskInputId === item.id ||
+                                hoveredNameId === item.id;
+                              const displayTaskName =
+                                isTaskNameExpanded || !item.name || item.name.length <= displayTruncateLimit
+                                  ? item.name || 'Tarea'
+                                  : item.name.slice(0, displayTruncateLimit) + '…';
 
-                            return (
-                              <TaskRowHeader
-                                style={{ width: nameColumnWidth }}
-                                className={`pr-2 shrink-0 ${
-                                  focusedTaskInputId === item.id || hoveredNameId === item.id
-                                    ? ''
-                                    : 'overflow-hidden'
-                                }`}
+                              return (
+                                <TaskRowHeader
+                                  className={`flex-1 min-w-0 ${
+                                    focusedTaskInputId === item.id || hoveredNameId === item.id
+                                      ? ''
+                                      : 'overflow-hidden'
+                                  }`}
                                 treeRail={
                                   groupByProject
                                     ? {
@@ -7824,7 +8223,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 }
                                 trailingSlot={
                                   <>
-                                    {(item.alertLevel ?? 0) > 0 && (
+                                    {!hasAlertCol && (item.alertLevel ?? 0) > 0 && (
                                       <AlertLevelBadge
                                         level={(item.alertLevel ?? 0) as ProjectAlertLevel}
                                         testId={`task-alert-badge-${item.id}`}
@@ -7839,19 +8238,21 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                         }}
                                       />
                                     )}
-                                    <CommentsCountBadge
-                                      count={item.statusComments?.length ?? 0}
-                                      testId={`task-comments-badge-${item.id}`}
-                                      ariaLabel="Seguimiento del elemento"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setCommentsDrawerTarget({
-                                          entityType: 'item',
-                                          id: item.id,
-                                          code: item.displayId || item.wbsCode || String(item.wbs),
-                                        });
-                                      }}
-                                    />
+                                    {!hasCommentsCol && (
+                                      <CommentsCountBadge
+                                        count={item.statusComments?.length ?? 0}
+                                        testId={`task-comments-badge-${item.id}`}
+                                        ariaLabel="Seguimiento del elemento"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setCommentsDrawerTarget({
+                                            entityType: 'item',
+                                            id: item.id,
+                                            code: item.displayId || item.wbsCode || String(item.wbs),
+                                          });
+                                        }}
+                                      />
+                                    )}
                                     {item.hidden && (
                                       <span
                                         data-testid={`task-hidden-badge-${item.id}`}
@@ -7861,7 +8262,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                         Oculta
                                       </span>
                                     )}
-                                    {itemRelease && (Boolean(item.releaseId) || isReleaseAssociatedTask(item)) && (
+                                    {itemRelease && !unifiedActiveColSet.has('releaseCode') && (Boolean(item.releaseId) || isReleaseAssociatedTask(item)) && (
                                       <span
                                         data-testid={`task-release-badge-${item.id}`}
                                         title={`Release asociada: ${itemRelease.code}`}
@@ -7870,7 +8271,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                         {itemRelease.code}
                                       </span>
                                     )}
-                                    {isCrit && (
+                                    {isCrit && !unifiedActiveColSet.has('isCritical') && (
                                       <span
                                         title="En Ruta Crítica (Slack = 0)"
                                         className="px-1 py-0.5 rounded-[2px] bg-[#DC2626]/10 text-[#DC2626] text-[9px] font-mono font-bold shrink-0 border border-[#DC2626]/20"
@@ -7886,7 +8287,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                         <AlertTriangle className="w-3.5 h-3.5" />
                                       </span>
                                     )}
-                                    {releaseViolations.length > 0 && (
+                                    {releaseViolations.length > 0 && !unifiedActiveColSet.has('compliance') && (
                                       <span
                                         data-testid={`task-release-violation-${item.id}`}
                                         title={`Excede hito de ${itemRelease?.code}: ${releaseViolations
@@ -7898,198 +8299,51 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                         <span>+{releaseViolations[0].daysLate}d {releaseViolations[0].milestoneCode}</span>
                                       </span>
                                     )}
-                                    {visibleColumns.team && (
-                                      item.assignee ? (
+                                    {viewFormat === 'gantt' && !hasTeamCol && item.assignee && (
+                                      <span
+                                        data-assignee-badge={item.assignee}
+                                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] text-[10px] font-mono font-medium truncate max-w-[120px] shrink-0 border ${
+                                          (TEAM_BADGE_STYLES[itemEffectiveColor] || TEAM_BADGE_STYLES.indigo).container
+                                        }`}
+                                        title={`Equipo / Responsable: ${item.assignee}`}
+                                      >
                                         <span
-                                          data-assignee-badge={item.assignee}
-                                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] text-[10px] font-mono font-medium truncate max-w-[120px] shrink-0 border ${
-                                            (TEAM_BADGE_STYLES[itemEffectiveColor] || TEAM_BADGE_STYLES.indigo).container
+                                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                            (TEAM_BADGE_STYLES[itemEffectiveColor] || TEAM_BADGE_STYLES.indigo).dot
                                           }`}
-                                          title={`Equipo / Responsable: ${item.assignee}`}
-                                        >
-                                          <span
-                                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                              (TEAM_BADGE_STYLES[itemEffectiveColor] || TEAM_BADGE_STYLES.indigo).dot
-                                            }`}
-                                          />
-                                          <span className="truncate">{item.assignee}</span>
-                                        </span>
-                                      ) : (
-                                        <span
-                                          data-assignee-badge="Sin asignar"
-                                          className="px-1.5 py-0.5 rounded-[2px] bg-[#F4F4F1] dark:bg-zinc-800 text-[#0C0C09]/60 dark:text-zinc-400 text-[10px] font-mono shrink-0 border border-[#E2E2DC] dark:border-zinc-700"
-                                          title="Sin asignar"
-                                        >
-                                          —
-                                        </span>
-                                      )
+                                        />
+                                        <span className="truncate">{item.assignee}</span>
+                                      </span>
                                     )}
                                   </>
                                 }
                               />
                             );
                           })()}
+                          </div>
 
-                          {/* Aligned Columns */}
-                          <div className={`flex items-center shrink-0 ${draggingRowId ? 'pointer-events-none' : ''}`}>
-                            {/* Fechas Column: EDITABLES DIRECTAMENTE */}
-                            {visibleColumns.dates && (
-                              <div className="w-44 shrink-0 flex items-center justify-center gap-1 font-mono text-[10px]">
-                                <input
-                                  type="date"
-                                  value={item.startDate}
-                                  onChange={(e) => {
-                                    const newStart = e.target.value;
-                                    if (!newStart) return;
-                                    const newEnd =
-                                      item.type === 'milestone'
-                                        ? newStart
-                                        : calculateEndDateFromDuration(
-                                            newStart,
-                                            item.duration,
-                                            'task'
-                                          );
-                                    guardedUpdateItem(
-                                      { ...item, startDate: newStart, endDate: newEnd },
-                                      autoCascade
-                                    );
-                                  }}
-                                  className="w-[82px] px-1 py-0.5 rounded-[2px] bg-[#F4F4F1] dark:bg-zinc-800 text-[#0C0C09] dark:text-zinc-200 border border-[#E2E2DC] dark:border-zinc-700 text-[10px] font-mono outline-none focus:ring-1 focus:ring-[#0C0C09] cursor-pointer"
-                                  title="Fecha de inicio (haz clic para editar)"
-                                />
-                                <span className="text-[#6B6B66] text-[9px]">→</span>
-                                <input
-                                  type="date"
-                                  disabled={item.type === 'milestone'}
-                                  value={item.endDate}
-                                  onChange={(e) => {
-                                    const newEnd = e.target.value;
-                                    if (!newEnd) return;
-                                    const newDur = Math.max(
-                                      1,
-                                      calculateDurationFromDates(item.startDate, newEnd, 'task')
-                                    );
-                                    guardedUpdateItem(
-                                      { ...item, endDate: newEnd, duration: newDur },
-                                      autoCascade
-                                    );
-                                  }}
-                                  className={`w-[82px] px-1 py-0.5 rounded-[2px] text-[10px] font-mono outline-none focus:ring-1 focus:ring-[#0C0C09] ${
-                                    item.type === 'milestone'
-                                      ? 'opacity-40 cursor-not-allowed bg-transparent'
-                                      : 'bg-[#F4F4F1] dark:bg-zinc-800 text-[#0C0C09] dark:text-zinc-200 border border-[#E2E2DC] dark:border-zinc-700 cursor-pointer'
-                                  }`}
-                                  title={
-                                    item.type === 'milestone'
-                                      ? 'Hito (fecha única)'
-                                      : 'Fecha de fin (haz clic para editar)'
-                                  }
-                                />
-                              </div>
+                          {/* Dynamic Unified Columns for Task / Milestone */}
+                          <div className={`flex items-stretch shrink-0 ${draggingRowId ? 'pointer-events-none' : ''}`}>
+                            {nonNameVisibleCols.map((col) =>
+                              renderUnifiedItemCell({
+                                colKey: col.key,
+                                width: unifiedColWidths[col.key] ?? col.defaultWidth,
+                                isFixedRowHeight,
+                                releases,
+                                releaseById,
+                                itemById: enrichedItemById,
+                                autoCascade,
+                                onUpdateItem: (updatedIt, casc) => guardedUpdateItem(updatedIt, casc),
+                                onOpenCommentsDrawer: setCommentsDrawerTarget,
+                                item,
+                                project: group.project,
+                                projectIndex: group.projectIndex,
+                                displayId: taskDisplayId,
+                              })
                             )}
 
-                            {/* 3. Duración Column: EDITABLE */}
-                            {visibleColumns.dur && (
-                              <div className="w-16 shrink-0 flex items-center justify-center">
-                                {item.type === 'milestone' ? (
-                                  <span className="font-mono text-[10px] text-[#6B6B66]">0d</span>
-                                ) : (
-                                  <input
-                                    type="number"
-                                    min={1}
-                                    max={365}
-                                    value={item.duration}
-                                    onChange={(e) => {
-                                      const dur = Math.max(1, parseInt(e.target.value, 10) || 1);
-                                      const newEnd = calculateEndDateFromDuration(
-                                        item.startDate,
-                                        dur,
-                                        'task'
-                                      );
-                                      guardedUpdateItem(
-                                        { ...item, duration: dur, endDate: newEnd },
-                                        autoCascade
-                                      );
-                                    }}
-                                    className="w-11 px-1 py-0.5 text-center font-mono text-[10px] rounded-[2px] bg-[#F4F4F1] dark:bg-zinc-800 text-[#0C0C09] dark:text-zinc-200 border border-[#E2E2DC] dark:border-zinc-700 outline-none focus:ring-1 focus:ring-[#0C0C09]"
-                                    title="Duración en días (haz clic para editar)"
-                                  />
-                                )}
-                              </div>
-                            )}
-
-                            {/* 4. Slack Column: AUTOMATIC INDICATION GIVEN SUCCESSORS */}
-                            {visibleColumns.slack && (
-                              <div className="w-14 shrink-0 flex items-center justify-center font-mono text-[10px]">
-                                {item.type === 'milestone' ? (
-                                  <span className="text-[#6B6B66] dark:text-zinc-500">—</span>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    data-testid={`task-slack-badge-${item.id}`}
-                                    onClick={() => guardedEditModal(item)}
-                                    title={
-                                      item.hasSuccessors
-                                        ? `Holgura libre automática: ${item.freeSlack >= 0 ? `+${item.freeSlack}` : item.freeSlack}d\nLimitada por siguiente tarea: ${
-                                            item.drivingSuccessorName ? `«${item.drivingSuccessorName}»` : `#${item.drivingSuccessorId}`
-                                          }\nTareas siguientes directas (${item.successorIds.length}): ${item.successorIds.join(', ')}\n(Clic para abrir detalles o editar buffer)`
-                                        : `Sin tareas siguientes directas.\nHolgura hasta fin de proyecto: +${item.freeSlack}d\n(Clic para abrir detalles o editar buffer)`
-                                    }
-                                    className={`w-11 px-1 py-0.5 rounded-[2px] font-mono text-[10px] transition cursor-pointer flex items-center justify-center gap-0.5 select-none ${
-                                      item.freeSlack < 0
-                                        ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 font-bold border border-rose-300 dark:border-rose-800'
-                                        : item.freeSlack === 0
-                                        ? item.isCritical
-                                          ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 font-bold border border-rose-200 dark:border-rose-900/50'
-                                          : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400 font-medium border border-zinc-200 dark:border-zinc-700'
-                                        : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 font-semibold border border-emerald-200 dark:border-emerald-800/50'
-                                    }`}
-                                  >
-                                    <span>
-                                      {item.freeSlack > 0 ? `+${item.freeSlack}d` : `${item.freeSlack}d`}
-                                    </span>
-                                    {!item.hasSuccessors && (
-                                      <span
-                                        className="text-[8px] opacity-60 leading-none"
-                                        title="Sin tareas siguientes directas (hasta fin proyecto)"
-                                      >
-                                        *
-                                      </span>
-                                    )}
-                                  </button>
-                                )}
-                              </div>
-                            )}
-
-                            {/* 5. Dependencias Column */}
-                            {visibleColumns.deps && (
-                              <div className="w-20 shrink-0 text-center font-mono text-[10px]">
-                                <span
-                                  className="text-[#0C0C09] dark:text-zinc-300 font-mono text-[10px] truncate block px-1 font-semibold"
-                                  title={`Dependencias: ${
-                                    item.dependencies.length > 0
-                                      ? item.dependencies.map((d) => `#${d}`).join(', ')
-                                      : 'Ninguna'
-                                  }`}
-                                >
-                                  {item.dependencies.length > 0
-                                    ? item.dependencies
-                                        .map((depId) => {
-                                          const found = enrichedItemById.get(depId);
-                                          if (!found) return '';
-                                          return groupByProject
-                                            ? `#${found.wbsCode || found.wbs}`
-                                            : `#${found.wbs}`;
-                                        })
-                                        .filter(Boolean)
-                                        .join(',')
-                                    : '—'}
-                                </span>
-                              </div>
-                            )}
-
-                            {/* 6. Acciones Column (compact trigger; full actions on right-click) */}
-                            <div className="w-28 shrink-0 flex items-center justify-end gap-1 pr-2">
+                            {/* Compact Acciones Column (full actions on right-click) */}
+                            <div className="w-[44px] shrink-0 flex items-center justify-center">
                               <button
                                 type="button"
                                 data-testid={`task-context-menu-btn-${item.id}`}
@@ -8117,41 +8371,43 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                     )}
 
                   </div>
-                </div>
               </div>
-            </div>
-
-            {/* Resizable Split Handle */}
-            <div
-              data-testid="gantt-split-handle"
-              data-expanded={splitExpandedPrevWidth !== null ? 'true' : 'false'}
-              onMouseDown={handleSplitMouseDown}
-              onDoubleClick={handleSplitDoubleClick}
-              className="w-1.5 cursor-col-resize bg-[#0C0C09] dark:bg-zinc-700 hover:bg-[#312C85] dark:hover:bg-[#312C85] transition-colors flex items-center justify-center group shrink-0"
-              title={
-                splitExpandedPrevWidth !== null
-                  ? 'Doble clic para restaurar el ancho anterior · Arrastra para redimensionar'
-                  : 'Arrastra para redimensionar · Doble clic para expandir todo el panel izquierdo'
-              }
-            >
-              <GripHorizontal className="w-3 h-3 text-white rotate-90" />
             </div>
           </>
         )}
 
-        {/* RIGHT PANE: Interactive Gantt Timeline Canvas */}
-        <div
-          ref={scrollContainerRef}
-          onClick={() => {
-            setSelectedItemId(null);
-            setSelectedDiagramProjectId(null);
-            setSelectedDiagramReleaseId(null);
-            setSelectedDepLink(null);
-            onSelectEntity?.(null);
-          }}
-          onMouseMove={handleTimelineMouseMove}
-          onMouseLeave={handleTimelineMouseLeave}
-          className="flex-1 overflow-x-auto overflow-y-hidden relative bg-white dark:bg-[#0C0C09] select-none"
+        {/* RIGHT PANE: Resizable Split Handle + Interactive Gantt Timeline Canvas (mounted ONLY in Cronograma format!) */}
+        {viewFormat === 'gantt' && (
+          <>
+            {showTable && (
+              <div
+                data-testid="gantt-split-handle"
+                data-expanded={splitExpandedPrevWidth !== null ? 'true' : 'false'}
+                onMouseDown={handleSplitMouseDown}
+                onDoubleClick={handleSplitDoubleClick}
+                className="w-1.5 self-stretch cursor-col-resize bg-[#0C0C09] dark:bg-zinc-700 hover:bg-[#312C85] dark:hover:bg-[#312C85] transition-colors flex items-center justify-center group shrink-0 animate-proto-timeline-enter"
+                title={
+                  splitExpandedPrevWidth !== null
+                    ? 'Doble clic para restaurar el ancho anterior · Arrastra para redimensionar'
+                    : 'Arrastra para redimensionar · Doble clic para expandir todo el panel izquierdo'
+                }
+              >
+                <GripHorizontal className="w-3 h-3 text-white rotate-90" />
+              </div>
+            )}
+            <div
+              ref={scrollContainerRef}
+              data-testid="gantt-timeline-pane"
+              onClick={() => {
+                setSelectedItemId(null);
+                setSelectedDiagramProjectId(null);
+                setSelectedDiagramReleaseId(null);
+                setSelectedDepLink(null);
+                onSelectEntity?.(null);
+              }}
+              onMouseMove={handleTimelineMouseMove}
+              onMouseLeave={handleTimelineMouseLeave}
+              className="flex-1 min-w-0 overflow-x-auto overflow-y-hidden relative bg-white dark:bg-[#0C0C09] select-none animate-proto-timeline-enter"
         >
           <div
             ref={canvasRef}
@@ -9753,6 +10009,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             </div>
           </div>
         </div>
+          </>
+        )}
 
         {/* Floating Banner when Click-to-Connect or Click-to-Reconnect Mode is Active */}
         {(connectModeSource || reconnectMode) && (
@@ -11388,9 +11646,56 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               : undefined
           }
         />
+        {/* Column Header Right-Click Context Menu */}
+        {headerColMenu && (
+          <div
+            data-testid="unified-header-col-menu"
+            style={{
+              left: Math.min(headerColMenu.x, typeof window !== 'undefined' ? window.innerWidth - 200 : headerColMenu.x),
+              top: Math.min(headerColMenu.y, typeof window !== 'undefined' ? window.innerHeight - 160 : headerColMenu.y),
+            }}
+            onMouseDown={(e) => e.stopPropagation()}
+            className="fixed z-50 w-48 py-1 rounded-[5px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl text-xs"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                autoFitUnifiedColumn(headerColMenu.colKey, collectColumnSampleTexts(headerColMenu.colKey));
+                setHeaderColMenu(null);
+              }}
+              className="w-full px-3 py-1.5 text-left hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-[#0C0C09] dark:text-zinc-200 cursor-pointer"
+            >
+              Auto-ajustar ancho
+            </button>
+            {headerColMenu.colKey !== 'name' && (
+              <button
+                type="button"
+                data-testid="unified-header-col-menu-hide"
+                onClick={() => {
+                  hideUnifiedColumn(headerColMenu.colKey);
+                  setHeaderColMenu(null);
+                }}
+                className="w-full px-3 py-1.5 text-left hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-rose-600 dark:text-rose-400 cursor-pointer"
+              >
+                Ocultar esta columna
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid="unified-header-col-menu-show-all"
+              onClick={() => {
+                showAllUnifiedColumns();
+                setHeaderColMenu(null);
+              }}
+              className="w-full px-3 py-1.5 text-left hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-indigo-600 dark:text-indigo-400 cursor-pointer border-t border-[#E2E2DC] dark:border-zinc-800 mt-1 pt-1.5"
+            >
+              Mostrar todas las columnas
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Unified Sticky Full-Bleed Bottom Status Bar (shared with Planificación) */}
+      {/* Unified Sticky Full-Bleed Bottom Status Bar */}
       <TableStatusBar
         testId="gantt-status-bar"
         countsTestId="gantt-status-counts"
@@ -11417,6 +11722,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               onClearTag: () => setTableTagFilter('all'),
               showSubtasksOnFilter,
               onClearShowSubtasks: () => setShowSubtasksOnFilter(false),
+              showParentsOnFilter: !showParentsOnFilter ? false : undefined,
+              onClearShowParents: () => setShowParentsOnFilter(true),
               onClearAll: () => {
                 setTableSearchQuery('');
                 setTableExcludeQuery('');
@@ -11428,10 +11735,11 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                 setTableTeamFilter('all');
                 setTableTagFilter('all');
                 setShowSubtasksOnFilter(false);
+                setShowParentsOnFilter(true);
                 setActiveSavedFilterId(null);
               },
             }}
-        switchViewHint="T: Planificación"
+        switchViewHint={viewFormat === 'gantt' ? 'T: Tabla' : 'T: Cronograma'}
       />
     </div>
   );

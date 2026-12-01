@@ -18,7 +18,6 @@ import {
   EyeOff,
   FileSpreadsheet,
   Flame,
-  FlaskConical,
   FolderKanban,
   FolderPlus,
   Layers,
@@ -33,6 +32,7 @@ import {
   Sliders,
   Sparkles,
   Sun,
+  Table2,
   Trash2,
   Upload,
   X,
@@ -57,7 +57,6 @@ import {
   PlanHistoryEntry,
   PlanHistoryViewStateSnapshot,
   ReportsLayoutSnapshot,
-  ReportsViewStateSnapshot,
   Release,
   ReleaseGuideVisibility,
   SavedScenario,
@@ -114,24 +113,25 @@ import {
   sanitizeScenario,
   switchWorkspaceToScenario,
   switchWorkspaceToTemplate,
-  syncGanttStateFromReports,
-  syncReportsStateFromGantt,
   compareTwoCommits,
   toggleComparedCommitId,
   upsertScenarioInList,
 } from './utils/ganttEngine';
 import { GanttWorkspace } from './components/GanttWorkspace';
+import type { UnifiedViewFormat } from './components/UnifiedTableColumns';
 import { PlanHistoryPage } from './components/PlanHistoryPage';
 import { HelpPage } from './components/HelpPage';
 import { ReleasesModal } from './components/ReleasesModal';
 import { SettingsCategory, SettingsModal } from './components/SettingsModal';
 import { ReleaseNotesModal } from './components/ReleaseNotesModal';
-import { ReportsView } from './components/ReportsView';
-import { UnifiedTablePrototype } from './components/UnifiedTablePrototype';
 import { ProjectLockedAlertModal } from './components/ProjectLockedAlertModal';
 import { RightSidePanel, RightSidebarTab } from './components/RightSidePanel';
 import { ProjectWizardModal, ProjectWizardPayload } from './components/ProjectWizardModal';
-import { downloadGanttExcelFile } from './utils/excelExportEngine';
+import {
+  downloadFilteredExcelFile,
+  downloadGanttExcelFile,
+  FilteredExcelExportPayload,
+} from './utils/excelExportEngine';
 import { collectAvailableTeams } from './utils/tableFilterEngine';
 import {
   DEFAULT_PREDEFINED_RELEASES,
@@ -319,9 +319,8 @@ function loadInitialWorkspaceState(
 }
 
 interface PersistedPageViewStates {
-  lastView?: 'gantt' | 'history' | 'projects' | 'reports' | 'help';
+  lastView?: 'gantt' | 'history' | 'help' | 'reports' | 'projects';
   gantt?: GanttViewStateSnapshot;
-  reports?: ReportsViewStateSnapshot;
   history?: PlanHistoryViewStateSnapshot;
   help?: HelpViewStateSnapshot;
 }
@@ -394,63 +393,83 @@ export function App({
 
   const pageViewStateRef = useRef<PersistedPageViewStates>(loadPersistedPageViewStates());
 
-  const [currentView, setCurrentView] = useState<'gantt' | 'history' | 'projects' | 'reports' | 'help' | 'prototype'>(
-    () => initialView || pageViewStateRef.current.lastView || 'gantt'
-  );
+  const [viewFormat, setViewFormat] = useState<UnifiedViewFormat>(() => {
+    if (initialView === 'reports') return 'table';
+    if (pageViewStateRef.current.gantt?.viewFormat) {
+      return pageViewStateRef.current.gantt.viewFormat;
+    }
+    if (pageViewStateRef.current.lastView === 'reports') return 'table';
+    return 'gantt';
+  });
+
+  const [currentView, setCurrentView] = useState<'gantt' | 'history' | 'help'>(() => {
+    const raw = initialView || pageViewStateRef.current.lastView || 'gantt';
+    if (raw === 'history' || raw === 'help') return raw;
+    return 'gantt';
+  });
+
+  const beforeViewFormatChangeRef = useRef<(() => void) | null>(null);
+  const filteredExcelGetterRef = useRef<(() => FilteredExcelExportPayload) | null>(null);
+  const [showExcelMenu, setShowExcelMenu] = useState<boolean>(false);
+  const excelMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showExcelMenu) return;
+    const onOutside = (e: MouseEvent) => {
+      if (excelMenuRef.current && !excelMenuRef.current.contains(e.target as Node)) {
+        setShowExcelMenu(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowExcelMenu(false);
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [showExcelMenu]);
 
   const navigateToView = (
-    nextView: 'gantt' | 'history' | 'projects' | 'reports' | 'help' | 'prototype'
+    nextView: 'gantt' | 'history' | 'help' | 'reports' | 'projects'
   ) => {
-    if (nextView === currentView) return;
-
-    // Unify shared search, filters, collapsed tree & +N expansions when switching between Cronograma and Planificación
-    if (currentView === 'gantt' && nextView === 'reports') {
-      const mergedReports = syncReportsStateFromGantt(
-        pageViewStateRef.current.gantt,
-        pageViewStateRef.current.reports,
-        projects,
-        releases
-      );
-      pageViewStateRef.current = {
-        ...pageViewStateRef.current,
-        reports: mergedReports as ReportsViewStateSnapshot,
-      };
-      savePersistedPageViewStates(pageViewStateRef.current);
-    } else if (currentView === 'reports' && nextView === 'gantt') {
-      const { ganttState: mergedGantt, collapsedProjectIds } = syncGanttStateFromReports(
-        pageViewStateRef.current.reports,
-        pageViewStateRef.current.gantt,
-        releases
-      );
-      pageViewStateRef.current = {
-        ...pageViewStateRef.current,
-        gantt: mergedGantt as GanttViewStateSnapshot,
-      };
-      savePersistedPageViewStates(pageViewStateRef.current);
-      if (mergedGantt.tablePlatformFilter !== undefined) {
-        setSelectedPlatform(mergedGantt.tablePlatformFilter);
-      }
-      setProjects((prev) => {
-        const changed = prev.some((p) => Boolean(p.collapsed) !== collapsedProjectIds.has(p.id));
-        if (!changed) return prev;
-        return prev.map((p) => ({ ...p, collapsed: collapsedProjectIds.has(p.id) }));
-      });
+    if (nextView === 'reports') {
+      beforeViewFormatChangeRef.current?.();
+      setViewFormat('table');
+      setCurrentView('gantt');
+      return;
     }
-
-    setCurrentView(nextView);
+    const normalized: 'gantt' | 'history' | 'help' =
+      nextView === 'history' || nextView === 'help' ? nextView : 'gantt';
+    if (normalized === currentView) return;
+    setCurrentView(normalized);
   };
   const navigateToViewRef = useRef(navigateToView);
   navigateToViewRef.current = navigateToView;
 
+  const switchViewFormat = (next: UnifiedViewFormat) => {
+    if (currentView !== 'gantt') {
+      setViewFormat(next);
+      setCurrentView('gantt');
+      return;
+    }
+    if (next === viewFormat) return;
+    beforeViewFormatChangeRef.current?.();
+    setViewFormat(next);
+  };
+
   const togglePrimaryView = () => {
-    if (currentView === 'prototype') return;
-    navigateToView(currentView === 'gantt' ? 'reports' : 'gantt');
+    if (currentView !== 'gantt') {
+      setCurrentView('gantt');
+      return;
+    }
+    switchViewFormat(viewFormat === 'gantt' ? 'table' : 'gantt');
   };
   const togglePrimaryViewRef = useRef(togglePrimaryView);
   togglePrimaryViewRef.current = togglePrimaryView;
 
   useEffect(() => {
-    if (currentView === 'prototype') return;
     pageViewStateRef.current = {
       ...pageViewStateRef.current,
       lastView: currentView,
@@ -462,14 +481,6 @@ export function App({
     pageViewStateRef.current = {
       ...pageViewStateRef.current,
       gantt: snapshot,
-    };
-    savePersistedPageViewStates(pageViewStateRef.current);
-  };
-
-  const handlePersistReportsViewState = (snapshot: ReportsViewStateSnapshot) => {
-    pageViewStateRef.current = {
-      ...pageViewStateRef.current,
-      reports: snapshot,
     };
     savePersistedPageViewStates(pageViewStateRef.current);
   };
@@ -684,10 +695,6 @@ export function App({
 
   const lastEditRef = useRef<{ id: string; time: number; type: string } | null>(null);
   const latestReportsLayoutRef = useRef<ReportsLayoutSnapshot | undefined>(undefined);
-  const [externalReportsLayout, setExternalReportsLayout] = useState<{
-    version: number;
-    layout: ReportsLayoutSnapshot;
-  } | null>(null);
 
   const cloneReportsLayout = (
     layout?: ReportsLayoutSnapshot
@@ -742,10 +749,6 @@ export function App({
         }
       }
     } catch {}
-    setExternalReportsLayout({
-      version: Date.now() + Math.random(),
-      layout: cloned,
-    });
   };
 
   const recordPlanChange = (
@@ -864,25 +867,6 @@ export function App({
       return next;
     });
     setHistoryIndex((prev) => Math.min(prev + 1, 79));
-  };
-
-  const handleRecordReportsLayoutChange = (
-    description: string,
-    nextLayout: ReportsLayoutSnapshot,
-    prevLayout: ReportsLayoutSnapshot
-  ) => {
-    recordPlanChange(
-      'layout_columns',
-      'Columnas',
-      description,
-      items,
-      effectiveProjects,
-      undefined,
-      {
-        reportsLayout: nextLayout,
-        prevReportsLayout: prevLayout,
-      }
-    );
   };
 
   const handleUpdateReleasesWithHistory = (
@@ -3010,15 +2994,34 @@ export function App({
 
   const handleExportExcel = () => {
     try {
-      const reportSnap = pageViewStateRef.current.reports;
+      const ganttSnap = pageViewStateRef.current.gantt;
       downloadGanttExcelFile(releases, effectiveProjects, computedItems, undefined, {
         rollupProjectSubtasks:
-          reportSnap?.selectedType === 'PROYECTO' && !reportSnap?.showSubtasksOnFilter,
+          ganttSnap?.tableTypeFilter === 'PROYECTO' && !ganttSnap?.showSubtasksOnFilter,
       });
-      setScenarioSavedToast('Excel (.xlsx) descargado');
+      setShowExcelMenu(false);
+      setScenarioSavedToast('Excel completo (.xlsx) descargado');
       setTimeout(() => setScenarioSavedToast(null), 2500);
     } catch {
       setScenarioSavedToast('Error al generar Excel');
+      setTimeout(() => setScenarioSavedToast(null), 3000);
+    }
+  };
+
+  const handleExportFilteredExcel = () => {
+    try {
+      const getter = filteredExcelGetterRef.current;
+      if (!getter) {
+        handleExportExcel();
+        return;
+      }
+      const payload = getter();
+      downloadFilteredExcelFile(releases, effectiveProjects, computedItems, payload);
+      setShowExcelMenu(false);
+      setScenarioSavedToast('Excel vista actual (.xlsx) descargado');
+      setTimeout(() => setScenarioSavedToast(null), 2500);
+    } catch {
+      setScenarioSavedToast('Error al generar Excel filtrado');
       setTimeout(() => setScenarioSavedToast(null), 3000);
     }
   };
@@ -3215,7 +3218,7 @@ export function App({
   return (
     <div
       className={`${
-        currentView === 'reports' || currentView === 'prototype' ? 'h-screen overflow-hidden' : 'min-h-screen'
+        currentView === 'gantt' ? 'h-screen overflow-hidden' : 'min-h-screen'
       } flex flex-col bg-[#F4F4F1] dark:bg-[#0C0C09] text-[#0C0C09] dark:text-[#F4F4F1] selection:bg-[#0C0C09]/15 relative font-sans`}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
@@ -3387,51 +3390,47 @@ export function App({
             )}
           </div>
 
-          {/* Botón único para alternar entre Cronograma y Planificación (muestra la vista de destino) */}
+          {/* Selector único de formato de la Tabla Única: Tabla | Cronograma (atajo: T) */}
           <div
             data-testid="header-primary-nav"
             className="flex items-center shrink-0"
           >
-            <button
-              type="button"
-              data-testid={currentView === 'gantt' ? 'header-reports-btn' : 'header-gantt-btn'}
-              data-view-toggle-target={currentView === 'gantt' ? 'reports' : 'gantt'}
-              onClick={togglePrimaryView}
-              className="px-2.5 py-1 text-xs font-semibold rounded-[4px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#0C0C09] dark:text-zinc-100 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 flex items-center gap-1.5 transition cursor-pointer shrink-0"
-              title={
-                currentView === 'gantt'
-                  ? 'Ir a Planificación tabular y descarga Excel (.xlsx) (atajo: T)'
-                  : 'Ir a Cronograma Gantt (atajo: T)'
-              }
-              aria-label={currentView === 'gantt' ? 'Ir a Planificación' : 'Ir a Cronograma'}
+            <div
+              data-testid="header-format-toggle"
+              className="inline-flex items-center rounded-[4px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-hidden shrink-0"
             >
-              {currentView === 'gantt' ? (
-                <>
-                  <FileSpreadsheet className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                  <span>Planificación</span>
-                </>
-              ) : (
-                <>
-                  <CalendarDays className="w-3.5 h-3.5 shrink-0" />
-                  <span>Cronograma</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              data-testid="header-prototype-btn"
-              onClick={() => navigateToView(currentView === 'prototype' ? 'gantt' : 'prototype')}
-              className={`ml-1.5 p-1.5 rounded-[4px] border transition cursor-pointer shrink-0 flex items-center justify-center ${
-                currentView === 'prototype'
-                  ? 'border-indigo-600 bg-indigo-600 text-white'
-                  : 'border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-indigo-600 dark:text-indigo-400 hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-950/40'
-              }`}
-              title="Prototipo aislado: Tabla Única (Tabla ↔ Cronograma)"
-              aria-label="Abrir prototipo de Tabla Única"
-            >
-              <FlaskConical className="w-3.5 h-3.5" />
-            </button>
+              <button
+                type="button"
+                data-testid="header-mode-table-btn"
+                onClick={() => switchViewFormat('table')}
+                aria-pressed={currentView === 'gantt' && viewFormat === 'table'}
+                className={`px-2.5 py-1 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                  currentView === 'gantt' && viewFormat === 'table'
+                    ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
+                    : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
+                }`}
+                title="Formato Tabla completa multilínea con Seguimiento íntegro (atajo: T)"
+              >
+                <Table2 className="w-3.5 h-3.5 shrink-0" />
+                <span>Tabla</span>
+              </button>
+              <div className="w-px h-4 bg-[#E2E2DC] dark:bg-zinc-700" />
+              <button
+                type="button"
+                data-testid="header-mode-gantt-btn"
+                onClick={() => switchViewFormat('gantt')}
+                aria-pressed={currentView === 'gantt' && viewFormat === 'gantt'}
+                className={`px-2.5 py-1 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                  currentView === 'gantt' && viewFormat === 'gantt'
+                    ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
+                    : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
+                }`}
+                title="Formato Tabla + Timeline interactivo (atajo: T)"
+              >
+                <CalendarDays className="w-3.5 h-3.5 shrink-0" />
+                <span>Cronograma</span>
+              </button>
+            </div>
           </div>
 
           {/* Botón para restablecer releases ocultas cuando hay alguna oculta (Icon-Only) */}
@@ -3482,67 +3481,105 @@ export function App({
           </button>
 
           {/* Botones de Importar, Exportar JSON y Descargar Excel a la derecha de la barra superior */}
-          <div
-            data-testid="header-import-export-group"
-            className="flex items-center border border-[#0C0C09] dark:border-zinc-700 rounded-[4px] bg-white dark:bg-zinc-900 overflow-hidden shrink-0"
-          >
-            <button
-              type="button"
-              data-testid="header-import-btn"
-              onClick={() => fileInputRef.current?.click()}
-              className="p-1.5 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 transition cursor-pointer flex items-center justify-center"
-              title="Importar cronograma (JSON / CSV)"
-              aria-label="Importar"
+          <div ref={excelMenuRef} className="relative shrink-0">
+            <div
+              data-testid="header-import-export-group"
+              className="flex items-center border border-[#0C0C09] dark:border-zinc-700 rounded-[4px] bg-white dark:bg-zinc-900 overflow-hidden shrink-0"
             >
-              <Upload className="w-3.5 h-3.5 text-indigo-500" />
-            </button>
-            <div className="w-px h-3.5 bg-[#E2E2DC] dark:bg-zinc-800" />
-            <button
-              type="button"
-              data-testid="header-export-btn"
-              onClick={handleExportJSON}
-              className="p-1.5 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 transition cursor-pointer flex items-center justify-center"
-              title="Exportar cronograma (JSON) · Cmd/Ctrl+S"
-              aria-label="Exportar"
-            >
-              <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            </button>
-            <div className="w-px h-3.5 bg-[#E2E2DC] dark:bg-zinc-800" />
-            <button
-              type="button"
-              data-testid="header-export-excel-btn"
-              onClick={handleExportExcel}
-              className="p-1.5 text-[#0C0C09] dark:text-zinc-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition cursor-pointer flex items-center justify-center"
-              title="Descargar Excel (.xlsx)"
-              aria-label="Descargar Excel (.xlsx)"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400"
-                aria-hidden="true"
+              <button
+                type="button"
+                data-testid="header-import-btn"
+                onClick={() => fileInputRef.current?.click()}
+                className="p-1.5 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 transition cursor-pointer flex items-center justify-center"
+                title="Importar cronograma (JSON / CSV)"
+                aria-label="Importar"
               >
-                <path
-                  d="M11 3.5H19.5C20.3284 3.5 21 4.17157 21 5V19C21 19.8284 20.3284 20.5 19.5 20.5H11"
-                  stroke="currentColor"
-                  strokeWidth="1.9"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M15 9H18.5M15 12.5H18.5M15 16H18.5"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                />
-                <rect x="2.5" y="5" width="11.5" height="14" rx="2" fill="currentColor" />
-                <path
-                  d="M6 9L10.5 15M10.5 9L6 15"
-                  className="stroke-white dark:stroke-[#0C0C09]"
-                  strokeWidth="1.9"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </button>
+                <Upload className="w-3.5 h-3.5 text-indigo-500" />
+              </button>
+              <div className="w-px h-3.5 bg-[#E2E2DC] dark:bg-zinc-800" />
+              <button
+                type="button"
+                data-testid="header-export-btn"
+                onClick={handleExportJSON}
+                className="p-1.5 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 transition cursor-pointer flex items-center justify-center"
+                title="Exportar cronograma (JSON) · Cmd/Ctrl+S"
+                aria-label="Exportar"
+              >
+                <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              </button>
+              <div className="w-px h-3.5 bg-[#E2E2DC] dark:bg-zinc-800" />
+              <button
+                type="button"
+                data-testid="header-export-excel-btn"
+                onClick={() => setShowExcelMenu((prev) => !prev)}
+                className={`p-1.5 text-[#0C0C09] dark:text-zinc-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition cursor-pointer flex items-center justify-center ${
+                  showExcelMenu ? 'bg-emerald-50 dark:bg-emerald-950/50' : ''
+                }`}
+                title="Descargar Excel (.xlsx): completo o vista filtrada actual"
+                aria-label="Descargar Excel (.xlsx)"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M11 3.5H19.5C20.3284 3.5 21 4.17157 21 5V19C21 19.8284 20.3284 20.5 19.5 20.5H11"
+                    stroke="currentColor"
+                    strokeWidth="1.9"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M15 9H18.5M15 12.5H18.5M15 16H18.5"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                  />
+                  <rect x="2.5" y="5" width="11.5" height="14" rx="2" fill="currentColor" />
+                  <path
+                    d="M6 9L10.5 15M10.5 9L6 15"
+                    className="stroke-white dark:stroke-[#0C0C09]"
+                    strokeWidth="1.9"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </button>
+            </div>
+
+            {showExcelMenu && (
+              <div
+                data-testid="header-excel-export-menu"
+                className="absolute right-0 top-full mt-1.5 w-60 rounded-[5px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl z-50 p-1 text-xs"
+              >
+                <button
+                  type="button"
+                  data-testid="excel-export-full-btn"
+                  onClick={handleExportExcel}
+                  className="w-full px-2.5 py-2 rounded-[3px] text-left hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition cursor-pointer flex flex-col gap-0.5"
+                >
+                  <span className="font-semibold text-[#0C0C09] dark:text-zinc-100">
+                    Excel completo (.xlsx)
+                  </span>
+                  <span className="text-[10px] text-[#6B6B66] dark:text-zinc-400">
+                    Todos los proyectos, tareas y Catálogo de Releases
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="excel-export-filtered-btn"
+                  onClick={handleExportFilteredExcel}
+                  className="w-full px-2.5 py-2 rounded-[3px] text-left hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition cursor-pointer flex flex-col gap-0.5 border-t border-[#E2E2DC] dark:border-zinc-800 mt-0.5"
+                >
+                  <span className="font-semibold text-indigo-700 dark:text-indigo-300">
+                    Excel vista actual (.xlsx)
+                  </span>
+                  <span className="text-[10px] text-[#6B6B66] dark:text-zinc-400">
+                    Respeta los filtros y columnas visibles en tabla
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Selector Rápido de Tema (Claro / Oscuro) */}
@@ -3693,35 +3730,18 @@ export function App({
       {/* Main Content Area + Right Commit History Sidebar */}
       <div
         className={`flex flex-1 min-h-0 w-full ${
-          currentView === 'reports' || currentView === 'prototype' ? 'overflow-hidden' : ''
+          currentView === 'gantt' ? 'overflow-hidden' : ''
         }`}
       >
         <main
           data-testid="app-main-shell"
           className={`flex-1 flex flex-col w-full min-h-0 min-w-0 ${
-            currentView === 'reports' || currentView === 'prototype'
+            currentView === 'gantt'
               ? 'p-0 gap-0 overflow-hidden'
-              : currentView === 'gantt'
-              ? 'p-0 gap-0'
               : 'px-2 sm:px-4 py-2 sm:py-3 gap-2'
           }`}
         >
-        {currentView === 'prototype' ? (
-          <UnifiedTablePrototype
-            releases={releases}
-            projects={effectiveProjects}
-            items={computedItems}
-            selectedEntity={selectedEntity}
-            onSelectEntity={(entity) => {
-              setSelectedEntity(entity);
-              setShowCommitsSidebar(true);
-              setRightSidebarTab('details');
-            }}
-            onUpdateItem={handleUpdateInline}
-            onUpdateProject={handleUpdateProject}
-            onExitPrototype={() => navigateToView('gantt')}
-          />
-        ) : currentView === 'help' ? (
+        {currentView === 'help' ? (
           <HelpPage
             onBackToGantt={() => navigateToView('gantt')}
             persistedState={pageViewStateRef.current.help}
@@ -3742,54 +3762,6 @@ export function App({
             releases={releases}
             persistedState={pageViewStateRef.current.history}
             onPersistState={handlePersistHistoryViewState}
-          />
-        ) : currentView === 'reports' ? (
-          <ReportsView
-            releases={releases}
-            projects={effectiveProjects}
-            items={computedItems}
-            selectedEntity={selectedEntity}
-            onSelectEntity={(entity) => {
-              setSelectedEntity(entity);
-              setShowCommitsSidebar(true);
-              setRightSidebarTab('details');
-            }}
-            onBackToGantt={() => navigateToView('gantt')}
-            onUpdateItem={handleUpdateInline}
-            onUpdateProject={handleUpdateProject}
-            onUpdateRelease={(updatedRel) =>
-              handleUpdateReleasesWithHistory(
-                (prev) => prev.map((r) => (r.id === updatedRel.id ? updatedRel : r)),
-                `Editar release '${updatedRel.code || updatedRel.name}'`
-              )
-            }
-            onCreateProject={(partial) => {
-              handleCreateProject(partial);
-              setShowCommitsSidebar(true);
-              setRightSidebarTab('details');
-            }}
-            onCreateProjectFromWizard={handleCreateProjectFromWizard}
-            onCreateTask={(projectId) => {
-              if (projectId) {
-                handleCreateTaskDirect(projectId);
-              } else {
-                handleCreateUnassignedTask();
-              }
-              setShowCommitsSidebar(true);
-              setRightSidebarTab('details');
-            }}
-            onCreateMilestone={handleCreateMilestoneDirect}
-            onMoveItem={handleMoveItem}
-            onMoveProject={handleMoveProject}
-            onRecordLayoutChange={handleRecordReportsLayoutChange}
-            externalLayoutSync={externalReportsLayout}
-            persistedState={pageViewStateRef.current.reports}
-            onPersistState={handlePersistReportsViewState}
-            onToggleHideRelease={handleToggleHideRelease}
-            isFocusMode={isFocusMode}
-            focusEntity={focusEntity}
-            onSetFocusEntity={handleSetFocusEntity}
-            onExitFocusMode={handleExitFocusMode}
           />
         ) : (
           <>
@@ -3933,6 +3905,12 @@ export function App({
               onChangeSelectedPlatform={setSelectedPlatform}
               baselineSnapshot={baselineSnapshot}
               workCalendar={workCalendar}
+              viewFormat={viewFormat}
+              onChangeViewFormat={switchViewFormat}
+              beforeViewFormatChangeRef={beforeViewFormatChangeRef}
+              registerFilteredExcelGetter={(getter) => {
+                filteredExcelGetterRef.current = getter;
+              }}
               persistedState={pageViewStateRef.current.gantt}
               onPersistState={handlePersistGanttViewState}
             />
@@ -4242,10 +4220,7 @@ export function App({
         releases={releases}
         existingTeams={collectAvailableTeams(computedItems)}
         initialReleaseId={(() => {
-          const activeRelCode =
-            currentView === 'reports'
-              ? pageViewStateRef.current.reports?.selectedRelease
-              : pageViewStateRef.current.gantt?.tableReleaseFilter;
+          const activeRelCode = pageViewStateRef.current.gantt?.tableReleaseFilter;
           if (activeRelCode && activeRelCode !== 'all') {
             return releases.find((r) => r.code === activeRelCode)?.id;
           }

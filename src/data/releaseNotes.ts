@@ -10,10 +10,21 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.35.0',
+    date: '01 Dic 2026',
+    title: 'Tabla Única (Tabla ↔ Cronograma) y eliminación de Planificación redundante',
+    isLatest: true,
+    features: [
+      'Sustituida la página duplicada Planificación (ReportsView.tsx) y el prototipo LAB por un único GanttWorkspace vivo con selector superior Tabla | Cronograma (atajo T), compensación de ancla de scroll (0px) y animación FLIP de 180ms',
+      'Mantenido Seguimiento multilínea completo, notas, etiquetas y todas las ediciones inline',
+      'Añadida columna Elemento fija (sticky left-0) en Tabla, columnas y presets completos activables también en Cronograma, reordenación drag-and-drop de filas/proyectos en Tabla y menú Excel con exportación de Vista Filtrada junto al Excel Completo',
+      'Reducción neta de 2.139 líneas en src/ frente a v1.33.5 (-4.521 líneas frente a v1.34.2) y -92 kB en el bundle de producción',
+    ],
+  },
+  {
     version: '1.34.2',
     date: '01 Dic 2026',
     title: 'Seguimiento completo, notas y paridad visual en prototipo Tabla Única',
-    isLatest: true,
     features: [
       'Restaurada la columna Seguimiento completa (texto íntegro multilínea, origen rollup en proyectos colapsados, fecha, deltas de progreso/alerta, contador y botón + Comentar) igual que en Planificación',
       'Añadida columna Notas multilínea, etiquetas completas y badges rápidos de Alerta/Seguimiento en Cronograma cuando esas columnas están ocultas',

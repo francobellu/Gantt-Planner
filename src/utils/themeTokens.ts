@@ -73,3 +73,64 @@ export const ALERT_LEVEL_CONFIG: Record<ProjectAlertLevel, AlertLevelToken> = {
     dotColor: 'bg-rose-500',
   },
 };
+
+export const TEAM_BADGE_STYLES: Record<
+  TaskColor,
+  {
+    container: string;
+    dot: string;
+  }
+> = {
+  cyan: {
+    container: 'bg-cyan-50 dark:bg-cyan-950/60 border-cyan-400/80 dark:border-cyan-700 text-cyan-800 dark:text-cyan-200',
+    dot: 'bg-[#0891B2] dark:bg-[#06B6D4]',
+  },
+  teal: {
+    container: 'bg-teal-50 dark:bg-teal-950/60 border-teal-400/80 dark:border-teal-700 text-teal-800 dark:text-teal-200',
+    dot: 'bg-[#0D9488] dark:bg-[#14B8A6]',
+  },
+  sky: {
+    container: 'bg-sky-50 dark:bg-sky-950/60 border-sky-400/80 dark:border-sky-700 text-sky-800 dark:text-sky-200',
+    dot: 'bg-[#0284C7] dark:bg-[#38BDF8]',
+  },
+  violet: {
+    container: 'bg-violet-50 dark:bg-violet-950/60 border-violet-400/80 dark:border-violet-700 text-violet-800 dark:text-violet-200',
+    dot: 'bg-[#7C3AED] dark:bg-[#8B5CF6]',
+  },
+  blue: {
+    container: 'bg-blue-50 dark:bg-blue-950/60 border-blue-400/80 dark:border-blue-700 text-blue-800 dark:text-blue-200',
+    dot: 'bg-[#2563EB] dark:bg-[#3B82F6]',
+  },
+  emerald: {
+    container: 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-400/80 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200',
+    dot: 'bg-[#16A34A] dark:bg-[#22C55E]',
+  },
+  lime: {
+    container: 'bg-lime-50 dark:bg-lime-950/60 border-lime-400/80 dark:border-lime-700 text-lime-800 dark:text-lime-200',
+    dot: 'bg-[#65A30D] dark:bg-[#84CC16]',
+  },
+  amber: {
+    container: 'bg-amber-50 dark:bg-amber-950/60 border-amber-400/80 dark:border-amber-700 text-amber-800 dark:text-amber-200',
+    dot: 'bg-[#D97706] dark:bg-[#F59E0B]',
+  },
+  orange: {
+    container: 'bg-orange-50 dark:bg-orange-950/60 border-orange-400/80 dark:border-orange-700 text-orange-800 dark:text-orange-200',
+    dot: 'bg-[#EA580C] dark:bg-[#F97316]',
+  },
+  rose: {
+    container: 'bg-rose-50 dark:bg-rose-950/60 border-rose-400/80 dark:border-rose-700 text-rose-800 dark:text-rose-200',
+    dot: 'bg-[#DC2626] dark:bg-[#EF4444]',
+  },
+  pink: {
+    container: 'bg-pink-50 dark:bg-pink-950/60 border-pink-400/80 dark:border-pink-700 text-pink-800 dark:text-pink-200',
+    dot: 'bg-[#DB2777] dark:bg-[#EC4899]',
+  },
+  indigo: {
+    container: 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-400/80 dark:border-indigo-700 text-indigo-800 dark:text-indigo-200',
+    dot: 'bg-[#4F46E5] dark:bg-[#6366F1]',
+  },
+  slate: {
+    container: 'bg-slate-100 dark:bg-slate-900/60 border-slate-400/80 dark:border-slate-700 text-slate-800 dark:text-slate-200',
+    dot: 'bg-[#475569] dark:bg-[#64748B]',
+  },
+};

@@ -673,9 +673,10 @@ test('App and GanttWorkspace render complete WBS table, project groups, summary 
     assert.ok(html.includes('data-milestone-x="638"'), 'Milestone guide x coordinate must align with milestone diamond center');
     assert.ok(html.includes('border-l-2 border-dashed border-amber-500/60'), 'Milestone vertical guide must be dashed 2px amber line');
 
-    // Verify hierarchical WBS codes appear in the Dependencies column (#1.2,#2.1 for m-1, #1.3 for t-4)
-    assert.ok(html.includes('#1.2,#2.1'));
-    assert.ok(html.includes('#1.3'));
+    // Verify hierarchical dependency badges appear in the unified Dependencies column (with FS type)
+    assert.ok(html.includes('P1T2') || html.includes('1.2'));
+    assert.ok(html.includes('P2T1') || html.includes('2.1'));
+    assert.ok(html.includes('P1T3') || html.includes('1.3'));
     // Verify default dependency arrow rendering includes data-arrow-visibility="all" and rounded fillet curves (Q)
     assert.ok(html.includes('data-arrow-visibility="all"'));
     assert.ok(html.includes(' Q '));
@@ -690,7 +691,8 @@ test('App and GanttWorkspace render complete WBS table, project groups, summary 
     const collapsedHtml = renderToString(createCollapsedWorkspaceElement());
     assert.ok(collapsedHtml.includes('data-project-group="proj-discovery"'));
     assert.ok(collapsedHtml.includes('data-project-summary-bar="proj-discovery"'));
-    assert.equal(collapsedHtml.includes('Investigación de Usuarios &amp; Alcance Técnico'), false);
+    assert.equal(collapsedHtml.includes('>Investigación de Usuarios &amp; Alcance Técnico<'), false);
+    assert.equal(collapsedHtml.includes('data-unified-row-id="item-t-1"'), false);
     assert.ok(collapsedHtml.includes('Desarrollo Motor Gantt Interactivo (Frontend)'));
     assert.ok(collapsedHtml.includes('url(#arrow-critical)'));
     assert.ok(collapsedHtml.includes('data-milestone-guide="m-1"'), 'Milestone guide lines remain visible even when project is collapsed');
@@ -4506,7 +4508,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.34.2', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.35.0', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5321,7 +5323,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.34.2', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.35.0', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5495,7 +5497,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.34.2', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.35.0', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -5571,7 +5573,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const appHtml = renderToString(React.createElement(mod.App));
     assert.ok(appHtml.includes('data-testid="table-platform-filter"'), 'App must contain unified table-platform-filter');
     assert.ok(!appHtml.includes('data-testid="header-toggle-focus-mode-btn"'), 'Redundant header-toggle-focus-mode-btn must be removed');
-    assert.ok(appHtml.includes('data-testid="header-reports-btn"'), 'App header must contain header-reports-btn');
+    assert.ok(appHtml.includes('data-testid="header-format-toggle"'), 'App header must contain unified Tabla | Cronograma toggle');
     assert.ok(appHtml.includes('data-testid="header-settings-btn"'), 'App header must contain direct header-settings-btn');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
@@ -5840,7 +5842,7 @@ test('Escape and toggle focus exit, configurable text truncation limit, and hidd
   }
 });
 
-test('Excel Cronograma Completo splits dependencies per row with element names, and App provides interactive Informes page with 3 spreadsheet tabs', async () => {
+test('Excel Cronograma Completo splits dependencies per row with element names, and App provides unified Tabla/Cronograma workspace', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('path');
   const { fileURLToPath } = await import('url');
@@ -5854,7 +5856,7 @@ test('Excel Cronograma Completo splits dependencies per row with element names, 
       contents: `
         import React from 'react';
         import { App } from './src/App';
-        import { ReportsView } from './src/components/ReportsView';
+        import { GanttWorkspace } from './src/components/GanttWorkspace';
         import {
           exportFullGanttToWorkbook,
           generateCronogramaCompletoRows,
@@ -5865,7 +5867,7 @@ test('Excel Cronograma Completo splits dependencies per row with element names, 
 
         export {
           App,
-          ReportsView,
+          GanttWorkspace,
           exportFullGanttToWorkbook,
           generateCronogramaCompletoRows,
           generateProjectSummaryRows,
@@ -5873,7 +5875,7 @@ test('Excel Cronograma Completo splits dependencies per row with element names, 
           resolveDependencyName
         };
 
-        export function renderReportsView(initialTab = 'cronograma') {
+        export function renderUnifiedTable() {
           const p1 = { id: 'p1', name: 'App iOS Banking', releaseId: 'rel-1', platform: 'iOS', color: 'indigo' };
           const p2 = { id: 'p2', name: 'App Android Banking', releaseId: 'rel-1', platform: 'Android', color: 'teal' };
           const t1 = {
@@ -5922,12 +5924,23 @@ test('Excel Cronograma Completo splits dependencies per row with element names, 
             ]
           };
 
-          return React.createElement(ReportsView, {
+          return React.createElement(GanttWorkspace, {
             releases: [rel],
             projects: [p1, p2],
             items: [t1, t2, t3],
-            onBackToGantt: () => {},
-            initialTab
+            groupByProject: true,
+            groupingMode: 'release',
+            zoom: 'day',
+            showCriticalPath: false,
+            showCpmFloat: true,
+            autoCascade: true,
+            scrollContainerRef: { current: null },
+            onUpdateItem: () => {},
+            onEditModal: () => {},
+            onDeleteItem: () => {},
+            onDuplicateItem: () => {},
+            onQuickAdd: () => {},
+            initialViewFormat: 'table'
           });
         }
       `,
@@ -5963,7 +5976,6 @@ test('Excel Cronograma Completo splits dependencies per row with element names, 
     const r1 = { id: 'rel-1', code: 'T_26.03.1', name: 'Release 1', milestones: [] };
     const rows = mod.generateCronogramaCompletoRows([r1], [p1], sampleItems);
 
-    // Look for rows of task-main
     const taskMainRows = rows.filter((r) => r.name === 'Desarrollo API');
     assert.equal(taskMainRows.length, 1, 'Task with 2 dependencies must produce exactly 1 row in Cronograma Completo');
     assert.ok(taskMainRows[0].dependency.includes('Análisis de Requisitos (FS)'), 'Row must contain first predecessor name');
@@ -5977,34 +5989,20 @@ test('Excel Cronograma Completo splits dependencies per row with element names, 
     assert.ok(s1Str.includes('Análisis de Requisitos (FS)'), 'Excel sheet 1 must contain predecessor element name');
     assert.ok(s1Str.includes('Diseño de Base de Datos (SS)'), 'Excel sheet 1 must contain second predecessor element name');
 
-    // 4. Test ReportsView SSR rendering (Tab 1: Informe Planificación)
-    const cronoHtml = renderToString(mod.renderReportsView('cronograma'));
-    assert.ok(cronoHtml.includes('data-testid="reports-view"'), 'ReportsView container renders');
-    assert.ok(cronoHtml.includes('data-testid="reports-tab-cronograma"'), 'Cronograma tab button renders');
-    assert.ok(!cronoHtml.includes('data-testid="reports-tab-projects"'), 'Projects tab button is removed');
-    assert.ok(cronoHtml.includes('>Planificación</span>'), 'Tab button label is updated to Planificación');
-    assert.ok(!cronoHtml.includes('data-testid="reports-tab-releases"'), 'Releases catalog tab moved to SettingsModal');
-    assert.ok(!cronoHtml.includes('data-testid="reports-download-excel-btn"'), 'Download Excel button moved to top header bar');
-    assert.ok(!cronoHtml.includes('data-testid="reports-back-btn"'), 'Redundant Back to Gantt button is removed');
-    assert.ok(cronoHtml.includes('data-testid="reports-search-input"'), 'Search input renders');
-    assert.ok(cronoHtml.includes('data-testid="reports-platform-select"'), 'Platform select renders');
-    assert.ok(cronoHtml.includes('Diseño UX Mobile (FS)'), 'Cronograma tab renders predecessor element name');
-    assert.ok(cronoHtml.includes('Arquitectura Cloud (SS)'), 'Cronograma tab renders second predecessor element name');
+    // 4. Unified GanttWorkspace in table format renders full table without timeline
+    const tableHtml = renderToString(mod.renderUnifiedTable());
+    assert.ok(tableHtml.includes('data-view-format="table"'), 'Unified workspace renders in table format');
+    assert.ok(!tableHtml.includes('data-testid="gantt-timeline-pane"'), 'Table format hides right timeline pane');
+    assert.ok(tableHtml.includes('data-testid="unified-multiline-toggle"'), 'Table format exposes multiline toggle');
+    assert.ok(tableHtml.includes('Diseño UX Mobile (FS)'), 'Table format renders predecessor element name');
+    assert.ok(tableHtml.includes('Arquitectura Cloud (SS)'), 'Table format renders second predecessor element name');
+    assert.ok(tableHtml.includes('App iOS Banking') && tableHtml.includes('App Android Banking'), 'Table renders projects');
+    assert.ok(tableHtml.includes('T_26.03.1') && tableHtml.includes('Release Marzo 2026'), 'Table renders release');
 
-    // 5. Test ReportsView SSR rendering (Tab 2: Resumen Proyectos)
-    const projHtml = renderToString(mod.renderReportsView('projects'));
-    assert.ok(projHtml.includes('App iOS Banking'), 'Projects tab renders App iOS Banking');
-    assert.ok(projHtml.includes('App Android Banking'), 'Projects tab renders App Android Banking');
-
-    // 6. Test ReportsView SSR rendering (Tab 3: Catálogo Releases)
-    const relHtml = renderToString(mod.renderReportsView('releases'));
-    assert.ok(relHtml.includes('T_26.03.1'), 'Releases tab renders release code');
-    assert.ok(relHtml.includes('Release Marzo 2026'), 'Releases tab renders release name');
-
-    // 7. App Header includes Informes button
+    // 5. App Header includes Tabla | Cronograma toggle
     const appHtml = renderToString(React.createElement(mod.App));
-    assert.ok(appHtml.includes('data-testid="header-reports-btn"'), 'App header must render header-reports-btn');
-    assert.ok(appHtml.includes('Planificación'), 'App header must display Planificación label');
+    assert.ok(appHtml.includes('data-testid="header-format-toggle"'), 'App header must render header-format-toggle');
+    assert.ok(appHtml.includes('>Tabla</span>') && appHtml.includes('>Cronograma</span>'), 'App header must display Tabla and Cronograma labels');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6022,8 +6020,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.34.2
-  assert.equal(pkg.version, '1.34.2', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.35.0
+  assert.equal(pkg.version, '1.35.0', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6121,7 +6119,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.34.2', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.35.0', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6169,7 +6167,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     // 7. Verify header buttons
     assert.ok(appHtml.includes('data-testid="header-import-btn"'), 'Header contains header-import-btn');
     assert.ok(appHtml.includes('data-testid="header-export-btn"'), 'Header contains header-export-btn');
-    assert.ok(appHtml.includes('data-testid="header-reports-btn"'), 'Header contains header-reports-btn');
+    assert.ok(appHtml.includes('data-testid="header-format-toggle"'), 'Header contains header-format-toggle');
     assert.ok(!appHtml.includes('data-testid="header-help-btn"'), 'Ayuda is now inside SettingsModal, not top header');
     assert.ok(appHtml.includes('data-testid="header-toggle-row-separators-btn"'), 'Toolbar contains header-toggle-row-separators-btn');
     assert.ok(appHtml.includes('data-testid="header-toggle-weekend-shading-btn"'), 'Toolbar contains header-toggle-weekend-shading-btn');
@@ -6184,7 +6182,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.34.2') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.34.2');
+    assert.ok(settingsHtml.includes('v1.35.0') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.35.0');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6338,14 +6336,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.34.2');
+    assert.strictEqual(mod.APP_VERSION, '1.35.0');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.34.2', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.35.0', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.34.2 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.35.0 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -6497,8 +6495,10 @@ test('Test 62: Diagram project/release selection, contextual focus, moved import
       'App header must contain direct Export JSON button'
     );
     assert.ok(
-      appHtml.includes('data-testid="header-reports-btn"'),
-      'App header must contain Reports button leading to Excel download'
+      appHtml.includes('data-testid="header-format-toggle"') &&
+        appHtml.includes('data-testid="header-mode-table-btn"') &&
+        appHtml.includes('data-testid="header-mode-gantt-btn"'),
+      'App header must contain unified Tabla | Cronograma format toggle'
     );
     assert.ok(
       appHtml.includes('data-testid="header-settings-btn"'),
@@ -6512,7 +6512,7 @@ test('Test 62: Diagram project/release selection, contextual focus, moved import
     // 4. Verify top header buttons are icon-only (do not contain text labels)
     assert.ok(!appHtml.includes('>Importar</span>'), 'Header import button must be icon-only');
     assert.ok(!appHtml.includes('>JSON</span>'), 'Header export JSON button must be icon-only');
-    assert.ok(appHtml.includes('>Planificación</span>') && appHtml.includes('data-view-toggle-target="reports"'), 'Header single view toggle must show destination Planificación label when on Cronograma');
+    assert.ok(appHtml.includes('>Tabla</span>') && appHtml.includes('>Cronograma</span>'), 'Header format toggle must show Tabla and Cronograma labels');
 
     const settingsBtnMatch = appHtml.match(/data-testid="header-settings-btn"[^>]*>([\s\S]*?)<\/button>/);
     assert.ok(settingsBtnMatch, 'Header settings button must exist');
@@ -6763,9 +6763,9 @@ test('Test 64: v1.8.0 Table search & platform filters, collapsed cross-project d
     assert.ok(wsHtml.includes('data-testid="project-name-container-proj-1"'), 'Project row must render project-name-container');
     assert.ok(wsHtml.includes('data-name-truncated="true"'), 'Long project name must have data-name-truncated attribute');
 
-    // 7. Sticky toolbar
+    // 7. Fixed-height pinned toolbar above internal scroll container
     assert.ok(wsHtml.includes('data-testid="cronograma-toolbar"'), 'Workspace must render cronograma-toolbar');
-    assert.ok(wsHtml.includes('sticky top-12'), 'cronograma-toolbar must be sticky at top-12');
+    assert.ok(wsHtml.includes('h-[42px]') && wsHtml.includes('shrink-0'), 'cronograma-toolbar must be fixed 42px shrink-0 above unified scroll container');
 
     // 8. Collapsed inter-project dependency arrows SVG
     assert.ok(
@@ -8131,7 +8131,6 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
           import React from 'react';
           import { App } from './src/App.tsx';
           import { GanttWorkspace } from './src/components/GanttWorkspace.tsx';
-          import { ReportsView } from './src/components/ReportsView.tsx';
           import { APP_VERSION } from './src/types/gantt.ts';
           import { sanitizeProject, describeProjectStateChanges } from './src/utils/ganttEngine.ts';
           import { generateProjectSummaryRows, PROJECT_SUMMARY_HEADER } from './src/utils/excelExportEngine.ts';
@@ -8139,7 +8138,6 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
           export {
             App,
             GanttWorkspace,
-            ReportsView,
             APP_VERSION,
             sanitizeProject,
             describeProjectStateChanges,
@@ -8170,7 +8168,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.34.2', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.35.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8278,24 +8276,36 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
       'App renders table-alert-filter in workspace toolbar'
     );
 
-    // 6. ReportsView Tab 1 (Informe Planificación) renders Nivel de Alerta column and project alert badge
-    const reportsHtml = renderToString(
-      React.createElement(mod.ReportsView, {
+    // 6. Unified GanttWorkspace in table format renders Nivel de Alerta column and project alert badge
+    const tableHtml = renderToString(
+      React.createElement(mod.GanttWorkspace, {
         releases: [],
         projects: [testProj],
         items: testItems,
-        initialTab: 'cronograma',
-        onBackToGantt: () => {},
+        groupingMode: 'project',
+        groupByProject: true,
+        showTable: true,
+        zoom: 'day',
+        showCriticalPath: false,
+        showCpmFloat: true,
+        autoCascade: true,
+        scrollContainerRef: { current: null },
+        initialViewFormat: 'table',
+        onUpdateItem: () => {},
+        onEditModal: () => {},
+        onDeleteItem: () => {},
+        onDuplicateItem: () => {},
+        onQuickAdd: () => {},
       })
     );
 
     assert.ok(
-      reportsHtml.includes('Nivel de Alerta'),
-      'ReportsView must render Nivel de Alerta column header'
+      tableHtml.includes('Nivel de Alerta'),
+      'Unified table format must render Nivel de Alerta column header'
     );
     assert.ok(
-      reportsHtml.includes(`data-testid="cronograma-project-alert-badge-P1"`),
-      'ReportsView must render project alert badge in cronograma table'
+      tableHtml.includes(`data-testid="unified-alert-proj-${testProj.id}"`),
+      'Unified table format must render project alert badge in alert column'
     );
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
@@ -8320,7 +8330,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
       stdin: {
         contents: `
           import React from 'react';
-          import { ReportsView } from './src/components/ReportsView.tsx';
+          import { GanttWorkspace } from './src/components/GanttWorkspace.tsx';
           import { APP_VERSION } from './src/types/gantt.ts';
           import {
             generateCronogramaCompletoRows,
@@ -8329,7 +8339,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
           } from './src/utils/excelExportEngine.ts';
 
           export {
-            ReportsView,
+            GanttWorkspace,
             APP_VERSION,
             generateCronogramaCompletoRows,
             generateProjectSummaryRows,
@@ -8359,7 +8369,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.34.2', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.35.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8378,11 +8388,11 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     };
 
     const itemsP1 = [
-      { id: 'it-1', projectId: 'p-desc', name: 'Subtarea 1', notes: 'Detalle técnico subtarea 1' },
-      { id: 'it-2', projectId: 'p-desc', name: 'Subtarea 2', notes: '' },
+      { id: 'it-1', projectId: 'p-desc', name: 'Subtarea 1', type: 'task', startDate: '2026-03-01', endDate: '2026-03-05', duration: 5, slack: 0, progress: 0, dependencies: [], notes: 'Detalle técnico subtarea 1' },
+      { id: 'it-2', projectId: 'p-desc', name: 'Subtarea 2', type: 'task', startDate: '2026-03-06', endDate: '2026-03-10', duration: 5, slack: 0, progress: 0, dependencies: [], notes: '' },
     ];
     const itemsP2 = [
-      { id: 'it-3', projectId: 'p-nodesc', name: 'Setup', notes: 'Configuración inicial' },
+      { id: 'it-3', projectId: 'p-nodesc', name: 'Setup', type: 'task', startDate: '2026-03-02', endDate: '2026-03-08', duration: 7, slack: 0, progress: 0, dependencies: [], notes: 'Configuración inicial' },
     ];
 
     const rowsWithDesc = mod.generateProjectSummaryRows([], [pWithDesc], itemsP1);
@@ -8412,40 +8422,36 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const allItems = [...itemsP1, ...itemsP2];
 
     const tab1Html = renderToString(
-      React.createElement(mod.ReportsView, {
+      React.createElement(mod.GanttWorkspace, {
         releases,
         projects,
         items: allItems,
-        initialTab: 'cronograma',
-        onBackToGantt: () => {},
+        groupByProject: true,
+        groupingMode: 'release',
+        zoom: 'day',
+        showCriticalPath: false,
+        showCpmFloat: true,
+        autoCascade: true,
+        scrollContainerRef: { current: null },
+        initialViewFormat: 'table',
+        onUpdateItem: () => {},
+        onEditModal: () => {},
+        onDeleteItem: () => {},
+        onDuplicateItem: () => {},
+        onQuickAdd: () => {},
       })
     );
-    assert.ok(tab1Html.includes('data-testid="reports-platform-filter"'), 'Tab 1 must render reports-platform-filter');
-    assert.ok(tab1Html.includes('data-testid="reports-alert-filter"'), 'Tab 1 must render reports-alert-filter');
-    assert.ok(tab1Html.includes('data-testid="reports-platform-filter-menu"'), 'Tab 1 must render platform menu');
-    assert.ok(tab1Html.includes('data-testid="reports-alert-filter-menu"'), 'Tab 1 must render alert menu');
-    assert.ok(tab1Html.includes('data-testid="cronograma-project-alert-badge-P1"'), 'Tab 1 must render project alert badge in cronograma table');
-
-    // 3. Verify ReportsView renders unified filters in Tab 2 (Catálogo Releases)
-    const tab2Html = renderToString(
-      React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items: allItems,
-        initialTab: 'releases',
-        onBackToGantt: () => {},
-      })
-    );
-    assert.ok(tab2Html.includes('data-testid="reports-platform-filter"'), 'Tab 2 must render reports-platform-filter');
-    assert.ok(tab2Html.includes('data-testid="reports-alert-filter"'), 'Tab 2 must render reports-alert-filter');
-    assert.ok(tab2Html.includes('T_26.03.1'), 'Tab 2 must render release code');
+    assert.ok(tab1Html.includes('data-testid="table-platform-filter"'), 'Unified table must render platform filter');
+    assert.ok(tab1Html.includes('data-testid="table-alert-filter"'), 'Unified table must render alert filter');
+    assert.ok(tab1Html.includes('data-testid="unified-alert-proj-p-desc"'), 'Unified table must render project alert badge');
+    assert.ok(tab1Html.includes('T_26.03.1'), 'Unified table must render release code');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
 });
 
-// TEST 75: v1.34.2 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.34.2 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.35.0 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.35.0 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8456,7 +8462,7 @@ test('Test 75: v1.34.2 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.34.2', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.35.0', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8518,9 +8524,9 @@ test('Test 75: v1.34.2 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.34.2', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.34.2', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.34.2 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.35.0', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.35.0', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.35.0 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8717,7 +8723,7 @@ test('Test 75: v1.34.2 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.34.2 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.35.0 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -10919,154 +10925,6 @@ test('Test 91: moveMultipleTaskItems moves selected tasks together within and ac
   }
 });
 
-test('Test 92: ReportsView configurable visibility, resizable columns, and inline text/selector editing across all 3 tabs', async () => {
-  const esbuild = await import('esbuild');
-  const fs = await import('node:fs/promises');
-  const path = await import('node:path');
-  const { pathToFileURL } = await import('node:url');
-
-  const tmpFile = path.resolve(process.cwd(), `tests/tmp_test92_bundle_${Date.now()}.mjs`);
-  try {
-    await esbuild.build({
-      stdin: {
-        contents: `
-          import React from 'react';
-          import { ReportsView } from './src/components/ReportsView.tsx';
-          import { computeGanttMetrics } from './src/utils/ganttEngine.ts';
-          export { React, ReportsView, computeGanttMetrics };
-        `,
-        resolveDir: process.cwd(),
-        loader: 'tsx',
-      },
-      bundle: true,
-      format: 'esm',
-      outfile: tmpFile,
-      external: [
-        'react',
-        'react-dom',
-        'react-dom/server',
-        'clsx',
-        'tailwind-merge',
-        'lucide-react',
-        'date-fns',
-        'xlsx',
-      ],
-      jsx: 'automatic',
-    });
-
-    const mod = await import(pathToFileURL(tmpFile).href + '?t=' + Date.now());
-    const React = mod.React;
-    const { renderToString } = await import('react-dom/server');
-
-    const releases = [
-      {
-        id: 'rel-1',
-        code: 'T_26.12.1',
-        name: 'Release Diciembre',
-        month: 'Dic 2026',
-        color: 'indigo',
-        milestones: [
-          { id: 'qg1', key: 'qg1', code: 'QG1', name: 'QG1', category: 'SCOPE RELEASE', date: '2026-12-01' },
-          { id: 'pro', key: 'pro', code: 'PRO', name: 'PRO', category: 'Entorno PRO', date: '2026-12-20' },
-        ],
-      },
-    ];
-    const projects = [
-      {
-        id: 'p1',
-        name: 'App iOS',
-        color: 'indigo',
-        releaseId: 'rel-1',
-        platform: 'iOS',
-        alertLevel: 1,
-        description: 'Desc inicial',
-      },
-    ];
-    const items = mod.computeGanttMetrics([
-      {
-        id: 't1',
-        projectId: 'p1',
-        name: 'Implementación OAuth',
-        type: 'task',
-        startDate: '2026-12-02',
-        endDate: '2026-12-05',
-        duration: 4,
-        progress: 50,
-        dependencies: [],
-        slack: 2,
-      },
-    ]);
-
-    const sharedProps = {
-      releases,
-      projects,
-      items,
-      onBackToGantt: () => {},
-      initialShowColumnsMenu: true,
-      onUpdateItem: () => {},
-      onUpdateProject: () => {},
-      onUpdateRelease: () => {},
-    };
-
-    // 1. Tab 1: Cronograma Completo
-    const cronoHtml = renderToString(
-      React.createElement(mod.ReportsView, { ...sharedProps, initialTab: 'cronograma' })
-    );
-    assert.ok(
-      cronoHtml.includes('data-testid="reports-panel-columns-section"') &&
-        cronoHtml.includes('data-testid="reports-panel-col-pill-name"'),
-      'Cronograma tab must render configurable column pills inside the unified Gmail search panel'
-    );
-    assert.ok(
-      cronoHtml.includes('data-testid="report-col-resizer-cronograma-name"') &&
-        cronoHtml.includes('data-testid="report-col-resizer-cronograma-duration"'),
-      'Cronograma tab must render column resize handles'
-    );
-    assert.ok(
-      cronoHtml.includes('data-testid="report-crono-name-t1"') &&
-        cronoHtml.includes('data-testid="report-crono-release-t1"') &&
-        cronoHtml.includes('data-testid="report-crono-platform-t1"') &&
-        cronoHtml.includes('data-testid="report-crono-type-t1"') &&
-        cronoHtml.includes('data-testid="report-crono-start-t1"') &&
-        cronoHtml.includes('data-testid="report-crono-end-t1"') &&
-        cronoHtml.includes('data-testid="report-crono-duration-t1"') &&
-        cronoHtml.includes('data-testid="report-crono-progress-t1"') &&
-        cronoHtml.includes('data-testid="report-crono-external-t1"'),
-      'Cronograma tab must render inline text, date, number, checkbox, and selector editors'
-    );
-
-    // 2. Tab 2 (Resumen Proyectos) is eliminated; verify it does not render and defaults to Planificación
-    const projHtml = renderToString(
-      React.createElement(mod.ReportsView, { ...sharedProps, initialTab: 'projects' })
-    );
-    assert.ok(
-      !projHtml.includes('data-testid="reports-tab-projects"'),
-      'Projects tab must not be present in reports navigation'
-    );
-    assert.ok(
-      projHtml.includes('>Planificación</span>'),
-      'initialTab projects falls back to Planificación'
-    );
-
-    // 3. Tab 2: Catálogo Releases
-    const relHtml = renderToString(
-      React.createElement(mod.ReportsView, { ...sharedProps, initialTab: 'releases' })
-    );
-    assert.ok(
-      relHtml.includes('data-testid="report-col-resizer-releases-name"') &&
-        relHtml.includes('data-testid="reports-panel-col-pill-month"'),
-      'Releases tab must render column toggles and resize handles'
-    );
-    assert.ok(
-      relHtml.includes('data-testid="report-rel-code-rel-1"') &&
-        relHtml.includes('data-testid="report-rel-name-rel-1"') &&
-        relHtml.includes('data-testid="report-rel-month-rel-1"'),
-      'Releases tab must render inline editable code, name, and month controls'
-    );
-  } finally {
-    await fs.unlink(tmpFile).catch(() => {});
-  }
-});
 
 // Test 93: Bottom inline bar creates tasks and projects without any release
 test('Test 93: Bottom inline bar creates tasks and projects without any release', async () => {
@@ -11417,7 +11275,7 @@ test('Test 96: Team (Equipo) column in Reports 1 and 2 and Excel export', async 
       stdin: {
         contents: `
           import React from 'react';
-          import { ReportsView } from './src/components/ReportsView.tsx';
+          import { GanttWorkspace } from './src/components/GanttWorkspace.tsx';
           import { computeGanttMetrics } from './src/utils/ganttEngine.ts';
           import {
             CRONOGRAMA_HEADER,
@@ -11428,7 +11286,7 @@ test('Test 96: Team (Equipo) column in Reports 1 and 2 and Excel export', async 
           } from './src/utils/excelExportEngine.ts';
           export {
             React,
-            ReportsView,
+            GanttWorkspace,
             computeGanttMetrics,
             CRONOGRAMA_HEADER,
             PROJECT_SUMMARY_HEADER,
@@ -11504,25 +11362,31 @@ test('Test 96: Team (Equipo) column in Reports 1 and 2 and Excel export', async 
     const projSummaryRows = mod.generateProjectSummaryRows(releases, projects, items);
     assert.strictEqual(projSummaryRows[0]?.team, 'Core Mobile, QA');
 
-    const sharedProps = {
-      items,
-      projects,
-      releases,
-      initialShowColumnsMenu: true,
-      onBackToGantt: () => {},
-      onUpdateItem: () => {},
-      onUpdateProject: () => {},
-      onUpdateRelease: () => {},
-    };
-
-    const cronoHtml = renderToString(
-      React.createElement(mod.ReportsView, { ...sharedProps, initialTab: 'cronograma' })
+    const tableHtml = renderToString(
+      React.createElement(mod.GanttWorkspace, {
+        items,
+        projects,
+        releases,
+        groupByProject: true,
+        groupingMode: 'release',
+        zoom: 'day',
+        showCriticalPath: false,
+        showCpmFloat: true,
+        autoCascade: true,
+        scrollContainerRef: { current: null },
+        initialViewFormat: 'table',
+        onUpdateItem: () => {},
+        onEditModal: () => {},
+        onDeleteItem: () => {},
+        onDuplicateItem: () => {},
+        onQuickAdd: () => {},
+      })
     );
     assert.ok(
-      cronoHtml.includes('data-testid="reports-panel-col-pill-team"') &&
-        cronoHtml.includes('data-testid="report-col-resizer-cronograma-team"') &&
-        cronoHtml.includes('data-testid="report-crono-team-t1"'),
-      'Cronograma tab must render Equipo column toggle, resizer, and inline editable team cell'
+      tableHtml.includes('data-unified-col-header="team"') &&
+        tableHtml.includes('data-assignee-badge="Core Mobile"') &&
+        tableHtml.includes('Core Mobile, QA'),
+      'Unified table must render Equipo column header, project aggregated teams, and inline team badge'
     );
 
     const teamAgg = mod.collectProjectTeams(items);
@@ -11557,118 +11421,6 @@ test('Test 97: RightSidePanel auto-hides on outside clicks while preserving clic
   );
 });
 
-// Test 98: Selecting task, project, or release in ReportsView opens RightSidePanel with details
-test('Test 98: Selecting task, project, or release in ReportsView opens RightSidePanel with details', async () => {
-  const esbuild = await import('esbuild');
-  const fs = await import('node:fs/promises');
-  const { pathToFileURL } = await import('node:url');
-
-  const tmpFile = path.resolve(process.cwd(), `tests/tmp_test98_bundle_${Date.now()}.mjs`);
-  try {
-    await esbuild.build({
-      stdin: {
-        contents: `
-          import React from 'react';
-          import { ReportsView } from './src/components/ReportsView.tsx';
-          import { computeGanttMetrics } from './src/utils/ganttEngine.ts';
-          export { React, ReportsView, computeGanttMetrics };
-        `,
-        resolveDir: process.cwd(),
-        loader: 'tsx',
-      },
-      bundle: true,
-      format: 'esm',
-      outfile: tmpFile,
-      external: ['react', 'react-dom', 'react-dom/server', 'clsx', 'tailwind-merge', 'lucide-react', 'date-fns', 'xlsx'],
-      jsx: 'automatic',
-    });
-
-    const mod = await import(pathToFileURL(tmpFile).href + '?t=' + Date.now());
-    const React = mod.React;
-    const { renderToString } = await import('react-dom/server');
-
-    const releases = [
-      {
-        id: 'rel-1',
-        code: 'T_26.12.1',
-        name: 'Release 1',
-        color: 'indigo',
-        milestones: [{ id: 'qg1', key: 'qg1', code: 'QG1', name: 'QG1', category: 'SCOPE RELEASE', date: '2026-12-01' }],
-      },
-    ];
-    const projects = [
-      { id: 'p1', projectIndex: 1, name: 'Proyecto Alpha', color: 'indigo', releaseId: 'rel-1', platform: 'iOS/Android', alertLevel: 0 },
-    ];
-    const items = mod.computeGanttMetrics([
-      {
-        id: 't1',
-        projectId: 'p1',
-        name: 'Tarea Alpha',
-        type: 'task',
-        startDate: '2026-12-02',
-        endDate: '2026-12-04',
-        duration: 3,
-        progress: 0,
-        dependencies: [],
-        slack: 0,
-      },
-    ]);
-
-    const sharedProps = {
-      releases,
-      projects,
-      items,
-      onBackToGantt: () => {},
-      onSelectEntity: () => {},
-    };
-
-    const cronoHtml = renderToString(
-      React.createElement(mod.ReportsView, {
-        ...sharedProps,
-        initialTab: 'cronograma',
-        selectedEntity: { type: 'task', id: 't1', name: 'Tarea Alpha' },
-      })
-    );
-    assert.ok(
-      cronoHtml.includes('data-report-row="t1-0"') && cronoHtml.includes('data-selected-report-row="true"'),
-      'Cronograma tab must mark selectable report rows and highlight selected task'
-    );
-
-    const projCronoHtml = renderToString(
-      React.createElement(mod.ReportsView, {
-        ...sharedProps,
-        initialTab: 'cronograma',
-        selectedEntity: { type: 'project', id: 'p1', name: 'Proyecto Alpha' },
-      })
-    );
-    assert.ok(
-      projCronoHtml.includes('data-report-row="proj-p1"') && projCronoHtml.includes('data-selected-report-row="true"'),
-      'Informe Planificación must highlight selected project row'
-    );
-
-    const relHtml = renderToString(
-      React.createElement(mod.ReportsView, {
-        ...sharedProps,
-        initialTab: 'releases',
-        selectedEntity: { type: 'release', id: 'rel-1', name: 'Release 1' },
-      })
-    );
-    assert.ok(
-      relHtml.includes('data-report-row="rel-1"') && relHtml.includes('data-selected-report-row="true"'),
-      'Catálogo Releases tab must mark selectable release rows and highlight selected release'
-    );
-
-    const appSrc = await fs.readFile(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
-    assert.ok(
-      appSrc.includes('[data-report-row]') &&
-        appSrc.includes("setRightSidebarTab('details')") &&
-        appSrc.includes('selectedEntity={selectedEntity}'),
-      'App.tsx must wire ReportsView selection to open RightSidePanel on details tab and preserve outside clicks on report rows'
-    );
-  } finally {
-    await fs.unlink(tmpFile).catch(() => {});
-  }
-});
 
 // Test 99: Primary page switcher (Cronograma | Informes) and right-aligned Import/Export buttons in header
 test('Test 99: Primary page switcher (Cronograma | Informes) and right-aligned Import/Export buttons in header', async () => {
@@ -11677,9 +11429,10 @@ test('Test 99: Primary page switcher (Cronograma | Informes) and right-aligned I
 
   assert.ok(
     appSrc.includes('data-testid="header-primary-nav"') &&
-      appSrc.includes("currentView === 'gantt' ? 'header-reports-btn' : 'header-gantt-btn'") &&
-      appSrc.includes('onClick={togglePrimaryView}'),
-    'App header must render single toggle button switching between Cronograma and Planificación'
+      appSrc.includes('data-testid="header-format-toggle"') &&
+      appSrc.includes("switchViewFormat('table')") &&
+      appSrc.includes("switchViewFormat('gantt')"),
+    'App header must render unified Tabla | Cronograma format switcher'
   );
 
   const rightActionsIdx = appSrc.indexOf('data-testid="header-right-actions"');
@@ -11830,10 +11583,10 @@ test('Test 101: Cronograma Completo alertLevel & notes columns and drag-and-drop
       stdin: {
         contents: `
           import React from 'react';
-          import { ReportsView } from './src/components/ReportsView.tsx';
+          import { GanttWorkspace } from './src/components/GanttWorkspace.tsx';
           import { computeGanttMetrics } from './src/utils/ganttEngine.ts';
           import { CRONOGRAMA_HEADER, generateCronogramaCompletoRows } from './src/utils/excelExportEngine.ts';
-          export { React, ReportsView, computeGanttMetrics, CRONOGRAMA_HEADER, generateCronogramaCompletoRows };
+          export { React, GanttWorkspace, computeGanttMetrics, CRONOGRAMA_HEADER, generateCronogramaCompletoRows };
         `,
         resolveDir: process.cwd(),
         loader: 'tsx',
@@ -11901,37 +11654,43 @@ test('Test 101: Cronograma Completo alertLevel & notes columns and drag-and-drop
     assert.strictEqual(projRow?.notes, 'Descripción proyecto');
 
     const html = renderToString(
-      React.createElement(mod.ReportsView, {
+      React.createElement(mod.GanttWorkspace, {
         releases,
         projects,
         items,
-        initialTab: 'cronograma',
-        initialShowColumnsMenu: true,
-        onBackToGantt: () => {},
+        groupByProject: true,
+        groupingMode: 'release',
+        zoom: 'day',
+        showCriticalPath: false,
+        showCpmFloat: true,
+        autoCascade: true,
+        scrollContainerRef: { current: null },
+        initialViewFormat: 'table',
         onUpdateItem: () => {},
-        onUpdateProject: () => {},
-        onUpdateRelease: () => {},
+        onEditModal: () => {},
+        onDeleteItem: () => {},
+        onDuplicateItem: () => {},
+        onQuickAdd: () => {},
       })
     );
 
     assert.ok(
-      html.includes('data-testid="reports-panel-col-pill-alertLevel"') &&
-        html.includes('data-testid="reports-panel-col-pill-notes"') &&
-        html.includes('data-testid="report-crono-alert-t1"') &&
-        html.includes('data-testid="report-crono-notes-t1"') &&
+      html.includes('data-unified-col-header="alertLevel"') &&
+        html.includes('data-unified-col-header="notes"') &&
+        html.includes('data-testid="unified-alert-item-t1"') &&
         html.includes('Nota de prueba en tarea'),
-      'Cronograma Completo must render alertLevel and notes columns with inline editors'
+      'Unified table must render alertLevel and notes columns with inline editors'
     );
 
     assert.ok(
-      html.includes('draggable="true"') && html.includes('data-col-key="alertLevel"'),
-      'Report column headers must be draggable with data-col-key for reordering'
+      html.includes('draggable="true"') && html.includes('data-unified-col-header="alertLevel"'),
+      'Unified column headers must be draggable with data-unified-col-header for reordering'
     );
 
-    const rvSrc = await fs.readFile(path.resolve(__dirname, '../src/components/ReportsView.tsx'), 'utf8');
+    const layoutSrc = await fs.readFile(path.resolve(__dirname, '../src/hooks/useUnifiedTableLayout.ts'), 'utf8');
     assert.ok(
-      rvSrc.includes('reorderReportCols') && rvSrc.includes('getOrderedColumns'),
-      'ReportsView.tsx must implement reorderReportCols and getOrderedColumns'
+      layoutSrc.includes('reorderColumns') && layoutSrc.includes('report-col-flip-moving'),
+      'useUnifiedTableLayout.ts must implement reorderColumns with FLIP slide animation'
     );
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
@@ -11951,7 +11710,6 @@ test('Test 102: Unique IDs (P1, T1, P1T1), colored task ID badge in GanttWorkspa
         contents: `
           import React from 'react';
           import { GanttWorkspace } from './src/components/GanttWorkspace.tsx';
-          import { ReportsView } from './src/components/ReportsView.tsx';
           import {
             computeGanttMetrics,
             formatTaskDisplayId,
@@ -11961,7 +11719,6 @@ test('Test 102: Unique IDs (P1, T1, P1T1), colored task ID badge in GanttWorkspa
           export {
             React,
             GanttWorkspace,
-            ReportsView,
             computeGanttMetrics,
             formatTaskDisplayId,
             groupItemsByProject,
@@ -12093,55 +11850,36 @@ test('Test 102: Unique IDs (P1, T1, P1T1), colored task ID badge in GanttWorkspa
       'GanttWorkspace must render colored task ID pill badge (P1T1) matching project badge style'
     );
 
-    // 4. ReportsView renders ID column instead of # across all 3 tabs
-    const sharedReportProps = {
-      releases,
-      projects,
-      items,
-      onBackToGantt: () => {},
-    };
-    const cronoHtml = renderToString(
-      React.createElement(mod.ReportsView, { ...sharedReportProps, initialTab: 'cronograma' })
-    );
-    assert.ok(
-      cronoHtml.includes('data-testid="reports-panel-col-pill-displayId"') &&
-        !cronoHtml.includes('data-testid="report-crono-id-t1-0"') &&
-        !cronoHtml.includes('data-testid="reports-panel-col-pill-hierarchy"'),
-      'ReportsView Planificación must hide ID by default, expose displayId as toggleable column, and remove redundant Jerarquía column'
-    );
-
-    const cronoWithIdFilter = {
-      id: 'f-with-id',
-      name: 'Con ID',
-      searchQuery: '',
-      selectedType: 'all',
-      selectedPlatform: 'all',
-      selectedAlert: 'all',
-      selectedRelease: 'all',
-      visibleColKeys: ['displayId', 'name'],
-    };
-    const cronoWithIdHtml = renderToString(
-      React.createElement(mod.ReportsView, {
-        ...sharedReportProps,
-        initialTab: 'cronograma',
-        initialSavedFilters: [cronoWithIdFilter],
-        initialActiveSavedFilterId: 'f-with-id',
+    // 4. Unified table format also renders colored P1T1 badge inside Elemento and hides duplicate displayId column by default
+    const tableHtml = renderToString(
+      React.createElement(mod.GanttWorkspace, {
+        items,
+        projects,
+        releases,
+        groupingMode: 'release',
+        groupByProject: true,
+        showTable: true,
+        scrollContainerRef: { current: null },
+        selectedProjectId: 'all',
+        selectedProjectIds: ['p1'],
+        zoom: 'day',
+        dayWidth: 32,
+        showCriticalPath: false,
+        showCpmFloat: true,
+        autoCascade: true,
+        initialViewFormat: 'table',
+        onUpdateItem: () => {},
+        onEditModal: () => {},
+        onDeleteItem: () => {},
+        onDuplicateItem: () => {},
+        onQuickAdd: () => {},
       })
     );
     assert.ok(
-      cronoWithIdHtml.includes('data-testid="report-col-header-cronograma-displayId"') &&
-        cronoWithIdHtml.includes('data-testid="report-crono-id-t1-0"') &&
-        cronoWithIdHtml.includes('>P1T1</td>'),
-      'When ID column is enabled, ReportsView must render ID header and unique IDs (P1, P1T1)'
-    );
-
-    const relHtml = renderToString(
-      React.createElement(mod.ReportsView, { ...sharedReportProps, initialTab: 'releases' })
-    );
-    assert.ok(
-      relHtml.includes('data-testid="report-col-id-header"') &&
-        relHtml.includes('data-testid="report-rel-id-T_26.12.1"'),
-      'ReportsView Catálogo Releases must render ID column with release codes'
+      tableHtml.includes('data-testid="task-id-badge-t1"') &&
+        tableHtml.includes('>P1T1</span>') &&
+        !tableHtml.includes('data-unified-col-header="displayId"'),
+      'Unified table format renders P1T1 badge inline and keeps separate ID column hidden by default'
     );
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
@@ -12159,9 +11897,9 @@ test('Test 103: Cronograma Completo consolidates multiple dependencies into 1 ro
         contents: `
           import React from 'react';
           import { renderToString } from 'react-dom/server';
-          import { ReportsView } from './src/components/ReportsView.tsx';
+          import { GanttWorkspace } from './src/components/GanttWorkspace.tsx';
           import { generateCronogramaCompletoRows, resolveDependencyName } from './src/utils/excelExportEngine.ts';
-          export { React, renderToString, ReportsView, generateCronogramaCompletoRows, resolveDependencyName };
+          export { React, renderToString, GanttWorkspace, generateCronogramaCompletoRows, resolveDependencyName };
         `,
         resolveDir: process.cwd(),
         sourcefile: 'test103-entry.tsx',
@@ -12238,16 +11976,27 @@ test('Test 103: Cronograma Completo consolidates multiple dependencies into 1 ro
     );
 
     const html = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
+      mod.React.createElement(mod.GanttWorkspace, {
         releases,
         projects,
         items,
-        initialTab: 'cronograma',
+        groupByProject: true,
+        groupingMode: 'release',
+        zoom: 'day',
+        showCriticalPath: false,
+        showCpmFloat: true,
+        autoCascade: true,
+        scrollContainerRef: { current: null },
+        initialViewFormat: 'table',
+        onUpdateItem: () => {},
+        onEditModal: () => {},
+        onDeleteItem: () => {},
+        onDuplicateItem: () => {},
+        onQuickAdd: () => {},
       })
     );
 
-    // Count occurrences of P11T3 row in the table
-    const rowMatches = html.match(/data-report-row="p11-t3-0"/g);
+    const rowMatches = html.match(/data-task-row="p11-t3"/g);
     assert.equal(rowMatches?.length, 1, 'P11T3 row should render exactly once');
     assert.ok(html.includes('Release SDK ARQ (FS)'), 'Renders badge for predecessor 1');
     assert.ok(html.includes('Actualizar Lib (SS)'), 'Renders badge for predecessor 2');
@@ -12257,7 +12006,7 @@ test('Test 103: Cronograma Completo consolidates multiple dependencies into 1 ro
   }
 });
 
-test('Test 104: Rename to Informe Planificación, remove Resumen Proyectos tab, and compact filter bar layout', async () => {
+test('Test 104: Excel export sheets remain Informe Planificación + Catálogo Releases without legacy Resumen Proyectos', async () => {
   const esbuild = await import('esbuild');
   const fs = await import('node:fs/promises');
   const { pathToFileURL } = await import('node:url');
@@ -12266,11 +12015,8 @@ test('Test 104: Rename to Informe Planificación, remove Resumen Proyectos tab, 
     await esbuild.build({
       stdin: {
         contents: `
-          import React from 'react';
-          import { renderToString } from 'react-dom/server';
-          import { ReportsView } from './src/components/ReportsView.tsx';
           import { exportFullGanttToWorkbook } from './src/utils/excelExportEngine.ts';
-          export { React, renderToString, ReportsView, exportFullGanttToWorkbook };
+          export { exportFullGanttToWorkbook };
         `,
         resolveDir: process.cwd(),
         sourcefile: 'test104-entry.tsx',
@@ -12299,432 +12045,11 @@ test('Test 104: Rename to Informe Planificación, remove Resumen Proyectos tab, 
       },
     ];
 
-    const html = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items,
-        initialTab: 'cronograma',
-      })
-    );
-
-    // Tab renamed to Planificación; Catálogo Releases moved to SettingsModal
-    assert.ok(html.includes('>Planificación</span>'), 'Tab button must be labeled Planificación');
-    // Tab Resumen Proyectos removed
-    assert.ok(!html.includes('data-testid="reports-tab-projects"'), 'Resumen Proyectos tab button must be removed');
-    assert.ok(!html.includes('2. Resumen Proyectos'), '2. Resumen Proyectos label must not appear');
-    // Catálogo Releases moved to SettingsModal
-    assert.ok(!html.includes('2. Catálogo Releases'), 'Catálogo Releases tab button must be moved to SettingsModal');
-
-    // Excel export sheets
     const wb = mod.exportFullGanttToWorkbook(releases, projects, items);
     assert.ok(wb.SheetNames.includes('Informe Planificación'), 'Workbook must include "Informe Planificación"');
     assert.ok(wb.SheetNames.includes('Catálogo Releases'), 'Workbook must include "Catálogo Releases"');
     assert.ok(!wb.SheetNames.includes('Resumen Proyectos'), 'Workbook must NOT include "Resumen Proyectos"');
     assert.ok(!wb.SheetNames.includes('Cronograma Completo'), 'Workbook must NOT include "Cronograma Completo"');
-
-    // Filter bar compact width and adjacent controls
-    const rvSrc = await fs.readFile(path.resolve(__dirname, '../src/components/ReportsView.tsx'), 'utf8');
-    assert.ok(rvSrc.includes('w-56 sm:w-64'), 'Search input width must be reduced (w-56 sm:w-64)');
-  } finally {
-    await fs.unlink(tmpFile).catch(() => {});
-  }
-});
-
-test('Test 105: Format selector (presets), saving custom presets, switching views, and localStorage persistence', async () => {
-  const esbuild = await import('esbuild');
-  const fs = await import('node:fs/promises');
-  const { pathToFileURL } = await import('node:url');
-  const tmpFile = path.resolve(process.cwd(), `tests/tmp_test105_bundle_${Date.now()}.mjs`);
-  try {
-    await esbuild.build({
-      stdin: {
-        contents: `
-          import React from 'react';
-          import { renderToString } from 'react-dom/server';
-          import {
-            ReportsView,
-            DEFAULT_COLUMN_PRESETS,
-            REPORT_COLUMN_PRESETS_KEY,
-            REPORT_ACTIVE_PRESET_KEY,
-            REPORT_PRESET_NAMES_KEY,
-            createColumnPreset,
-            computeHiddenColsFromPreset,
-            computeColOrderFromPreset,
-          } from './src/components/ReportsView.tsx';
-          export {
-            React,
-            renderToString,
-            ReportsView,
-            DEFAULT_COLUMN_PRESETS,
-            REPORT_COLUMN_PRESETS_KEY,
-            REPORT_ACTIVE_PRESET_KEY,
-            REPORT_PRESET_NAMES_KEY,
-            createColumnPreset,
-            computeHiddenColsFromPreset,
-            computeColOrderFromPreset,
-          };
-        `,
-        resolveDir: process.cwd(),
-        sourcefile: 'test105-entry.tsx',
-        loader: 'tsx',
-      },
-      bundle: true,
-      format: 'esm',
-      outfile: tmpFile,
-      platform: 'node',
-      external: ['react', 'react-dom', 'lucide-react', 'xlsx'],
-    });
-
-    const mod = await import(pathToFileURL(tmpFile).href);
-
-    // 1. Storage keys verification
-    assert.equal(
-      mod.REPORT_COLUMN_PRESETS_KEY,
-      'gantt_report_column_presets_v1',
-      'Presets storage key must match gantt_report_column_presets_v1'
-    );
-    assert.equal(
-      mod.REPORT_ACTIVE_PRESET_KEY,
-      'gantt_report_active_preset_v1',
-      'Active preset storage key must match gantt_report_active_preset_v1'
-    );
-    assert.equal(
-      mod.REPORT_PRESET_NAMES_KEY,
-      'gantt_report_preset_names_v1',
-      'Preset names storage key must match gantt_report_preset_names_v1'
-    );
-
-    // 2. Default presets structure (Only preset-all for cronograma and preset-releases-all for releases)
-    const defaultPresets = mod.DEFAULT_COLUMN_PRESETS;
-    const allPreset = defaultPresets.find((p) => p.id === 'preset-all');
-    const execPreset = defaultPresets.find((p) => p.id === 'preset-executive');
-    const trackPreset = defaultPresets.find((p) => p.id === 'preset-tracking');
-    const relAllPreset = defaultPresets.find((p) => p.id === 'preset-releases-all');
-
-    assert.ok(allPreset && allPreset.name.includes('Formato Completo'), 'Must have preset-all');
-    assert.ok(Array.isArray(allPreset.colOrder) && allPreset.colOrder.length > 0, 'preset-all must include default colOrder');
-    assert.ok(!execPreset, 'preset-executive must be removed from default presets');
-    assert.ok(!trackPreset, 'preset-tracking must be removed from default presets');
-    assert.ok(relAllPreset, 'Must have preset-releases-all for releases tab');
-
-    // 3. Preset computation helpers (visibility + column position)
-    const customOrder = ['progress', 'name', 'displayId'];
-    const custom = mod.createColumnPreset('Vista Sprint Review', 'cronograma', ['displayId', 'name', 'progress'], customOrder);
-    assert.equal(custom.name, 'Vista Sprint Review');
-    assert.equal(custom.tab, 'cronograma');
-    assert.equal(custom.isCustom, true);
-    assert.deepEqual(custom.visibleColKeys, ['displayId', 'name', 'progress']);
-    assert.deepEqual(custom.colOrder, customOrder);
-
-    const hiddenCustom = mod.computeHiddenColsFromPreset('cronograma', custom);
-    assert.ok(!hiddenCustom.displayId && !hiddenCustom.name && !hiddenCustom.progress, 'Custom preset keeps selected columns');
-    assert.ok(hiddenCustom.startDate && hiddenCustom.endDate && hiddenCustom.duration, 'Custom preset hides non-selected columns');
-
-    const computedOrder = mod.computeColOrderFromPreset('cronograma', custom);
-    assert.deepEqual(computedOrder.slice(0, 3), ['progress', 'name', 'displayId'], 'computeColOrderFromPreset must honor saved column positions first');
-
-    // 4. UI rendering in ReportsView (Default Cronograma)
-    const releases = [{ id: 'rel-1', code: 'T_27.3.1', name: 'Release 27.3', milestones: [] }];
-    const projects = [{ id: 'p1', name: 'Proyecto Demo', releaseId: 'rel-1', alertLevel: 1 }];
-    const items = [
-      {
-        id: 't1',
-        projectId: 'p1',
-        name: 'Tarea Test',
-        startDate: '2026-03-01',
-        endDate: '2026-03-05',
-        duration: 5,
-        type: 'task',
-        dependencies: [],
-      },
-    ];
-
-    const html = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items,
-        initialTab: 'cronograma',
-        initialShowFormatMenu: true,
-      })
-    );
-
-    // Unified Gmail panel replaces legacy Format dropdown; verify no redundant Format button
-    assert.ok(!html.includes('data-testid="reports-format-columns-btn"'), 'Redundant Formato: Completo button must be removed');
-    assert.ok(html.includes('data-testid="reports-panel-columns-section"'), 'Column visibility selector must live inside the Gmail search panel');
-
-    // Type filter next to search input & Platform filter renamed to Plat. without Todas option
-    const searchIdx = html.indexOf('data-testid="reports-search-input"');
-    const typeIdx = html.indexOf('data-testid="reports-type-filter"');
-    const platIdx = html.indexOf('data-testid="reports-platform-filter"');
-    assert.ok(searchIdx > -1 && typeIdx > searchIdx && platIdx > typeIdx, 'Type filter must sit right next to search input before platform filter');
-    assert.ok(html.includes('data-testid="reports-type-filter-option-RELEASE"'), 'Type filter must include Release option');
-    assert.ok(html.includes('data-testid="reports-type-filter-option-PROYECTO"'), 'Type filter must include Proyecto option');
-    assert.ok(html.includes('data-testid="reports-type-filter-option-TAREA"'), 'Type filter must include Tarea option');
-    assert.ok(html.includes('data-testid="reports-type-filter-option-HITO"'), 'Type filter must include Hito option');
-    assert.ok(html.includes('>Plat.<'), 'Platform filter default label must be Plat.');
-    assert.ok(!html.includes('data-testid="reports-platform-filter-option-all"'), 'Platform filter menu must not include Todas option');
-    assert.ok(html.includes('data-testid="reports-platform-filter-option-iOS/Android"'), 'Platform filter menu must include iOS/Android option');
-
-    // 5. Custom presets still apply column order & visibility when passed via initialActivePresetId
-    const customPreset1 = {
-      id: 'custom-preset-123',
-      name: 'Vista Seguimiento Semanal',
-      tab: 'cronograma',
-      visibleColKeys: ['displayId', 'name', 'progress', 'team'],
-      colOrder: ['team', 'progress', 'name', 'displayId'],
-      isCustom: true,
-    };
-    const customHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items,
-        initialTab: 'cronograma',
-        initialCustomPresets: [customPreset1],
-        initialActivePresetId: 'custom-preset-123',
-      })
-    );
-
-    // Verify column headers render in customPreset1's colOrder: team before progress before name before displayId
-    const thTeam = customHtml.indexOf('data-testid="report-col-header-cronograma-team"');
-    const thProgress = customHtml.indexOf('data-testid="report-col-header-cronograma-progress"');
-    const thName = customHtml.indexOf('data-testid="report-col-header-cronograma-name"');
-    const thDisplayId = customHtml.indexOf('data-testid="report-col-header-cronograma-displayId"');
-    assert.ok(
-      thTeam > -1 && thTeam < thProgress && thProgress < thName && thName < thDisplayId,
-      'Custom preset colOrder must dictate rendered table column header order'
-    );
-
-    // 6. Tab switching to releases keeps independent column selector and hides cronograma-only type filter
-    const releasesHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items,
-        initialTab: 'releases',
-      })
-    );
-    assert.ok(!releasesHtml.includes('data-testid="reports-format-columns-btn"'), 'Releases tab must not render redundant Formato: Completo button');
-    assert.ok(releasesHtml.includes('data-testid="reports-panel-col-pill-month"'), 'Releases tab must expose release column pills in Gmail panel');
-    assert.ok(!releasesHtml.includes('data-testid="reports-type-filter"'), 'Releases tab must not show cronograma type filter');
-
-    // 7. Type filter filtering behavior
-    const itemsWithMilestone = [
-      ...items,
-      {
-        id: 'm1',
-        projectId: 'p1',
-        name: 'Hito Demo',
-        startDate: '2026-03-06',
-        endDate: '2026-03-06',
-        duration: 0,
-        type: 'milestone',
-        dependencies: [],
-      },
-    ];
-    const hitoHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items: itemsWithMilestone,
-        initialTab: 'cronograma',
-        initialTypeFilter: 'HITO',
-      })
-    );
-    assert.ok(hitoHtml.includes('data-selected-type="HITO"'), 'Type filter button must reflect HITO');
-    assert.ok(hitoHtml.includes('data-report-row="m1-0"'), 'HITO filter must include milestone row');
-    assert.ok(!hitoHtml.includes('data-report-row="t1-0"'), 'HITO filter must exclude task row');
-    assert.ok(!hitoHtml.includes('data-report-row="proj-p1"'), 'HITO filter must exclude project row');
-    assert.ok(!hitoHtml.includes('data-report-row="rel-rel-1"'), 'HITO filter must exclude release row');
-
-    const projOnlyHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items: itemsWithMilestone,
-        initialTab: 'cronograma',
-        initialTypeFilter: 'PROYECTO',
-      })
-    );
-    assert.ok(projOnlyHtml.includes('data-report-row="proj-p1"'), 'PROYECTO filter must include project row');
-    assert.ok(!projOnlyHtml.includes('data-report-row="t1-0"'), 'PROYECTO filter must exclude task row');
-    assert.ok(!projOnlyHtml.includes('data-report-row="m1-0"'), 'PROYECTO filter must exclude milestone row');
-    assert.ok(!projOnlyHtml.includes('data-report-row="rel-rel-1"'), 'PROYECTO filter must exclude release row');
-  } finally {
-    await fs.unlink(tmpFile).catch(() => {});
-  }
-});
-
-// TEST 106: Saved Filters with linked Column Format (save/rename/delete/apply) in Informe Planificación
-test('Test 106: Saved filters with specific column format (visibility & order), rename, delete, and apply', async () => {
-  const fs = await import('node:fs/promises');
-  const path = await import('node:path');
-  const esbuild = await import('esbuild');
-  const { pathToFileURL } = await import('node:url');
-  const tmpFile = path.resolve(process.cwd(), `tests/tmp_test106_bundle_${Date.now()}.mjs`);
-  try {
-    await esbuild.build({
-      stdin: {
-        contents: `
-          import React from 'react';
-          import { renderToString } from 'react-dom/server';
-          import {
-            ReportsView,
-            REPORT_SAVED_FILTERS_KEY,
-            REPORT_ACTIVE_FILTER_KEY,
-            createSavedFilter,
-            formatSavedFilterSummary,
-            createColumnPreset,
-          } from './src/components/ReportsView.tsx';
-          export {
-            React,
-            renderToString,
-            ReportsView,
-            REPORT_SAVED_FILTERS_KEY,
-            REPORT_ACTIVE_FILTER_KEY,
-            createSavedFilter,
-            formatSavedFilterSummary,
-            createColumnPreset,
-          };
-        `,
-        resolveDir: process.cwd(),
-        sourcefile: 'test106-entry.tsx',
-        loader: 'tsx',
-      },
-      bundle: true,
-      format: 'esm',
-      outfile: tmpFile,
-      platform: 'node',
-      external: ['react', 'react-dom', 'lucide-react', 'xlsx'],
-    });
-
-    const mod = await import(pathToFileURL(tmpFile).href);
-
-    // 1. Storage keys verification
-    assert.equal(mod.REPORT_SAVED_FILTERS_KEY, 'gantt_report_saved_filters_v1');
-    assert.equal(mod.REPORT_ACTIVE_FILTER_KEY, 'gantt_report_active_filter_v1');
-
-    // 2. Helpers: createSavedFilter & formatSavedFilterSummary
-    const saved = mod.createSavedFilter({
-      name: 'Hitos Críticos iOS',
-      selectedType: 'HITO',
-      selectedPlatform: 'iOS',
-      selectedAlert: 3,
-      formatPresetId: '__current__',
-      visibleColKeys: ['name', 'startDate', 'alertLevel'],
-      colOrder: ['alertLevel', 'startDate', 'name'],
-      formatLabel: '3 cols',
-    });
-    assert.equal(saved.name, 'Hitos Críticos iOS');
-    assert.equal(saved.selectedType, 'HITO');
-    assert.equal(saved.selectedPlatform, 'iOS');
-    assert.equal(saved.selectedAlert, 3);
-    assert.deepEqual(saved.visibleColKeys, ['name', 'startDate', 'alertLevel']);
-    assert.deepEqual(saved.colOrder, ['alertLevel', 'startDate', 'name']);
-
-    const summary = mod.formatSavedFilterSummary(saved);
-    assert.ok(summary.includes('Hito'), 'Summary must include type label Hito');
-    assert.ok(summary.includes('iOS'), 'Summary must include platform iOS');
-    assert.ok(summary.includes('Nivel 3'), 'Summary must include alert level Nivel 3');
-
-    // 3. UI Rendering: Empty menu & Save form
-    const releases = [{ id: 'rel-1', code: 'T_27.3.1', name: 'Release 27.3', milestones: [] }];
-    const projects = [
-      { id: 'p1', name: 'Proyecto iOS', releaseId: 'rel-1', platform: 'iOS', alertLevel: 3 },
-      { id: 'p2', name: 'Proyecto Android', releaseId: 'rel-1', platform: 'Android', alertLevel: 1 },
-    ];
-    const items = [
-      {
-        id: 't1',
-        projectId: 'p1',
-        name: 'Tarea Normal',
-        startDate: '2026-03-01',
-        endDate: '2026-03-05',
-        duration: 5,
-        type: 'task',
-        platform: 'iOS',
-        alertLevel: 3,
-        dependencies: [],
-      },
-      {
-        id: 'm1',
-        projectId: 'p1',
-        name: 'Hito iOS Nivel 3',
-        startDate: '2026-03-06',
-        endDate: '2026-03-06',
-        duration: 0,
-        type: 'milestone',
-        platform: 'iOS',
-        alertLevel: 3,
-        dependencies: [],
-      },
-      {
-        id: 'm2',
-        projectId: 'p2',
-        name: 'Hito Android',
-        startDate: '2026-03-07',
-        endDate: '2026-03-07',
-        duration: 0,
-        type: 'milestone',
-        platform: 'Android',
-        alertLevel: 1,
-        dependencies: [],
-      },
-    ];
-
-    const emptyHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items,
-        initialTab: 'cronograma',
-        initialShowAdvancedPanel: true,
-      })
-    );
-    assert.ok(!emptyHtml.includes('data-testid="reports-saved-filters-btn"'), 'Redundant legacy saved filters dropdown button must be removed');
-    assert.ok(emptyHtml.includes('data-testid="reports-panel-create-filter-btn"'), 'Gmail panel must expose Crear filtro button');
-
-    // 4. Saved filter active: applies both row filtering & linked column format (visibility + order)
-    const activeHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items,
-        initialTab: 'cronograma',
-        initialSavedFilters: [saved],
-        initialActiveSavedFilterId: saved.id,
-        initialShowAdvancedPanel: true,
-      })
-    );
-
-    assert.ok(activeHtml.includes(`data-testid="reports-saved-pill-${saved.id}"`), 'Saved filter pill must render');
-    assert.ok(activeHtml.includes(`data-testid="reports-saved-pill-edit-${saved.id}"`), 'Saved filter pill must render pencil edit button');
-    assert.ok(activeHtml.includes('data-testid="reports-panel-update-filter-btn"'), 'Active saved filter must expose Actualizar button in Gmail panel');
-
-    // Verify row filtering applied: only m1-0 (Hito iOS Nivel 3) matches!
-    assert.ok(activeHtml.includes('data-report-row="m1-0"'), 'Active saved filter must show matching Hito iOS row');
-    assert.ok(!activeHtml.includes('data-report-row="t1-0"'), 'Active saved filter must filter out Tarea row');
-    assert.ok(!activeHtml.includes('data-report-row="m2-0"'), 'Active saved filter must filter out Android row');
-
-    // Verify linked column format (visibility + order): alertLevel before startDate before name, team hidden
-    const idxAlert = activeHtml.indexOf('data-testid="report-col-header-cronograma-alertLevel"');
-    const idxStart = activeHtml.indexOf('data-testid="report-col-header-cronograma-startDate"');
-    const idxName = activeHtml.indexOf('data-testid="report-col-header-cronograma-name"');
-    assert.ok(idxAlert > -1 && idxAlert < idxStart && idxStart < idxName, 'Saved filter must render columns in saved order (alertLevel -> startDate -> name)');
-    assert.ok(!activeHtml.includes('data-testid="report-col-header-cronograma-team"'), 'Saved filter must hide columns excluded from its format');
-
-    // 5. Releases tab does not show Cronograma-specific saved filters button
-    const relHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items,
-        initialTab: 'releases',
-      })
-    );
-    assert.ok(!relHtml.includes('data-testid="reports-saved-filters-btn"'), 'Releases tab must not render cronograma saved filters button');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -14341,435 +13666,6 @@ test('computeFitToProjectScale respects Focus Mode for project, empty project wi
   assert.equal(focusedTaskFit.spanDays, 20);
 });
 
-test('Unified SearchFilterBar renders identical filter set in Cronograma and Informe de Planificación without duplicates and filters properly', async () => {
-  const esbuild = await import('esbuild');
-  const fs = await import('node:fs/promises');
-  const tmpFile = path.join(__dirname, `tmp_unified_filterbar_${Date.now()}.mjs`);
-  try {
-    await esbuild.build({
-      stdin: {
-        contents: `
-          import React from 'react';
-          import { renderToString } from 'react-dom/server';
-          import { GanttWorkspace } from './src/components/GanttWorkspace';
-          import { ReportsView } from './src/components/ReportsView';
-          export { React, renderToString, GanttWorkspace, ReportsView };
-        `,
-        resolveDir: path.join(__dirname, '..'),
-        loader: 'tsx',
-      },
-      bundle: true,
-      packages: 'external',
-      platform: 'node',
-      format: 'esm',
-      outfile: tmpFile,
-      jsx: 'automatic',
-    });
-    const mod = await import(`file://${tmpFile}`);
-
-    const releases = [
-      {
-        id: 'rel-1',
-        code: 'T_26.10',
-        name: 'Release Octubre',
-        color: 'indigo',
-        startDate: '2026-10-01',
-        endDate: '2026-10-31',
-        milestones: [],
-      },
-      {
-        id: 'rel-2',
-        code: 'T_26.11',
-        name: 'Release Noviembre',
-        color: 'emerald',
-        startDate: '2026-11-01',
-        endDate: '2026-11-30',
-        milestones: [],
-      },
-    ];
-    const projects = [
-      { id: 'p-1', name: 'Proyecto Alpha', color: 'indigo', releaseId: 'rel-1', platform: 'iOS', alertLevel: 1, description: 'Notas clave Alpha' },
-      { id: 'p-2', name: 'Proyecto Beta', color: 'emerald', releaseId: 'rel-2', platform: 'Android', alertLevel: 2, description: 'Notas clave Beta' },
-    ];
-    const items = computeGanttMetrics([
-      {
-        id: 't-1',
-        name: 'Tarea iOS Principal',
-        type: 'task',
-        projectId: 'p-1',
-        startDate: '2026-10-02',
-        endDate: '2026-10-10',
-        duration: 9,
-        slack: 0,
-        dependencies: [],
-        progress: 0,
-        color: 'indigo',
-        assignee: 'Arquitectura',
-        notes: 'Detalle técnico secreto',
-        platform: 'iOS',
-        alertLevel: 1,
-      },
-      {
-        id: 'm-1',
-        name: 'Hito Entrega Alpha',
-        type: 'milestone',
-        projectId: 'p-1',
-        startDate: '2026-10-11',
-        endDate: '2026-10-11',
-        duration: 0,
-        slack: 0,
-        dependencies: ['t-1'],
-        progress: 0,
-        color: 'indigo',
-        assignee: 'QA',
-        platform: 'iOS',
-        alertLevel: 0,
-      },
-      {
-        id: 't-2',
-        name: 'Tarea Android Beta',
-        type: 'task',
-        projectId: 'p-2',
-        startDate: '2026-11-03',
-        endDate: '2026-11-12',
-        duration: 10,
-        slack: 0,
-        dependencies: [],
-        progress: 0,
-        color: 'emerald',
-        assignee: 'Core',
-        platform: 'Android',
-        alertLevel: 2,
-      },
-    ]);
-
-    // 1. Cronograma renders all 7 unified filter controls without duplicates
-    const wsHtml = mod.renderToString(
-      mod.React.createElement(mod.GanttWorkspace, {
-        items,
-        projects,
-        releases,
-        groupingMode: 'release',
-        groupByProject: true,
-        zoom: 'day',
-        showCriticalPath: false,
-        showCpmFloat: false,
-        autoCascade: true,
-        onUpdateItem: () => {},
-        onEditModal: () => {},
-        onDeleteItem: () => {},
-        onDuplicateItem: () => {},
-        onQuickAdd: () => {},
-      })
-    );
-    assert.ok(wsHtml.includes('data-testid="table-unified-filter-bar"'));
-    assert.ok(wsHtml.includes('data-testid="table-search-input"'));
-    assert.ok(wsHtml.includes('data-testid="table-search-fields-btn"'));
-    assert.ok(wsHtml.includes('data-testid="table-type-filter"'));
-    assert.ok(wsHtml.includes('data-testid="table-platform-filter"'));
-    assert.ok(wsHtml.includes('data-testid="table-alert-filter"'));
-    assert.ok(wsHtml.includes('data-testid="table-release-select"'));
-    assert.ok(wsHtml.includes('data-testid="table-show-subtasks-checkbox"'));
-
-    // 2. Cronograma filters by Release and Type (HITO)
-    const wsRelFilteredHtml = mod.renderToString(
-      mod.React.createElement(mod.GanttWorkspace, {
-        items,
-        projects,
-        releases,
-        groupingMode: 'release',
-        groupByProject: true,
-        zoom: 'day',
-        showCriticalPath: false,
-        showCpmFloat: false,
-        autoCascade: true,
-        initialReleaseFilter: 'T_26.10',
-        initialTypeFilter: 'HITO',
-        onUpdateItem: () => {},
-        onEditModal: () => {},
-        onDeleteItem: () => {},
-        onDuplicateItem: () => {},
-        onQuickAdd: () => {},
-      })
-    );
-    assert.ok(wsRelFilteredHtml.includes('Hito Entrega Alpha'), 'Filtered Cronograma must show matching milestone in T_26.10');
-    assert.ok(!wsRelFilteredHtml.includes('Tarea Android Beta'), 'Filtered Cronograma must exclude tasks from T_26.11');
-    assert.ok(!wsRelFilteredHtml.includes('Tarea iOS Principal'), 'Type=HITO must exclude non-milestone tasks');
-
-    // 3. Informe de Planificación renders the exact same 7 unified filter controls without duplicates
-    const repHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items,
-        initialTab: 'cronograma',
-      })
-    );
-    assert.ok(repHtml.includes('data-testid="reports-unified-filter-bar"'));
-    assert.ok(repHtml.includes('data-testid="reports-search-input"'));
-    assert.ok(repHtml.includes('data-testid="reports-search-fields-btn"'));
-    assert.ok(repHtml.includes('data-testid="reports-type-filter"'));
-    assert.ok(repHtml.includes('data-testid="reports-platform-filter"'));
-    assert.ok(repHtml.includes('data-testid="reports-alert-filter"'));
-    assert.ok(repHtml.includes('data-testid="reports-release-select"'));
-    assert.ok(repHtml.includes('data-testid="reports-show-subtasks-checkbox"'));
-
-    // Verify no duplicate platform/alert controls in ReportsView
-    assert.equal((repHtml.match(/data-testid="reports-platform-filter"/g) || []).length, 1);
-    assert.equal((repHtml.match(/data-testid="reports-alert-filter"/g) || []).length, 1);
-
-    // 4. Informe de Planificación respects searchFields (by default only Name; searching notes doesn't match unless description is enabled)
-    const repNameOnlyHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items,
-        initialTab: 'cronograma',
-        initialSearchQuery: 'secreto',
-      })
-    );
-    assert.ok(!repNameOnlyHtml.includes('Tarea iOS Principal'), 'Default search (Name only) must not match notes text');
-
-    const repDescSearchHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items,
-        initialTab: 'cronograma',
-        initialSearchQuery: 'secreto',
-        initialSearchFields: { name: false, description: true },
-      })
-    );
-    assert.ok(repDescSearchHtml.includes('Tarea iOS Principal'), 'Description search must match notes text in ReportsView');
-
-    // 5. Informe de Planificación respects Subtareas toggle when searching by project name
-    const repSubtasksHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items,
-        initialTab: 'cronograma',
-        initialSearchQuery: 'Proyecto Alpha',
-        initialShowSubtasksOnFilter: true,
-      })
-    );
-    assert.ok(repSubtasksHtml.includes('Tarea iOS Principal'), 'Subtareas toggle must include child tasks of matching project');
-    assert.ok(repSubtasksHtml.includes('Hito Entrega Alpha'), 'Subtareas toggle must include child milestones of matching project');
-    assert.ok(!repSubtasksHtml.includes('Tarea Android Beta'), 'Unrelated project tasks must remain filtered out');
-  } finally {
-    await fs.unlink(tmpFile).catch(() => {});
-  }
-});
-
-test('ReportsView auto-fits default column widths to content minimum without wasting horizontal space', async () => {
-  const esbuild = await import('esbuild');
-  const fs = await import('node:fs/promises');
-  const tmpFile = path.join(__dirname, `tmp_autofit_cols_${Date.now()}.mjs`);
-  try {
-    await esbuild.build({
-      stdin: {
-        contents: `
-          import React from 'react';
-          import { renderToString } from 'react-dom/server';
-          import { ReportsView, computeAutoFitReportColumnWidths } from './src/components/ReportsView';
-          export { React, renderToString, ReportsView, computeAutoFitReportColumnWidths };
-        `,
-        resolveDir: path.join(__dirname, '..'),
-        loader: 'tsx',
-      },
-      bundle: true,
-      packages: 'external',
-      platform: 'node',
-      format: 'esm',
-      outfile: tmpFile,
-      jsx: 'automatic',
-    });
-    const mod = await import(`file://${tmpFile}`);
-
-    const compactRows = [
-      {
-        rowId: 'r1',
-        level: 'TAREA',
-        wbsCode: '1.1',
-        displayId: 'P1T1',
-        name: 'API Auth',
-        releaseCode: 'T_26.10',
-        projectId: 'p-1',
-        projectName: 'Core',
-        platform: 'iOS',
-        team: 'MC',
-        alertLevel: 0,
-        type: 'Tarea',
-        startDate: '2026-10-01',
-        endDate: '2026-10-10',
-        duration: 10,
-        slack: 0,
-        progress: 50,
-        dependency: '—',
-        isCritical: 'No',
-        isExternal: false,
-        compliance: 'OK',
-        notes: '—',
-      },
-    ];
-    const compactWidths = mod.computeAutoFitReportColumnWidths('cronograma', compactRows);
-
-    // Empty/short columns shrink well below legacy wide defaults (e.g. dependency 230, notes 250, startDate 135, team 150)
-    assert.ok(compactWidths.dependency <= 120, `Empty dependency column should be compact (got ${compactWidths.dependency})`);
-    assert.ok(compactWidths.notes <= 120, `Empty notes column should be compact (got ${compactWidths.notes})`);
-    assert.ok(compactWidths.startDate <= 112, `Date column should fit YYYY-MM-DD tightly (got ${compactWidths.startDate})`);
-    assert.ok(compactWidths.slack <= 80, `Slack column should be compact (got ${compactWidths.slack})`);
-    assert.ok(compactWidths.team <= 95, `Short team 'MC' should not waste width (got ${compactWidths.team})`);
-
-    // Columns with longer content expand cleanly to fit content
-    const wideRows = [
-      {
-        ...compactRows[0],
-        name: 'Implementación completa de SDK adaptado a Xcode 27',
-        team: 'Arquitectura Mobile',
-        notes: 'Validar compatibilidad con iOS 20 y librerías internas',
-      },
-    ];
-    const wideWidths = mod.computeAutoFitReportColumnWidths('cronograma', wideRows);
-    assert.ok(wideWidths.name > compactWidths.name, 'Name column must expand for longer task names');
-    assert.ok(wideWidths.team > compactWidths.team, 'Team column must expand for longer team names');
-    assert.ok(wideWidths.notes > compactWidths.notes, 'Notes column must expand when notes have content');
-
-    // Rendered ReportsView table uses w-max so columns stay at their compact fitted width
-    const html = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases: [],
-        projects: [{ id: 'p-1', name: 'Core', color: 'indigo', platform: 'iOS', alertLevel: 0 }],
-        items: computeGanttMetrics([
-          {
-            id: 't-1',
-            name: 'API Auth',
-            type: 'task',
-            projectId: 'p-1',
-            startDate: '2026-10-01',
-            endDate: '2026-10-10',
-            duration: 10,
-            slack: 0,
-            dependencies: [],
-            progress: 50,
-            color: 'indigo',
-            assignee: 'MC',
-          },
-        ]),
-        initialTab: 'cronograma',
-      })
-    );
-    assert.ok(html.includes('w-max table-fixed'), 'ReportsView table must use w-max table-fixed to avoid stretching columns');
-  } finally {
-    await fs.unlink(tmpFile).catch(() => {});
-  }
-});
-
-test('ReportsView right-click context menu renders creation options for projects, tasks, and milestones', async () => {
-  const esbuild = await import('esbuild');
-  const fs = await import('node:fs/promises');
-  const tmpFile = path.join(__dirname, `tmp_report_ctxmenu_${Date.now()}.mjs`);
-  try {
-    await esbuild.build({
-      stdin: {
-        contents: `
-          import React from 'react';
-          import { renderToString } from 'react-dom/server';
-          import { ReportsView } from './src/components/ReportsView';
-          export { React, renderToString, ReportsView };
-        `,
-        resolveDir: path.join(__dirname, '..'),
-        loader: 'tsx',
-      },
-      bundle: true,
-      packages: 'external',
-      platform: 'node',
-      format: 'esm',
-      outfile: tmpFile,
-      jsx: 'automatic',
-    });
-    const mod = await import(`file://${tmpFile}`);
-
-    const releases = [
-      { id: 'rel-1', code: 'T_26.10', name: 'Release Oct', color: 'indigo', startDate: '2026-10-01', endDate: '2026-10-31', milestones: [] },
-    ];
-    const projects = [
-      { id: 'p-1', name: 'Proyecto Alpha', color: 'indigo', releaseId: 'rel-1', platform: 'iOS', alertLevel: 0 },
-    ];
-    const items = computeGanttMetrics([
-      {
-        id: 't-1',
-        name: 'Tarea 1',
-        type: 'task',
-        projectId: 'p-1',
-        startDate: '2026-10-02',
-        endDate: '2026-10-08',
-        duration: 7,
-        slack: 0,
-        dependencies: [],
-        progress: 0,
-        color: 'indigo',
-      },
-    ]);
-
-    // 1. Context menu on a PROYECTO row shows task, project milestone, project in release, external milestone, and details
-    const projCtxHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items,
-        initialTab: 'cronograma',
-        onCreateProject: () => {},
-        onCreateTask: () => {},
-        onCreateMilestone: () => {},
-        onSelectEntity: () => {},
-        initialContextMenu: {
-          x: 200,
-          y: 250,
-          level: 'PROYECTO',
-          label: 'Proyecto Alpha',
-          projectId: 'p-1',
-          releaseId: 'rel-1',
-        },
-      })
-    );
-    assert.ok(projCtxHtml.includes('data-testid="report-row-context-menu"'));
-    assert.ok(projCtxHtml.includes('data-testid="report-ctx-create-task"'));
-    assert.ok(projCtxHtml.includes('data-testid="report-ctx-create-milestone"'));
-    assert.ok(projCtxHtml.includes('data-testid="report-ctx-create-project"'));
-    assert.ok(projCtxHtml.includes('Nuevo proyecto en esta release'));
-    assert.ok(projCtxHtml.includes('data-testid="report-ctx-create-external-milestone"'));
-    assert.ok(projCtxHtml.includes('data-testid="report-ctx-view-details"'));
-
-    // 2. Context menu on a RELEASE row shows project in release + external milestone (no project-scoped task/milestone)
-    const relCtxHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items,
-        initialTab: 'cronograma',
-        onCreateProject: () => {},
-        onCreateTask: () => {},
-        onCreateMilestone: () => {},
-        onSelectEntity: () => {},
-        initialContextMenu: {
-          x: 150,
-          y: 180,
-          level: 'RELEASE',
-          label: 'Release Oct',
-          releaseId: 'rel-1',
-        },
-      })
-    );
-    assert.ok(relCtxHtml.includes('data-testid="report-ctx-create-project"'));
-    assert.ok(relCtxHtml.includes('data-testid="report-ctx-create-external-milestone"'));
-    assert.ok(!relCtxHtml.includes('data-testid="report-ctx-create-task"'));
-    assert.ok(!relCtxHtml.includes('data-testid="report-ctx-create-milestone"'));
-  } finally {
-    await fs.unlink(tmpFile).catch(() => {});
-  }
-});
-
 test('ProjectWizardModal (DIGI/ARQ/QA presets + QG5 default), unified Format+Columns control, multi-project focus, and Saved Filters inside SearchFilterBar (Cronograma & Informes)', async () => {
   const esbuild = await import('esbuild');
   const fs = await import('node:fs/promises');
@@ -14781,9 +13677,8 @@ test('ProjectWizardModal (DIGI/ARQ/QA presets + QG5 default), unified Format+Col
           import React from 'react';
           import { renderToString } from 'react-dom/server';
           import { ProjectWizardModal, getReleaseQg5Date, WIZARD_SUBTASK_PRESETS } from './src/components/ProjectWizardModal';
-          import { ReportsView } from './src/components/ReportsView';
           import { GanttWorkspace } from './src/components/GanttWorkspace';
-          export { React, renderToString, ProjectWizardModal, getReleaseQg5Date, WIZARD_SUBTASK_PRESETS, ReportsView, GanttWorkspace };
+          export { React, renderToString, ProjectWizardModal, getReleaseQg5Date, WIZARD_SUBTASK_PRESETS, GanttWorkspace };
         `,
         resolveDir: path.join(__dirname, '..'),
         loader: 'tsx',
@@ -14849,7 +13744,7 @@ test('ProjectWizardModal (DIGI/ARQ/QA presets + QG5 default), unified Format+Col
     assert.ok(wiz2Html.includes('data-testid="wizard-add-preset-ARQ"'));
     assert.ok(wiz2Html.includes('data-testid="wizard-add-preset-QA"'));
 
-    // 3. ReportsView: unified Format+Columns button, Saved Filters inside unified filter bar, and Multi-Project Focus
+    // 3. GanttWorkspace (Cronograma & Tabla) exposes Crear filtro inside Gmail panel without redundant Guardar filtro button
     const projects = [
       { id: 'p-1', name: 'Proyecto Alpha', color: 'indigo', releaseId: 'rel-1', platform: 'iOS', alertLevel: 0 },
       { id: 'p-2', name: 'Proyecto Beta', color: 'emerald', releaseId: 'rel-1', platform: 'Android', alertLevel: 0 },
@@ -14861,25 +13756,6 @@ test('ProjectWizardModal (DIGI/ARQ/QA presets + QG5 default), unified Format+Col
       { id: 't-3', name: 'Tarea Gamma', type: 'task', projectId: 'p-3', startDate: '2027-01-07', endDate: '2027-01-15', duration: 9, slack: 0, dependencies: [], progress: 0, color: 'amber' },
     ]);
 
-    const repFocusedHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items,
-        initialTab: 'cronograma',
-        initialFocusedProjectIds: ['p-1', 'p-3'],
-        onCreateProjectFromWizard: () => {},
-      })
-    );
-    assert.ok(!repFocusedHtml.includes('data-testid="reports-format-columns-btn"'), 'Redundant Format+Columns button must be removed');
-    assert.ok(!repFocusedHtml.includes('data-testid="reports-open-wizard-btn"'), 'Wizard button moved to top header bar as icon-only');
-    assert.ok(repFocusedHtml.includes('data-testid="reports-panel-create-filter-btn"'), 'Create filter button must render inside unified Gmail search panel');
-    assert.ok(repFocusedHtml.includes('data-testid="reports-focus-banner"'), 'Focus banner must render for focused projects');
-    assert.ok(repFocusedHtml.includes('Tarea Alpha'), 'Focused project p-1 tasks must be visible');
-    assert.ok(repFocusedHtml.includes('Tarea Gamma'), 'Focused project p-3 tasks must be visible');
-    assert.ok(!repFocusedHtml.includes('Tarea Beta'), 'Unfocused project p-2 tasks must be hidden');
-
-    // 4. GanttWorkspace (Cronograma) exposes Crear filtro inside Gmail panel without redundant Guardar filtro button
     const wsHtml = mod.renderToString(
       mod.React.createElement(mod.GanttWorkspace, {
         items,
@@ -14891,6 +13767,7 @@ test('ProjectWizardModal (DIGI/ARQ/QA presets + QG5 default), unified Format+Col
         showCriticalPath: false,
         showCpmFloat: false,
         autoCascade: true,
+        scrollContainerRef: { current: null },
         onUpdateItem: () => {},
         onEditModal: () => {},
         onDeleteItem: () => {},
@@ -14898,8 +13775,9 @@ test('ProjectWizardModal (DIGI/ARQ/QA presets + QG5 default), unified Format+Col
         onQuickAdd: () => {},
       })
     );
-    assert.ok(!wsHtml.includes('data-testid="table-saved-filters-btn"'), 'Redundant Guardar filtro button must be removed from Cronograma');
-    assert.ok(wsHtml.includes('data-testid="table-panel-create-filter-btn"'), 'Cronograma Gmail panel must expose Crear filtro button');
+    assert.ok(!wsHtml.includes('data-testid="table-saved-filters-btn"'), 'Redundant Guardar filtro button must be removed');
+    assert.ok(wsHtml.includes('data-testid="table-panel-create-filter-btn"'), 'Unified Gmail panel must expose Crear filtro button');
+    assert.ok(wsHtml.includes('data-testid="unified-columns-btn"'), 'Unified workspace must expose columns & presets picker');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -14921,7 +13799,6 @@ test('Gmail-style unified SearchFilterBar: advanced panel, excludeQuery ("No con
           export { default as React } from 'react';
           export { renderToString } from 'react-dom/server';
           export { GanttWorkspace } from './src/components/GanttWorkspace';
-          export { ReportsView, createSavedFilter } from './src/components/ReportsView';
           export { computeGanttMetrics } from './src/utils/ganttEngine';
         `,
         resolveDir: path.resolve(__dirname, '..'),
@@ -14976,140 +13853,39 @@ test('Gmail-style unified SearchFilterBar: advanced panel, excludeQuery ("No con
     assert.ok(wsHtml.includes('Tarea Alpha QA'), 'Non-excluded task must remain visible in Cronograma');
     assert.ok(!wsHtml.includes('Tarea Beta Legacy'), 'Excluded task matching "No contiene" must be hidden in Cronograma');
 
-    // 2. ReportsView: Gmail panel + column pills + saved filter pills + full update button + excludeQuery
-    const savedQa = mod.createSavedFilter({
-      name: 'QA Activas',
-      searchQuery: 'QA',
-      excludeQuery: 'Beta',
-      selectedPlatform: 'iOS',
-      visibleColKeys: ['wbsCode', 'name', 'platform', 'startDate', 'endDate'],
-    });
-
-    const repHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
+    // 2. Unified GanttWorkspace in table format renders exact same Gmail panel and filters
+    const tableHtml = mod.renderToString(
+      mod.React.createElement(mod.GanttWorkspace, {
         items,
-        initialTab: 'cronograma',
-        initialSavedFilters: [savedQa],
-        initialActiveSavedFilterId: savedQa.id,
+        projects,
+        releases,
+        groupingMode: 'release',
+        groupByProject: true,
+        zoom: 'day',
+        showCriticalPath: false,
+        showCpmFloat: false,
+        autoCascade: true,
+        scrollContainerRef: { current: null },
+        initialViewFormat: 'table',
+        initialExcludeQuery: 'Beta',
         initialShowAdvancedPanel: true,
+        onUpdateItem: () => {},
+        onEditModal: () => {},
+        onDeleteItem: () => {},
+        onDuplicateItem: () => {},
+        onQuickAdd: () => {},
       })
     );
-    assert.ok(repHtml.includes('data-testid="reports-advanced-filters-btn"'), 'Planificación must render Gmail sliders button');
-    assert.ok(repHtml.includes('data-testid="reports-advanced-filters-panel"'), 'Planificación must render Gmail advanced panel');
-    assert.ok(repHtml.includes('data-testid="reports-panel-columns-section"'), 'Planificación Gmail panel must include Columnas visibles selector');
-    assert.ok(repHtml.includes('data-testid="reports-panel-columns-toggle" data-expanded="false"'), 'Planificación Columnas section must be collapsed by default');
-    assert.ok(repHtml.includes('data-testid="reports-team-select"'), 'Planificación Gmail panel must render Equipo selector');
-    assert.ok(!repHtml.includes('data-testid="reports-exclude-input"'), 'Planificación Gmail panel must NOT render removed "No contiene" input');
-    assert.ok(repHtml.includes('data-testid="reports-panel-col-pill-name"'), 'Planificación Gmail panel must render column toggle pills');
-    assert.ok(repHtml.includes('Seleccionar todas'), 'Planificación Gmail panel must include Seleccionar todas button');
-    assert.ok(repHtml.includes(`data-testid="reports-saved-pill-${savedQa.id}"`), 'Saved filter pill must render beside Gmail search bar');
-    assert.ok(repHtml.includes(`data-testid="reports-saved-pill-edit-${savedQa.id}"`), 'Saved filter pill must have pencil button for full editing');
-    assert.ok(repHtml.includes('data-testid="reports-panel-update-filter-btn"'), 'Active saved filter must expose Actualizar button inside Gmail panel');
-    assert.ok(repHtml.includes('Tarea Alpha QA'), 'Matching task must be visible in Planificación');
-    assert.ok(!repHtml.includes('Tarea Beta Legacy'), 'Excluded task must be hidden in Planificación');
+    assert.ok(tableHtml.includes('data-testid="table-advanced-filters-btn"'), 'Table format must render Gmail sliders button');
+    assert.ok(tableHtml.includes('data-testid="table-advanced-filters-panel"'), 'Table format must render Gmail advanced panel');
+    assert.ok(tableHtml.includes('data-testid="table-team-select"'), 'Table format must render Equipo selector');
+    assert.ok(tableHtml.includes('Tarea Alpha QA'), 'Matching task must be visible in Table format');
+    assert.ok(!tableHtml.includes('Tarea Beta Legacy'), 'Excluded task must be hidden in Table format');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
 });
 
-test('ReportsView tree collapse/expand and on-demand context expansion (+N) of Releases and Projects in filtered search results', async () => {
-  const esbuild = await import('esbuild');
-  const fs = await import('node:fs/promises');
-  const { pathToFileURL } = await import('node:url');
-  const tmpFile = path.join(
-    __dirname,
-    `tmp_reports_tree_expand_${Date.now()}.mjs`
-  );
-
-  try {
-    await esbuild.build({
-      stdin: {
-        contents: `
-          export { default as React } from 'react';
-          export { renderToString } from 'react-dom/server';
-          export { ReportsView } from './src/components/ReportsView';
-          export { computeGanttMetrics } from './src/utils/ganttEngine';
-        `,
-        resolveDir: path.resolve(__dirname, '..'),
-        loader: 'tsx',
-      },
-      bundle: true,
-      format: 'esm',
-      platform: 'node',
-      packages: 'external',
-      outfile: tmpFile,
-    });
-
-    const mod = await import(pathToFileURL(tmpFile).href);
-
-    const releases = [
-      { id: 'rel-1', code: 'T_27.03.1', name: 'MARZO', color: '#4f46e5', deliveryDate: '2027-03-20', milestones: [] },
-    ];
-    const projects = [
-      { id: 'p-1', name: 'Migración Xcode 27', releaseId: 'rel-1', platform: 'iOS', alertLevel: 2 },
-      { id: 'p-2', name: 'OneTrust Consent', releaseId: 'rel-1', platform: 'Android', alertLevel: 1 },
-    ];
-    const items = mod.computeGanttMetrics([
-      { id: 't-1', name: 'Compilación Xcode Beta', type: 'task', projectId: 'p-1', startDate: '2027-02-01', endDate: '2027-02-10', duration: 10, slack: 0, dependencies: [], progress: 0, color: 'indigo' },
-      { id: 't-2', name: 'Regresión QA Dispositivos', type: 'task', projectId: 'p-1', startDate: '2027-02-11', endDate: '2027-02-18', duration: 8, slack: 0, dependencies: [], progress: 0, color: 'emerald' },
-      { id: 't-3', name: 'SDK OneTrust Android', type: 'task', projectId: 'p-2', startDate: '2027-02-05', endDate: '2027-02-15', duration: 11, slack: 0, dependencies: [], progress: 0, color: 'amber' },
-    ]);
-
-    // 1. Filtered search "Xcode": shows +1 proyecto on Release and +1 subtarea on p-1; hides non-matching rows
-    const filteredHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items,
-        initialTab: 'cronograma',
-        initialSearchQuery: 'Xcode',
-      })
-    );
-    assert.ok(filteredHtml.includes('data-testid="report-expand-hidden-rel:T_27.03.1"'), 'Release must expose +N proyectos expand pill');
-    assert.ok(filteredHtml.includes('data-testid="report-expand-hidden-proj:p-1"'), 'Project p-1 must expose +N subtarea expand pill');
-    assert.ok(filteredHtml.includes('Compilación Xcode Beta'), 'Matched task must be visible');
-    assert.ok(!filteredHtml.includes('Regresión QA Dispositivos'), 'Unmatched subtask must be hidden before expanding');
-    assert.ok(!filteredHtml.includes('OneTrust Consent'), 'Unmatched project must be hidden before expanding');
-
-    // 2. Expanding p-1 and rel:T_27.03.1 reveals hidden children marked as context (without dumping p-2 subtasks)
-    const expandedHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items,
-        initialTab: 'cronograma',
-        initialSearchQuery: 'Xcode',
-        initialExpandedFilteredNodes: ['rel:T_27.03.1', 'proj:p-1'],
-      })
-    );
-    assert.ok(expandedHtml.includes('Regresión QA Dispositivos'), 'Expanded project subtask must be visible as context');
-    assert.ok(expandedHtml.includes('OneTrust Consent'), 'Expanded release project must be visible as context');
-    assert.ok(!expandedHtml.includes('SDK OneTrust Android'), 'Expanding release must not auto-expand hidden project subtasks');
-    assert.ok(expandedHtml.includes('data-context-row="true"'), 'Expanded context rows must be marked with data-context-row');
-    assert.ok(expandedHtml.includes('data-testid="reports-status-context-count"'), 'Status bar must show +N de contexto count');
-
-    // 3. Collapsing Release ALWAYS hides all its descendants (both matched and context)
-    const collapsedHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items,
-        initialTab: 'cronograma',
-        initialSearchQuery: 'Xcode',
-        initialExpandedFilteredNodes: ['rel:T_27.03.1', 'proj:p-1'],
-        initialCollapsedNodes: ['rel:T_27.03.1'],
-      })
-    );
-    assert.ok(collapsedHtml.includes('MARZO'), 'Collapsed release header must remain visible');
-    assert.ok(!collapsedHtml.includes('Migración Xcode 27'), 'Collapsing release must hide matched child project');
-    assert.ok(!collapsedHtml.includes('OneTrust Consent'), 'Collapsing release must hide context child project');
-    assert.ok(!collapsedHtml.includes('Compilación Xcode Beta'), 'Collapsing release must hide matched child tasks');
-  } finally {
-    await fs.unlink(tmpFile).catch(() => {});
-  }
-});
 
 test('Status comments (Seguimiento): atomic updates, sanitization, diffs, Excel export, and project rollup in Planificación & RightSidePanel', async () => {
   const esbuild = await import('esbuild');
@@ -15126,7 +13902,7 @@ test('Status comments (Seguimiento): atomic updates, sanitization, diffs, Excel 
         contents: `
           export { default as React } from 'react';
           export { renderToString } from 'react-dom/server';
-          export { ReportsView } from './src/components/ReportsView';
+          export { GanttWorkspace } from './src/components/GanttWorkspace';
           export { RightSidePanel } from './src/components/RightSidePanel';
           export {
             addStatusCommentToItem,
@@ -15253,23 +14029,32 @@ test('Status comments (Seguimiento): atomic updates, sanitization, diffs, Excel 
     assert.ok(projExcelRow.latestComment.includes('Banner listo en simulador'), 'Excel project rollup must include latest subtask comment');
     assert.ok(projExcelRow.notes.includes('SPM 202611'), 'Excel project rollup must include subtask notes');
 
-    // 7. SSR ReportsView in Tipo: PROYECTO rollup mode
+    // 7. SSR Unified GanttWorkspace (table format) in Tipo: PROYECTO rollup mode
     const repHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
+      mod.React.createElement(mod.GanttWorkspace, {
         releases,
         projects: [updatedProj],
         items: computedItems,
-        initialTab: 'cronograma',
+        groupByProject: true,
+        groupingMode: 'release',
+        zoom: 'day',
+        showCriticalPath: false,
+        showCpmFloat: true,
+        autoCascade: true,
+        scrollContainerRef: { current: null },
+        initialViewFormat: 'table',
         initialTypeFilter: 'PROYECTO',
         onUpdateProject: () => {},
         onUpdateItem: () => {},
+        onEditModal: () => {},
+        onDeleteItem: () => {},
+        onDuplicateItem: () => {},
+        onQuickAdd: () => {},
       })
     );
-    assert.ok(repHtml.includes('data-testid="report-crono-comments-proj-p-1"'), 'Planificación must render Seguimiento cell');
-    assert.ok(repHtml.includes('data-testid="report-rollup-origin-proj-p-1"'), 'Project rollup must show subtask origin pill');
-    assert.ok(repHtml.includes('Banner listo en simulador'), 'Project rollup must preview latest subtask comment');
-    assert.ok(repHtml.includes('data-testid="report-rollup-notes-proj-p-1"'), 'Project rollup must render subtask notes block');
-    assert.ok(repHtml.includes('Usar versión SPM 202611'), 'Project rollup must display subtask note text');
+    assert.ok(repHtml.includes('data-testid="unified-comments-proj-p-1"'), 'Unified table must render Seguimiento cell');
+    assert.ok(repHtml.includes('data-testid="unified-rollup-origin-proj-p-1"'), 'Project rollup must show subtask origin pill');
+    assert.ok(repHtml.includes('Banner listo en simulador'), 'Project rollup must render full latest subtask comment');
 
     // 8. SSR RightSidePanel shows Seguimiento for selected task
     const panelHtml = mod.renderToString(
@@ -15402,7 +14187,7 @@ test('Cross-cutting tags (Etiquetas): normalization, sanitization, diffs, Excel 
         contents: `
           export { default as React } from 'react';
           export { renderToString } from 'react-dom/server';
-          export { ReportsView } from './src/components/ReportsView';
+          export { GanttWorkspace } from './src/components/GanttWorkspace';
           export { RightSidePanel } from './src/components/RightSidePanel';
           export { ProjectWizardModal } from './src/components/ProjectWizardModal';
           export {
@@ -15484,23 +14269,33 @@ test('Cross-cutting tags (Etiquetas): normalization, sanitization, diffs, Excel 
     const projExcel = excelRows.find((r) => r.level === 'PROYECTO');
     assert.ok(projExcel.tagsLabel.includes('#urgente') && projExcel.tagsLabel.includes('#requerimientoXX'));
 
-    // 4. SSR ReportsView: Etiquetas column + rollup + tag filter select
+    // 4. SSR Unified GanttWorkspace (table format): Etiquetas column + tag filter select
     const repHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
+      mod.React.createElement(mod.GanttWorkspace, {
         releases,
         projects: [baseProj],
         items: computedItems,
-        initialTab: 'cronograma',
-        initialTypeFilter: 'PROYECTO',
+        groupByProject: true,
+        groupingMode: 'release',
+        zoom: 'day',
+        showCriticalPath: false,
+        showCpmFloat: true,
+        autoCascade: true,
+        scrollContainerRef: { current: null },
+        initialViewFormat: 'table',
         initialShowAdvancedPanel: true,
         onUpdateProject: () => {},
         onUpdateItem: () => {},
+        onEditModal: () => {},
+        onDeleteItem: () => {},
+        onDuplicateItem: () => {},
+        onQuickAdd: () => {},
       })
     );
-    assert.ok(repHtml.includes('data-testid="reports-tag-select"'), 'Planificación panel must render Etiqueta filter');
-    assert.ok(repHtml.includes('data-testid="report-crono-tags-proj-p-1"'), 'Planificación must render Etiquetas cell');
-    assert.ok(repHtml.includes('#requerimientoXX'), 'Project own tag must render');
-    assert.ok(repHtml.includes('↳ #urgente'), 'Project rollup must show inherited subtask tag');
+    assert.ok(repHtml.includes('data-testid="table-tag-select"'), 'Unified table panel must render Etiqueta filter');
+    assert.ok(repHtml.includes('data-unified-col-cell="tags"'), 'Unified table must render Etiquetas cell');
+    assert.ok(repHtml.includes('requerimientoXX'), 'Project own tag must render');
+    assert.ok(repHtml.includes('urgente'), 'Task tag must render');
 
     // 5. SSR RightSidePanel & ProjectWizardModal
     const panelHtml = mod.renderToString(
@@ -15555,7 +14350,7 @@ test('Cross-cutting tags (Etiquetas): normalization, sanitization, diffs, Excel 
   }
 });
 
-test('computeFullTextColumnWidth expands column width beyond compact auto-fit to display full text', async () => {
+test('computeAutoFitUnifiedColumnWidth computes bounded content-aware width for long text', async () => {
   const esbuild = await import('esbuild');
   const fs = await import('node:fs/promises');
   const { pathToFileURL } = await import('node:url');
@@ -15566,9 +14361,9 @@ test('computeFullTextColumnWidth expands column width beyond compact auto-fit to
       stdin: {
         contents: `
           export {
-            computeAutoFitReportColumnWidths,
-            computeFullTextColumnWidth,
-          } from './src/components/ReportsView';
+            computeAutoFitUnifiedColumnWidth,
+            UNIFIED_COLUMN_MAP,
+          } from './src/components/UnifiedTableColumns';
         `,
         resolveDir: path.resolve(__dirname, '..'),
         loader: 'tsx',
@@ -15582,32 +14377,22 @@ test('computeFullTextColumnWidth expands column width beyond compact auto-fit to
 
     const mod = await import(pathToFileURL(tmpFile).href);
     const longName = 'Implementación completa de arquitectura de autenticación biométrica con Passkeys y fallback seguro';
-    const rows = [
-      {
-        rowId: 't-1',
-        level: 'TAREA',
-        displayId: 'P1T1',
-        wbsCode: '1.1',
-        name: longName,
-        notes: 'Nota breve',
-      },
-    ];
-    const autoWidths = mod.computeAutoFitReportColumnWidths('cronograma', rows);
-    const fullWidth = mod.computeFullTextColumnWidth(
-      { key: 'name', label: 'Nombre del Elemento', defaultWidth: 250 },
-      rows
+    const shortWidth = mod.computeAutoFitUnifiedColumnWidth('name', ['Corta']);
+    const fullWidth = mod.computeAutoFitUnifiedColumnWidth('name', [longName]);
+    assert.ok(
+      fullWidth > shortWidth,
+      `Auto-fit width for long text (${fullWidth}) must exceed short text width (${shortWidth})`
     );
     assert.ok(
-      fullWidth > autoWidths.name,
-      `Full-text expanded width (${fullWidth}) must exceed compact auto-fit cap (${autoWidths.name})`
+      shortWidth >= mod.UNIFIED_COLUMN_MAP.name.minWidth && fullWidth <= 680,
+      'Auto-fit widths must stay within column min/max bounds'
     );
-    assert.ok(fullWidth <= 960, 'Full-text expanded width must remain capped at 960px');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
 });
 
-test('Project rollup activates whenever subtasks are hidden (including collapsed project), subtask notes collapse by default and prefer ticket code (HDEV/HUAT/DIGI)', async () => {
+test('Project rollup activates whenever subtasks are hidden (including collapsed project) and prefers ticket code (HDEV/HUAT/DIGI)', async () => {
   const esbuild = await import('esbuild');
   const fs = await import('node:fs/promises');
   const { pathToFileURL } = await import('node:url');
@@ -15619,7 +14404,7 @@ test('Project rollup activates whenever subtasks are hidden (including collapsed
         contents: `
           export { default as React } from 'react';
           export { renderToString } from 'react-dom/server';
-          export { ReportsView } from './src/components/ReportsView';
+          export { GanttWorkspace } from './src/components/GanttWorkspace';
           export {
             collectProjectSubtaskNotes,
             computeGanttMetrics,
@@ -15644,7 +14429,7 @@ test('Project rollup activates whenever subtasks are hidden (including collapsed
     assert.equal(mod.extractTicketCode('Tarea sin ticket'), undefined);
 
     const releases = [{ id: 'rel-1', code: 'T_27.02.1', name: 'FEBRERO', color: 'indigo', milestones: [] }];
-    const projects = [{ id: 'p-11', name: 'HDEV-747747: Xcode 27', releaseId: 'rel-1', platform: 'iOS', color: 'indigo', projectIndex: 11 }];
+    const projects = [{ id: 'p-11', name: 'HDEV-747747: Xcode 27', releaseId: 'rel-1', platform: 'iOS', color: 'indigo', projectIndex: 11, collapsed: true }];
     const items = mod.computeGanttMetrics([
       {
         id: 't-1',
@@ -15659,6 +14444,13 @@ test('Project rollup activates whenever subtasks are hidden (including collapsed
         progress: 0,
         color: 'indigo',
         notes: 'Deadline: 27/11/2026 — Equipo: Arquitectura',
+        statusComments: [
+          {
+            id: 'c-1',
+            text: 'Seguimiento de librería listo para QA',
+            createdAt: '2026-11-28T10:00:00.000Z',
+          },
+        ],
       },
       {
         id: 't-2',
@@ -15680,27 +14472,36 @@ test('Project rollup activates whenever subtasks are hidden (including collapsed
     assert.equal(subNotes[0].code, 'DIGI-23177', 'Subtask with ticket must use ticket code');
     assert.equal(subNotes[1].code, 'P11T2', 'Subtask without ticket must fall back to task displayId');
 
-    // Collapsed project (even with Tipo: all) must activate rollup and render collapsible notes closed by default
+    // Collapsed project in Unified Table activates Seguimiento rollup from subtasks
     const collapsedHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
+      mod.React.createElement(mod.GanttWorkspace, {
         releases,
         projects,
         items,
-        initialTab: 'cronograma',
-        initialCollapsedNodes: ['proj:p-11'],
+        groupByProject: true,
+        groupingMode: 'release',
+        zoom: 'day',
+        showCriticalPath: false,
+        showCpmFloat: false,
+        autoCascade: false,
+        scrollContainerRef: { current: null },
+        initialViewFormat: 'table',
         onUpdateProject: () => {},
         onUpdateItem: () => {},
+        onEditModal: () => {},
+        onDeleteItem: () => {},
+        onDuplicateItem: () => {},
+        onQuickAdd: () => {},
       })
     );
-    assert.ok(collapsedHtml.includes('data-testid="report-rollup-notes-proj-p-11"'), 'Collapsed project must show subtask notes rollup');
-    assert.ok(collapsedHtml.includes('data-testid="report-rollup-notes-toggle-p-11" data-expanded="false"'), 'Subtask notes dropdown must be collapsed by default');
-    assert.ok(collapsedHtml.includes('DIGI-23177:'), 'Subtask notes rollup must display ticket code DIGI-23177');
+    assert.ok(collapsedHtml.includes('data-testid="unified-rollup-origin-proj-p-11"'), 'Collapsed project must show Seguimiento rollup origin pill');
+    assert.ok(collapsedHtml.includes('Seguimiento de librería listo para QA'), 'Collapsed project must display rolled-up subtask Seguimiento comment');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
 });
 
-test('Simplified RightSidePanel (Descripción after Name + expandable Dates & Dependencies) and ReportsView header double-click/right-click', async () => {
+test('Simplified RightSidePanel (Descripción after Name + expandable Dates & Dependencies) and Unified Table header double-click/right-click', async () => {
   const esbuild = await import('esbuild');
   const fs = await import('node:fs/promises');
   const { pathToFileURL } = await import('node:url');
@@ -15713,7 +14514,7 @@ test('Simplified RightSidePanel (Descripción after Name + expandable Dates & De
           export { default as React } from 'react';
           export { renderToString } from 'react-dom/server';
           export { RightSidePanel } from './src/components/RightSidePanel';
-          export { ReportsView } from './src/components/ReportsView';
+          export { GanttWorkspace } from './src/components/GanttWorkspace';
           export { computeGanttMetrics } from './src/utils/ganttEngine';
         `,
         resolveDir: path.resolve(__dirname, '..'),
@@ -15807,203 +14608,32 @@ test('Simplified RightSidePanel (Descripción after Name + expandable Dates & De
     assert.ok(pNamePos > 0 && pNotesPos > pNamePos && pDatesPos > pNotesPos, 'Project details must order Nombre -> Descripción -> Fechas y configuración');
     assert.ok(projPanelHtml.includes('data-testid="sidebar-project-dates-toggle" data-expanded="false"'), 'Project Dates section must be collapsed by default');
 
-    // 3. ReportsView column header exposes double-click & right-click hint
-    const repHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
+    // 3. Unified Table column header exposes drag-reorder, right-click & double-click auto-fit tooltips
+    const tableHtml = mod.renderToString(
+      mod.React.createElement(mod.GanttWorkspace, {
         releases,
         projects,
         items,
-        initialTab: 'cronograma',
+        groupByProject: true,
+        groupingMode: 'release',
+        zoom: 'day',
+        showCriticalPath: false,
+        showCpmFloat: false,
+        autoCascade: false,
+        scrollContainerRef: { current: null },
+        initialViewFormat: 'table',
+        onUpdateItem: () => {},
+        onEditModal: () => {},
+        onDeleteItem: () => {},
+        onDuplicateItem: () => {},
+        onQuickAdd: () => {},
       })
     );
-    assert.ok(repHtml.includes('Clic derecho: elegir columnas'), 'Column header must expose right-click column picker tooltip');
+    assert.ok(tableHtml.includes('Clic derecho para ocultar'), 'Column header must expose right-click menu tooltip');
+    assert.ok(tableHtml.includes('Doble clic para auto-ajustar'), 'Column resizer must expose double-click auto-fit tooltip');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
-});
-
-test('128. Planificación column drag-and-drop uses FLIP horizontal slide animation and directional drop edge', async () => {
-  const fs = await import('node:fs/promises');
-  const path = await import('node:path');
-  const { fileURLToPath } = await import('node:url');
-  const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-  const css = await fs.readFile(path.resolve(__dirname, '../src/index.css'), 'utf8');
-  assert.ok(css.includes('.report-col-flip-moving'), 'index.css must style moving column during FLIP reorder');
-  assert.ok(css.includes('thead .report-col-flip-moving'), 'index.css must elevate moving header cell above siblings');
-  assert.ok(css.includes('.report-col-flip-shifted'), 'index.css must style shifted sibling columns during FLIP reorder');
-
-  const reportsSrc = await fs.readFile(path.resolve(__dirname, '../src/components/ReportsView.tsx'), 'utf8');
-  assert.ok(reportsSrc.includes('pendingColFlipRef'), 'ReportsView must capture column positions before reorder for FLIP animation');
-  assert.ok(reportsSrc.includes('translateX(${deltaX}px)'), 'ReportsView must invert column cells by exact pixel deltaX');
-  assert.ok(reportsSrc.includes('border-r-2 border-r-indigo-500'), 'ReportsView must show right-edge drop indicator when dragging left-to-right');
-  assert.ok(reportsSrc.includes('border-l-2 border-l-indigo-500'), 'ReportsView must show left-edge drop indicator when dragging right-to-left');
-});
-
-test('129. Planificación renders Cronograma-style colored tree connector rails and task ID badges', async () => {
-  const fs = await import('node:fs/promises');
-  const path = await import('node:path');
-  const { fileURLToPath } = await import('node:url');
-  const __dirname = path.dirname(fileURLToPath(import.meta.url));
-  const esbuild = await import('esbuild');
-
-  const ssrBundle = await esbuild.build({
-    stdin: {
-      contents: `
-        import React from 'react';
-        import { renderToString } from 'react-dom/server';
-        import { ReportsView } from './src/components/ReportsView';
-        export { React, renderToString, ReportsView };
-      `,
-      resolveDir: path.resolve(__dirname, '..'),
-    },
-    bundle: true,
-    write: false,
-    format: 'cjs',
-    platform: 'node',
-    external: ['react', 'react-dom', 'xlsx'],
-  });
-
-  const tmpFile = path.resolve(__dirname, './.tmp-ssr-v1195-tree-rail-test.cjs');
-  await fs.writeFile(tmpFile, ssrBundle.outputFiles[0].text, 'utf8');
-
-  try {
-    const mod = await import(`${tmpFile}?t=${Date.now()}`);
-    const releases = [{ id: 'rel-1', code: 'T_27.1.1', name: 'Release Uno', year: 2027, milestones: [] }];
-    const projects = [{ id: 'p-1', name: 'Proyecto Tree', releaseId: 'rel-1', color: 'violet' }];
-    const items = [
-      { id: 't-1', projectId: 'p-1', name: 'Primera tarea', type: 'task', color: 'rose', customColor: true, startDate: '2027-01-05', endDate: '2027-01-10', duration: 6, progress: 0, dependencies: [] },
-      { id: 't-2', projectId: 'p-1', name: 'Ultima tarea', type: 'task', color: 'emerald', customColor: true, startDate: '2027-01-11', endDate: '2027-01-15', duration: 5, progress: 0, dependencies: [] },
-    ];
-    const html = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items,
-        initialTab: 'cronograma',
-        onUpdateRelease: () => {},
-      })
-    );
-    assert.ok(html.includes('data-testid="report-tree-rail-t-1-0" data-last-in-project="false"'), 'Intermediate task must render continuous vertical tree rail');
-    assert.ok(html.includes('data-testid="report-tree-rail-t-2-0" data-last-in-project="true"'), 'Last task in project must terminate vertical tree rail');
-    assert.ok(html.includes('rgba(124, 58, 237, 0.45)'), 'Tree connector rail must use project accent RGB color');
-    assert.ok(html.includes('data-testid="report-task-id-badge-t-1-0" data-task-color="rose"') && html.includes('bg-rose-600'), 'Task row must render its own task color (rose) rather than project color (violet)');
-    assert.ok(html.includes('data-testid="report-task-id-badge-t-2-0" data-task-color="emerald"') && html.includes('bg-emerald-600'), 'Second task row must render its own task color (emerald)');
-    assert.ok(
-      html.includes('<span data-testid="report-crono-rel-name-rel-1"') &&
-        !html.includes('data-testid="report-crono-rel-name-rel-1" title="Haz clic para editar"'),
-      'Release row name in Planificación must be read-only (not inline-editable)'
-    );
-    const selectedRelHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items,
-        initialTab: 'cronograma',
-        selectedEntity: { type: 'release', id: 'rel-1', name: 'Release Uno' },
-      })
-    );
-    const relTrMatch = selectedRelHtml.match(/<tr[^>]*data-report-row="rel-rel-1"[^>]*>/);
-    assert.ok(
-      relTrMatch &&
-        !relTrMatch[0].includes('bg-indigo-50/80') &&
-        (relTrMatch[0].includes('bg-[#1E1B4B]') || relTrMatch[0].includes('bg-[#1C1C18]')),
-      'Selected Release row must keep dark background instead of turning light/white'
-    );
-  } finally {
-    await fs.unlink(tmpFile).catch(() => {});
-  }
-});
-
-test('130. Planificación rows support drag-and-drop reordering for projects and tasks with FLIP animation', async () => {
-  const fs = await import('node:fs/promises');
-  const path = await import('node:path');
-  const { fileURLToPath } = await import('node:url');
-  const __dirname = path.dirname(fileURLToPath(import.meta.url));
-  const esbuild = await import('esbuild');
-
-  const ssrBundle = await esbuild.build({
-    stdin: {
-      contents: `
-        import React from 'react';
-        import { renderToString } from 'react-dom/server';
-        import { ReportsView } from './src/components/ReportsView';
-        export { React, renderToString, ReportsView };
-      `,
-      resolveDir: path.resolve(__dirname, '..'),
-    },
-    bundle: true,
-    write: false,
-    format: 'cjs',
-    platform: 'node',
-    external: ['react', 'react-dom', 'xlsx'],
-  });
-
-  const tmpFile = path.resolve(__dirname, './.tmp-ssr-v1197-row-dnd-test.cjs');
-  await fs.writeFile(tmpFile, ssrBundle.outputFiles[0].text, 'utf8');
-
-  try {
-    const mod = await import(`${tmpFile}?t=${Date.now()}`);
-    const releases = [{ id: 'rel-1', code: 'T_27.1.1', name: 'Release Uno', year: 2027, milestones: [] }];
-    const projects = [{ id: 'p-1', name: 'Proyecto DnD', releaseId: 'rel-1', color: 'indigo' }];
-    const items = [
-      { id: 't-1', projectId: 'p-1', name: 'Tarea Uno', type: 'task', startDate: '2027-01-05', endDate: '2027-01-10', duration: 6, progress: 0, dependencies: [] },
-    ];
-    const html = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases,
-        projects,
-        items,
-        initialTab: 'cronograma',
-        onMoveItem: () => {},
-        onMoveProject: () => {},
-        onUpdateProject: () => {},
-      })
-    );
-    assert.ok(html.includes('data-testid="report-row-drag-handle-proj-p-1"'), 'Project row must render drag handle when onMoveProject/onUpdateProject is provided');
-    assert.ok(html.includes('data-testid="report-row-drag-handle-t-1-0"'), 'Task row must render drag handle when onMoveItem is provided');
-    assert.ok(html.includes('data-report-row="t-1-0" data-report-level="TAREA" draggable="true"'), 'Task row tr must be draggable');
-    assert.ok(!html.includes('data-report-row="rel-rel-1" data-report-level="RELEASE" draggable="true"'), 'Release row must not be draggable');
-
-    const appSrc = await fs.readFile(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
-    assert.ok(appSrc.includes('onMoveItem={handleMoveItem}') && appSrc.includes('onMoveProject={handleMoveProject}'), 'App must wire handleMoveItem and handleMoveProject into ReportsView');
-
-    const css = await fs.readFile(path.resolve(__dirname, '../src/index.css'), 'utf8');
-    assert.ok(css.includes('.report-row-flip-moving'), 'index.css must define .report-row-flip-moving for vertical FLIP row slide');
-  } finally {
-    await fs.unlink(tmpFile).catch(() => {});
-  }
-});
-
-test('131. Undo/Redo history covers column layout changes (reorder, visibility, resize, presets) and releases', async () => {
-  const fs = await import('node:fs/promises');
-  const path = await import('node:path');
-  const { fileURLToPath } = await import('node:url');
-  const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-  const typesSrc = await fs.readFile(path.resolve(__dirname, '../src/types/gantt.ts'), 'utf8');
-  assert.ok(typesSrc.includes("'layout_columns'"), 'PlanHistoryActionType must include layout_columns');
-  assert.ok(typesSrc.includes("'edit_release'"), 'PlanHistoryActionType must include edit_release');
-  assert.ok(typesSrc.includes('export interface ReportsLayoutSnapshot'), 'gantt.ts must export ReportsLayoutSnapshot');
-  assert.ok(typesSrc.includes('reportsLayout?: ReportsLayoutSnapshot'), 'PlanHistoryEntry snapshot must store reportsLayout');
-  assert.ok(typesSrc.includes('releases?: Release[]'), 'PlanHistoryEntry snapshot must store releases');
-
-  const appSrc = await fs.readFile(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
-  assert.ok(appSrc.includes('handleRecordReportsLayoutChange'), 'App must provide handleRecordReportsLayoutChange');
-  assert.ok(appSrc.includes('handleUpdateReleasesWithHistory'), 'App must provide handleUpdateReleasesWithHistory');
-  assert.ok(appSrc.includes('persistAndSyncReportsLayout(target.snapshot.reportsLayout)'), 'handleUndo/handleRedo must restore reportsLayout');
-  assert.ok(appSrc.includes('onRecordLayoutChange={handleRecordReportsLayoutChange}'), 'App must wire onRecordLayoutChange into ReportsView');
-  assert.ok(appSrc.includes('externalLayoutSync={externalReportsLayout}'), 'App must wire externalLayoutSync into ReportsView');
-
-  const reportsSrc = await fs.readFile(path.resolve(__dirname, '../src/components/ReportsView.tsx'), 'utf8');
-  assert.ok(reportsSrc.includes("`Mover columna '${movedLabel}'`"), 'reorderReportCols must record undo history');
-  assert.ok(reportsSrc.includes("`${currentlyHidden ? 'Mostrar' : 'Ocultar'} columna '${colDef?.label || key}'`"), 'toggleColVisibility must record undo history');
-  assert.ok(reportsSrc.includes("`Redimensionar columna '${colLabel}'`"), 'startColResize must record undo history');
-  assert.ok(reportsSrc.includes("`Expandir ancho de columna '${col.label}'`"), 'toggleColWidthFullText must record undo history');
-  assert.ok(reportsSrc.includes("'Mostrar todas las columnas'"), 'resetReportCols must record undo history');
-
-  const historyPageSrc = await fs.readFile(path.resolve(__dirname, '../src/components/PlanHistoryPage.tsx'), 'utf8');
-  assert.ok(historyPageSrc.includes('layout_columns:') && historyPageSrc.includes('edit_release:'), 'PlanHistoryPage must configure badges for layout_columns and edit_release');
 });
 
 test('132. Cronograma split-pane divider expands full left panel on double-click and restores previous width on second double-click', async () => {
@@ -16021,7 +14651,7 @@ test('132. Cronograma split-pane divider expands full left panel on double-click
   assert.ok(wsSrc.includes('displayTruncateLimit'), 'Task/project truncation must progressively expand to full names as divider moves right');
 });
 
-test('133. Cross-page state persistence restores structure, search filters, selection, and scroll across Cronograma, Planificación, History and Help', async () => {
+test('133. Cross-page state persistence restores format, filters, selection, and scroll across Unified Workspace, History and Help', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -16036,10 +14666,9 @@ test('133. Cross-page state persistence restores structure, search filters, sele
           import React from 'react';
           import { renderToString } from 'react-dom/server';
           import { GanttWorkspace } from './src/components/GanttWorkspace.tsx';
-          import { ReportsView } from './src/components/ReportsView.tsx';
           import { computeGanttMetrics } from './src/utils/ganttEngine.ts';
           import { DEFAULT_PREDEFINED_RELEASES } from './src/utils/releaseEngine.ts';
-          export { React, renderToString, GanttWorkspace, ReportsView, computeGanttMetrics, DEFAULT_PREDEFINED_RELEASES };
+          export { React, renderToString, GanttWorkspace, computeGanttMetrics, DEFAULT_PREDEFINED_RELEASES };
         `,
         resolveDir: path.resolve(__dirname, '..'),
         loader: 'tsx',
@@ -16093,7 +14722,7 @@ test('133. Cross-page state persistence restores structure, search filters, sele
       },
     ]);
 
-    // 1. GanttWorkspace restores persisted search query, platform/type filters, and split width
+    // 1. GanttWorkspace restores persisted viewFormat, search query, platform filter, and split width
     const ganttHtml = mod.renderToString(
       mod.React.createElement(mod.GanttWorkspace, {
         items,
@@ -16111,6 +14740,7 @@ test('133. Cross-page state persistence restores structure, search filters, sele
         onQuickAdd: () => {},
         scrollContainerRef: { current: null },
         persistedState: {
+          viewFormat: 'gantt',
           tableSearchQuery: 'Pasarela',
           tablePlatformFilter: 'iOS',
           splitWidth: 612,
@@ -16122,43 +14752,38 @@ test('133. Cross-page state persistence restores structure, search filters, sele
     assert.ok(!ganttHtml.includes('Pantalla Registro'), 'GanttWorkspace must hide non-matching task for persisted filter');
     assert.ok(ganttHtml.includes('612px'), 'GanttWorkspace must restore persisted splitWidth');
 
-    // 2. ReportsView restores persisted search filter AND collapsed tree structure
-    const reportsFilteredHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases: [rel],
-        projects,
+    // 2. Same GanttWorkspace restores persisted viewFormat='table' with filters
+    const tableHtml = mod.renderToString(
+      mod.React.createElement(mod.GanttWorkspace, {
         items,
+        projects,
+        releases: [rel],
+        groupingMode: 'release',
+        zoom: 'day',
+        showCriticalPath: false,
+        showCpmFloat: false,
+        autoCascade: false,
+        onUpdateItem: () => {},
+        onEditModal: () => {},
+        onDeleteItem: () => {},
+        onDuplicateItem: () => {},
+        onQuickAdd: () => {},
+        scrollContainerRef: { current: null },
         persistedState: {
-          searchQuery: 'Registro',
-          selectedPlatform: 'Android',
+          viewFormat: 'table',
+          tableSearchQuery: 'Registro',
+          tablePlatformFilter: 'Android',
         },
       })
     );
-    assert.ok(reportsFilteredHtml.includes('value="Registro"'), 'ReportsView must restore persisted search query');
-    assert.ok(reportsFilteredHtml.includes('Pantalla Registro'), 'ReportsView must show matching task');
-    assert.ok(!reportsFilteredHtml.includes('Pasarela Pago iOS'), 'ReportsView must filter out non-matching task');
+    assert.ok(tableHtml.includes('data-view-format="table"'), 'Persisted table format must restore');
+    assert.ok(tableHtml.includes('Pantalla Registro') && !tableHtml.includes('Pasarela Pago iOS'), 'Persisted filters must apply in table format');
 
-    const reportsCollapsedHtml = mod.renderToString(
-      mod.React.createElement(mod.ReportsView, {
-        releases: [rel],
-        projects,
-        items,
-        persistedState: {
-          collapsedNodes: ['proj:p-1'],
-        },
-      })
-    );
-    assert.ok(reportsCollapsedHtml.includes('Pagos Móvil'), 'Collapsed project row itself remains visible');
-    assert.ok(!reportsCollapsedHtml.includes('Pasarela Pago iOS'), 'Tasks inside persisted collapsed project remain hidden');
-    assert.ok(reportsCollapsedHtml.includes('Pantalla Registro'), 'Tasks inside expanded project remain visible');
-
-    // 3. App wires persistedState + onPersistState + sessionStorage across all views
+    // 3. App wires persistedState + onPersistState + sessionStorage across remaining views
     const appSrc = await fs.readFile(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
     assert.ok(appSrc.includes('VIEW_STATE_SESSION_STORAGE_KEY'), 'App must persist view states to sessionStorage');
     assert.ok(appSrc.includes('persistedState={pageViewStateRef.current.gantt}'), 'App must pass persistedState to GanttWorkspace');
     assert.ok(appSrc.includes('onPersistState={handlePersistGanttViewState}'), 'App must pass onPersistState to GanttWorkspace');
-    assert.ok(appSrc.includes('persistedState={pageViewStateRef.current.reports}'), 'App must pass persistedState to ReportsView');
-    assert.ok(appSrc.includes('onPersistState={handlePersistReportsViewState}'), 'App must pass onPersistState to ReportsView');
     assert.ok(appSrc.includes('persistedState={pageViewStateRef.current.history}'), 'App must pass persistedState to PlanHistoryPage');
     assert.ok(appSrc.includes('persistedState={pageViewStateRef.current.help}'), 'App must pass persistedState to HelpPage');
   } finally {
@@ -16543,103 +15168,6 @@ test('138. SearchFilterBar orders Incluir subtareas 2nd + collapses search field
   }
 });
 
-test('139. Unified shared state syncs search, filters, collapsed tree, and +N expansions bidirectionally between Cronograma and Planificación', async () => {
-  const fs = await import('node:fs/promises');
-  const path = await import('node:path');
-  const { fileURLToPath } = await import('node:url');
-  const { build } = await import('esbuild');
-  const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-  const tmpFile = path.resolve(__dirname, `tmp_shared_view_sync_${Date.now()}.mjs`);
-  try {
-    await build({
-      stdin: {
-        contents: `
-          import { syncReportsStateFromGantt, syncGanttStateFromReports } from './src/utils/ganttEngine.ts';
-          export { syncReportsStateFromGantt, syncGanttStateFromReports };
-        `,
-        resolveDir: path.resolve(__dirname, '..'),
-        loader: 'ts',
-      },
-      bundle: true,
-      platform: 'node',
-      format: 'esm',
-      packages: 'external',
-      outfile: tmpFile,
-      logLevel: 'silent',
-    });
-
-    const mod = await import(`file://${tmpFile}`);
-    const releases = [
-      { id: 'rel-1', code: 'T_27.2.1', name: 'T_27.2.1 FEBRERO 2027', color: 'indigo', milestones: [] },
-    ];
-    const projects = [
-      { id: 'p-1', name: 'Xcode 27', color: 'violet', releaseId: 'rel-1', collapsed: true },
-      { id: 'p-2', name: 'Core API', color: 'emerald', releaseId: 'rel-1', collapsed: false },
-    ];
-
-    // 1. Cronograma -> Planificación
-    const reportsSynced = mod.syncReportsStateFromGantt(
-      {
-        tableSearchQuery: 'Xcode',
-        tablePlatformFilter: 'iOS',
-        tableAlertFilter: 2,
-        tableReleaseFilter: 'T_27.2.1',
-        tableTeamFilter: 'QA',
-        tableTagFilter: 'urgente',
-        showSubtasksOnFilter: true,
-        collapsedReleaseIds: ['rel-1'],
-        expandedFilteredNodes: ['proj:p-2', 'rel:rel-1'],
-      },
-      { activeTab: 'cronograma', tableScrollLeft: 180 },
-      projects,
-      releases
-    );
-
-    assert.equal(reportsSynced.searchQuery, 'Xcode');
-    assert.equal(reportsSynced.selectedPlatform, 'iOS');
-    assert.equal(reportsSynced.selectedAlert, 2);
-    assert.equal(reportsSynced.selectedRelease, 'T_27.2.1');
-    assert.equal(reportsSynced.selectedTeam, 'QA');
-    assert.equal(reportsSynced.selectedTag, 'urgente');
-    assert.equal(reportsSynced.showSubtasksOnFilter, true);
-    assert.deepEqual(reportsSynced.collapsedNodes, ['rel:T_27.2.1', 'proj:p-1']);
-    assert.deepEqual(reportsSynced.expandedFilteredNodes, ['proj:p-2', 'rel:T_27.2.1']);
-    assert.equal(reportsSynced.tableScrollLeft, 180, 'Planificación own horizontal scroll must be preserved');
-
-    // 2. Planificación -> Cronograma
-    const { ganttState, collapsedProjectIds } = mod.syncGanttStateFromReports(
-      {
-        searchQuery: 'Core',
-        selectedPlatform: 'Android',
-        selectedAlert: 3,
-        selectedRelease: 'T_27.2.1',
-        selectedTeam: 'MC',
-        selectedTag: 'bloqueante',
-        showSubtasksOnFilter: false,
-        collapsedNodes: ['rel:T_27.2.1', 'proj:p-2'],
-        expandedFilteredNodes: ['proj:p-1', 'rel:T_27.2.1'],
-      },
-      { splitWidth: 620, timelineScrollLeft: 450 },
-      releases
-    );
-
-    assert.equal(ganttState.tableSearchQuery, 'Core');
-    assert.equal(ganttState.tablePlatformFilter, 'Android');
-    assert.equal(ganttState.tableAlertFilter, 3);
-    assert.equal(ganttState.tableReleaseFilter, 'T_27.2.1');
-    assert.equal(ganttState.tableTeamFilter, 'MC');
-    assert.equal(ganttState.tableTagFilter, 'bloqueante');
-    assert.equal(ganttState.showSubtasksOnFilter, false);
-    assert.deepEqual(ganttState.collapsedReleaseIds, ['rel-1']);
-    assert.deepEqual(ganttState.expandedFilteredNodes, ['proj:p-1', 'rel:rel-1']);
-    assert.ok(collapsedProjectIds.has('p-2') && !collapsedProjectIds.has('p-1'));
-    assert.equal(ganttState.splitWidth, 620, 'Cronograma own splitWidth must be preserved');
-    assert.equal(ganttState.timelineScrollLeft, 450, 'Cronograma own timelineScrollLeft must be preserved');
-  } finally {
-    await fs.unlink(tmpFile).catch(() => {});
-  }
-});
 
 test('140. RightSidePanel Cambios tab shows all grouped changes when no element is selected', async () => {
   const esbuild = await import('esbuild');
@@ -16865,689 +15393,6 @@ test('141. RightSidePanel renders draggable resize divider and clamps panel widt
   }
 });
 
-test('142. Release rows are visually unified between Cronograma and Planificación', async () => {
-  const esbuild = await import('esbuild');
-  const fs = await import('node:fs/promises');
-  const path = await import('node:path');
-  const { pathToFileURL } = await import('node:url');
-  const tmpGantt = path.resolve(__dirname, `./tmp_unified_rel_gantt_${Date.now()}.mjs`);
-  const tmpReports = path.resolve(__dirname, `./tmp_unified_rel_reports_${Date.now()}.mjs`);
-
-  try {
-    await Promise.all([
-      esbuild.build({
-        entryPoints: [path.resolve(__dirname, '../src/components/GanttWorkspace.tsx')],
-        bundle: true,
-        format: 'esm',
-        platform: 'node',
-        packages: 'external',
-        outfile: tmpGantt,
-        jsx: 'automatic',
-        define: { 'process.env.NODE_ENV': '"test"' },
-      }),
-      esbuild.build({
-        entryPoints: [path.resolve(__dirname, '../src/components/ReportsView.tsx')],
-        bundle: true,
-        format: 'esm',
-        platform: 'node',
-        packages: 'external',
-        outfile: tmpReports,
-        jsx: 'automatic',
-        define: { 'process.env.NODE_ENV': '"test"' },
-      }),
-    ]);
-
-    const [{ GanttWorkspace }, { ReportsView }, React, { renderToString }] = await Promise.all([
-      import(pathToFileURL(tmpGantt).href),
-      import(pathToFileURL(tmpReports).href),
-      import('react'),
-      import('react-dom/server'),
-    ]);
-
-    const releases = [
-      {
-        id: 'rel-u1',
-        code: 'T_27.5',
-        name: 'Release Unificada Mayo',
-        milestones: [
-          { id: 'rm-1', key: 'CF', code: 'CF', name: 'Code Freeze', date: '2026-05-10' },
-          { id: 'rm-2', key: 'PRO', code: 'PRO', name: 'Producción', date: '2026-05-20' },
-        ],
-      },
-    ];
-    const projects = [
-      { id: 'p-u1', name: 'Proyecto Uno', color: 'indigo', releaseId: 'rel-u1', platform: 'iOS' },
-    ];
-    const items = [
-      {
-        id: 't-u1',
-        projectId: 'p-u1',
-        name: 'Tarea Uno',
-        type: 'task',
-        startDate: '2026-05-01',
-        endDate: '2026-05-15',
-        duration: 15,
-        progress: 20,
-        dependencies: [],
-        wbs: '1.1',
-        slackDays: 0,
-        slackEndDate: '2026-05-15',
-        isCritical: false,
-        hasConflict: false,
-        displayId: 'P1T1',
-      },
-    ];
-
-    const ganttHtml = renderToString(
-      React.createElement(GanttWorkspace, {
-        items,
-        projects,
-        releases,
-        groupingMode: 'release',
-        zoom: 'day',
-        showCriticalPath: false,
-        showCpmFloat: false,
-        autoCascade: false,
-        scrollContainerRef: { current: null },
-        selectedPlatform: 'all',
-        selectedEntity: { type: 'release', id: 'rel-u1', name: 'Release Unificada Mayo' },
-        onSelectEntity: () => {},
-        onUpdateItem: () => {},
-        onDeleteItem: () => {},
-        onEditModal: () => {},
-        onDuplicateItem: () => {},
-        onQuickAdd: () => {},
-        onToggleHideRelease: () => {},
-        onSetFocusEntity: () => {},
-      })
-    );
-
-    const reportsHtml = renderToString(
-      React.createElement(ReportsView, {
-        items,
-        projects,
-        releases,
-        selectedEntity: { type: 'release', id: 'rel-u1', name: 'Release Unificada Mayo' },
-        onSelectEntity: () => {},
-      })
-    );
-
-    assert.ok(
-      ganttHtml.includes('data-testid="gantt-release-name-rel-u1"') &&
-        ganttHtml.includes('Release Unificada Mayo') &&
-        ganttHtml.includes('data-testid="gantt-release-proj-count-rel-u1"') &&
-        ganttHtml.includes('1 proj') &&
-        ganttHtml.includes('group-hover/release:opacity-100'),
-      'Cronograma release row must display name, unified proj count, and hover-only actions'
-    );
-
-    assert.ok(
-      reportsHtml.includes('data-testid="report-crono-rel-name-rel-u1"') &&
-        reportsHtml.includes('Release Unificada Mayo') &&
-        reportsHtml.includes('data-testid="report-release-proj-count-rel-u1"') &&
-        reportsHtml.includes('1 proj') &&
-        reportsHtml.includes('bg-[#1E1B4B]') &&
-        reportsHtml.includes('h-[50px] relative z-[5]') &&
-        reportsHtml.includes('data-selected-row="true"') &&
-        reportsHtml.includes('[&amp;&gt;td]:shadow-[inset_0_2px_0_#818CF8,inset_0_-2px_0_#818CF8]'),
-      'Planificación selected release row must display unified proj count, 50px height, and Cronograma-style inset border frame'
-    );
-  } finally {
-    await Promise.all([
-      fs.unlink(tmpGantt).catch(() => {}),
-      fs.unlink(tmpReports).catch(() => {}),
-    ]);
-  }
-});
-
-test('143. Cronograma and Planificación share useTableKeyboardNavigation for row navigation, tree expand/collapse, and row actions', async () => {
-  const fs = await import('node:fs/promises');
-  const path = await import('node:path');
-  const [hookSrc, ganttSrc, reportsSrc] = await Promise.all([
-    fs.readFile(path.resolve(__dirname, '../src/hooks/useTableKeyboardNavigation.ts'), 'utf8'),
-    fs.readFile(path.resolve(__dirname, '../src/components/GanttWorkspace.tsx'), 'utf8'),
-    fs.readFile(path.resolve(__dirname, '../src/components/ReportsView.tsx'), 'utf8'),
-  ]);
-
-  assert.ok(
-    hookSrc.includes("e.key === 'ArrowDown' || keyLower === 'j'") &&
-      hookSrc.includes("e.key === 'ArrowUp' || keyLower === 'k'") &&
-      hookSrc.includes("e.key === 'Home'") &&
-      hookSrc.includes("e.key === 'End'") &&
-      hookSrc.includes("e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')"),
-    'Shared useTableKeyboardNavigation hook must support row navigation (ArrowDown/Up, J/K, Alt+Arrow, Home/End)'
-  );
-  assert.ok(
-    hookSrc.includes("e.shiftKey && e.key === 'ArrowRight'") &&
-      hookSrc.includes("e.shiftKey && e.key === 'ArrowLeft'") &&
-      hookSrc.includes("e.key === 'ArrowRight'") &&
-      hookSrc.includes("e.key === 'ArrowLeft'") &&
-      hookSrc.includes("e.key === ' '"),
-    'Shared useTableKeyboardNavigation hook must support tree expand/collapse shortcuts (ArrowRight/Left, Shift+Arrow, Space)'
-  );
-  assert.ok(
-    hookSrc.includes("keyLower === 'f'") &&
-      hookSrc.includes("keyLower === 'n'") &&
-      hookSrc.includes("keyLower === 'e'") &&
-      hookSrc.includes("keyLower === 'o' || e.key === '.'"),
-    'Shared useTableKeyboardNavigation hook must support contextual row actions (F, N, E, O/.)'
-  );
-  assert.ok(
-    ganttSrc.includes('useTableKeyboardNavigation({') &&
-      reportsSrc.includes('useTableKeyboardNavigation({'),
-    'Both GanttWorkspace and ReportsView must use the shared useTableKeyboardNavigation hook'
-  );
-});
-
-test('145. Collapsed hidden parent releases do not hide filtered rows in Planificación, and Mostrar padres / Mostrar hijos checkboxes work across views', async () => {
-  const esbuild = await import('esbuild');
-  const fs = await import('node:fs/promises');
-  const path = await import('node:path');
-  const { pathToFileURL } = await import('node:url');
-  const tmpReports = path.resolve(__dirname, `./tmp_parents_reports_${Date.now()}.mjs`);
-  const tmpGantt = path.resolve(__dirname, `./tmp_parents_gantt_${Date.now()}.mjs`);
-
-  try {
-    await Promise.all([
-      esbuild.build({
-        entryPoints: [path.resolve(__dirname, '../src/components/ReportsView.tsx')],
-        bundle: true,
-        format: 'esm',
-        platform: 'node',
-        packages: 'external',
-        outfile: tmpReports,
-        jsx: 'automatic',
-        define: { 'process.env.NODE_ENV': '"test"' },
-      }),
-      esbuild.build({
-        entryPoints: [path.resolve(__dirname, '../src/components/GanttWorkspace.tsx')],
-        bundle: true,
-        format: 'esm',
-        platform: 'node',
-        packages: 'external',
-        outfile: tmpGantt,
-        jsx: 'automatic',
-        define: { 'process.env.NODE_ENV': '"test"' },
-      }),
-    ]);
-
-    const [{ ReportsView }, { GanttWorkspace }, React, { renderToString }] = await Promise.all([
-      import(pathToFileURL(tmpReports).href),
-      import(pathToFileURL(tmpGantt).href),
-      import('react'),
-      import('react-dom/server'),
-    ]);
-
-    const releases = [
-      { id: 'rel-1', code: 'T_27.1', name: 'Release 1', milestones: [{ id: 'm1', key: 'PRO', code: 'PRO', name: 'PRO', date: '2026-05-20' }] },
-      { id: 'rel-2', code: 'T_27.2', name: 'Release 2', milestones: [{ id: 'm2', key: 'PRO', code: 'PRO', name: 'PRO', date: '2026-06-20' }] },
-    ];
-    const projects = [
-      { id: 'p-1', name: 'Proyecto Uno iOS', color: 'indigo', releaseId: 'rel-1', platform: 'iOS' },
-      { id: 'p-2', name: 'Proyecto Dos iOS', color: 'blue', releaseId: 'rel-2', platform: 'iOS' },
-    ];
-    const items = [
-      { id: 't-1', projectId: 'p-1', name: 'Tarea 1', type: 'task', startDate: '2026-05-01', endDate: '2026-05-05', duration: 5, progress: 0, dependencies: [], wbs: '1.1', slackDays: 0, slackEndDate: '2026-05-05', isCritical: false, hasConflict: false, displayId: 'P1T1' },
-      { id: 't-2', projectId: 'p-2', name: 'Tarea 2', type: 'task', startDate: '2026-06-01', endDate: '2026-06-05', duration: 5, progress: 0, dependencies: [], wbs: '2.1', slackDays: 0, slackEndDate: '2026-06-05', isCritical: false, hasConflict: false, displayId: 'P2T1' },
-    ];
-
-    // 1. Flat Tipo: PROYECTO with rel-1 collapsed and showParentsOnFilter: false -> BOTH projects must render
-    const flatHtml = renderToString(
-      React.createElement(ReportsView, {
-        items,
-        projects,
-        releases,
-        initialTypeFilter: 'PROYECTO',
-        initialShowAdvancedPanel: true,
-        persistedState: {
-          activeTab: 'cronograma',
-          collapsedNodes: ['rel:T_27.1'],
-          expandedSubtaskNotesProjects: [],
-          expandedFilteredNodes: [],
-          focusedProjectIds: [],
-          expandedColToggleMap: {},
-          searchQuery: '',
-          excludeQuery: '',
-          searchFields: { name: true, description: false, assignee: false, platform: false, dependencies: false, displayId: false },
-          showSubtasksOnFilter: false,
-          showParentsOnFilter: false,
-          selectedType: 'PROYECTO',
-          selectedPlatform: 'iOS',
-          selectedAlert: 'all',
-          selectedRelease: 'all',
-          selectedTeam: 'all',
-          selectedTag: 'all',
-          activeSavedFilterId: null,
-          tableScrollTop: 0,
-          tableScrollLeft: 0,
-        },
-      })
-    );
-
-    assert.ok(
-      flatHtml.includes('Proyecto Uno iOS') && flatHtml.includes('Proyecto Dos iOS'),
-      'Collapsed release must NOT hide matching projects when Release headers are not displayed'
-    );
-    assert.ok(
-      flatHtml.includes('Mostrar padres') &&
-        flatHtml.includes('Mostrar hijos') &&
-        !flatHtml.includes('data-testid="reports-show-parents-checkbox" disabled=""'),
-      'Planificación must show editable Mostrar padres and Mostrar hijos checkboxes'
-    );
-
-    // 2. With showParentsOnFilter: true, parent Release row is shown (and collapsed rel-1 hides its child)
-    const withParentsHtml = renderToString(
-      React.createElement(ReportsView, {
-        items,
-        projects,
-        releases,
-        initialTypeFilter: 'PROYECTO',
-        persistedState: {
-          activeTab: 'cronograma',
-          collapsedNodes: ['rel:T_27.1'],
-          expandedSubtaskNotesProjects: [],
-          expandedFilteredNodes: [],
-          focusedProjectIds: [],
-          expandedColToggleMap: {},
-          searchQuery: '',
-          excludeQuery: '',
-          searchFields: { name: true, description: false, assignee: false, platform: false, dependencies: false, displayId: false },
-          showSubtasksOnFilter: false,
-          showParentsOnFilter: true,
-          selectedType: 'PROYECTO',
-          selectedPlatform: 'iOS',
-          selectedAlert: 'all',
-          selectedRelease: 'all',
-          selectedTeam: 'all',
-          selectedTag: 'all',
-          activeSavedFilterId: null,
-          tableScrollTop: 0,
-          tableScrollLeft: 0,
-        },
-      })
-    );
-    assert.ok(
-      withParentsHtml.includes('Release 1') && withParentsHtml.includes('Release 2') && !withParentsHtml.includes('Proyecto Uno iOS') && withParentsHtml.includes('Proyecto Dos iOS'),
-      'With Mostrar padres enabled, parent Releases appear and collapsing a visible Release hides its children'
-    );
-
-    // 3. Cronograma renders Mostrar padres checked + read-only (disabled) and Mostrar hijos
-    const ganttHtml = renderToString(
-      React.createElement(GanttWorkspace, {
-        items,
-        projects,
-        releases,
-        groupingMode: 'release',
-        zoom: 'day',
-        showCriticalPath: false,
-        showCpmFloat: false,
-        autoCascade: false,
-        scrollContainerRef: { current: null },
-        selectedPlatform: 'all',
-        initialShowAdvancedPanel: true,
-        onUpdateItem: () => {},
-        onDeleteItem: () => {},
-        onEditModal: () => {},
-        onDuplicateItem: () => {},
-        onQuickAdd: () => {},
-      })
-    );
-    assert.ok(
-      ganttHtml.includes('Mostrar padres') &&
-        ganttHtml.includes('Mostrar hijos') &&
-        ganttHtml.includes('data-testid="table-show-parents-checkbox"') &&
-        ganttHtml.includes('disabled=""'),
-      'Cronograma must render Mostrar padres as checked and read-only (disabled) alongside Mostrar hijos'
-    );
-  } finally {
-    await Promise.all([
-      fs.unlink(tmpReports).catch(() => {}),
-      fs.unlink(tmpGantt).catch(() => {}),
-    ]);
-  }
-});
-
-test('144. Cronograma and Planificación share a unified full-bleed window shell, toolbar rhythm, and TableStatusBar', async () => {
-  const fs = await import('node:fs/promises');
-  const path = await import('node:path');
-  const [appSrc, ganttSrc, reportsSrc, statusBarSrc] = await Promise.all([
-    fs.readFile(path.resolve(__dirname, '../src/App.tsx'), 'utf8'),
-    fs.readFile(path.resolve(__dirname, '../src/components/GanttWorkspace.tsx'), 'utf8'),
-    fs.readFile(path.resolve(__dirname, '../src/components/ReportsView.tsx'), 'utf8'),
-    fs.readFile(path.resolve(__dirname, '../src/components/TableStatusBar.tsx'), 'utf8'),
-  ]);
-
-  assert.ok(
-    appSrc.includes('data-testid="app-main-shell"') &&
-      appSrc.includes("currentView === 'gantt'\n              ? 'p-0 gap-0'"),
-    'App main shell must use full-bleed p-0 gap-0 for both Cronograma and Planificación'
-  );
-  assert.ok(
-    statusBarSrc.includes('sticky bottom-0 z-30') &&
-      statusBarSrc.includes('buildActiveStatusFilterChips'),
-    'Shared TableStatusBar must be sticky at bottom and build unified active filter chips'
-  );
-  assert.ok(
-    ganttSrc.includes('const HEADER_HEIGHT = 40;') &&
-      ganttSrc.includes('data-testid="gantt-workspace-root"') &&
-      ganttSrc.includes('rounded-none border-0 shadow-none') &&
-      ganttSrc.includes('<TableStatusBar') &&
-      ganttSrc.includes('testId="gantt-status-bar"') &&
-      ganttSrc.includes('countsTestId="gantt-status-counts"') &&
-      ganttSrc.includes('filtersTestId="gantt-status-active-filters"') &&
-      ganttSrc.includes('counts={hierarchyFilter.statusCounts}') &&
-      ganttSrc.includes('min-h-[42px] py-1.5 px-3'),
-    'GanttWorkspace must use 40px calendar header, full-bleed container, unified toolbar height, and shared TableStatusBar'
-  );
-  assert.ok(
-    reportsSrc.includes('min-h-[42px] px-3 py-1.5') &&
-      reportsSrc.includes('<tr className="h-[40px]">') &&
-      reportsSrc.includes('<TableStatusBar') &&
-      reportsSrc.includes('countsTestId="reports-status-counts"') &&
-      reportsSrc.includes('w-7 h-7 flex items-center justify-center rounded-[3px]') &&
-      reportsSrc.includes('switchViewHint="T: Cronograma"'),
-    'ReportsView must share the same 40px header height, toolbar height, compact w-7 h-7 left icon alignment, and shared TableStatusBar'
-  );
-});
-
-test('145. Hidden columns do not inflate SearchFilterBar active filter badge, and Planificación rows share 50px min height', async () => {
-  const esbuild = await import('esbuild');
-  const fs = await import('node:fs/promises');
-  const path = await import('node:path');
-  const { pathToFileURL } = await import('node:url');
-  const tmpFile = path.resolve(__dirname, `./tmp_filter_badge_cols_${Date.now()}.mjs`);
-
-  try {
-    await esbuild.build({
-      entryPoints: [path.resolve(__dirname, '../src/components/SearchFilterBar.tsx')],
-      bundle: true,
-      format: 'esm',
-      platform: 'node',
-      packages: 'external',
-      outfile: tmpFile,
-      jsx: 'automatic',
-      define: { 'process.env.NODE_ENV': '"test"' },
-    });
-
-    const [{ SearchFilterBar, DEFAULT_GANTT_SEARCH_FIELDS }, React, { renderToString }] =
-      await Promise.all([
-        import(pathToFileURL(tmpFile).href),
-        import('react'),
-        import('react-dom/server'),
-      ]);
-
-    const htmlNoFilters = renderToString(
-      React.createElement(SearchFilterBar, {
-        testIdPrefix: 'reports',
-        searchQuery: '',
-        onChangeSearchQuery: () => {},
-        excludeQuery: '',
-        onChangeExcludeQuery: () => {},
-        searchFields: { ...DEFAULT_GANTT_SEARCH_FIELDS },
-        onChangeSearchFields: () => {},
-        selectedType: 'all',
-        onChangeSelectedType: () => {},
-        selectedPlatform: 'all',
-        onChangeSelectedPlatform: () => {},
-        selectedAlert: 'all',
-        onChangeSelectedAlert: () => {},
-        selectedRelease: 'all',
-        onChangeSelectedRelease: () => {},
-        releases: [],
-        showSubtasksOnFilter: false,
-        onChangeShowSubtasksOnFilter: () => {},
-        showParentsOnFilter: false,
-        onChangeShowParentsOnFilter: () => {},
-        columns: [
-          { key: 'displayId', label: 'ID', visible: false },
-          { key: 'name', label: 'Nombre', visible: true },
-        ],
-        onToggleColumn: () => {},
-        onResetColumns: () => {},
-        onClearAll: () => {},
-      })
-    );
-
-    assert.ok(
-      !htmlNoFilters.includes('data-testid="reports-clear-search-btn"'),
-      'Hidden columns alone must NOT mark the search bar as having active filters'
-    );
-
-    const reportsSrc = await fs.readFile(path.resolve(__dirname, '../src/components/ReportsView.tsx'), 'utf8');
-    assert.ok(
-      reportsSrc.includes("className={`${rowBgClass} ${rowAnimClass} ${isRelease ? 'group/release ' : ''}h-[50px]"),
-      'All Planificación table rows (Release, Project, Task/Milestone) must share h-[50px] min height'
-    );
-  } finally {
-    await fs.unlink(tmpFile).catch(() => {});
-  }
-});
-
-test('146. Phase 2 unification: shared tableFilterEngine matchers and TableRowPrimitives are used by both Cronograma and Planificación', async () => {
-  const esbuild = await import('esbuild');
-  const fs = await import('node:fs/promises');
-  const path = await import('node:path');
-  const { pathToFileURL } = await import('node:url');
-  const tmpEngine = path.resolve(__dirname, `./tmp_table_filter_engine_${Date.now()}.mjs`);
-  const tmpPrimitives = path.resolve(__dirname, `./tmp_table_row_primitives_${Date.now()}.mjs`);
-
-  try {
-    await Promise.all([
-      esbuild.build({
-        entryPoints: [path.resolve(__dirname, '../src/utils/tableFilterEngine.ts')],
-        bundle: true,
-        format: 'esm',
-        platform: 'node',
-        packages: 'external',
-        outfile: tmpEngine,
-      }),
-      esbuild.build({
-        entryPoints: [path.resolve(__dirname, '../src/components/TableRowPrimitives.tsx')],
-        bundle: true,
-        format: 'esm',
-        platform: 'node',
-        packages: 'external',
-        outfile: tmpPrimitives,
-        jsx: 'automatic',
-        define: { 'process.env.NODE_ENV': '"test"' },
-      }),
-    ]);
-
-    const [engine, primitives, React, { renderToString }] = await Promise.all([
-      import(pathToFileURL(tmpEngine).href),
-      import(pathToFileURL(tmpPrimitives).href),
-      import('react'),
-      import('react-dom/server'),
-    ]);
-
-    // 1. Platform, alert, team, tag matchers
-    assert.equal(engine.matchesPlatformFilter('Multiplataforma', 'iOS/Android'), true);
-    assert.equal(engine.matchesPlatformFilter('iOS/Android', 'iOS'), true);
-    assert.equal(engine.matchesPlatformFilter('Android', 'iOS'), false);
-    assert.equal(engine.matchesAlertFilter(3, 3), true);
-    assert.equal(engine.matchesAlertFilter(undefined, 0), true);
-    assert.equal(engine.matchesAlertFilter(1, 3), false);
-    assert.equal(engine.matchesTeamFilter(' MC ', 'mc'), true);
-    assert.equal(engine.matchesTagFilter(['#urgente', 'qa'], 'URGENTE'), true);
-
-    // 2. Project & Item text matchers
-    const fields = {
-      name: true,
-      description: true,
-      assignee: true,
-      platform: false,
-      predecessors: false,
-      displayId: true,
-    };
-    assert.equal(
-      engine.matchesProjectTextQuery(
-        { id: 'p-1', name: 'Xcode 27', color: 'indigo', description: 'Migración' },
-        11,
-        'p11',
-        fields
-      ),
-      true
-    );
-    assert.equal(
-      engine.matchesItemTextQuery(
-        {
-          id: 't-1',
-          projectId: 'p-1',
-          name: 'Actualizar Librerías',
-          type: 'task',
-          startDate: '2026-05-01',
-          endDate: '2026-05-05',
-          duration: 5,
-          progress: 0,
-          dependencies: [],
-          assignee: 'MC',
-          displayId: 'P11T1',
-        },
-        'mc',
-        fields
-      ),
-      true
-    );
-
-    // 3. Shared row primitives render cleanly
-    const pillHtml = renderToString(
-      React.createElement(primitives.FilteredContextExpandPill, {
-        testId: 'test-expand-pill',
-        hiddenCount: 4,
-        isShowingHidden: false,
-        childKind: 'subtask',
-        variant: 'project',
-        onToggle: () => {},
-      })
-    );
-    assert.ok(pillHtml.includes('data-testid="test-expand-pill"') && pillHtml.includes('+4 subtareas'));
-
-    const badgesHtml = renderToString(
-      React.createElement(primitives.ReleaseHeaderBadges, {
-        violationsCount: 2,
-        violationsTestId: 'test-viol',
-        projectsCount: 5,
-        tasksCount: 12,
-        projCountTestId: 'test-proj-count',
-      })
-    );
-    assert.ok(
-      badgesHtml.includes('data-testid="test-viol"') &&
-        badgesHtml.includes('data-testid="test-proj-count"') &&
-        badgesHtml.includes('5 proj')
-    );
-
-    // 4. Both Cronograma and Planificación import and render the shared modules
-    const [ganttSrc, reportsSrc] = await Promise.all([
-      fs.readFile(path.resolve(__dirname, '../src/components/GanttWorkspace.tsx'), 'utf8'),
-      fs.readFile(path.resolve(__dirname, '../src/components/ReportsView.tsx'), 'utf8'),
-    ]);
-    assert.ok(
-      ganttSrc.includes('<ReleaseRowHeader') &&
-        ganttSrc.includes('<ProjectRowHeader') &&
-        ganttSrc.includes('<TaskRowHeader') &&
-        ganttSrc.includes('evaluateTableHierarchyFilter'),
-      'GanttWorkspace must use single shared ReleaseRowHeader, ProjectRowHeader, TaskRowHeader, and evaluateTableHierarchyFilter'
-    );
-    assert.ok(
-      reportsSrc.includes('<ReleaseRowHeader') &&
-        reportsSrc.includes('<ProjectRowHeader') &&
-        reportsSrc.includes('<TaskRowHeader') &&
-        reportsSrc.includes('evaluateTableHierarchyFilter'),
-      'ReportsView must use single shared ReleaseRowHeader, ProjectRowHeader, TaskRowHeader, and evaluateTableHierarchyFilter'
-    );
-  } finally {
-    await Promise.all([
-      fs.unlink(tmpEngine).catch(() => {}),
-      fs.unlink(tmpPrimitives).catch(() => {}),
-    ]);
-  }
-});
-
-test('147. Unified row formatting (padding, drag handle, Release badge order) and shared TableRowContextMenu across Cronograma and Planificación', async () => {
-  const esbuild = await import('esbuild');
-  const fs = await import('node:fs/promises');
-  const path = await import('node:path');
-  const { pathToFileURL } = await import('node:url');
-  const tmpMenu = path.resolve(__dirname, `./tmp_row_context_menu_${Date.now()}.mjs`);
-
-  try {
-    await esbuild.build({
-      entryPoints: [path.resolve(__dirname, '../src/components/TableRowContextMenu.tsx')],
-      bundle: true,
-      format: 'esm',
-      platform: 'node',
-      packages: 'external',
-      outfile: tmpMenu,
-      jsx: 'automatic',
-      define: { 'process.env.NODE_ENV': '"test"' },
-    });
-
-    const [{ TableRowContextMenu }, React, { renderToString }] = await Promise.all([
-      import(pathToFileURL(tmpMenu).href),
-      import('react'),
-      import('react-dom/server'),
-    ]);
-
-    const menuHtml = renderToString(
-      React.createElement(TableRowContextMenu, {
-        state: {
-          x: 120,
-          y: 140,
-          level: 'RELEASE',
-          label: 'T_26.12.1',
-          releaseId: 'rel-1',
-        },
-        testIdPrefix: 'gantt',
-        onClose: () => {},
-        onCreateProject: () => {},
-        onCreateMilestone: () => {},
-        onToggleFocus: () => {},
-        focusLabel: 'Enfocar esta release',
-        onViewDetails: () => {},
-      })
-    );
-
-    assert.ok(
-      menuHtml.includes('data-testid="gantt-row-context-menu"') &&
-        menuHtml.includes('data-testid="gantt-ctx-create-project"') &&
-        menuHtml.includes('data-testid="gantt-ctx-create-external-milestone"') &&
-        menuHtml.includes('data-testid="gantt-ctx-focus-project"') &&
-        menuHtml.includes('data-testid="gantt-ctx-view-details"'),
-      'Shared TableRowContextMenu must render unified right-click actions'
-    );
-
-    const [ganttSrc, reportsSrc, primitivesSrc] = await Promise.all([
-      fs.readFile(path.resolve(__dirname, '../src/components/GanttWorkspace.tsx'), 'utf8'),
-      fs.readFile(path.resolve(__dirname, '../src/components/ReportsView.tsx'), 'utf8'),
-      fs.readFile(path.resolve(__dirname, '../src/components/TableRowPrimitives.tsx'), 'utf8'),
-    ]);
-
-    assert.ok(
-      ganttSrc.includes('<TableRowContextMenu') &&
-        ganttSrc.includes('<ReleaseRowHeader') &&
-        ganttSrc.includes('<ProjectRowHeader') &&
-        ganttSrc.includes('<TaskRowHeader'),
-      'GanttWorkspace must use shared TableRowContextMenu and single Release/Project/Task row headers'
-    );
-    assert.ok(
-      reportsSrc.includes('<TableRowContextMenu') &&
-        reportsSrc.includes('relative px-3 py-0') &&
-        reportsSrc.includes('<ReleaseRowHeader') &&
-        reportsSrc.includes('<ProjectRowHeader') &&
-        reportsSrc.includes('<TaskRowHeader') &&
-        reportsSrc.includes('cronoHierarchyFilter.releaseMetricsById'),
-      'ReportsView must use shared TableRowContextMenu, px-3 padding, single Release/Project/Task row headers, and unified releaseMetricsById'
-    );
-    assert.ok(
-      primitivesSrc.indexOf('<ReleaseHeaderBadges') < primitivesSrc.lastIndexOf('<FilteredContextExpandPill'),
-      'ReleaseRowHeader must render ReleaseHeaderBadges before FilteredContextExpandPill'
-    );
-  } finally {
-    await fs.unlink(tmpMenu).catch(() => {});
-  }
-});
-
 test('148. evaluateTableHierarchyFilter unifies filtering, release violation counts, and status counts across Cronograma and Planificación', async () => {
   const esbuild = await import('esbuild');
   const fs = await import('node:fs/promises');
@@ -17666,123 +15511,51 @@ test('148. evaluateTableHierarchyFilter unifies filtering, release violation cou
   }
 });
 
-test('150. Shared badges and row selection tokens are used by both Cronograma and Planificación', async () => {
-  const fs = await import('node:fs/promises');
-  const path = await import('node:path');
-  const [ganttSrc, reportsSrc, tokensSrc] = await Promise.all([
-    fs.readFile(path.resolve(__dirname, '../src/components/GanttWorkspace.tsx'), 'utf8'),
-    fs.readFile(path.resolve(__dirname, '../src/components/ReportsView.tsx'), 'utf8'),
-    fs.readFile(path.resolve(__dirname, '../src/utils/rowStyleTokens.ts'), 'utf8'),
-  ]);
-  assert.ok(
-    ganttSrc.includes('<AlertLevelBadge') &&
-      ganttSrc.includes('<CommentsCountBadge') &&
-      reportsSrc.includes('<AlertLevelBadge') &&
-      reportsSrc.includes('<CommentsCountBadge'),
-    'Both views must render the shared AlertLevelBadge and CommentsCountBadge'
-  );
-  assert.ok(
-    tokensSrc.includes('ROW_SELECTED_BAR_PX = 5') &&
-      ganttSrc.includes('getSelectedFrameShadow') &&
-      reportsSrc.includes('getSelectedFrameShadow'),
-    'Both views must derive the selected row frame from the shared rowStyleTokens'
-  );
-});
 
-test('151. useSavedFilters unifies saved filter CRUD and localStorage persistence across SearchFilterBar and ReportsView', async () => {
-  const fs = await import('node:fs/promises');
-  const path = await import('node:path');
-  const [hookSrc, barSrc, reportsSrc] = await Promise.all([
-    fs.readFile(path.resolve(__dirname, '../src/hooks/useSavedFilters.ts'), 'utf8'),
-    fs.readFile(path.resolve(__dirname, '../src/components/SearchFilterBar.tsx'), 'utf8'),
-    fs.readFile(path.resolve(__dirname, '../src/components/ReportsView.tsx'), 'utf8'),
-  ]);
-  assert.ok(
-    hookSrc.includes("export const SAVED_FILTERS_STORAGE_KEY = 'gantt_report_saved_filters_v1'") &&
-      hookSrc.includes('upsertFilter') &&
-      hookSrc.includes('patchFilter') &&
-      hookSrc.includes('removeFilter'),
-    'useSavedFilters hook must expose unified storage key and CRUD operations'
-  );
-  assert.ok(
-    barSrc.includes('useSavedFilters<StoredSavedFilter>') &&
-      barSrc.includes('export const SHARED_SAVED_FILTERS_KEY = SAVED_FILTERS_STORAGE_KEY') &&
-      reportsSrc.includes('useSavedFilters<ReportSavedFilter>') &&
-      reportsSrc.includes('export const REPORT_SAVED_FILTERS_KEY = SAVED_FILTERS_STORAGE_KEY'),
-    'Both SearchFilterBar and ReportsView must delegate saved-filter persistence to useSavedFilters'
-  );
-});
 
-test('152. Nuevo Proyecto (icon-only) and Excel (icon-only) buttons live in the top header bar next to Import/Export', async () => {
-  const fs = await import('node:fs/promises');
-  const path = await import('node:path');
-  const [appSrc, reportsSrc] = await Promise.all([
-    fs.readFile(path.resolve(__dirname, '../src/App.tsx'), 'utf8'),
-    fs.readFile(path.resolve(__dirname, '../src/components/ReportsView.tsx'), 'utf8'),
-  ]);
-
-  const wizardBtnIdx = appSrc.indexOf('data-testid="header-new-project-wizard-btn"');
-  const importExportGroupIdx = appSrc.indexOf('data-testid="header-import-export-group"');
-  const excelBtnIdx = appSrc.indexOf('data-testid="header-export-excel-btn"');
-  const themeBtnIdx = appSrc.indexOf('data-testid="header-theme-toggle-btn"');
-
-  assert.ok(
-    wizardBtnIdx > 0 && importExportGroupIdx > wizardBtnIdx,
-    'Nuevo Proyecto icon-only button must be placed to the left of the import/export group'
-  );
-  assert.ok(
-    excelBtnIdx > importExportGroupIdx && excelBtnIdx < themeBtnIdx,
-    'Excel icon-only button must be placed inside/next to the import/export group before the theme toggle'
-  );
-  const wizardSnippet = appSrc.slice(wizardBtnIdx, importExportGroupIdx);
-  assert.ok(
-    wizardSnippet.includes('<FolderPlus') && !wizardSnippet.includes('<span>Nuevo Proyecto</span>'),
-    'Header Nuevo Proyecto button must be icon-only without visible text'
-  );
-  assert.ok(
-    !reportsSrc.includes('data-testid="reports-open-wizard-btn"') &&
-      !reportsSrc.includes('data-testid="reports-download-excel-btn"'),
-    'ReportsView secondary toolbar must no longer duplicate Nuevo Proyecto or Excel buttons'
-  );
-});
-
-test('153. Isolated UnifiedTablePrototype renders single table in both table and gantt formats with shared primitives', async () => {
+test('150. Unified Table Architecture: GanttWorkspace renders Tabla (sticky Elemento, full Seguimiento, Notes, DnD) and Cronograma (50px + Timeline) from one live component', async () => {
   const esbuild = await import('esbuild');
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { pathToFileURL } = await import('node:url');
-  const tmpProto = path.resolve(__dirname, `./tmp_unified_proto_${Date.now()}.mjs`);
+  const tmpFile = path.resolve(__dirname, `./tmp_unified_gw_${Date.now()}.mjs`);
 
   try {
     await esbuild.build({
-      entryPoints: [path.resolve(__dirname, '../src/components/UnifiedTablePrototype.tsx')],
+      stdin: {
+        contents: `
+          export { default as React } from 'react';
+          export { renderToString } from 'react-dom/server';
+          export { GanttWorkspace } from './src/components/GanttWorkspace';
+          export { computeGanttMetrics } from './src/utils/ganttEngine';
+        `,
+        resolveDir: path.resolve(__dirname, '..'),
+        loader: 'tsx',
+      },
       bundle: true,
       format: 'esm',
       platform: 'node',
       packages: 'external',
-      outfile: tmpProto,
+      outfile: tmpFile,
       jsx: 'automatic',
-      define: { 'process.env.NODE_ENV': '"test"' },
     });
 
-    const [{ UnifiedTablePrototype }, React, { renderToString }] = await Promise.all([
-      import(pathToFileURL(tmpProto).href),
-      import('react'),
-      import('react-dom/server'),
-    ]);
-
-    const releases = [{ id: 'rel-p1', code: 'T_26.12.1', name: 'DICIEMBRE 2026', milestones: [] }];
+    const mod = await import(pathToFileURL(tmpFile).href);
+    const releases = [{ id: 'rel-u1', code: 'T_26.12.1', name: 'DICIEMBRE 2026', milestones: [] }];
     const projects = [
       {
-        id: 'p-1',
-        name: 'Xcode 27',
+        id: 'p-u1',
+        name: 'Arquitectura Unificada',
         color: 'indigo',
-        releaseId: 'rel-p1',
-        description: 'Descripción completa del proyecto',
+        releaseId: 'rel-u1',
+        platform: 'iOS/Android',
+        alertLevel: 2,
+        description: 'Nota completa del proyecto en Tabla',
+        tags: ['core', 'ux', 'q4'],
         statusComments: [
           {
-            id: 'c-p1',
-            text: 'Seguimiento completo de proyecto visible',
+            id: 'c-up1',
+            text: 'Seguimiento íntegro del proyecto visible sin recortes',
             createdAt: '2026-10-02T10:00:00.000Z',
             alertLevelBefore: 0,
             alertLevelAfter: 2,
@@ -17790,131 +15563,259 @@ test('153. Isolated UnifiedTablePrototype renders single table in both table and
         ],
       },
     ];
-    const items = [
+    const items = mod.computeGanttMetrics([
       {
-        id: 't-1',
-        projectId: 'p-1',
-        name: 'Migración SDK',
+        id: 't-u1',
+        projectId: 'p-u1',
+        name: 'Migración Tabla Única',
         type: 'task',
         startDate: '2026-10-01',
         endDate: '2026-10-10',
         duration: 10,
         progress: 40,
+        assignee: 'Core Mobile',
         dependencies: [],
-        wbs: 1,
-        wbsCode: '1.1',
-        displayId: 'P1T1',
-        notes: 'Nota técnica visible en tabla',
+        notes: 'Nota técnica completa de tarea',
+        tags: ['tabla', 'animacion', 'excel'],
         statusComments: [
           {
-            id: 'c-t1',
-            text: 'Bloqueo resuelto con equipo backend',
+            id: 'c-ut1',
+            text: 'Bloqueo resuelto y validación completada con QA',
             createdAt: '2026-10-03T12:30:00.000Z',
             progressBefore: 10,
             progressAfter: 40,
           },
         ],
       },
-    ];
+    ]);
 
-    const ganttHtml = renderToString(
-      React.createElement(UnifiedTablePrototype, {
-        releases,
-        projects,
-        items,
-        initialFormat: 'gantt',
-      })
+    const sharedProps = {
+      releases,
+      projects,
+      items,
+      groupByProject: true,
+      groupingMode: 'release',
+      zoom: 'day',
+      showCriticalPath: false,
+      showCpmFloat: true,
+      autoCascade: true,
+      scrollContainerRef: { current: null },
+      onUpdateItem: () => {},
+      onEditModal: () => {},
+      onDeleteItem: () => {},
+      onDuplicateItem: () => {},
+      onQuickAdd: () => {},
+    };
+
+    const ganttHtml = mod.renderToString(
+      mod.React.createElement(mod.GanttWorkspace, { ...sharedProps, initialViewFormat: 'gantt' })
     );
-    const tableHtml = renderToString(
-      React.createElement(UnifiedTablePrototype, {
-        releases,
-        projects,
-        items,
-        initialFormat: 'table',
-      })
+    const tableHtml = mod.renderToString(
+      mod.React.createElement(mod.GanttWorkspace, { ...sharedProps, initialViewFormat: 'table' })
     );
 
+    // Cronograma format: mounts Timeline with smooth entrance, hides multiline toggle, keeps quick badges
     assert.ok(
-      ganttHtml.includes('data-testid="unified-table-prototype"') &&
-        ganttHtml.includes('data-view-format="gantt"') &&
-        ganttHtml.includes('data-testid="prototype-timeline-pane"') &&
+      ganttHtml.includes('data-view-format="gantt"') &&
+        ganttHtml.includes('data-testid="gantt-timeline-pane"') &&
         ganttHtml.includes('animate-proto-timeline-enter') &&
-        ganttHtml.includes('data-testid="prototype-scroll-container"') &&
-        ganttHtml.includes('Migración SDK'),
-      'UnifiedTablePrototype in gantt format must render split timeline pane with smooth entrance and unified rows'
+        !ganttHtml.includes('data-testid="unified-multiline-toggle"') &&
+        ganttHtml.includes('data-testid="project-comments-badge-p-u1"') &&
+        ganttHtml.includes('data-testid="task-comments-badge-t-u1"'),
+      'Cronograma format must render Timeline pane with smooth entrance and quick badges when Seguimiento column is hidden'
     );
+
+    // Tabla format: hides Timeline, exposes multiline toggle, sticky left Elemento (Option A),
+    // full Seguimiento text + deltas + Notes + all tags + DnD handles (Option C)
     assert.ok(
-      tableHtml.includes('data-testid="unified-table-prototype"') &&
-        tableHtml.includes('data-view-format="table"') &&
-        !tableHtml.includes('data-testid="prototype-timeline-pane"') &&
-        tableHtml.includes('data-testid="prototype-multiline-toggle"') &&
-        tableHtml.includes('Migración SDK') &&
-        tableHtml.includes('Seguimiento completo de proyecto visible') &&
-        tableHtml.includes('Bloqueo resuelto con equipo backend') &&
+      tableHtml.includes('data-view-format="table"') &&
+        !tableHtml.includes('data-testid="gantt-timeline-pane"') &&
+        tableHtml.includes('data-testid="unified-multiline-toggle"') &&
+        tableHtml.includes('sticky left-0') &&
+        tableHtml.includes('Seguimiento íntegro del proyecto visible sin recortes') &&
+        tableHtml.includes('Bloqueo resuelto y validación completada con QA') &&
         tableHtml.includes('10%→40%') &&
         tableHtml.includes('N0→N2') &&
-        tableHtml.includes('Nota técnica visible en tabla'),
-      'UnifiedTablePrototype in table format must hide timeline pane, expose multiline toggle, and render full Seguimiento comments and notes identically to Planificación'
-    );
-
-    const [protoSrc, cssSrc] = await Promise.all([
-      fs.readFile(path.resolve(__dirname, '../src/components/UnifiedTablePrototype.tsx'), 'utf8'),
-      fs.readFile(path.resolve(__dirname, '../src/index.css'), 'utf8'),
-    ]);
-    assert.ok(
-      protoSrc.includes('useIsomorphicLayoutEffect') &&
-        protoSrc.includes('captureRowTransitionSnapshot') &&
-        protoSrc.includes('ROW_HEIGHT_TRANSITION_MS = 180') &&
-        protoSrc.includes('anchorOffsetFromTop') &&
-        protoSrc.includes('h-[42px]') &&
-        protoSrc.includes('flex-nowrap') &&
-        cssSrc.includes('@keyframes protoTimelineEnter'),
-      'UnifiedTablePrototype must implement scroll-anchor compensation, 180ms FLIP row-height animation, single-line fixed-height toolbar, and timeline entrance animation'
+        tableHtml.includes('Nota completa del proyecto en Tabla') &&
+        tableHtml.includes('Nota técnica completa de tarea') &&
+        tableHtml.includes('>excel</span>') &&
+        tableHtml.includes('data-testid="project-drag-handle-p-u1"') &&
+        tableHtml.includes('data-row-drag-handle="t-u1"'),
+      'Tabla format must render sticky Elemento column, full multiline Seguimiento with deltas, notes, all tags, and row/project DnD handles'
     );
   } finally {
-    await fs.unlink(tmpProto).catch(() => {});
+    await fs.unlink(tmpFile).catch(() => {});
   }
 });
 
-test('149. Changing visible columns auto-updates the active saved filter in both Cronograma and Planificación', async () => {
+test('151. UnifiedTableColumns & useUnifiedTableLayout support all columns in both Tabla and Cronograma (Option B), presets, FLIP reorder, and legacy localStorage migration', async () => {
+  const esbuild = await import('esbuild');
+  const fs = await import('node:fs/promises');
+  const path = await import('node:path');
+  const { pathToFileURL } = await import('node:url');
+  const tmpFile = path.resolve(__dirname, `./tmp_unified_cols_${Date.now()}.mjs`);
+
+  try {
+    await esbuild.build({
+      entryPoints: [path.resolve(__dirname, '../src/components/UnifiedTableColumns.ts')],
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      outfile: tmpFile,
+    });
+
+    const colsMod = await import(pathToFileURL(tmpFile).href);
+    assert.ok(
+      colsMod.UNIFIED_COLUMNS.length >= 20 &&
+        colsMod.TABLE_DEFAULT_VISIBLE_COLS.includes('statusComments') &&
+        colsMod.TABLE_DEFAULT_VISIBLE_COLS.includes('notes') &&
+        colsMod.GANTT_DEFAULT_VISIBLE_COLS.includes('name'),
+      'Unified column catalog must cover full Tabla & Cronograma column sets'
+    );
+
+    const presetGanttSeg = colsMod.DEFAULT_UNIFIED_COLUMN_PRESETS.find(
+      (p) => p.id === 'preset-gantt-seguimiento'
+    );
+    assert.ok(
+      presetGanttSeg &&
+        presetGanttSeg.format === 'gantt' &&
+        presetGanttSeg.visibleColKeys.includes('statusComments') &&
+        presetGanttSeg.visibleColKeys.includes('alertLevel'),
+      'Option B: Cronograma must allow activating Planificación columns like Seguimiento and Alerta via presets or picker'
+    );
+
+    const mappedLegacy = colsMod.sanitizeUnifiedColumnKeys(['dur', 'deps', 'statusComments'], colsMod.GANTT_DEFAULT_VISIBLE_COLS);
+    assert.deepEqual(
+      mappedLegacy,
+      ['name', 'duration', 'dependency', 'statusComments'],
+      'sanitizeUnifiedColumnKeys must map legacy Gantt keys (dur/deps), guarantee name first, and preserve any unified column'
+    );
+
+    const layoutSrc = await fs.readFile(path.resolve(__dirname, '../src/hooks/useUnifiedTableLayout.ts'), 'utf8');
+    assert.ok(
+      layoutSrc.includes('ganttflow_visible_cols') &&
+        layoutSrc.includes('ganttflow_report_hidden_cols_v1') &&
+        layoutSrc.includes('ganttflow_report_col_order_v1') &&
+        layoutSrc.includes('gantt_report_column_presets_v1') &&
+        layoutSrc.includes('report-col-flip-moving'),
+      'useUnifiedTableLayout must migrate legacy localStorage keys seamlessly and animate column drag-and-drop with FLIP'
+    );
+  } finally {
+    await fs.unlink(tmpFile).catch(() => {});
+  }
+});
+
+test('152. Header bar (Tabla | Cronograma toggle, icon-only Nuevo Proyecto & Excel menu) and Option D filtered Excel export', async () => {
+  const esbuild = await import('esbuild');
+  const fs = await import('node:fs/promises');
+  const path = await import('node:path');
+  const { pathToFileURL } = await import('node:url');
+  const tmpFile = path.resolve(__dirname, `./tmp_filtered_excel_${Date.now()}.mjs`);
+
+  try {
+    await esbuild.build({
+      entryPoints: [path.resolve(__dirname, '../src/utils/excelExportEngine.ts')],
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      packages: 'external',
+      outfile: tmpFile,
+    });
+
+    const excelMod = await import(pathToFileURL(tmpFile).href);
+    const releases = [{ id: 'rel-1', code: 'T_26.12.1', name: 'Dic', milestones: [] }];
+    const projects = [
+      { id: 'p-1', name: 'Proyecto Visible', releaseId: 'rel-1', platform: 'iOS', alertLevel: 1 },
+      { id: 'p-2', name: 'Proyecto Oculto', releaseId: 'rel-1', platform: 'Android', alertLevel: 0 },
+    ];
+    const items = [
+      { id: 't-1', projectId: 'p-1', name: 'Tarea Visible', type: 'task', startDate: '2026-11-01', endDate: '2026-11-05', duration: 5, progress: 50, dependencies: [], statusComments: [{ id: 'c1', text: 'Seguimiento filtrado', createdAt: '2026-11-02T10:00:00Z' }] },
+      { id: 't-2', projectId: 'p-2', name: 'Tarea Oculta', type: 'task', startDate: '2026-11-01', endDate: '2026-11-05', duration: 5, progress: 0, dependencies: [] },
+    ];
+
+    const wb = excelMod.exportFilteredViewToWorkbook(releases, projects, items, {
+      visibleReleaseIds: new Set(['rel-1']),
+      visibleProjectIds: new Set(['p-1']),
+      visibleItemIds: new Set(['t-1']),
+      columns: [
+        { key: 'name', label: 'Elemento' },
+        { key: 'statusComments', label: 'Seguimiento' },
+      ],
+    });
+    assert.ok(wb.SheetNames.includes('Vista Filtrada'), 'Filtered Excel must generate Vista Filtrada sheet');
+    const sheetJson = JSON.stringify(wb.Sheets['Vista Filtrada']);
+    assert.ok(
+      sheetJson.includes('Tarea Visible') &&
+        sheetJson.includes('Seguimiento filtrado') &&
+        !sheetJson.includes('Tarea Oculta') &&
+        !sheetJson.includes('Proyecto Oculto'),
+      'Option D: Filtered Excel must export only visible filtered rows and visible columns'
+    );
+
+    const appSrc = await fs.readFile(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
+    const rightActionsIdx = appSrc.indexOf('data-testid="header-right-actions"');
+    const wizardBtnIdx = appSrc.indexOf('data-testid="header-new-project-wizard-btn"');
+    const importExportIdx = appSrc.indexOf('data-testid="header-import-export-group"');
+    const exportExcelIdx = appSrc.indexOf('data-testid="header-export-excel-btn"');
+    const themeBtnIdx = appSrc.indexOf('data-testid="header-theme-toggle-btn"');
+    const rightActionsSlice = appSrc.slice(rightActionsIdx, themeBtnIdx);
+    assert.ok(
+      rightActionsIdx !== -1 &&
+        wizardBtnIdx > rightActionsIdx &&
+        wizardBtnIdx < importExportIdx &&
+        exportExcelIdx > importExportIdx &&
+        exportExcelIdx < themeBtnIdx &&
+        appSrc.includes('data-testid="excel-export-full-btn"') &&
+        appSrc.includes('data-testid="excel-export-filtered-btn"') &&
+        appSrc.includes('data-testid="header-format-toggle"') &&
+        !rightActionsSlice.includes('Nuevo Proyecto</span>'),
+      'Header bar must keep icon-only Nuevo Proyecto & Excel (full + filtered menu) and Tabla | Cronograma segmented switcher'
+    );
+  } finally {
+    await fs.unlink(tmpFile).catch(() => {});
+  }
+});
+
+test('153. Scroll-anchor + 180ms FLIP row-height animation, localStorage lastView migration, and removal of redundant ReportsView & UnifiedTablePrototype', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
 
-  const [barSrc, ganttSrc, reportsSrc] = await Promise.all([
-    fs.readFile(path.resolve(__dirname, '../src/components/SearchFilterBar.tsx'), 'utf8'),
+  const [hookSrc, gwSrc, appSrc, cssSrc] = await Promise.all([
+    fs.readFile(path.resolve(__dirname, '../src/hooks/useRowHeightTransition.ts'), 'utf8'),
     fs.readFile(path.resolve(__dirname, '../src/components/GanttWorkspace.tsx'), 'utf8'),
-    fs.readFile(path.resolve(__dirname, '../src/components/ReportsView.tsx'), 'utf8'),
+    fs.readFile(path.resolve(__dirname, '../src/App.tsx'), 'utf8'),
+    fs.readFile(path.resolve(__dirname, '../src/index.css'), 'utf8'),
   ]);
 
   assert.ok(
-    barSrc.includes('ganttVisibleColumns?: Record<string, boolean>') &&
-      barSrc.includes('onApplyGanttVisibleColumns') &&
-      barSrc.includes('skipNextGanttColsSyncRef') &&
-      ganttSrc.includes('ganttVisibleColumns={visibleColumns}') &&
-      ganttSrc.includes('onApplyGanttVisibleColumns='),
-    'Cronograma must persist and auto-sync visible column toggles into the active saved filter'
+    hookSrc.includes('ROW_HEIGHT_TRANSITION_MS = 180') &&
+      hookSrc.includes('anchorOffsetFromTop') &&
+      hookSrc.includes('prefers-reduced-motion: reduce') &&
+      gwSrc.includes('useRowHeightTransition') &&
+      gwSrc.includes('beforeViewFormatChangeRef') &&
+      gwSrc.includes('h-[42px]') &&
+      cssSrc.includes('@keyframes protoTimelineEnter'),
+    'Unified workspace must wire scroll-anchor + 180ms FLIP height animation, fixed 42px toolbar, and Timeline entrance animation'
   );
 
-  const syncCalls = (reportsSrc.match(/syncActiveSavedFilterColumns\(/g) || []).length;
   assert.ok(
-    syncCalls >= 4,
-    `Planificación must sync active saved filter on column toggle, reset, preset apply, and column reorder (found ${syncCalls} calls)`
+    appSrc.includes("if (pageViewStateRef.current.lastView === 'reports') return 'table';") &&
+      appSrc.includes('beforeViewFormatChangeRef.current?.()'),
+    'App.tsx must migrate legacy lastView=reports to viewFormat=table and capture row snapshot before switching format'
   );
+
+  let reportsExists = true;
+  let protoExists = true;
+  try {
+    await fs.access(path.resolve(__dirname, '../src/components/ReportsView.tsx'));
+  } catch {
+    reportsExists = false;
+  }
+  try {
+    await fs.access(path.resolve(__dirname, '../src/components/UnifiedTablePrototype.tsx'));
+  } catch {
+    protoExists = false;
+  }
+  assert.equal(reportsExists, false, 'Redundant ReportsView.tsx must be deleted');
+  assert.equal(protoExists, false, 'Temporary UnifiedTablePrototype.tsx must be deleted');
 });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

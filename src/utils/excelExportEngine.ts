@@ -654,3 +654,108 @@ export function downloadGanttExcelFile(
   const wb = exportFullGanttToWorkbook(releases, projects, items, options);
   XLSX.writeFile(wb, filename);
 }
+
+export interface FilteredExcelColumnSpec {
+  key: string;
+  label: string;
+}
+
+export interface FilteredExcelExportPayload {
+  visibleReleaseIds: Set<string>;
+  visibleProjectIds: Set<string>;
+  visibleItemIds: Set<string>;
+  columns: FilteredExcelColumnSpec[];
+  rollupProjectSubtasks?: boolean;
+}
+
+const EXCEL_COL_VALUE_EXTRACTOR: Record<string, (r: CronogramaReportRow) => string | number> = {
+  displayId: (r) => r.displayId || r.wbsCode || '',
+  name: (r) => r.name,
+  releaseCode: (r) => r.releaseCode,
+  projectName: (r) => r.projectName,
+  platform: (r) => r.platform,
+  team: (r) => r.team,
+  alertLevel: (r) =>
+    r.alertLevel !== undefined ? (r.alertLevel === 0 ? 'Normal' : `Nivel ${r.alertLevel}`) : '—',
+  type: (r) => r.type,
+  dates: (r) =>
+    r.startDate && r.endDate ? `${r.startDate} → ${r.endDate}` : r.startDate || '—',
+  startDate: (r) => r.startDate,
+  endDate: (r) => r.endDate,
+  duration: (r) => r.duration,
+  slack: (r) => r.slack,
+  progress: (r) => r.progress,
+  dependency: (r) => r.dependencyPredecessorName || r.dependency,
+  isCritical: (r) => (r.isCritical ? 'Sí' : 'No'),
+  isExternal: (r) => (r.isExternal ? 'Sí' : 'No'),
+  compliance: (r) => r.compliance,
+  tags: (r) => r.tagsLabel || '—',
+  statusComments: (r) => r.latestComment || '—',
+  notes: (r) => r.notes,
+};
+
+/**
+ * Exports an Excel workbook filtered to the currently visible rows and columns in the Unified Table.
+ */
+export function exportFilteredViewToWorkbook(
+  releases: Release[],
+  projects: GanttProject[],
+  items: ComputedGanttItem[],
+  payload: FilteredExcelExportPayload
+): XLSX.WorkBook {
+  const wb = XLSX.utils.book_new();
+  const allRows = generateCronogramaCompletoRows(releases, projects, items, {
+    rollupProjectSubtasks: payload.rollupProjectSubtasks,
+  });
+
+  const filteredRows = allRows.filter((r) => {
+    if (r.level === 'RELEASE') {
+      return !r.releaseId || payload.visibleReleaseIds.has(r.releaseId);
+    }
+    if (r.level === 'PROYECTO') {
+      return Boolean(r.projectId && payload.visibleProjectIds.has(r.projectId));
+    }
+    return Boolean(r.itemId && payload.visibleItemIds.has(r.itemId));
+  });
+
+  const cols = payload.columns.length > 0 ? payload.columns : [{ key: 'name', label: 'Elemento' }];
+  const header = ['Jerarquía', ...cols.map((c) => c.label)];
+  const aoa: (string | number)[][] = [
+    header,
+    ...filteredRows.map((row) => [
+      row.hierarchyLabel,
+      ...cols.map((c) => {
+        const extractor = EXCEL_COL_VALUE_EXTRACTOR[c.key];
+        return extractor ? extractor(row) : '—';
+      }),
+    ]),
+  ];
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [
+    { wch: 16 },
+    ...cols.map((c) => ({
+      wch:
+        c.key === 'statusComments' || c.key === 'notes'
+          ? 44
+          : c.key === 'name'
+          ? 38
+          : c.key === 'dependency'
+          ? 32
+          : 18,
+    })),
+  ];
+  XLSX.utils.book_append_sheet(wb, ws, 'Vista Filtrada');
+  return wb;
+}
+
+export function downloadFilteredExcelFile(
+  releases: Release[],
+  projects: GanttProject[],
+  items: ComputedGanttItem[],
+  payload: FilteredExcelExportPayload,
+  filename = 'GanttFlow_Vista_Actual.xlsx'
+): void {
+  const wb = exportFilteredViewToWorkbook(releases, projects, items, payload);
+  XLSX.writeFile(wb, filename);
+}

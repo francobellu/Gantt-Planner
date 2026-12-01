@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.34.2';
+export const APP_VERSION = '1.35.0';
 
 export const DEFAULT_TRUNCATE_CHAR_LIMIT = 37;
 export const TRUNCATE_LIMIT_STORAGE_KEY = 'ganttflow_truncate_char_limit';
@@ -300,6 +300,9 @@ export interface SearchFieldsSnapshot {
 export type UnifiedRowTypeFilterValue = 'all' | 'RELEASE' | 'PROYECTO' | 'TAREA' | 'HITO';
 
 export interface GanttViewStateSnapshot {
+  viewFormat?: 'gantt' | 'table';
+  multilineInTable?: boolean;
+  showParentsOnFilter?: boolean;
   tableSearchQuery: string;
   tableExcludeQuery: string;
   searchFields: SearchFieldsSnapshot;
@@ -324,29 +327,6 @@ export interface GanttViewStateSnapshot {
   timelineScrollLeft: number;
   timelineScrollTop: number;
   windowScrollY: number;
-}
-
-export interface ReportsViewStateSnapshot {
-  activeTab: 'cronograma' | 'projects' | 'releases';
-  collapsedNodes: string[];
-  expandedSubtaskNotesProjects: string[];
-  expandedFilteredNodes: string[];
-  focusedProjectIds: string[];
-  expandedColToggleMap: Record<string, { previousWidth: number | undefined; expandedWidth: number }>;
-  searchQuery: string;
-  excludeQuery: string;
-  searchFields: SearchFieldsSnapshot;
-  showSubtasksOnFilter: boolean;
-  showParentsOnFilter?: boolean;
-  selectedType: UnifiedRowTypeFilterValue;
-  selectedPlatform: 'all' | ProjectPlatform;
-  selectedAlert: 'all' | ProjectAlertLevel;
-  selectedRelease: string;
-  selectedTeam: string;
-  selectedTag: string;
-  activeSavedFilterId: string | null;
-  tableScrollTop: number;
-  tableScrollLeft: number;
 }
 
 export interface PlanHistoryViewStateSnapshot {
