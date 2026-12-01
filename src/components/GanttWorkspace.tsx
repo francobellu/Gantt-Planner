@@ -44,8 +44,6 @@ import {
   MousePointer,
   MoveHorizontal,
   Palette,
-  PanelLeftClose,
-  PanelLeftOpen,
   Plus,
   Rocket,
   Rows,
@@ -80,6 +78,7 @@ import {
   TaskColor,
   TRUNCATE_LIMIT_STORAGE_KEY,
   WorkCalendarConfig,
+  WorkspaceLayoutMode,
   ZoomLevel,
 } from '../types/gantt';
 import {
@@ -215,6 +214,7 @@ interface GanttWorkspaceProps {
   selectedProjectIds?: string[];
   showTable?: boolean;
   onToggleShowTable?: () => void;
+  onCycleLayoutMode?: () => void;
   showRowSeparators?: boolean;
   onToggleRowSeparators?: () => void;
   showWeekendShading?: boolean;
@@ -701,6 +701,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   scrollContainerRef,
   showTable: showTableProp,
   onToggleShowTable,
+  onCycleLayoutMode,
   showRowSeparators: showRowSeparatorsProp,
   onToggleRowSeparators,
   showWeekendShading: showWeekendShadingProp,
@@ -1700,8 +1701,12 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     persistedState?.splitExpandedPrevWidth ?? null
   );
   const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
-  const [internalShowTable, setInternalShowTable] = useState<boolean>(true);
+  const [internalShowTable, setInternalShowTable] = useState<boolean>(
+    persistedState?.showTable ?? true
+  );
   const showTable = showTableProp !== undefined ? showTableProp : internalShowTable;
+  const layoutMode: WorkspaceLayoutMode =
+    viewFormat === 'table' ? 'table' : showTable ? 'split' : 'timeline';
 
   const [wheelZoomEnabled, setWheelZoomEnabled] = useState<boolean>(
     persistedState?.wheelZoomEnabled ?? true
@@ -1776,7 +1781,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     headerHeight: HEADER_HEIGHT,
     fixedRowHeight: ROW_HEIGHT,
     isFixedRowHeight,
-    transitionDeps: [viewFormat, multilineInTable],
+    transitionDeps: [layoutMode, viewFormat, multilineInTable],
   });
 
   useEffect(() => {
@@ -1789,16 +1794,98 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     };
   }, [beforeViewFormatChangeRef, captureRowHeightSnapshot]);
 
+  // Smooth horizontal FLIP pane animation across all 3 layout states (Solo Cronograma ↔ Dividida ↔ Tabla)
+  const prevLayoutModeRef = useRef<WorkspaceLayoutMode>(layoutMode);
+  const layoutAnimTimerRef = useRef<number | null>(null);
+
+  useIsomorphicLayoutEffect(() => {
+    const prevMode = prevLayoutModeRef.current;
+    prevLayoutModeRef.current = layoutMode;
+    if (prevMode === layoutMode) return;
+
+    if (layoutAnimTimerRef.current !== null) {
+      window.clearTimeout(layoutAnimTimerRef.current);
+      layoutAnimTimerRef.current = null;
+    }
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) return;
+
+    const DURATION_MS = 220;
+    const EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
+    const tableEl = tableRootRef.current;
+    const containerEl = splitPaneRef.current;
+    const timelineEl = scrollContainerRef.current;
+
+    if (tableEl && containerEl && (layoutMode === 'split' || layoutMode === 'table')) {
+      const containerW = containerEl.clientWidth || window.innerWidth;
+      const fromW =
+        prevMode === 'timeline' ? 0 : prevMode === 'table' ? containerW : splitWidth;
+      const toW = layoutMode === 'table' ? containerW : splitWidth;
+
+      if (Math.abs(toW - fromW) > 2) {
+        tableEl.style.transition = 'none';
+        tableEl.style.flex = '0 0 auto';
+        tableEl.style.width = `${fromW}px`;
+        if (prevMode === 'timeline') {
+          tableEl.style.opacity = '0.35';
+        }
+        void tableEl.offsetWidth;
+        tableEl.style.transition = `width ${DURATION_MS}ms ${EASING}, opacity ${DURATION_MS}ms ${EASING}`;
+        tableEl.style.width = `${toW}px`;
+        tableEl.style.opacity = '1';
+
+        layoutAnimTimerRef.current = window.setTimeout(() => {
+          if (!tableRootRef.current) return;
+          tableRootRef.current.style.transition = '';
+          tableRootRef.current.style.flex = '';
+          tableRootRef.current.style.opacity = '';
+          tableRootRef.current.style.width = layoutMode === 'table' ? '' : `${splitWidth}px`;
+          layoutAnimTimerRef.current = null;
+        }, DURATION_MS + 24);
+      }
+    }
+
+    if (timelineEl && layoutMode === 'timeline') {
+      timelineEl.classList.remove('animate-layout-timeline-reveal');
+      void timelineEl.offsetWidth;
+      timelineEl.classList.add('animate-layout-timeline-reveal');
+    }
+
+    return () => {
+      if (layoutAnimTimerRef.current !== null) {
+        window.clearTimeout(layoutAnimTimerRef.current);
+        layoutAnimTimerRef.current = null;
+      }
+    };
+  }, [layoutMode, splitWidth, scrollContainerRef]);
+
   const handleToggleMultiline = () => {
     captureRowHeightSnapshot();
     setMultilineInTable((v) => !v);
   };
 
-  const handleSwitchViewFormat = (next: UnifiedViewFormat) => {
-    if (next === viewFormat) return;
+  const handleCycleLayoutMode = () => {
+    if (onCycleLayoutMode) {
+      onCycleLayoutMode();
+      return;
+    }
     captureRowHeightSnapshot();
-    if (onChangeViewFormat) onChangeViewFormat(next);
-    else setInternalViewFormat(next);
+    if (layoutMode === 'timeline') {
+      if (onToggleShowTable) onToggleShowTable();
+      else setInternalShowTable(true);
+    } else if (layoutMode === 'split') {
+      if (onChangeViewFormat) onChangeViewFormat('table');
+      else setInternalViewFormat('table');
+    } else {
+      if (onChangeViewFormat) onChangeViewFormat('gantt');
+      else setInternalViewFormat('gantt');
+      if (onToggleShowTable) onToggleShowTable();
+      else setInternalShowTable(false);
+    }
   };
 
   const startResizeUnifiedColumn = (colKey: UnifiedColumnKey, e: React.MouseEvent) => {
@@ -3318,6 +3405,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
 
   const currentViewStateRef = useRef<GanttViewStateSnapshot>({
     viewFormat,
+    showTable,
     multilineInTable,
     showParentsOnFilter,
     tableSearchQuery,
@@ -3349,6 +3437,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   useEffect(() => {
     const snapshot: GanttViewStateSnapshot = {
       viewFormat,
+      showTable,
       multilineInTable,
       showParentsOnFilter,
       tableSearchQuery,
@@ -3383,6 +3472,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     onPersistStateRef.current?.(snapshot);
   }, [
     viewFormat,
+    showTable,
     multilineInTable,
     showParentsOnFilter,
     tableSearchQuery,
@@ -6432,6 +6522,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     <div
       data-testid="gantt-workspace-root"
       data-view-format={viewFormat}
+      data-layout-mode={layoutMode}
       className="flex flex-col flex-1 w-full min-h-0 bg-white dark:bg-[#0C0C09] rounded-none border-0 shadow-none overflow-hidden"
     >
       {/* Barra de Herramientas Unificada (altura fija 42px en una sola línea — 0 salto al cambiar formato) */}
@@ -6440,41 +6531,77 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         data-testid="cronograma-toolbar"
         className="h-[42px] px-3 bg-[#F4F4F1] dark:bg-zinc-900 border-b border-[#0C0C09] dark:border-zinc-800 flex items-center justify-between flex-nowrap shrink-0 select-none gap-2 z-40"
       >
-        {/* Left Side: WBS Toggle (in Cronograma) & Unified Search / Filter Bar */}
+        {/* Left Side: 3-State Cyclic Layout Switcher (Solo Cronograma → Dividida → Tabla) & Unified Search / Filter Bar */}
         <div className="flex items-center gap-2 min-w-0 flex-1 flex-nowrap">
-          {/* Toggle WBS Table button (only relevant in Cronograma split mode) */}
-          {viewFormat === 'gantt' && onToggleShowTable && (
-            <div className="relative group inline-flex items-center shrink-0">
-              <button
-                type="button"
-                data-testid="cronograma-toggle-table-btn"
-                onClick={onToggleShowTable}
-                aria-label={showTable ? 'Ocultar tabla de tareas' : 'Mostrar tabla de tareas'}
-                title={showTable ? 'Ocultar tabla WBS' : 'Mostrar tabla WBS'}
-                className={`w-7 h-7 flex items-center justify-center rounded-[3px] border transition cursor-pointer shrink-0 ${
-                  showTable
-                    ? 'bg-white dark:bg-zinc-800 border-[#0C0C09] dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 shadow-xs'
-                    : 'bg-[#F4F4F1] dark:bg-zinc-800/60 border-dashed border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-400'
-                }`}
-              >
-                {showTable ? (
-                  <PanelLeftClose className="w-3.5 h-3.5" />
-                ) : (
-                  <PanelLeftOpen className="w-3.5 h-3.5" />
-                )}
-              </button>
-              <div className="pointer-events-none absolute top-full mt-1.5 left-1/2 -translate-x-1/2 hidden group-hover:flex flex-col items-center z-50 animate-fade-in">
-                <div className="w-1.5 h-1.5 bg-[#0C0C09] dark:bg-zinc-100 rotate-45 -mb-0.5" />
-                <div className="bg-[#0C0C09] dark:bg-zinc-100 text-white dark:text-[#0C0C09] text-[10px] font-medium px-2 py-0.5 rounded shadow-lg whitespace-nowrap">
-                  {showTable ? 'Ocultar tabla WBS' : 'Mostrar tabla WBS'}
+          {(() => {
+            const layoutMeta =
+              layoutMode === 'timeline'
+                ? {
+                    ariaLabel: 'Vista 1/3: Solo Cronograma. Clic para cambiar a Lista + Cronograma',
+                    title: '1/3 · Solo Cronograma (clic o T → Lista + Cronograma)',
+                    tooltip: '1/3 Solo Cronograma · T → Dividida',
+                  }
+                : layoutMode === 'split'
+                ? {
+                    ariaLabel: 'Vista 2/3: Lista + Cronograma. Clic para cambiar a Vista Tabla',
+                    title: '2/3 · Lista + Cronograma (clic o T → Vista Tabla)',
+                    tooltip: '2/3 Dividida · T → Vista Tabla',
+                  }
+                : {
+                    ariaLabel: 'Vista 3/3: Vista Tabla. Clic para cambiar a Solo Cronograma',
+                    title: '3/3 · Vista Tabla (clic o T → Solo Cronograma)',
+                    tooltip: '3/3 Vista Tabla · T → Cronograma',
+                  };
+            return (
+              <div className="relative group inline-flex items-center shrink-0">
+                <button
+                  type="button"
+                  data-testid="cronograma-toggle-table-btn"
+                  data-layout-mode={layoutMode}
+                  onClick={handleCycleLayoutMode}
+                  aria-label={layoutMeta.ariaLabel}
+                  title={layoutMeta.title}
+                  className={`w-7 h-7 flex items-center justify-center rounded-[3px] border transition-all duration-150 active:scale-95 cursor-pointer shrink-0 ${
+                    layoutMode === 'timeline'
+                      ? 'bg-[#F4F4F1] dark:bg-zinc-800/60 border-dashed border-[#0C0C09]/60 dark:border-zinc-600 text-[#0C0C09] dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-800'
+                      : layoutMode === 'table'
+                      ? 'bg-[#0C0C09] dark:bg-zinc-100 border-[#0C0C09] dark:border-zinc-100 text-white dark:text-[#0C0C09] shadow-xs'
+                      : 'bg-white dark:bg-zinc-800 border-[#0C0C09] dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-700 shadow-xs'
+                  }`}
+                >
+                  {layoutMode === 'timeline' ? (
+                    /* 1/3: Solo Cronograma (barras Gantt a ancho completo) */
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5">
+                      <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="1.5" />
+                      <path d="M4 5.5h5M6.5 8.25h5.5M4.5 11h4.5" />
+                    </svg>
+                  ) : layoutMode === 'split' ? (
+                    /* 2/3: Dividida (lista izquierda + barras Gantt derecha) */
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5">
+                      <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="1.5" />
+                      <path d="M6.75 2.5v11" />
+                      <path d="M3.75 5.75h1.25M3.75 8.25h1.25M3.75 10.75h1.25" />
+                      <path d="M8.75 5.75h3M9.75 8.25h2.5M8.75 10.75h2" />
+                    </svg>
+                  ) : (
+                    /* 3/3: Vista Tabla completa */
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5">
+                      <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="1.5" />
+                      <path d="M2 5.75h12M6.25 5.75v7.75M10.5 5.75v7.75M2 9.5h12" />
+                    </svg>
+                  )}
+                </button>
+                <div className="pointer-events-none absolute top-full mt-1.5 left-0 hidden group-hover:flex flex-col items-start z-50 animate-fade-in">
+                  <div className="w-1.5 h-1.5 bg-[#0C0C09] dark:bg-zinc-100 rotate-45 -mb-0.5 ml-2.5" />
+                  <div className="bg-[#0C0C09] dark:bg-zinc-100 text-white dark:text-[#0C0C09] text-[10px] font-medium px-2 py-0.5 rounded shadow-lg whitespace-nowrap">
+                    {layoutMeta.tooltip}
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
-          {viewFormat === 'gantt' && onToggleShowTable && (
-            <div className="h-4 w-px bg-[#E2E2DC] dark:bg-zinc-800 shrink-0 hidden sm:block" />
-          )}
+          <div className="h-4 w-px bg-[#E2E2DC] dark:bg-zinc-800 shrink-0 hidden sm:block" />
 
           {/* Unified Gmail-style Search & Filter Bar */}
           <SearchFilterBar

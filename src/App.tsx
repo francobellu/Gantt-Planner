@@ -12,7 +12,6 @@ import {
   Compass,
   Copy,
   Diamond,
-  CalendarDays,
   Download,
   Eye,
   EyeOff,
@@ -32,7 +31,6 @@ import {
   Sliders,
   Sparkles,
   Sun,
-  Table2,
   Trash2,
   Upload,
   X,
@@ -352,7 +350,7 @@ export function App({
   initialScenarioId,
   initialView,
   initialSelectedProjectIds,
-  initialShowTable = true,
+  initialShowTable,
   initialProjectMenuOpen = false,
   initialSettingsOpen = false,
   initialReleasesModalOpen = false,
@@ -459,12 +457,29 @@ export function App({
     setViewFormat(next);
   };
 
-  const togglePrimaryView = () => {
+  const cycleLayoutMode = () => {
     if (currentView !== 'gantt') {
       setCurrentView('gantt');
       return;
     }
-    switchViewFormat(viewFormat === 'gantt' ? 'table' : 'gantt');
+    // 3-state cycle: 1: Solo Cronograma ('timeline') → 2: Dividida ('split') → 3: Tabla ('table') → 1: Solo Cronograma
+    beforeViewFormatChangeRef.current?.();
+    if (viewFormat === 'gantt' && !showTable) {
+      // 1 (timeline) -> 2 (split)
+      setShowTable(true);
+    } else if (viewFormat === 'gantt' && showTable) {
+      // 2 (split) -> 3 (table)
+      setViewFormat('table');
+      setShowTable(true);
+    } else {
+      // 3 (table) -> 1 (timeline)
+      setViewFormat('gantt');
+      setShowTable(false);
+    }
+  };
+
+  const togglePrimaryView = () => {
+    cycleLayoutMode();
   };
   const togglePrimaryViewRef = useRef(togglePrimaryView);
   togglePrimaryViewRef.current = togglePrimaryView;
@@ -3390,48 +3405,6 @@ export function App({
             )}
           </div>
 
-          {/* Botón único para alternar entre Cronograma y Tabla (muestra el formato de destino; atajo: T) */}
-          <div
-            data-testid="header-primary-nav"
-            className="flex items-center shrink-0"
-          >
-            {(() => {
-              const targetFormat: UnifiedViewFormat =
-                currentView !== 'gantt'
-                  ? viewFormat
-                  : viewFormat === 'gantt'
-                  ? 'table'
-                  : 'gantt';
-              const showTableTarget = targetFormat === 'table';
-              return (
-                <button
-                  type="button"
-                  data-testid="header-format-toggle"
-                  data-view-toggle-target={targetFormat}
-                  onClick={togglePrimaryView}
-                  className="px-2.5 py-1 text-xs font-semibold rounded-[4px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#0C0C09] dark:text-zinc-100 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 flex items-center gap-1.5 transition cursor-pointer shrink-0"
-                  title={
-                    showTableTarget
-                      ? 'Cambiar a formato Tabla completa multilínea con Seguimiento íntegro (atajo: T)'
-                      : 'Cambiar a formato Cronograma con Timeline interactivo (atajo: T)'
-                  }
-                >
-                  {showTableTarget ? (
-                    <>
-                      <Table2 className="w-3.5 h-3.5 shrink-0" />
-                      <span>Tabla</span>
-                    </>
-                  ) : (
-                    <>
-                      <CalendarDays className="w-3.5 h-3.5 shrink-0" />
-                      <span>Cronograma</span>
-                    </>
-                  )}
-                </button>
-              );
-            })()}
-          </div>
-
           {/* Botón para restablecer releases ocultas cuando hay alguna oculta (Icon-Only) */}
           {hiddenReleaseIds.length > 0 && (
             <button
@@ -3878,6 +3851,7 @@ export function App({
               scrollContainerRef={scrollContainerRef}
               showTable={showTable}
               onToggleShowTable={() => setShowTable((prev) => !prev)}
+              onCycleLayoutMode={cycleLayoutMode}
               showRowSeparators={showRowSeparators}
               onToggleRowSeparators={() => setShowRowSeparators((prev) => !prev)}
               showWeekendShading={showWeekendShading}

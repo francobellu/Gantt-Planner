@@ -4508,7 +4508,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.35.2', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.35.3', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5323,7 +5323,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.35.2', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.35.3', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5497,7 +5497,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.35.2', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.35.3', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -5573,7 +5573,8 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const appHtml = renderToString(React.createElement(mod.App));
     assert.ok(appHtml.includes('data-testid="table-platform-filter"'), 'App must contain unified table-platform-filter');
     assert.ok(!appHtml.includes('data-testid="header-toggle-focus-mode-btn"'), 'Redundant header-toggle-focus-mode-btn must be removed');
-    assert.ok(appHtml.includes('data-testid="header-format-toggle"'), 'App header must contain unified Tabla | Cronograma toggle');
+    assert.ok(!appHtml.includes('data-testid="header-format-toggle"'), 'Redundant top header format button must be removed');
+    assert.ok(appHtml.includes('data-testid="cronograma-toggle-table-btn"') && appHtml.includes('data-layout-mode="split"'), 'Toolbar must contain 3-state cyclic layout button');
     assert.ok(appHtml.includes('data-testid="header-settings-btn"'), 'App header must contain direct header-settings-btn');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
@@ -5999,10 +6000,10 @@ test('Excel Cronograma Completo splits dependencies per row with element names, 
     assert.ok(tableHtml.includes('App iOS Banking') && tableHtml.includes('App Android Banking'), 'Table renders projects');
     assert.ok(tableHtml.includes('T_26.03.1') && tableHtml.includes('Release Marzo 2026'), 'Table renders release');
 
-    // 5. App Header includes Tabla | Cronograma toggle
+    // 5. Toolbar exposes 3-state cyclic layout switcher and top header omits redundant format button
     const appHtml = renderToString(React.createElement(mod.App));
-    assert.ok(appHtml.includes('data-testid="header-format-toggle"'), 'App header must render header-format-toggle');
-    assert.ok(appHtml.includes('data-view-toggle-target="table"') && appHtml.includes('>Tabla</span>'), 'App header must display single toggle button pointing to destination format (Tabla)');
+    assert.ok(!appHtml.includes('data-testid="header-format-toggle"'), 'Top header must omit redundant format toggle');
+    assert.ok(appHtml.includes('data-testid="cronograma-toggle-table-btn"') && appHtml.includes('data-layout-mode="split"'), 'Toolbar must render 3-state cyclic layout switcher');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6020,8 +6021,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.35.2
-  assert.equal(pkg.version, '1.35.2', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.35.3
+  assert.equal(pkg.version, '1.35.3', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6119,7 +6120,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.35.2', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.35.3', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6167,7 +6168,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     // 7. Verify header buttons
     assert.ok(appHtml.includes('data-testid="header-import-btn"'), 'Header contains header-import-btn');
     assert.ok(appHtml.includes('data-testid="header-export-btn"'), 'Header contains header-export-btn');
-    assert.ok(appHtml.includes('data-testid="header-format-toggle"'), 'Header contains header-format-toggle');
+    assert.ok(!appHtml.includes('data-testid="header-format-toggle"'), 'Header omits redundant format toggle in favor of 3-state toolbar button');
+    assert.ok(appHtml.includes('data-testid="cronograma-toggle-table-btn"'), 'Toolbar contains 3-state cyclic layout button');
     assert.ok(!appHtml.includes('data-testid="header-help-btn"'), 'Ayuda is now inside SettingsModal, not top header');
     assert.ok(appHtml.includes('data-testid="header-toggle-row-separators-btn"'), 'Toolbar contains header-toggle-row-separators-btn');
     assert.ok(appHtml.includes('data-testid="header-toggle-weekend-shading-btn"'), 'Toolbar contains header-toggle-weekend-shading-btn');
@@ -6182,7 +6184,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.35.2') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.35.2');
+    assert.ok(settingsHtml.includes('v1.35.3') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.35.3');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6336,14 +6338,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.35.2');
+    assert.strictEqual(mod.APP_VERSION, '1.35.3');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.35.2', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.35.3', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.35.2 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.35.3 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -6495,10 +6497,10 @@ test('Test 62: Diagram project/release selection, contextual focus, moved import
       'App header must contain direct Export JSON button'
     );
     assert.ok(
-      appHtml.includes('data-testid="header-format-toggle"') &&
-        appHtml.includes('data-view-toggle-target="table"') &&
-        !appHtml.includes('data-testid="header-mode-gantt-btn"'),
-      'App header must render single format toggle button pointing to destination view'
+      !appHtml.includes('data-testid="header-format-toggle"') &&
+        appHtml.includes('data-testid="cronograma-toggle-table-btn"') &&
+        appHtml.includes('data-layout-mode="split"'),
+      'Unified 3-state layout button in toolbar replaces redundant top header format toggle'
     );
     assert.ok(
       appHtml.includes('data-testid="header-settings-btn"'),
@@ -6512,7 +6514,7 @@ test('Test 62: Diagram project/release selection, contextual focus, moved import
     // 4. Verify top header buttons are icon-only (do not contain text labels)
     assert.ok(!appHtml.includes('>Importar</span>'), 'Header import button must be icon-only');
     assert.ok(!appHtml.includes('>JSON</span>'), 'Header export JSON button must be icon-only');
-    assert.ok(appHtml.includes('data-view-toggle-target="table"') && appHtml.includes('>Tabla</span>'), 'Header format toggle must show destination format label');
+    assert.ok(!appHtml.includes('data-testid="header-format-toggle"'), 'Redundant header format toggle removed in favor of 3-state toolbar icon');
 
     const settingsBtnMatch = appHtml.match(/data-testid="header-settings-btn"[^>]*>([\s\S]*?)<\/button>/);
     assert.ok(settingsBtnMatch, 'Header settings button must exist');
@@ -8168,7 +8170,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.35.2', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.35.3', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8369,7 +8371,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.35.2', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.35.3', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8450,8 +8452,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.35.2 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.35.2 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.35.3 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.35.3 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8462,7 +8464,7 @@ test('Test 75: v1.35.2 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.35.2', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.35.3', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8524,9 +8526,9 @@ test('Test 75: v1.35.2 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.35.2', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.35.2', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.35.2 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.35.3', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.35.3', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.35.3 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8723,7 +8725,7 @@ test('Test 75: v1.35.2 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.35.2 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.35.3 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -11428,11 +11430,10 @@ test('Test 99: Primary page switcher (Cronograma | Informes) and right-aligned I
   const appSrc = await fs.readFile(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
 
   assert.ok(
-    appSrc.includes('data-testid="header-primary-nav"') &&
-      appSrc.includes('data-testid="header-format-toggle"') &&
-      appSrc.includes('data-view-toggle-target={targetFormat}') &&
-      appSrc.includes('onClick={togglePrimaryView}'),
-    'App header must render single Tabla/Cronograma toggle button'
+    !appSrc.includes('data-testid="header-format-toggle"') &&
+      appSrc.includes('const cycleLayoutMode =') &&
+      appSrc.includes('onCycleLayoutMode={cycleLayoutMode}'),
+    'App must wire 3-state cycleLayoutMode into GanttWorkspace and omit redundant top header switcher'
   );
 
   const rightActionsIdx = appSrc.indexOf('data-testid="header-right-actions"');
@@ -15767,11 +15768,10 @@ test('152. Header bar (Tabla | Cronograma toggle, icon-only Nuevo Proyecto & Exc
         exportExcelIdx < themeBtnIdx &&
         appSrc.includes('data-testid="excel-export-full-btn"') &&
         appSrc.includes('data-testid="excel-export-filtered-btn"') &&
-        appSrc.includes('data-testid="header-format-toggle"') &&
-        appSrc.includes('data-view-toggle-target={targetFormat}') &&
-        !appSrc.includes('data-testid="header-mode-gantt-btn"') &&
+        !appSrc.includes('data-testid="header-format-toggle"') &&
+        appSrc.includes('onCycleLayoutMode={cycleLayoutMode}') &&
         !rightActionsSlice.includes('Nuevo Proyecto</span>'),
-      'Header bar must keep icon-only Nuevo Proyecto & Excel (full + filtered menu) and single Tabla/Cronograma toggle button'
+      'Header bar must keep icon-only Nuevo Proyecto & Excel (full + filtered menu) without redundant top format button'
     );
 
     const primitivesSrc = await fs.readFile(path.resolve(__dirname, '../src/components/TableRowPrimitives.tsx'), 'utf8');
@@ -15955,6 +15955,100 @@ test('154. showParentsOnFilter=false hides non-matching parent projects & releas
     assert.ok(!wsNoParentsHtml.includes('data-unified-row-id="release:rel-1"'), 'Non-matching parent release row must NOT render when showParentsOnFilter=false');
     assert.ok(!wsNoParentsHtml.includes('data-unified-row-id="t-other"'), 'Non-matching sibling task must NOT render');
     assert.ok(!wsNoParentsHtml.includes('data-testid="project-tree-rail-t-sdk"'), 'Orphan flat task row must hide dangling tree rail when parent project row is hidden');
+  } finally {
+    await fs.unlink(tmpFile).catch(() => {});
+  }
+});
+
+test('155. 3-state cyclic layout button (Solo Cronograma → Dividida → Vista Tabla) renders in all 3 modes with smooth FLIP/CSS animations and removes redundant header switcher', async () => {
+  const esbuild = await import('esbuild');
+  const fs = await import('node:fs/promises');
+  const path = await import('node:path');
+  const { pathToFileURL } = await import('node:url');
+  const ReactMod = await import('react');
+  const React = ReactMod.default || ReactMod;
+  const ReactDOMServer = await import('react-dom/server');
+  const { renderToString } = ReactDOMServer.default || ReactDOMServer;
+  const tmpFile = path.resolve(__dirname, `./tmp_3state_layout_${Date.now()}.mjs`);
+
+  try {
+    await esbuild.build({
+      stdin: {
+        contents: `
+          export { GanttWorkspace } from './src/components/GanttWorkspace.tsx';
+          export { computeGanttMetrics } from './src/utils/ganttEngine.ts';
+        `,
+        resolveDir: path.resolve(__dirname, '..'),
+        loader: 'tsx',
+      },
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      packages: 'external',
+      outfile: tmpFile,
+      jsx: 'automatic',
+    });
+
+    const mod = await import(pathToFileURL(tmpFile).href);
+    const releases = [{ id: 'rel-1', code: 'T_27.2.1', name: 'FEBRERO', milestones: [] }];
+    const projects = [{ id: 'p-1', name: 'Proyecto 1', releaseId: 'rel-1', platform: 'iOS', alertLevel: 0 }];
+    const items = mod.computeGanttMetrics([
+      { id: 't-1', projectId: 'p-1', name: 'Tarea 1', type: 'task', startDate: '2027-01-05', endDate: '2027-01-12', duration: 8, slack: 0, progress: 50, dependencies: [] },
+    ]);
+
+    const commonProps = {
+      items,
+      projects,
+      releases,
+      groupingMode: 'release',
+      groupByProject: true,
+      zoom: 'day',
+      showCriticalPath: false,
+      showCpmFloat: false,
+      autoCascade: true,
+      scrollContainerRef: { current: null },
+      onUpdateItem: () => {},
+      onEditModal: () => {},
+      onDeleteItem: () => {},
+      onDuplicateItem: () => {},
+      onQuickAdd: () => {},
+    };
+
+    // State 1: Solo Cronograma (timeline)
+    const timelineHtml = renderToString(
+      React.createElement(mod.GanttWorkspace, { ...commonProps, viewFormat: 'gantt', showTable: false })
+    );
+    assert.ok(timelineHtml.includes('data-layout-mode="timeline"'), 'State 1 must expose data-layout-mode="timeline"');
+    assert.ok(timelineHtml.includes('data-testid="cronograma-toggle-table-btn"'), '3-state button must be visible in timeline mode');
+    assert.ok(!timelineHtml.includes('data-testid="wbs-table-header"'), 'Timeline-only mode hides left table');
+    assert.ok(timelineHtml.includes('data-testid="gantt-timeline-pane"'), 'Timeline-only mode renders timeline pane');
+
+    // State 2: Dividida (split)
+    const splitHtml = renderToString(
+      React.createElement(mod.GanttWorkspace, { ...commonProps, viewFormat: 'gantt', showTable: true })
+    );
+    assert.ok(splitHtml.includes('data-layout-mode="split"'), 'State 2 must expose data-layout-mode="split"');
+    assert.ok(splitHtml.includes('data-testid="cronograma-toggle-table-btn"'), '3-state button must be visible in split mode');
+    assert.ok(splitHtml.includes('data-testid="wbs-table-header"'), 'Split mode renders left table');
+    assert.ok(splitHtml.includes('data-testid="gantt-timeline-pane"'), 'Split mode renders timeline pane');
+    assert.ok(splitHtml.includes('data-testid="gantt-split-handle"'), 'Split mode renders draggable divider');
+
+    // State 3: Vista Tabla (table)
+    const tableHtml = renderToString(
+      React.createElement(mod.GanttWorkspace, { ...commonProps, viewFormat: 'table', showTable: true })
+    );
+    assert.ok(tableHtml.includes('data-layout-mode="table"'), 'State 3 must expose data-layout-mode="table"');
+    assert.ok(tableHtml.includes('data-testid="cronograma-toggle-table-btn"'), '3-state button must stay visible in table mode');
+    assert.ok(tableHtml.includes('data-testid="wbs-table-header"'), 'Table mode renders full table');
+    assert.ok(!tableHtml.includes('data-testid="gantt-timeline-pane"'), 'Table mode hides timeline pane');
+
+    // Verify FLIP horizontal animation + CSS timeline reveal + scroll-anchor fallback
+    const [cssSrc, hookSrc] = await Promise.all([
+      fs.readFile(path.resolve(__dirname, '../src/index.css'), 'utf8'),
+      fs.readFile(path.resolve(__dirname, '../src/hooks/useRowHeightTransition.ts'), 'utf8'),
+    ]);
+    assert.ok(cssSrc.includes('@keyframes layoutTimelineReveal'), 'CSS must define layoutTimelineReveal keyframe');
+    assert.ok(hookSrc.includes('snapshot.anchorIndex >= 0'), 'useRowHeightTransition must preserve scroll anchor when transitioning Tabla -> Solo Cronograma');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }

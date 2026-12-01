@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.35.3',
+    date: '01 Dic 2026',
+    title: 'Conmutador cíclico de 3 vistas animadas y cabecera simplificada',
+    isLatest: true,
+    features: [
+      'Convertido el botón izquierdo del toolbar en conmutador cíclico único de 3 estados (1: Solo Cronograma → 2: Lista + Cronograma → 3: Vista Tabla, atajo T) con iconos dedicados de 28x28px y tooltips informativos',
+      'Añadidas transiciones animadas FLIP horizontales (220ms), animación de altura de filas (180ms) y compensación exacta de ancla de scroll incluso en saltos directos Tabla → Solo Cronograma',
+      'Eliminado el botón redundante de la barra superior para dejar un único punto de control',
+    ],
+  },
+  {
     version: '1.35.2',
     date: '01 Dic 2026',
     title: 'Respetar Mostrar padres desmarcado en búsquedas con Tipo=Todos',
-    isLatest: true,
     features: [
       'Corregido evaluateTableHierarchyFilter para que con Mostrar padres desmarcado en Tipo=Todos solo incluya proyectos y releases que coincidan directamente sin arrastrar padres de subtareas coincidentes',
       'Actualizado GanttWorkspace (displayRows y visibleProjectGroups) para ocultar cabeceras de release/proyecto padre no coincidentes y suprimir la guía de árbol colgante en filas planas',

@@ -6,6 +6,7 @@ export const ROW_HEIGHT_TRANSITION_MS = 180;
 
 interface RowTransitionSnapshot {
   anchorRowId: string | null;
+  anchorIndex: number;
   anchorOffsetFromTop: number;
   prevHeights: Map<string, number>;
 }
@@ -69,6 +70,7 @@ export function useRowHeightTransition({
 
     pendingSnapshotRef.current = {
       anchorRowId,
+      anchorIndex,
       anchorOffsetFromTop,
       prevHeights,
     };
@@ -112,6 +114,16 @@ export function useRowHeightTransition({
         const delta = newOffsetFromTop - snapshot.anchorOffsetFromTop;
         if (Math.abs(delta) > 0.5) {
           container.scrollTop += delta;
+        }
+      } else if (isFixedRowHeight && snapshot.anchorIndex >= 0) {
+        // Fallback when switching directly from Tabla -> Solo Cronograma (left table unmounted):
+        // align fixed 50px timeline rows to the exact visual Y of the anchored row.
+        const targetScrollTop = Math.max(
+          0,
+          headerHeight + snapshot.anchorIndex * fixedRowHeight - snapshot.anchorOffsetFromTop
+        );
+        if (Math.abs(container.scrollTop - targetScrollTop) > 0.5) {
+          container.scrollTop = targetScrollTop;
         }
       }
     }
