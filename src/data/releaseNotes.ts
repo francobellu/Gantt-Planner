@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.35.4',
+    date: '01 Dic 2026',
+    title: 'Selector de Proyectos movido a Ajustes → Proyectos y cabecera despejada',
+    isLatest: true,
+    features: [
+      'Movida la selección, búsqueda, creación y eliminación de proyectos desde el menú desplegable de la cabecera a la nueva categoría Ajustes → Proyectos (sin recorte de nombres, con release asignada, candado de bloqueo y conteo de tareas)',
+      'Añadido indicador ámbar discreto en la cabecera cuando haya proyectos ocultos para abrir Ajustes → Proyectos en un clic',
+      'Cabecera superior liberada',
+    ],
+  },
+  {
     version: '1.35.3',
     date: '01 Dic 2026',
     title: 'Conmutador cíclico de 3 vistas animadas y cabecera simplificada',
-    isLatest: true,
     features: [
       'Convertido el botón izquierdo del toolbar en conmutador cíclico único de 3 estados (1: Solo Cronograma → 2: Lista + Cronograma → 3: Vista Tabla, atajo T) con iconos dedicados de 28x28px y tooltips informativos',
       'Añadidas transiciones animadas FLIP horizontales (220ms), animación de altura de filas (180ms) y compensación exacta de ancla de scroll incluso en saltos directos Tabla → Solo Cronograma',

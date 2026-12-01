@@ -17,6 +17,9 @@ import {
   Search,
   Tag,
   CheckCircle2,
+  FolderKanban,
+  Lock,
+  Trash2,
 } from 'lucide-react';
 import {
   APP_VERSION,
@@ -24,6 +27,7 @@ import {
   GanttItem,
   GanttProject,
   PlanHistoryEntry,
+  PROJECT_COLORS,
   Release,
   ReleaseGuideVisibility,
   WorkCalendarConfig,
@@ -33,7 +37,7 @@ import { ReleasesModal } from './ReleasesModal';
 import { PlanHistoryPage } from './PlanHistoryPage';
 import { HelpPage } from './HelpPage';
 
-export type SettingsCategory = 'general' | 'releases' | 'history' | 'help' | 'changelog';
+export type SettingsCategory = 'general' | 'projects' | 'releases' | 'history' | 'help' | 'changelog';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -51,6 +55,14 @@ interface SettingsModalProps {
   onOpenReleaseNotes?: () => void;
   workCalendar?: WorkCalendarConfig;
   onChangeWorkCalendar?: (next: WorkCalendarConfig) => void;
+  // Projects visibility & management category
+  selectedProjectIds?: string[];
+  hiddenReleaseIds?: string[];
+  onToggleSelectProject?: (projectId: string) => void;
+  onSelectAllProjects?: () => void;
+  onDeselectAllProjects?: () => void;
+  onDeleteProject?: (projectId: string) => void;
+  onCreateNewProject?: () => void;
   // Releases category (optional for backward compatibility)
   releases?: Release[];
   projects?: GanttProject[];
@@ -89,6 +101,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   releases = [],
   projects = [],
   items = [],
+  selectedProjectIds,
+  hiddenReleaseIds = [],
+  onToggleSelectProject,
+  onSelectAllProjects,
+  onDeselectAllProjects,
+  onDeleteProject,
+  onCreateNewProject,
   guideVisibility = 'selected',
   onChangeGuideVisibility,
   onUpdateReleases,
@@ -105,6 +124,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const [activeCategory, setActiveCategory] = useState<SettingsCategory>(initialCategory);
   const [categorySearch, setCategorySearch] = useState('');
+  const [projectSearch, setProjectSearch] = useState('');
   const [holidayInput, setHolidayInput] = useState('');
 
   useEffect(() => {
@@ -153,6 +173,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       icon: <Settings className="w-3.5 h-3.5 text-white" />,
       iconBg: 'bg-zinc-600 dark:bg-zinc-500',
       keywords: 'general vista truncado separadores fin de semana festivos laborables visibilidad',
+    },
+    {
+      id: 'projects',
+      label: 'Proyectos',
+      subtitle: 'Visibilidad, selección y gestión de proyectos',
+      icon: <FolderKanban className="w-3.5 h-3.5 text-white" />,
+      iconBg: 'bg-violet-600',
+      badge:
+        projects.length > 0
+          ? `${selectedProjectIds ? selectedProjectIds.length : projects.length}/${projects.length}`
+          : undefined,
+      keywords: 'proyectos visibilidad ocultar mostrar seleccionar eliminar crear bloqueo',
     },
     {
       id: 'releases',
@@ -259,6 +291,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               const isActive = activeCategory === cat.id;
               const categoryHints: Record<SettingsCategory, string> = {
                 general: 'Ajustes generales de visualización, calendario laboral y copias de seguridad (atajo: G)',
+                projects: 'Seleccionar proyectos visibles en el espacio de trabajo, crear o eliminar proyectos',
                 releases: 'Catálogo de releases oficiales, fechas e hitos Quality Gate',
                 history: 'Historial cronológico y agrupado de todos los cambios del plan (atajo: H)',
                 help: 'Manual interactivo, guía de funcionalidades y atajos de teclado (atajo: A)',
@@ -642,6 +675,199 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
           )}
+
+          {activeCategory === 'projects' && (() => {
+            const effectiveSelectedIds = selectedProjectIds ?? projects.map((p) => p.id);
+            const selectedSet = new Set(effectiveSelectedIds);
+            const hiddenRelSet = new Set(hiddenReleaseIds);
+            const releaseById = new Map(releases.map((r) => [r.id, r]));
+            const taskCountByProject = new Map<string, number>();
+            for (const it of items) {
+              if (!it.projectId) continue;
+              taskCountByProject.set(it.projectId, (taskCountByProject.get(it.projectId) || 0) + 1);
+            }
+            const q = projectSearch.trim().toLowerCase();
+            const filteredProjects = projects.filter((p) => {
+              if (!q) return true;
+              const rel = p.releaseId ? releaseById.get(p.releaseId) : undefined;
+              return (
+                p.name.toLowerCase().includes(q) ||
+                (rel?.code || '').toLowerCase().includes(q) ||
+                (rel?.name || '').toLowerCase().includes(q)
+              );
+            });
+
+            return (
+              <div
+                data-testid="settings-panel-projects"
+                data-projects-dropdown-menu="true"
+                className="flex-1 overflow-y-auto p-5 space-y-4"
+              >
+                {/* Toolbar card: search + Todos / Ninguno + Nuevo Proyecto */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5 p-3.5 rounded-[8px] bg-[#F4F4F1]/80 dark:bg-zinc-900/70 border border-[#E2E2DC] dark:border-zinc-800">
+                  <div className="relative flex-1 min-w-[200px]">
+                    <Search className="w-3.5 h-3.5 text-[#6B6B66] dark:text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      data-testid="settings-projects-search"
+                      value={projectSearch}
+                      onChange={(e) => setProjectSearch(e.target.value)}
+                      placeholder="Buscar proyecto o release..."
+                      className="w-full pl-8 pr-2.5 py-1.5 rounded-[6px] bg-white dark:bg-zinc-950 border border-[#E2E2DC] dark:border-zinc-700 text-xs text-[#0C0C09] dark:text-zinc-100 placeholder-[#6B6B66] dark:placeholder-zinc-500 outline-none focus:ring-1 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                    <span className="text-[11px] font-mono text-[#6B6B66] dark:text-zinc-400">
+                      Visibles: <strong className="text-[#0C0C09] dark:text-zinc-100">{effectiveSelectedIds.length}/{projects.length}</strong>
+                    </span>
+                    {onSelectAllProjects && (
+                      <button
+                        type="button"
+                        data-select-all-btn="true"
+                        onClick={onSelectAllProjects}
+                        className="px-2 py-1 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-[11px] font-semibold cursor-pointer transition"
+                      >
+                        Todos
+                      </button>
+                    )}
+                    {onDeselectAllProjects && (
+                      <button
+                        type="button"
+                        data-deselect-all-btn="true"
+                        onClick={onDeselectAllProjects}
+                        className="px-2 py-1 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-[11px] font-semibold cursor-pointer transition"
+                      >
+                        Ninguno
+                      </button>
+                    )}
+                    {onCreateNewProject && (
+                      <button
+                        type="button"
+                        data-add-project-dropdown-btn="true"
+                        onClick={() => {
+                          onClose();
+                          onCreateNewProject();
+                        }}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[5px] bg-[#0C0C09] hover:bg-[#312C85] dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-[#0C0C09] text-[11px] font-semibold cursor-pointer transition"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Nuevo Proyecto</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Hidden releases warning banner */}
+                {hiddenReleaseCount > 0 && (
+                  <div
+                    data-testid="dropdown-hidden-releases-banner"
+                    className="flex items-center justify-between px-3 py-2 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-[8px] text-xs text-amber-800 dark:text-amber-300"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <EyeOff className="w-4 h-4 shrink-0" />
+                      <span>Hay {hiddenReleaseCount} release(s) oculta(s) que esconden sus proyectos asociados.</span>
+                    </div>
+                    {onResetHiddenReleases && (
+                      <button
+                        type="button"
+                        data-testid="dropdown-reset-hidden-releases-btn"
+                        onClick={onResetHiddenReleases}
+                        className="font-bold underline hover:text-amber-950 dark:hover:text-amber-100 cursor-pointer shrink-0 ml-2"
+                      >
+                        Mostrar todas
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* Full project list without cramped truncation */}
+                <div className="rounded-[8px] border border-[#E2E2DC] dark:border-zinc-800 divide-y divide-[#E2E2DC]/70 dark:divide-zinc-800/80 overflow-hidden bg-white dark:bg-zinc-950/40">
+                  {filteredProjects.length === 0 ? (
+                    <div className="p-6 text-center text-xs text-[#6B6B66] dark:text-zinc-400">
+                      No hay proyectos que coincidan con «{projectSearch}».
+                    </div>
+                  ) : (
+                    filteredProjects.map((project) => {
+                      const isChecked = selectedSet.has(project.id);
+                      const rel = project.releaseId ? releaseById.get(project.releaseId) : undefined;
+                      const isReleaseHidden = Boolean(project.releaseId && hiddenRelSet.has(project.releaseId));
+                      const colorDot =
+                        PROJECT_COLORS.find((c) => c.value === project.color)?.bg || 'bg-[#0C0C09]';
+                      const count = taskCountByProject.get(project.id) || 0;
+
+                      return (
+                        <div
+                          key={project.id}
+                          data-project-menu-item={project.id}
+                          className={`flex items-center justify-between gap-3 px-3.5 py-2.5 transition ${
+                            isChecked
+                              ? 'bg-white dark:bg-zinc-900/60 text-[#0C0C09] dark:text-zinc-100'
+                              : 'bg-[#F4F4F1]/50 dark:bg-zinc-950/60 text-[#6B6B66] dark:text-zinc-500'
+                          }`}
+                        >
+                          <label className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => onToggleSelectProject?.(project.id)}
+                              className="rounded-[3px] border-[#0C0C09] dark:border-zinc-600 text-[#0C0C09] focus:ring-0 cursor-pointer shrink-0"
+                            />
+                            <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${colorDot}`} />
+                            <span className="font-semibold text-xs truncate">
+                              {project.name}
+                            </span>
+                            {rel && (
+                              <span className="px-1.5 py-0.5 rounded bg-[#F4F4F1] dark:bg-zinc-800 border border-[#E2E2DC] dark:border-zinc-700 font-mono text-[10px] text-[#6B6B66] dark:text-zinc-300 shrink-0">
+                                {rel.code}
+                              </span>
+                            )}
+                            {project.locked && (
+                              <span
+                                title="Proyecto bloqueado en el cronograma"
+                                className="inline-flex items-center shrink-0 text-amber-600 dark:text-amber-400"
+                              >
+                                <Lock className="w-3.5 h-3.5" />
+                              </span>
+                            )}
+                            {isReleaseHidden && (
+                              <span
+                                className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 font-mono shrink-0"
+                                title="La release asignada a este proyecto está oculta"
+                              >
+                                Release oculta
+                              </span>
+                            )}
+                          </label>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-[11px] font-mono text-[#6B6B66] dark:text-zinc-400">
+                              {count}t
+                            </span>
+                            {onDeleteProject && (
+                              <button
+                                type="button"
+                                data-testid={`delete-project-menu-btn-${project.id}`}
+                                data-delete-project-btn={project.id}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  onDeleteProject(project.id);
+                                }}
+                                className="p-1.5 rounded-[4px] text-[#6B6B66] hover:text-[#DC2626] hover:bg-rose-500/10 transition cursor-pointer"
+                                title={`Eliminar proyecto ${project.name}`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            );
+          })()}
 
           {activeCategory === 'releases' && (
             <div

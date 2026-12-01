@@ -8,19 +8,16 @@ import {
   Calendar,
   Check,
   CheckCircle2,
-  ChevronDown,
   Compass,
   Copy,
   Diamond,
   Download,
   Eye,
-  EyeOff,
   FileSpreadsheet,
   Flame,
   FolderKanban,
   FolderPlus,
   Layers,
-  Lock,
   Maximize2,
   Moon,
   PanelRight,
@@ -31,7 +28,6 @@ import {
   Sliders,
   Sparkles,
   Sun,
-  Trash2,
   Upload,
   X,
 } from 'lucide-react';
@@ -1162,7 +1158,9 @@ export function App({
   });
 
   const [showReleasesModal, setShowReleasesModal] = useState<boolean>(initialReleasesModalOpen || false);
-  const [settingsCategory, setSettingsCategory] = useState<SettingsCategory>('general');
+  const [settingsCategory, setSettingsCategory] = useState<SettingsCategory>(
+    initialProjectMenuOpen ? 'projects' : 'general'
+  );
   const openSettings = (category: SettingsCategory = 'general') => {
     setSettingsCategory(category);
     setShowSettingsModal(true);
@@ -1369,7 +1367,9 @@ export function App({
     } catch {}
   }, [truncateCharLimit]);
 
-  const [showSettingsModal, setShowSettingsModal] = useState<boolean>(false);
+  const [showSettingsModal, setShowSettingsModal] = useState<boolean>(
+    Boolean(initialSettingsOpen || initialProjectMenuOpen)
+  );
   const [showReleaseNotesModal, setShowReleaseNotesModal] = useState<boolean>(false);
 
   // Focus Mode state
@@ -1419,7 +1419,6 @@ export function App({
 
   // Minimalist UI toggles and menus
   const [showMetricsDrawer, setShowMetricsDrawer] = useState<boolean>(false);
-  const [projectMenuOpen, setProjectMenuOpen] = useState<boolean>(initialProjectMenuOpen);
   const [createProjectModalOpen, setCreateProjectModalOpen] = useState<boolean>(false);
   const [headerWizardOpen, setHeaderWizardOpen] = useState<boolean>(false);
   const [newProjectFormName, setNewProjectFormName] = useState<string>('');
@@ -1428,7 +1427,6 @@ export function App({
   const [newProjectFormPlatform, setNewProjectFormPlatform] = useState<ProjectPlatform>('iOS/Android');
   const [newProjectFormAlertLevel, setNewProjectFormAlertLevel] = useState<ProjectAlertLevel>(0);
 
-  const projectMenuRef = useRef<HTMLDivElement>(null);
   const metricsDrawerRef = useRef<HTMLDivElement>(null);
   const metricsToggleBtnRef = useRef<HTMLButtonElement>(null);
   const handleExportJSONRef = useRef<() => void>(() => {});
@@ -1437,7 +1435,6 @@ export function App({
     showReleasesModal: false,
     showReleaseNotesModal: false,
     showMetricsDrawer: false,
-    projectMenuOpen: false,
     showCommitsSidebar: false,
     selectedEntity: null as FocusEntity | null,
   });
@@ -1446,7 +1443,6 @@ export function App({
     showReleasesModal,
     showReleaseNotesModal,
     showMetricsDrawer,
-    projectMenuOpen,
     showCommitsSidebar,
     selectedEntity,
   };
@@ -1454,9 +1450,6 @@ export function App({
   useEffect(() => {
     const handleGlobalClick = (e: MouseEvent) => {
       const target = e.target as Node;
-      if (projectMenuRef.current && !projectMenuRef.current.contains(target)) {
-        setProjectMenuOpen(false);
-      }
       if (
         showMetricsDrawer &&
         metricsDrawerRef.current &&
@@ -1478,13 +1471,11 @@ export function App({
           return;
         }
         if (
-          st.projectMenuOpen ||
           st.showMetricsDrawer ||
           st.showSettingsModal ||
           st.showReleasesModal ||
           st.showReleaseNotesModal
         ) {
-          setProjectMenuOpen(false);
           setShowMetricsDrawer(false);
           setShowSettingsModal(false);
           setShowReleasesModal(false);
@@ -3153,7 +3144,6 @@ export function App({
           return Array.from(next);
         });
         setSelectedProjectId('all');
-        setProjectMenuOpen(false);
 
         recordPlanChange(
           'create_item',
@@ -3243,167 +3233,23 @@ export function App({
       {/* Top Navigation Bar — Single Clean 48px Bar */}
       <header className="sticky top-0 z-50 shrink-0 h-12 px-4 bg-[#F4F4F1] dark:bg-[#0C0C09] border-b border-[#0C0C09] dark:border-zinc-800 flex items-center justify-between gap-3 select-none">
         
-        {/* LEFT: Primary Workflow Controls */}
+        {/* LEFT: Contextual visibility alerts (Proyectos ocultos / Releases ocultas) + status toast */}
         <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-          {/* Selector "Proyectos" con selección múltiple */}
-          <div ref={projectMenuRef} className="relative" data-dropdown-container="true">
+          {/* Indicador discreto cuando hay proyectos ocultos (la gestión completa está en Ajustes → Proyectos) */}
+          {selectedProjectIds.length < effectiveProjects.length && (
             <button
               type="button"
-              data-project-selector-btn="true"
-              onClick={() => {
-                setProjectMenuOpen((prev) => !prev);
-              }}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[4px] bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 border border-[#0C0C09] dark:border-zinc-700 text-xs font-medium text-[#0C0C09] dark:text-zinc-200 transition shadow-none cursor-pointer"
-              title="Seleccionar proyectos visibles en el Gantt"
+              data-testid="header-hidden-projects-btn"
+              onClick={() => openSettings('projects')}
+              className="flex items-center gap-1.5 px-2 py-1 rounded-[4px] border border-amber-600 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-xs font-medium transition cursor-pointer shrink-0 animate-fade-in"
+              title={`Mostrando ${selectedProjectIds.length} de ${effectiveProjects.length} proyectos. Clic para gestionar en Ajustes → Proyectos.`}
             >
-              <FolderKanban className="w-3.5 h-3.5 text-[#6B6B66]" />
-              <span className="font-display font-medium">Proyectos</span>
-              {selectedProjectIds.length < effectiveProjects.length && (
-                <span className="w-1.5 h-1.5 rounded-full bg-[#312C85] shrink-0" />
-              )}
-              <span className="px-1.5 py-0.2 rounded-[2px] text-[10px] font-mono bg-[#F4F4F1] dark:bg-zinc-800 text-[#0C0C09] dark:text-zinc-300 border border-[#E2E2DC] dark:border-zinc-700">
+              <FolderKanban className="w-3.5 h-3.5 shrink-0" />
+              <span className="font-mono text-[11px] font-bold">
                 {selectedProjectIds.length}/{effectiveProjects.length}
               </span>
-              <ChevronDown className="w-3 h-3 text-[#6B6B66]" />
             </button>
-
-            {projectMenuOpen && (
-              <div
-                data-projects-dropdown-menu="true"
-                className="absolute left-0 top-10 w-72 p-2 bg-white dark:bg-zinc-900 border border-[#0C0C09] dark:border-zinc-700 rounded-[4px] shadow-xl z-50 text-xs flex flex-col gap-1 max-h-[380px] overflow-y-auto"
-              >
-                <div className="flex items-center justify-between px-2 py-1 border-b border-[#E2E2DC] dark:border-zinc-800 pb-1.5 mb-0.5">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#6B6B66] dark:text-zinc-400">
-                    Visibles en Gantt ({selectedProjectIds.length}/{projectGroups.length})
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      data-select-all-btn="true"
-                      onClick={handleSelectAllProjects}
-                      className="text-[10px] text-[#0C0C09] dark:text-zinc-200 hover:underline font-bold cursor-pointer"
-                    >
-                      Todos
-                    </button>
-                    <span className="text-[#D1D1CB] dark:text-zinc-700">·</span>
-                    <button
-                      type="button"
-                      data-deselect-all-btn="true"
-                      onClick={handleDeselectAllProjects}
-                      className="text-[10px] text-[#6B6B66] hover:underline cursor-pointer"
-                    >
-                      Ninguno
-                    </button>
-                  </div>
-                </div>
-
-                {hiddenReleaseIds.length > 0 && (
-                  <div
-                    data-testid="dropdown-hidden-releases-banner"
-                    className="flex items-center justify-between px-2 py-1.5 mb-1 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded text-[11px] text-amber-800 dark:text-amber-300"
-                  >
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <EyeOff className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">{hiddenReleaseIds.length} release(s) oculta(s)</span>
-                    </div>
-                    <button
-                      type="button"
-                      data-testid="dropdown-reset-hidden-releases-btn"
-                      onClick={handleResetHiddenReleases}
-                      className="font-bold underline hover:text-amber-900 dark:hover:text-amber-100 cursor-pointer shrink-0 ml-1"
-                    >
-                      Mostrar todas
-                    </button>
-                  </div>
-                )}
-
-                {projectGroups.map((group) => {
-                  const isChecked = selectedProjectIds.includes(group.project.id);
-                  const isReleaseHidden =
-                    Boolean(group.project.releaseId && hiddenReleaseIds.includes(group.project.releaseId));
-                  const colorDot =
-                    PROJECT_COLORS.find((c) => c.value === group.project.color)?.bg ||
-                    'bg-[#0C0C09]';
-                  return (
-                    <div
-                      key={group.project.id}
-                      data-project-menu-item={group.project.id}
-                      className={`flex items-center justify-between px-2.5 py-1.5 rounded-[2px] text-left transition ${
-                        isChecked
-                          ? 'bg-[#F4F4F1] dark:bg-zinc-800/80 text-[#0C0C09] dark:text-white font-medium'
-                          : 'hover:bg-[#F4F4F1]/60 dark:hover:bg-zinc-800/40 text-[#6B6B66] dark:text-zinc-400'
-                      }`}
-                    >
-                      <label className="flex items-center gap-2 min-w-0 pr-1 flex-1 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => handleToggleSelectProject(group.project.id)}
-                          className="rounded-[2px] border-[#0C0C09] dark:border-zinc-700 text-[#0C0C09] focus:ring-0 cursor-pointer"
-                        />
-                        <span className={`w-2 h-2 rounded-full shrink-0 ${colorDot}`} />
-                        <span className="truncate max-w-[120px] font-display">
-                          {group.project.name}
-                        </span>
-                        {group.project.locked && (
-                          <span
-                            title="Proyecto bloqueado en el cronograma"
-                            className="inline-flex items-center shrink-0 text-amber-600 dark:text-amber-400"
-                          >
-                            <Lock className="w-3 h-3" />
-                          </span>
-                        )}
-                        {isReleaseHidden && (
-                          <span
-                            className="text-[9px] px-1 py-0.2 rounded bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 font-mono shrink-0"
-                            title="La release asignada a este proyecto está oculta"
-                          >
-                            Oculto
-                          </span>
-                        )}
-                      </label>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="text-[10px] font-mono opacity-80">
-                          {group.items.length}t
-                        </span>
-                        <button
-                          type="button"
-                          data-testid={`delete-project-menu-btn-${group.project.id}`}
-                          data-delete-project-btn={group.project.id}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            handleDeleteProject(group.project.id);
-                          }}
-                          className="p-1 rounded-[2px] text-[#6B6B66] hover:text-[#DC2626] hover:bg-rose-500/10 transition cursor-pointer"
-                          title={`Eliminar proyecto ${group.project.name}`}
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-
-                <div className="border-t border-[#E2E2DC] dark:border-zinc-800 my-1" />
-                <button
-                  type="button"
-                  data-add-project-dropdown-btn="true"
-                  onClick={() => {
-                    setNewProjectFormName(`Proyecto ${projects.length + 1}`);
-                    setNewProjectFormReleaseId(releases[0]?.id || 'rel-t-26-12-1');
-                    setNewProjectFormColor('indigo');
-                    setCreateProjectModalOpen(true);
-                    setProjectMenuOpen(false);
-                  }}
-                  className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-[4px] bg-[#0C0C09] hover:bg-[#312C85] dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-[#0C0C09] font-display font-semibold transition cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Nuevo Proyecto</span>
-                </button>
-              </div>
-            )}
-          </div>
+          )}
 
           {/* Botón para restablecer releases ocultas cuando hay alguna oculta (Icon-Only) */}
           {hiddenReleaseIds.length > 0 && (
@@ -4154,6 +4000,18 @@ export function App({
         releases={releases}
         projects={effectiveProjects}
         items={computedItems}
+        selectedProjectIds={selectedProjectIds}
+        hiddenReleaseIds={hiddenReleaseIds}
+        onToggleSelectProject={handleToggleSelectProject}
+        onSelectAllProjects={handleSelectAllProjects}
+        onDeselectAllProjects={handleDeselectAllProjects}
+        onDeleteProject={handleDeleteProject}
+        onCreateNewProject={() => {
+          setNewProjectFormName(`Proyecto ${projects.length + 1}`);
+          setNewProjectFormReleaseId(releases[0]?.id || 'rel-t-26-12-1');
+          setNewProjectFormColor('indigo');
+          setCreateProjectModalOpen(true);
+        }}
         guideVisibility={releaseGuideVisibility}
         onChangeGuideVisibility={setReleaseGuideVisibility}
         onUpdateReleases={handleUpdateReleasesWithHistory}
