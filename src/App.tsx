@@ -18,6 +18,7 @@ import {
   EyeOff,
   FileSpreadsheet,
   Flame,
+  FlaskConical,
   FolderKanban,
   FolderPlus,
   Layers,
@@ -126,6 +127,7 @@ import { ReleasesModal } from './components/ReleasesModal';
 import { SettingsCategory, SettingsModal } from './components/SettingsModal';
 import { ReleaseNotesModal } from './components/ReleaseNotesModal';
 import { ReportsView } from './components/ReportsView';
+import { UnifiedTablePrototype } from './components/UnifiedTablePrototype';
 import { ProjectLockedAlertModal } from './components/ProjectLockedAlertModal';
 import { RightSidePanel, RightSidebarTab } from './components/RightSidePanel';
 import { ProjectWizardModal, ProjectWizardPayload } from './components/ProjectWizardModal';
@@ -392,12 +394,12 @@ export function App({
 
   const pageViewStateRef = useRef<PersistedPageViewStates>(loadPersistedPageViewStates());
 
-  const [currentView, setCurrentView] = useState<'gantt' | 'history' | 'projects' | 'reports' | 'help'>(
+  const [currentView, setCurrentView] = useState<'gantt' | 'history' | 'projects' | 'reports' | 'help' | 'prototype'>(
     () => initialView || pageViewStateRef.current.lastView || 'gantt'
   );
 
   const navigateToView = (
-    nextView: 'gantt' | 'history' | 'projects' | 'reports' | 'help'
+    nextView: 'gantt' | 'history' | 'projects' | 'reports' | 'help' | 'prototype'
   ) => {
     if (nextView === currentView) return;
 
@@ -441,12 +443,14 @@ export function App({
   navigateToViewRef.current = navigateToView;
 
   const togglePrimaryView = () => {
+    if (currentView === 'prototype') return;
     navigateToView(currentView === 'gantt' ? 'reports' : 'gantt');
   };
   const togglePrimaryViewRef = useRef(togglePrimaryView);
   togglePrimaryViewRef.current = togglePrimaryView;
 
   useEffect(() => {
+    if (currentView === 'prototype') return;
     pageViewStateRef.current = {
       ...pageViewStateRef.current,
       lastView: currentView,
@@ -3211,7 +3215,7 @@ export function App({
   return (
     <div
       className={`${
-        currentView === 'reports' ? 'h-screen overflow-hidden' : 'min-h-screen'
+        currentView === 'reports' || currentView === 'prototype' ? 'h-screen overflow-hidden' : 'min-h-screen'
       } flex flex-col bg-[#F4F4F1] dark:bg-[#0C0C09] text-[#0C0C09] dark:text-[#F4F4F1] selection:bg-[#0C0C09]/15 relative font-sans`}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
@@ -3412,6 +3416,21 @@ export function App({
                   <span>Cronograma</span>
                 </>
               )}
+            </button>
+
+            <button
+              type="button"
+              data-testid="header-prototype-btn"
+              onClick={() => navigateToView(currentView === 'prototype' ? 'gantt' : 'prototype')}
+              className={`ml-1.5 p-1.5 rounded-[4px] border transition cursor-pointer shrink-0 flex items-center justify-center ${
+                currentView === 'prototype'
+                  ? 'border-indigo-600 bg-indigo-600 text-white'
+                  : 'border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-indigo-600 dark:text-indigo-400 hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-950/40'
+              }`}
+              title="Prototipo aislado: Tabla Única (Tabla ↔ Cronograma)"
+              aria-label="Abrir prototipo de Tabla Única"
+            >
+              <FlaskConical className="w-3.5 h-3.5" />
             </button>
           </div>
 
@@ -3674,20 +3693,35 @@ export function App({
       {/* Main Content Area + Right Commit History Sidebar */}
       <div
         className={`flex flex-1 min-h-0 w-full ${
-          currentView === 'reports' ? 'overflow-hidden' : ''
+          currentView === 'reports' || currentView === 'prototype' ? 'overflow-hidden' : ''
         }`}
       >
         <main
           data-testid="app-main-shell"
           className={`flex-1 flex flex-col w-full min-h-0 min-w-0 ${
-            currentView === 'reports'
+            currentView === 'reports' || currentView === 'prototype'
               ? 'p-0 gap-0 overflow-hidden'
               : currentView === 'gantt'
               ? 'p-0 gap-0'
               : 'px-2 sm:px-4 py-2 sm:py-3 gap-2'
           }`}
         >
-        {currentView === 'help' ? (
+        {currentView === 'prototype' ? (
+          <UnifiedTablePrototype
+            releases={releases}
+            projects={effectiveProjects}
+            items={computedItems}
+            selectedEntity={selectedEntity}
+            onSelectEntity={(entity) => {
+              setSelectedEntity(entity);
+              setShowCommitsSidebar(true);
+              setRightSidebarTab('details');
+            }}
+            onUpdateItem={handleUpdateInline}
+            onUpdateProject={handleUpdateProject}
+            onExitPrototype={() => navigateToView('gantt')}
+          />
+        ) : currentView === 'help' ? (
           <HelpPage
             onBackToGantt={() => navigateToView('gantt')}
             persistedState={pageViewStateRef.current.help}

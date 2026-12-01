@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.34.0',
+    date: '01 Dic 2026',
+    title: 'Prototipo aislado de Tabla Única (Tabla ↔ Cronograma sin desmontar)',
+    isLatest: true,
+    features: [
+      'Creado src/components/UnifiedTablePrototype.tsx con una única tabla flex-grid que alterna instantáneamente entre formato Tabla completa (12 columnas, multilínea opcional) y Tabla + Timeline con flechas SVG, scroll vertical nativo compartido, divisores redimensionables y todos los componentes compartidos',
+      'Accesible desde el icono de laboratorio en la barra superior sin afectar las vistas actuales',
+    ],
+  },
+  {
     version: '1.33.5',
     date: '01 Dic 2026',
     title: 'Botones Nuevo Proyecto y Excel movidos a la barra superior como iconos',
-    isLatest: true,
     features: [
       'Movido Nuevo Proyecto (solo icono FolderPlus, abriendo el asistente guiado desde cualquier vista) a la izquierda de la botonera superior derecha',
       'Movido Excel (solo icono con emblema verde X de hoja de cálculo) junto al grupo Importar/Exportar y eliminados de la barra secundaria de Planificación',
