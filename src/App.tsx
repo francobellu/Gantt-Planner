@@ -113,6 +113,8 @@ import {
 } from './utils/ganttEngine';
 import { GanttWorkspace } from './components/GanttWorkspace';
 import type { UnifiedViewFormat } from './components/UnifiedTableColumns';
+import { WorkspaceTabsBar } from './components/WorkspaceTabsBar';
+import { useWorkspaceTabs } from './hooks/useWorkspaceTabs';
 import { PlanHistoryPage } from './components/PlanHistoryPage';
 import { HelpPage } from './components/HelpPage';
 import { ReleasesModal } from './components/ReleasesModal';
@@ -387,14 +389,48 @@ export function App({
 
   const pageViewStateRef = useRef<PersistedPageViewStates>(loadPersistedPageViewStates());
 
-  const [viewFormat, setViewFormat] = useState<UnifiedViewFormat>(() => {
+  const initialViewFormatResolved: UnifiedViewFormat = (() => {
     if (initialView === 'reports') return 'table';
     if (pageViewStateRef.current.gantt?.viewFormat) {
       return pageViewStateRef.current.gantt.viewFormat;
     }
     if (pageViewStateRef.current.lastView === 'reports') return 'table';
     return 'gantt';
+  })();
+
+  const initialShowTableResolved: boolean = (() => {
+    if (initialShowTable !== undefined) {
+      return initialShowTable;
+    }
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const saved = window.localStorage.getItem('ganttflow_show_table');
+        if (saved !== null) {
+          return saved !== 'false';
+        }
+      }
+    } catch {}
+    return true;
+  })();
+
+  const workspaceTabs = useWorkspaceTabs({
+    initialViewFormat: initialViewFormatResolved,
+    initialShowTable: initialShowTableResolved,
+    initialViewState: pageViewStateRef.current.gantt,
+    hasExplicitInitialOverride: Boolean(initialView || initialShowTable !== undefined),
   });
+
+  const viewFormat: UnifiedViewFormat = workspaceTabs.activeTab.viewFormat;
+  const showTable: boolean = workspaceTabs.activeTab.showTable;
+
+  const setViewFormat = (next: UnifiedViewFormat) => {
+    workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, { viewFormat: next });
+  };
+
+  const setShowTable = (next: boolean | ((prev: boolean) => boolean)) => {
+    const resolved = typeof next === 'function' ? next(workspaceTabs.activeTab.showTable) : next;
+    workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, { showTable: resolved });
+  };
 
   const [currentView, setCurrentView] = useState<'gantt' | 'history' | 'help'>(() => {
     const raw = initialView || pageViewStateRef.current.lastView || 'gantt';
@@ -462,15 +498,13 @@ export function App({
     beforeViewFormatChangeRef.current?.();
     if (viewFormat === 'gantt' && !showTable) {
       // 1 (timeline) -> 2 (split)
-      setShowTable(true);
+      workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, { viewFormat: 'gantt', showTable: true });
     } else if (viewFormat === 'gantt' && showTable) {
       // 2 (split) -> 3 (table)
-      setViewFormat('table');
-      setShowTable(true);
+      workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, { viewFormat: 'table', showTable: true });
     } else {
       // 3 (table) -> 1 (timeline)
-      setViewFormat('gantt');
-      setShowTable(false);
+      workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, { viewFormat: 'gantt', showTable: false });
     }
   };
 
@@ -479,6 +513,8 @@ export function App({
   };
   const togglePrimaryViewRef = useRef(togglePrimaryView);
   togglePrimaryViewRef.current = togglePrimaryView;
+  const selectTabByIndexRef = useRef(workspaceTabs.selectTabByIndex);
+  selectTabByIndexRef.current = workspaceTabs.selectTabByIndex;
 
   useEffect(() => {
     pageViewStateRef.current = {
@@ -488,12 +524,15 @@ export function App({
     savePersistedPageViewStates(pageViewStateRef.current);
   }, [currentView]);
 
-  const handlePersistGanttViewState = (snapshot: GanttViewStateSnapshot) => {
-    pageViewStateRef.current = {
-      ...pageViewStateRef.current,
-      gantt: snapshot,
-    };
-    savePersistedPageViewStates(pageViewStateRef.current);
+  const handlePersistGanttViewStateForTab = (tabId: string, snapshot: GanttViewStateSnapshot) => {
+    workspaceTabs.updateTabViewState(tabId, snapshot);
+    if (tabId === workspaceTabs.activeTab.id) {
+      pageViewStateRef.current = {
+        ...pageViewStateRef.current,
+        gantt: snapshot,
+      };
+      savePersistedPageViewStates(pageViewStateRef.current);
+    }
   };
 
   const handlePersistHistoryViewState = (snapshot: PlanHistoryViewStateSnapshot) => {
@@ -1028,26 +1067,37 @@ export function App({
     showToast('Historial reiniciado correctamente');
   };
 
-  const [showTable, setShowTable] = useState<boolean>(() => {
-    if (initialShowTable !== undefined) {
-      return initialShowTable;
-    }
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        const saved = window.localStorage.getItem('ganttflow_show_table');
-        if (saved !== null) {
-          return saved !== 'false';
-        }
-      }
-    } catch {}
-    return true;
-  });
-
   useEffect(() => {
     try {
       localStorage.setItem('ganttflow_show_table', String(showTable));
     } catch {}
   }, [showTable]);
+
+  // Cross-browser-tab safety sync: if user opens 2 browser tabs side-by-side, live-sync data changes
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleStorageSync = (e: StorageEvent) => {
+      if (!e.newValue) return;
+      try {
+        if (e.key === STORAGE_KEY) {
+          const parsed = JSON.parse(e.newValue);
+          if (Array.isArray(parsed.projects)) {
+            setProjects(parsed.projects.map((p: Partial<GanttProject>, idx: number) => sanitizeProject(p, idx + 1)));
+          }
+          if (Array.isArray(parsed.items)) {
+            setItems(parsed.items.map((it: Partial<GanttItem>) => sanitizeGanttItem(it)));
+          }
+        } else if (e.key === RELEASES_STORAGE_KEY) {
+          const parsed = JSON.parse(e.newValue);
+          if (Array.isArray(parsed)) {
+            setReleases(parsed);
+          }
+        }
+      } catch {}
+    };
+    window.addEventListener('storage', handleStorageSync);
+    return () => window.removeEventListener('storage', handleStorageSync);
+  }, []);
 
   const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>(() => {
     if (Array.isArray(initialSelectedProjectIds)) {
@@ -1530,6 +1580,12 @@ export function App({
         } else if (isCmdOrCtrl && keyLower === 'y') {
           e.preventDefault();
           handleRedo();
+          return;
+        }
+
+        if (e.altKey && !e.metaKey && !e.ctrlKey && e.key >= '1' && e.key <= '9') {
+          e.preventDefault();
+          selectTabByIndexRef.current(Number(e.key) - 1);
           return;
         }
 
@@ -3233,8 +3289,28 @@ export function App({
       {/* Top Navigation Bar — Single Clean 48px Bar */}
       <header className="sticky top-0 z-50 shrink-0 h-12 px-4 bg-[#F4F4F1] dark:bg-[#0C0C09] border-b border-[#0C0C09] dark:border-zinc-800 flex items-center justify-between gap-3 select-none">
         
-        {/* LEFT: Contextual visibility alerts (Proyectos ocultos / Releases ocultas) + status toast */}
-        <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
+        {/* LEFT + CENTER: Internal Workspace Tabs (Option 1 — 0px extra vertical height) + Contextual Alerts */}
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <WorkspaceTabsBar
+            tabs={workspaceTabs.tabs}
+            activeTabId={workspaceTabs.activeTabId}
+            onSelectTab={(tabId) => {
+              if (currentView !== 'gantt') setCurrentView('gantt');
+              workspaceTabs.selectTab(tabId);
+            }}
+            onCreateTab={() => {
+              if (currentView !== 'gantt') setCurrentView('gantt');
+              workspaceTabs.createTab();
+            }}
+            onDuplicateTab={(tabId) => {
+              if (currentView !== 'gantt') setCurrentView('gantt');
+              workspaceTabs.duplicateTab(tabId);
+            }}
+            onRenameTab={workspaceTabs.renameTab}
+            onCloseTab={workspaceTabs.closeTab}
+            onCloseOtherTabs={workspaceTabs.closeOtherTabs}
+          />
+
           {/* Indicador discreto cuando hay proyectos ocultos (la gestión completa está en Ajustes → Proyectos) */}
           {selectedProjectIds.length < effectiveProjects.length && (
             <button
@@ -3650,6 +3726,7 @@ export function App({
 
             {/* Interactive Split-Pane Gantt Chart & WBS Table with Project Grouping */}
             <GanttWorkspace
+              key={workspaceTabs.activeTab.id}
               items={computedItems}
               projects={effectiveProjects}
               releases={releases}
@@ -3727,11 +3804,15 @@ export function App({
               viewFormat={viewFormat}
               onChangeViewFormat={switchViewFormat}
               beforeViewFormatChangeRef={beforeViewFormatChangeRef}
+              onOpenSavedFilterInNewTab={(filter) => {
+                if (currentView !== 'gantt') setCurrentView('gantt');
+                workspaceTabs.openSavedFilterInNewTab(filter);
+              }}
               registerFilteredExcelGetter={(getter) => {
                 filteredExcelGetterRef.current = getter;
               }}
-              persistedState={pageViewStateRef.current.gantt}
-              onPersistState={handlePersistGanttViewState}
+              persistedState={workspaceTabs.activeTab.viewState}
+              onPersistState={(snap) => handlePersistGanttViewStateForTab(workspaceTabs.activeTab.id, snap)}
             />
           </>
         )}

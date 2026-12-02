@@ -1,0 +1,385 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  GanttViewStateSnapshot,
+  WORKSPACE_TABS_STORAGE_KEY,
+  WorkspaceLayoutMode,
+  WorkspaceTab,
+} from '../types/gantt';
+import type { StoredSavedFilter } from '../components/SearchFilterBar';
+
+export interface PersistedWorkspaceTabsPayload {
+  activeTabId: string;
+  tabs: WorkspaceTab[];
+}
+
+export function getTabLayoutMode(tab: Pick<WorkspaceTab, 'viewFormat' | 'showTable'>): WorkspaceLayoutMode {
+  if (tab.viewFormat === 'table') return 'table';
+  return tab.showTable ? 'split' : 'timeline';
+}
+
+export function hasTabActiveFilter(tab: Pick<WorkspaceTab, 'viewState'>): boolean {
+  const vs = tab.viewState;
+  if (!vs) return false;
+  if (vs.tableSearchQuery && vs.tableSearchQuery.trim().length > 0) return true;
+  if (vs.tableExcludeQuery && vs.tableExcludeQuery.trim().length > 0) return true;
+  if (vs.tableTypeFilter && vs.tableTypeFilter !== 'all') return true;
+  if (vs.tablePlatformFilter && vs.tablePlatformFilter !== 'all') return true;
+  if (vs.tableAlertFilter !== undefined && vs.tableAlertFilter !== 'all') return true;
+  if (vs.tableReleaseFilter && vs.tableReleaseFilter !== 'all') return true;
+  if (vs.tableTeamFilter && vs.tableTeamFilter !== 'all') return true;
+  if (vs.tableTagFilter && vs.tableTagFilter !== 'all') return true;
+  if (vs.showSubtasksOnFilter) return true;
+  if (vs.showParentsOnFilter === false) return true;
+  return false;
+}
+
+export function createViewStateFromSavedFilter(
+  filter: StoredSavedFilter
+): Partial<GanttViewStateSnapshot> {
+  return {
+    tableSearchQuery: filter.searchQuery ?? '',
+    tableExcludeQuery: filter.excludeQuery ?? '',
+    searchFields: filter.searchFields ? { ...filter.searchFields } : undefined,
+    tableTypeFilter:
+      (filter.selectedType as GanttViewStateSnapshot['tableTypeFilter']) ?? 'all',
+    tablePlatformFilter: filter.selectedPlatform ?? 'all',
+    tableAlertFilter: filter.selectedAlert ?? 'all',
+    tableReleaseFilter: filter.selectedRelease ?? 'all',
+    tableTeamFilter: filter.selectedTeam ?? 'all',
+    tableTagFilter: filter.selectedTag ?? 'all',
+    showSubtasksOnFilter: Boolean(filter.showSubtasksOnFilter),
+    showParentsOnFilter: filter.showParentsOnFilter ?? true,
+    activeSavedFilterId: filter.id,
+  };
+}
+
+function sanitizeLoadedTabs(
+  raw: unknown,
+  fallbackTab: WorkspaceTab
+): PersistedWorkspaceTabsPayload {
+  if (!raw || typeof raw !== 'object') {
+    return { activeTabId: fallbackTab.id, tabs: [fallbackTab] };
+  }
+  const obj = raw as Record<string, unknown>;
+  const rawTabs = Array.isArray(obj.tabs) ? obj.tabs : [];
+  const cleanTabs: WorkspaceTab[] = [];
+  const seenIds = new Set<string>();
+  for (const entry of rawTabs) {
+    if (!entry || typeof entry !== 'object') continue;
+    const t = entry as Record<string, unknown>;
+    const id = typeof t.id === 'string' && t.id.trim() ? t.id.trim() : '';
+    if (!id || seenIds.has(id)) continue;
+    seenIds.add(id);
+    const title =
+      typeof t.title === 'string' && t.title.trim() ? t.title.trim() : `Vista ${cleanTabs.length + 1}`;
+    const viewFormat: 'gantt' | 'table' = t.viewFormat === 'table' ? 'table' : 'gantt';
+    const showTable = typeof t.showTable === 'boolean' ? t.showTable : true;
+    const viewState =
+      t.viewState && typeof t.viewState === 'object'
+        ? { ...(t.viewState as Partial<GanttViewStateSnapshot>) }
+        : {};
+    cleanTabs.push({ id, title, viewFormat, showTable, viewState });
+  }
+  if (cleanTabs.length === 0) {
+    return { activeTabId: fallbackTab.id, tabs: [fallbackTab] };
+  }
+  const activeTabId =
+    typeof obj.activeTabId === 'string' && seenIds.has(obj.activeTabId)
+      ? obj.activeTabId
+      : cleanTabs[0].id;
+  return { activeTabId, tabs: cleanTabs };
+}
+
+function cloneViewState(vs: Partial<GanttViewStateSnapshot>): Partial<GanttViewStateSnapshot> {
+  return {
+    ...vs,
+    searchFields: vs.searchFields ? { ...vs.searchFields } : undefined,
+    collapsedReleaseIds: vs.collapsedReleaseIds ? [...vs.collapsedReleaseIds] : undefined,
+    expandedFilteredNodes: vs.expandedFilteredNodes ? [...vs.expandedFilteredNodes] : undefined,
+    multiSelectedItemIds: vs.multiSelectedItemIds ? [...vs.multiSelectedItemIds] : undefined,
+    multiSelectedProjectIds: vs.multiSelectedProjectIds ? [...vs.multiSelectedProjectIds] : undefined,
+  };
+}
+
+function generateTabId(): string {
+  return `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+interface UseWorkspaceTabsOptions {
+  initialViewFormat: 'gantt' | 'table';
+  initialShowTable: boolean;
+  initialViewState?: Partial<GanttViewStateSnapshot>;
+  /** When explicit SSR test props override initialView/initialShowTable, bypass localStorage override on the active tab */
+  hasExplicitInitialOverride?: boolean;
+}
+
+export function useWorkspaceTabs({
+  initialViewFormat,
+  initialShowTable,
+  initialViewState,
+  hasExplicitInitialOverride = false,
+}: UseWorkspaceTabsOptions) {
+  const [state, setState] = useState<PersistedWorkspaceTabsPayload>(() => {
+    const fallbackTab: WorkspaceTab = {
+      id: 'tab-general',
+      title: 'General',
+      viewFormat: initialViewFormat,
+      showTable: initialShowTable,
+      viewState: initialViewState ? cloneViewState(initialViewState) : {},
+    };
+    if (hasExplicitInitialOverride) {
+      return { activeTabId: fallbackTab.id, tabs: [fallbackTab] };
+    }
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const raw = window.localStorage.getItem(WORKSPACE_TABS_STORAGE_KEY);
+        if (raw) {
+          return sanitizeLoadedTabs(JSON.parse(raw), fallbackTab);
+        }
+      }
+    } catch {}
+    return { activeTabId: fallbackTab.id, tabs: [fallbackTab] };
+  });
+
+  // Live map of each tab's freshest viewState (including scroll) so switching/duplicating
+  // always reads the latest snapshot without causing extra re-renders on every scroll tick.
+  const liveViewStateByTabRef = useRef<Map<string, Partial<GanttViewStateSnapshot>>>(new Map());
+  if (liveViewStateByTabRef.current.size === 0) {
+    for (const t of state.tabs) {
+      liveViewStateByTabRef.current.set(t.id, t.viewState);
+    }
+  }
+
+  const persistTabsToStorage = useCallback((payload: PersistedWorkspaceTabsPayload) => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const hydrated: PersistedWorkspaceTabsPayload = {
+          activeTabId: payload.activeTabId,
+          tabs: payload.tabs.map((t) => ({
+            ...t,
+            viewState: liveViewStateByTabRef.current.get(t.id) ?? t.viewState,
+          })),
+        };
+        window.localStorage.setItem(WORKSPACE_TABS_STORAGE_KEY, JSON.stringify(hydrated));
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    persistTabsToStorage(state);
+  }, [state, persistTabsToStorage]);
+
+  const activeTab = state.tabs.find((t) => t.id === state.activeTabId) || state.tabs[0];
+
+  const selectTab = useCallback((tabId: string) => {
+    setState((prev) => {
+      if (prev.activeTabId === tabId) return prev;
+      if (!prev.tabs.some((t) => t.id === tabId)) return prev;
+      // Snapshot outgoing tabs' latest viewStates into state so incoming/outgoing tabs stay hydrated
+      const syncedTabs = prev.tabs.map((t) => ({
+        ...t,
+        viewState: liveViewStateByTabRef.current.get(t.id) ?? t.viewState,
+      }));
+      return { activeTabId: tabId, tabs: syncedTabs };
+    });
+  }, []);
+
+  const selectTabByIndex = useCallback((index: number) => {
+    setState((prev) => {
+      const target = prev.tabs[index];
+      if (!target || target.id === prev.activeTabId) return prev;
+      const syncedTabs = prev.tabs.map((t) => ({
+        ...t,
+        viewState: liveViewStateByTabRef.current.get(t.id) ?? t.viewState,
+      }));
+      return { activeTabId: target.id, tabs: syncedTabs };
+    });
+  }, []);
+
+  const createTab = useCallback(
+    (opts?: {
+      title?: string;
+      viewFormat?: 'gantt' | 'table';
+      showTable?: boolean;
+      viewState?: Partial<GanttViewStateSnapshot>;
+    }) => {
+      setState((prev) => {
+        const syncedTabs = prev.tabs.map((t) => ({
+          ...t,
+          viewState: liveViewStateByTabRef.current.get(t.id) ?? t.viewState,
+        }));
+        const current = syncedTabs.find((t) => t.id === prev.activeTabId) || syncedTabs[0];
+        const nextId = generateTabId();
+        const nextViewState = opts?.viewState ? cloneViewState(opts.viewState) : {};
+        const nextTab: WorkspaceTab = {
+          id: nextId,
+          title: opts?.title?.trim() || `Vista ${syncedTabs.length + 1}`,
+          viewFormat: opts?.viewFormat ?? current?.viewFormat ?? 'gantt',
+          showTable: opts?.showTable ?? (current?.viewFormat === 'table' ? true : current?.showTable ?? true),
+          viewState: nextViewState,
+        };
+        liveViewStateByTabRef.current.set(nextId, nextViewState);
+        return {
+          activeTabId: nextId,
+          tabs: [...syncedTabs, nextTab],
+        };
+      });
+    },
+    []
+  );
+
+  const duplicateTab = useCallback((sourceTabId: string) => {
+    setState((prev) => {
+      const syncedTabs = prev.tabs.map((t) => ({
+        ...t,
+        viewState: liveViewStateByTabRef.current.get(t.id) ?? t.viewState,
+      }));
+      const source = syncedTabs.find((t) => t.id === sourceTabId) || syncedTabs[0];
+      if (!source) return prev;
+      const nextId = generateTabId();
+      const clonedState = cloneViewState(source.viewState);
+      const nextTab: WorkspaceTab = {
+        id: nextId,
+        title: `${source.title} (copia)`,
+        viewFormat: source.viewFormat,
+        showTable: source.showTable,
+        viewState: clonedState,
+      };
+      liveViewStateByTabRef.current.set(nextId, clonedState);
+      const srcIdx = syncedTabs.findIndex((t) => t.id === source.id);
+      const nextTabs = [...syncedTabs];
+      nextTabs.splice(srcIdx + 1, 0, nextTab);
+      return {
+        activeTabId: nextId,
+        tabs: nextTabs,
+      };
+    });
+  }, []);
+
+  const renameTab = useCallback((tabId: string, nextTitle: string) => {
+    const trimmed = nextTitle.trim();
+    if (!trimmed) return;
+    setState((prev) => ({
+      ...prev,
+      tabs: prev.tabs.map((t) => (t.id === tabId ? { ...t, title: trimmed } : t)),
+    }));
+  }, []);
+
+  const closeTab = useCallback((tabId: string) => {
+    setState((prev) => {
+      if (prev.tabs.length <= 1) return prev;
+      const idx = prev.tabs.findIndex((t) => t.id === tabId);
+      if (idx === -1) return prev;
+      liveViewStateByTabRef.current.delete(tabId);
+      const nextTabs = prev.tabs
+        .filter((t) => t.id !== tabId)
+        .map((t) => ({
+          ...t,
+          viewState: liveViewStateByTabRef.current.get(t.id) ?? t.viewState,
+        }));
+      const nextActiveId =
+        prev.activeTabId === tabId
+          ? nextTabs[Math.max(0, idx - 1)].id
+          : prev.activeTabId;
+      return { activeTabId: nextActiveId, tabs: nextTabs };
+    });
+  }, []);
+
+  const closeOtherTabs = useCallback((keepTabId: string) => {
+    setState((prev) => {
+      const target = prev.tabs.find((t) => t.id === keepTabId);
+      if (!target || prev.tabs.length <= 1) return prev;
+      for (const t of prev.tabs) {
+        if (t.id !== keepTabId) liveViewStateByTabRef.current.delete(t.id);
+      }
+      return {
+        activeTabId: keepTabId,
+        tabs: [
+          {
+            ...target,
+            viewState: liveViewStateByTabRef.current.get(keepTabId) ?? target.viewState,
+          },
+        ],
+      };
+    });
+  }, []);
+
+  const updateTabLayout = useCallback(
+    (tabId: string, patch: { viewFormat?: 'gantt' | 'table'; showTable?: boolean }) => {
+      setState((prev) => ({
+        ...prev,
+        tabs: prev.tabs.map((t) =>
+          t.id === tabId
+            ? {
+                ...t,
+                viewFormat: patch.viewFormat ?? t.viewFormat,
+                showTable: patch.showTable ?? t.showTable,
+              }
+            : t
+        ),
+      }));
+    },
+    []
+  );
+
+  const updateTabViewState = useCallback(
+    (tabId: string, snapshot: GanttViewStateSnapshot) => {
+      const prevSnap = liveViewStateByTabRef.current.get(tabId);
+      liveViewStateByTabRef.current.set(tabId, snapshot);
+
+      // Persist immediately to localStorage so scroll/filter changes survive page reloads
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          const raw = window.localStorage.getItem(WORKSPACE_TABS_STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw) as PersistedWorkspaceTabsPayload;
+            if (Array.isArray(parsed.tabs)) {
+              const updated: PersistedWorkspaceTabsPayload = {
+                ...parsed,
+                tabs: parsed.tabs.map((t) => (t.id === tabId ? { ...t, viewState: snapshot } : t)),
+              };
+              window.localStorage.setItem(WORKSPACE_TABS_STORAGE_KEY, JSON.stringify(updated));
+            }
+          }
+        }
+      } catch {}
+
+      // Only trigger a React state update if the filter-active indicator dot would change
+      const prevHadFilter = prevSnap ? hasTabActiveFilter({ viewState: prevSnap }) : false;
+      const nextHadFilter = hasTabActiveFilter({ viewState: snapshot });
+      if (prevHadFilter !== nextHadFilter) {
+        setState((prev) => ({
+          ...prev,
+          tabs: prev.tabs.map((t) => (t.id === tabId ? { ...t, viewState: snapshot } : t)),
+        }));
+      }
+    },
+    []
+  );
+
+  const openSavedFilterInNewTab = useCallback(
+    (filter: StoredSavedFilter) => {
+      createTab({
+        title: filter.name,
+        viewState: createViewStateFromSavedFilter(filter),
+      });
+    },
+    [createTab]
+  );
+
+  return {
+    tabs: state.tabs,
+    activeTabId: activeTab.id,
+    activeTab,
+    selectTab,
+    selectTabByIndex,
+    createTab,
+    duplicateTab,
+    renameTab,
+    closeTab,
+    closeOtherTabs,
+    updateTabLayout,
+    updateTabViewState,
+    openSavedFilterInNewTab,
+  };
+}

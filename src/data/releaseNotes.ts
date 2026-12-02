@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.36.0',
+    date: '02 Dic 2026',
+    title: 'Pestañas internas de trabajo en la barra superior (Opción 1)',
+    isLatest: true,
+    features: [
+      'Añadidas pestañas internas integradas en el Header (0px de altura vertical extra) mediante WorkspaceTabsBar y useWorkspaceTabs, persistidas en localStorage',
+      'Cada pestaña mantiene de forma independiente su búsqueda, filtros, modo de 3 vistas (Solo Cronograma/Dividida/Tabla), nodos colapsados, selección y scroll compartiendo los mismos datos en vivo',
+      'Soporta crear (+), duplicar (Shift+Clic o menú contextual), renombrar con doble clic, cerrar otras, atajos Alt+1..9, abrir cualquier filtro guardado directamente en una pestaña nueva (↗) y sincronización en vivo vía evento storage entre pestañas del navegador',
+    ],
+  },
+  {
     version: '1.35.4',
     date: '01 Dic 2026',
     title: 'Selector de Proyectos movido a Ajustes → Proyectos y cabecera despejada',
-    isLatest: true,
     features: [
       'Movida la selección, búsqueda, creación y eliminación de proyectos desde el menú desplegable de la cabecera a la nueva categoría Ajustes → Proyectos (sin recorte de nombres, con release asignada, candado de bloqueo y conteo de tareas)',
       'Añadido indicador ámbar discreto en la cabecera cuando haya proyectos ocultos para abrir Ajustes → Proyectos en un clic',

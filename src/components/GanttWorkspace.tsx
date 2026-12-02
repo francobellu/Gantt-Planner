@@ -129,6 +129,7 @@ import {
 
 import {
   SearchFilterBar,
+  StoredSavedFilter,
   GanttSearchFieldsConfig,
   DEFAULT_GANTT_SEARCH_FIELDS,
   UnifiedRowTypeFilter,
@@ -215,6 +216,7 @@ interface GanttWorkspaceProps {
   showTable?: boolean;
   onToggleShowTable?: () => void;
   onCycleLayoutMode?: () => void;
+  onOpenSavedFilterInNewTab?: (filter: StoredSavedFilter) => void;
   showRowSeparators?: boolean;
   onToggleRowSeparators?: () => void;
   showWeekendShading?: boolean;
@@ -702,6 +704,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   showTable: showTableProp,
   onToggleShowTable,
   onCycleLayoutMode,
+  onOpenSavedFilterInNewTab,
   showRowSeparators: showRowSeparatorsProp,
   onToggleRowSeparators,
   showWeekendShading: showWeekendShadingProp,
@@ -6641,6 +6644,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             onApplyGanttVisibleColumns={(cols) => {
               applyUnifiedSavedFilterColumns({ ganttVisibleColumns: cols });
             }}
+            onOpenSavedFilterInNewTab={onOpenSavedFilterInNewTab}
             onClearFilters={() => {
               setTableSearchQuery('');
               setTableExcludeQuery('');

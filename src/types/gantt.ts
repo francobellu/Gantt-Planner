@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.35.4';
+export const APP_VERSION = '1.36.0';
 
 export const DEFAULT_TRUNCATE_CHAR_LIMIT = 37;
 export const TRUNCATE_LIMIT_STORAGE_KEY = 'ganttflow_truncate_char_limit';
@@ -287,6 +287,7 @@ export interface WorkCalendarConfig {
 
 export const WORK_CALENDAR_STORAGE_KEY = 'ganttflow_work_calendar_v1';
 export const VIEW_STATE_SESSION_STORAGE_KEY = 'ganttflow_page_view_state_v1';
+export const WORKSPACE_TABS_STORAGE_KEY = 'ganttflow_workspace_tabs_v1';
 
 export interface SearchFieldsSnapshot {
   name: boolean;
@@ -299,6 +300,14 @@ export interface SearchFieldsSnapshot {
 
 export type UnifiedRowTypeFilterValue = 'all' | 'RELEASE' | 'PROYECTO' | 'TAREA' | 'HITO';
 export type WorkspaceLayoutMode = 'timeline' | 'split' | 'table';
+
+export interface WorkspaceTab {
+  id: string;
+  title: string;
+  viewFormat: 'gantt' | 'table';
+  showTable: boolean;
+  viewState: Partial<GanttViewStateSnapshot>;
+}
 
 export interface GanttViewStateSnapshot {
   viewFormat?: 'gantt' | 'table';

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowUpRight,
   Check,
   ChevronRight,
   Filter,
@@ -146,6 +147,8 @@ export interface SearchFilterBarProps {
   onSelectExternalSavedFilter?: (filter: StoredSavedFilter) => void;
   onSaveExternalSavedFilter?: (name: string, existingId?: string) => void;
   onDeleteExternalSavedFilter?: (id: string) => void;
+  /** Optional callback to open a saved filter directly in a new workspace tab */
+  onOpenSavedFilterInNewTab?: (filter: StoredSavedFilter) => void;
   /** Hide inline active filter chips when rendered elsewhere (e.g., sticky status bar) */
   hideActiveChips?: boolean;
 }
@@ -201,6 +204,7 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
   onSelectExternalSavedFilter,
   onSaveExternalSavedFilter,
   onDeleteExternalSavedFilter,
+  onOpenSavedFilterInNewTab,
   hideActiveChips = false,
 }) => {
   const [panelOpen, setPanelOpen] = useState<boolean>(
@@ -1209,6 +1213,21 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
                   {isAct && <Check className="w-2.5 h-2.5 shrink-0" />}
                   <span className="truncate">{f.name}</span>
                 </button>
+                {onOpenSavedFilterInNewTab && (
+                  <button
+                    type="button"
+                    data-testid={`${testIdPrefix}-saved-pill-newtab-${f.id}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenSavedFilterInNewTab(f);
+                    }}
+                    className="opacity-75 hover:opacity-100 cursor-pointer p-0.5"
+                    title={`Abrir "${f.name}" en una pestaña nueva`}
+                    aria-label={`Abrir filtro ${f.name} en nueva pestaña`}
+                  >
+                    <ArrowUpRight className="w-2.5 h-2.5" />
+                  </button>
+                )}
                 <button
                   type="button"
                   data-testid={`${testIdPrefix}-saved-pill-edit-${f.id}`}
