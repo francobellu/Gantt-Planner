@@ -17,6 +17,16 @@ export function getTabLayoutMode(tab: Pick<WorkspaceTab, 'viewFormat' | 'showTab
   return tab.showTable ? 'split' : 'timeline';
 }
 
+export function resolveRelativeTabIndex(
+  totalTabs: number,
+  currentIndex: number,
+  delta: 1 | -1
+): number {
+  if (totalTabs <= 1) return 0;
+  const safeIdx = currentIndex >= 0 && currentIndex < totalTabs ? currentIndex : 0;
+  return (safeIdx + delta + totalTabs) % totalTabs;
+}
+
 export function hasTabActiveFilter(tab: Pick<WorkspaceTab, 'viewState'>): boolean {
   const vs = tab.viewState;
   if (!vs) return false;
@@ -187,6 +197,21 @@ export function useWorkspaceTabs({
   const selectTabByIndex = useCallback((index: number) => {
     setState((prev) => {
       const target = prev.tabs[index];
+      if (!target || target.id === prev.activeTabId) return prev;
+      const syncedTabs = prev.tabs.map((t) => ({
+        ...t,
+        viewState: liveViewStateByTabRef.current.get(t.id) ?? t.viewState,
+      }));
+      return { activeTabId: target.id, tabs: syncedTabs };
+    });
+  }, []);
+
+  const selectRelativeTab = useCallback((delta: 1 | -1) => {
+    setState((prev) => {
+      if (prev.tabs.length <= 1) return prev;
+      const curIdx = prev.tabs.findIndex((t) => t.id === prev.activeTabId);
+      const nextIdx = resolveRelativeTabIndex(prev.tabs.length, curIdx, delta);
+      const target = prev.tabs[nextIdx];
       if (!target || target.id === prev.activeTabId) return prev;
       const syncedTabs = prev.tabs.map((t) => ({
         ...t,
@@ -373,6 +398,7 @@ export function useWorkspaceTabs({
     activeTab,
     selectTab,
     selectTabByIndex,
+    selectRelativeTab,
     createTab,
     duplicateTab,
     renameTab,

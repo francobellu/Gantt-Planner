@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.36.1',
+    date: '02 Dic 2026',
+    title: 'Atajos Option+Tab y Shift+Option+Tab para navegar entre pestañas',
+    isLatest: true,
+    features: [
+      'Añadido atajo bidireccional circular Option+Tab (pestaña siguiente) y Shift+Option+Tab (pestaña anterior) en App.tsx y useWorkspaceTabs.ts, operativo incluso con el foco en el buscador',
+      'Mejorado también Option+1..9 para soportar teclados macOS en español mediante e.code (Digit1..Digit9)',
+    ],
+  },
+  {
     version: '1.36.0',
     date: '02 Dic 2026',
     title: 'Pestañas internas de trabajo en la barra superior (Opción 1)',
-    isLatest: true,
     features: [
       'Añadidas pestañas internas integradas en el Header (0px de altura vertical extra) mediante WorkspaceTabsBar y useWorkspaceTabs, persistidas en localStorage',
       'Cada pestaña mantiene de forma independiente su búsqueda, filtros, modo de 3 vistas (Solo Cronograma/Dividida/Tabla), nodos colapsados, selección y scroll compartiendo los mismos datos en vivo',

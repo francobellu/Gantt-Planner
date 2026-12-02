@@ -162,7 +162,7 @@ export const WorkspaceTabsBar: React.FC<WorkspaceTabsBarProps> = ({
                   y: Math.min(e.clientY, typeof window !== 'undefined' ? window.innerHeight - 150 : e.clientY),
                 });
               }}
-              title={`${tab.title} (${modeLabel})${querySummary} · Alt+${idx + 1} · Doble clic para renombrar · Clic derecho para más opciones`}
+              title={`${tab.title} (${modeLabel})${querySummary} · ⌥Tab / ⇧⌥Tab · ⌥${idx + 1} · Doble clic para renombrar · Clic derecho para más opciones`}
               className={`group inline-flex items-center gap-1.5 h-7 px-2 rounded-[4px] text-xs transition cursor-pointer select-none shrink-0 ${
                 isActive
                   ? 'bg-white dark:bg-zinc-800 text-[#0C0C09] dark:text-white font-semibold shadow-xs border border-[#0C0C09]/15 dark:border-zinc-700'

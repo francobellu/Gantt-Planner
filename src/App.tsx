@@ -515,6 +515,8 @@ export function App({
   togglePrimaryViewRef.current = togglePrimaryView;
   const selectTabByIndexRef = useRef(workspaceTabs.selectTabByIndex);
   selectTabByIndexRef.current = workspaceTabs.selectTabByIndex;
+  const selectRelativeTabRef = useRef(workspaceTabs.selectRelativeTab);
+  selectRelativeTabRef.current = workspaceTabs.selectRelativeTab;
 
   useEffect(() => {
     pageViewStateRef.current = {
@@ -1553,6 +1555,20 @@ export function App({
         return;
       }
 
+      // Option+Tab (next tab) / Shift+Option+Tab (previous tab) — bidirectional wrap-around
+      if (
+        e.altKey &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        (e.key === 'Tab' || e.code === 'Tab') &&
+        !document.querySelector('[role="dialog"]')
+      ) {
+        e.preventDefault();
+        setCurrentView('gantt');
+        selectRelativeTabRef.current(e.shiftKey ? -1 : 1);
+        return;
+      }
+
       const target = e.target as HTMLElement | null;
       const isTextInput =
         target &&
@@ -1583,9 +1599,18 @@ export function App({
           return;
         }
 
-        if (e.altKey && !e.metaKey && !e.ctrlKey && e.key >= '1' && e.key <= '9') {
+        const altDigitMatch =
+          e.altKey && !e.metaKey && !e.ctrlKey
+            ? e.key >= '1' && e.key <= '9'
+              ? Number(e.key)
+              : /^Digit([1-9])$/.test(e.code)
+              ? Number(e.code.slice(5))
+              : null
+            : null;
+        if (altDigitMatch !== null) {
           e.preventDefault();
-          selectTabByIndexRef.current(Number(e.key) - 1);
+          setCurrentView('gantt');
+          selectTabByIndexRef.current(altDigitMatch - 1);
           return;
         }
 
