@@ -354,8 +354,7 @@ export const HelpPage: React.FC<HelpPageProps> = ({
                 <div><code>→</code>: Expandir fila, <code>+N</code> ocultos o bajar al hijo</div>
                 <div><code>←</code>: Colapsar fila o subir al padre</div>
                 <div><code>Espacio</code>: Alternar expandir / colapsar</div>
-                <div><code>C</code> / <code>Shift + C</code>: Colapsar tareas de release / todas las releases</div>
-                <div><code>Shift + → / ←</code>: Expandir / colapsar todo el árbol</div>
+                <div><code>Shift + → / ←</code>: Conmutar tareas de release / colapsar todo el árbol</div>
                 <div><code>F</code>: Activar / salir de Modo Enfoque</div>
                 <div><code>O</code> / <code>.</code>: Opciones / menú contextual de la fila</div>
                 <div><code>E</code>: Editar elemento seleccionado</div>

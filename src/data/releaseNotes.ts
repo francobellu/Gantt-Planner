@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.43.4',
+    date: '04 Dic 2026',
+    title: 'Atajo Shift + → para conmutar colapsado',
+    isLatest: true,
+    features: [
+      'Configurado Shift + Flecha Derecha para conmutar entre expandir y colapsar las tareas de los proyectos de la release activa (o todas las releases), actualizado tooltip y Ayuda',
+    ],
+  },
+  {
     version: '1.43.3',
     date: '04 Dic 2026',
     title: 'Mejora visual y precisión al arrastrar proyectos',
-    isLatest: true,
     features: [
       'Reducida zona central de fusión al 26% (37% superior/inferior para reordenar fácilmente)',
       'Desplazado el ghost de arrastre fuera de la fila objetivo para no taparla',

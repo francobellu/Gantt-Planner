@@ -4602,6 +4602,34 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         });
       }
     },
+    onToggleShiftArrowRight: (navRow) => {
+      if (onSetProjectsCollapsedInRelease) {
+        let targetRelId: string | undefined;
+        if (navRow?.row.kind === 'release') {
+          targetRelId = navRow.row.group.release.id;
+        } else if (navRow?.row.kind === 'project') {
+          targetRelId = navRow.row.group.project.releaseId;
+        } else if (navRow?.row.kind === 'item') {
+          targetRelId = navRow.row.group.project.releaseId;
+        } else if (selectedDiagramReleaseId && selectedDiagramReleaseId !== '__unassigned__') {
+          targetRelId = selectedDiagramReleaseId;
+        } else if (selectedDiagramProjectId) {
+          targetRelId = projectsRef.current.find((p) => p.id === selectedDiagramProjectId)?.releaseId;
+        } else if (selectedItemId) {
+          const it = itemsRef.current.find((x) => x.id === selectedItemId);
+          if (it?.projectId) {
+            targetRelId = projectsRef.current.find((p) => p.id === it.projectId)?.releaseId;
+          }
+        } else if (visibleReleaseIdsForCollapse.length > 0) {
+          targetRelId = visibleReleaseIdsForCollapse[0];
+        }
+        if (targetRelId !== undefined || projectsRef.current.some((p) => !p.releaseId)) {
+          handleToggleProjectsCollapseInRelease(targetRelId);
+          return;
+        }
+      }
+      handleToggleAllReleasesCollapse();
+    },
     onCollapseAll: () => {
       setCollapsedReleaseIds(new Set(releases.map((r) => r.id)));
       if (onUpdateProject) {
@@ -5490,53 +5518,6 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         commitRemoveDependency(selectedDepLink.predId, selectedDepLink.succId);
         return;
       }
-
-      if (
-        !e.metaKey &&
-        !e.ctrlKey &&
-        !e.altKey &&
-        e.key.toLowerCase() === 'c'
-      ) {
-        const activeEl = document.activeElement as HTMLElement | null;
-        if (
-          activeEl &&
-          (activeEl.tagName === 'INPUT' ||
-            activeEl.tagName === 'TEXTAREA' ||
-            activeEl.tagName === 'SELECT' ||
-            activeEl.isContentEditable ||
-            activeEl.closest('[role="dialog"]'))
-        ) {
-          return;
-        }
-        if (document.querySelector('[role="dialog"]')) return;
-
-        if (e.shiftKey) {
-          if (groupingMode === 'release' && visibleReleaseIdsForCollapse.length > 0) {
-            e.preventDefault();
-            handleToggleAllReleasesCollapse();
-          }
-          return;
-        }
-
-        if (onSetProjectsCollapsedInRelease) {
-          let targetRelId: string | undefined =
-            selectedDiagramReleaseId && selectedDiagramReleaseId !== '__unassigned__'
-              ? selectedDiagramReleaseId
-              : undefined;
-          if (!targetRelId && selectedDiagramProjectId) {
-            targetRelId = projectsRef.current.find((p) => p.id === selectedDiagramProjectId)?.releaseId;
-          } else if (!targetRelId && selectedItemId) {
-            const it = itemsRef.current.find((x) => x.id === selectedItemId);
-            if (it?.projectId) {
-              targetRelId = projectsRef.current.find((p) => p.id === it.projectId)?.releaseId;
-            }
-          } else if (!targetRelId && visibleReleaseIdsForCollapse.length > 0) {
-            targetRelId = visibleReleaseIdsForCollapse[0];
-          }
-          e.preventDefault();
-          handleToggleProjectsCollapseInRelease(targetRelId);
-        }
-      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -5546,13 +5527,6 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     autoCascade,
     isFocusMode,
     onExitFocusMode,
-    groupingMode,
-    visibleReleaseIdsForCollapse,
-    areAllReleasesCollapsed,
-    selectedDiagramReleaseId,
-    selectedDiagramProjectId,
-    selectedItemId,
-    onSetProjectsCollapsedInRelease,
   ]);
 
   const handleBarClick = (e: React.MouseEvent, itemId: string) => {

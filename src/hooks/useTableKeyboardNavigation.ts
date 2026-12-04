@@ -17,6 +17,7 @@ export interface UseTableKeyboardNavigationConfig<T extends TableNavRow> {
   onExpandHiddenChildren?: (row: T) => void;
   onExpandAll: () => void;
   onCollapseAll: () => void;
+  onToggleShiftArrowRight?: (row: T | null) => void;
   onToggleFocus?: (row: T) => void;
   onEdit?: (row: T) => void;
   onOpenOptions?: (row: T) => void;
@@ -77,10 +78,14 @@ export function useTableKeyboardNavigation<T extends TableNavRow>(
       }
       if (e.altKey) return;
 
-      // Shift + ArrowRight / ArrowLeft: expand all / collapse all
+      // Shift + ArrowRight: toggle release project tasks (or expand/collapse all)
       if (e.shiftKey && e.key === 'ArrowRight') {
         e.preventDefault();
-        ctx.onExpandAll();
+        if (ctx.onToggleShiftArrowRight) {
+          ctx.onToggleShiftArrowRight(currentPos >= 0 ? rows[currentPos] : null);
+        } else {
+          ctx.onExpandAll();
+        }
         return;
       }
       if (e.shiftKey && e.key === 'ArrowLeft') {
