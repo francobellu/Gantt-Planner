@@ -93,8 +93,6 @@ interface RightSidePanelProps {
   onUpdateItem: (item: GanttItem, cascade: boolean) => void;
   onDeleteTask: (itemId: string) => void;
   onUpdateProject: (project: GanttProject) => void;
-  onAutoColorProjects?: (releaseId?: string) => void;
-  onAutoColorTasks?: (projectId: string) => void;
   onToggleProjectLock: (project: GanttProject) => void;
   isFocusMode: boolean;
   focusEntity: FocusEntity | null;
@@ -176,8 +174,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
   onUpdateItem,
   onDeleteTask,
   onUpdateProject,
-  onAutoColorProjects,
-  onAutoColorTasks,  onToggleProjectLock,
+  onToggleProjectLock,
   isFocusMode,
   focusEntity,
   onSetFocusEntity,
@@ -2329,28 +2326,6 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                         title={c.value}
                       />
                     ))}
-                  </div>
-                  <div className="flex items-center gap-1.5 flex-wrap mt-2">
-                    <button
-                      type="button"
-                      data-testid="sidebar-project-auto-color-tasks-btn"
-                      disabled={isProjLocked || !onAutoColorTasks}
-                      onClick={() => onAutoColorTasks?.(selectedProject.id)}
-                      title="Asigna colores distintos a las tareas de este proyecto"
-                      className="px-2 py-1 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[10px] font-mono font-bold hover:border-[#0C0C09] transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      Colorear tareas
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="sidebar-project-auto-color-projects-btn"
-                      disabled={!onAutoColorProjects}
-                      onClick={() => onAutoColorProjects?.(selectedProject.releaseId || undefined)}
-                      title="Asigna colores distintos a los proyectos de la misma release"
-                      className="px-2 py-1 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[10px] font-mono font-bold hover:border-[#0C0C09] transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      Colorear proyectos de la release
-                    </button>
                   </div>
                 </div>
 

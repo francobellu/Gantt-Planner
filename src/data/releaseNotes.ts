@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.41.1',
+    date: '04 Dic 2026',
+    title: 'Coloreado en menú contextual de release y proyecto',
+    isLatest: true,
+    features: [
+      'Movido Colorear proyectos de la release al menú contextual (clic derecho) de Release y Colorear tareas al menú contextual de Proyecto, eliminándolos del panel de Detalles',
+    ],
+  },
+  {
     version: '1.41.0',
     date: '04 Dic 2026',
     title: 'Editor WYSIWYG en seguimiento y Excel RichText',
-    isLatest: true,
     features: [
       'Caja de texto de seguimiento convertida a editor WYSIWYG (contentEditable) que renderiza negrita, cursiva, tachado, código y listas directamente al escribir',
       'Exportación a Excel migrada a exceljs con RichText real en la columna de Seguimiento',

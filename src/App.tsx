@@ -3992,6 +3992,8 @@ export function App({
               onMoveProject={handleMoveProject}
               onMoveProjectToRelease={handleAssignProjectToRelease}
               onChangeProjectColor={handleChangeProjectColor}
+              onAutoColorProjects={handleAutoColorProjects}
+              onAutoColorTasks={handleAutoColorTasks}
               onDeleteProject={handleDeleteProject}
               onCreateProject={handleCreateProject}
               onCreateDigiTask={handleCreateDigiTask}
@@ -4073,8 +4075,6 @@ export function App({
             onUpdateItem={handleUpdateInline}
             onDeleteTask={handleDeleteItem}
             onUpdateProject={handleUpdateProject}
-            onAutoColorProjects={handleAutoColorProjects}
-            onAutoColorTasks={handleAutoColorTasks}
             onToggleProjectLock={(proj) => {
               if (proj.locked) {
                 setAppLockedAlert({

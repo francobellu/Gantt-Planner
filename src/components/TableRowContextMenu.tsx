@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Crosshair, Edit2, Eye, Flag, FolderPlus, Plus } from 'lucide-react';
+import { Crosshair, Edit2, Eye, Flag, FolderPlus, Palette, Plus } from 'lucide-react';
 
 export interface TableRowContextMenuState {
   x: number;
@@ -18,6 +18,7 @@ interface TableRowContextMenuProps {
   onCreateTask?: (projectId: string) => void;
   onCreateMilestone?: (projectId?: string) => void;
   onCreateProject?: (releaseId?: string) => void;
+  onAutoColorProjects?: (releaseId?: string) => void;
   onToggleFocus?: (state: TableRowContextMenuState) => void;
   focusLabel?: string;
   onEditItem?: (state: TableRowContextMenuState) => void;
@@ -35,6 +36,7 @@ export const TableRowContextMenu: React.FC<TableRowContextMenuProps> = ({
   onCreateTask,
   onCreateMilestone,
   onCreateProject,
+  onAutoColorProjects,
   onToggleFocus,
   focusLabel,
   onEditItem,
@@ -126,6 +128,21 @@ export const TableRowContextMenu: React.FC<TableRowContextMenuProps> = ({
             <span>
               {state.releaseId ? 'Nuevo proyecto en esta release' : 'Nuevo proyecto'}
             </span>
+          </button>
+        )}
+
+        {onAutoColorProjects && state.level === 'RELEASE' && (
+          <button
+            type="button"
+            data-testid={`${testIdPrefix}-ctx-auto-color-projects`}
+            onClick={() => {
+              onAutoColorProjects(state.releaseId);
+              onClose();
+            }}
+            className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-[#0C0C09] dark:text-zinc-100 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 hover:text-indigo-700 dark:hover:text-indigo-300 cursor-pointer transition-colors"
+          >
+            <Palette className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <span>Colorear proyectos de la release</span>
           </button>
         )}
 

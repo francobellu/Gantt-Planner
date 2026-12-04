@@ -262,6 +262,8 @@ interface GanttWorkspaceProps {
   onMoveProject?: (sourceProjectId: string, targetProjectId: string, position: 'before' | 'after') => void;
   onMoveProjectToRelease?: (projectId: string, releaseId: string | undefined) => void;
   onChangeProjectColor?: (projectId: string, newColor: TaskColor) => void;
+  onAutoColorProjects?: (releaseId?: string) => void;
+  onAutoColorTasks?: (projectId: string) => void;
   onDeleteProject?: (projectId: string) => void;
   onCreateProject?: (project: GanttProject) => void;
   onCreateDigiTask?: (project: GanttProject, taskType?: 'DIGI' | 'SCR') => void;
@@ -701,6 +703,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   onReorderProject,
   onMoveProject,
   onMoveProjectToRelease,  onChangeProjectColor,
+  onAutoColorProjects,
+  onAutoColorTasks,
   onDeleteProject,
   onCreateProject,
   onCreateDigiTask,
@@ -11890,6 +11894,24 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                       </button>
                     ))}
                   </div>
+                  {onAutoColorTasks && (
+                    <button
+                      type="button"
+                      data-testid={`project-auto-color-tasks-btn-${targetProject.id}`}
+                      onClick={() => {
+                        if (!guardProjectUnlocked(targetProject.id, 'colorear tareas de proyecto bloqueado')) {
+                          setContextMenu(null);
+                          return;
+                        }
+                        onAutoColorTasks(targetProject.id);
+                        setContextMenu(null);
+                      }}
+                      className="mt-2 w-full px-2.5 py-1.5 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-[#FAFAF8] dark:bg-zinc-800/70 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 hover:border-indigo-400 text-[11px] font-semibold text-[#0C0C09] dark:text-zinc-100 flex items-center justify-center gap-1.5 cursor-pointer transition"
+                    >
+                      <Palette className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                      <span>Colorear tareas</span>
+                    </button>
+                  )}
                 </div>
 
                 {onDeleteProject && (
@@ -12040,6 +12062,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           testIdPrefix="gantt"
           onClose={() => setReleaseContextMenu(null)}
           onCreateMilestone={() => onQuickAdd('milestone')}
+          onAutoColorProjects={onAutoColorProjects}
           onCreateProject={
             onCreateProject
               ? (releaseId) => {
