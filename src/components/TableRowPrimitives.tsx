@@ -243,6 +243,7 @@ export interface EntityIdBadgeProps {
   label: string;
   badgeBgClass: string;
   progress?: number;
+  variant?: 'project' | 'task';
   isMilestone?: boolean;
   isExternal?: boolean;
   externalTestId?: string;
@@ -259,6 +260,7 @@ export interface EntityIdBadgeProps {
 export const EntityIdBadge: React.FC<EntityIdBadgeProps> = ({
   label,
   badgeBgClass,
+  variant = 'project',
   isMilestone = false,
   isExternal = false,
   externalTestId,
@@ -267,9 +269,15 @@ export const EntityIdBadge: React.FC<EntityIdBadgeProps> = ({
   title,
   onClick,
 }) => {
-  const baseClass = `relative h-7 min-w-[56px] px-2 rounded-[4px] overflow-hidden text-[10.5px] font-mono font-bold text-white shrink-0 inline-flex items-center justify-center gap-1 ${badgeBgClass}`;
+  const isTaskVariant = variant === 'task';
+  const baseClass = isTaskVariant
+    ? 'relative h-6 min-w-[48px] px-1.5 rounded-[4px] overflow-hidden text-[10px] font-mono font-semibold bg-[#F4F4F1] dark:bg-zinc-800/90 text-[#0C0C09] dark:text-zinc-200 border border-[#D4D4CE] dark:border-zinc-700 shrink-0 inline-flex items-center justify-center gap-1'
+    : `relative h-7 min-w-[56px] px-2 rounded-[4px] overflow-hidden text-[10.5px] font-mono font-bold text-white shrink-0 inline-flex items-center justify-center gap-1 ${badgeBgClass}`;
   const inner = (
     <>
+      {isTaskVariant && !isMilestone && (
+        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${badgeBgClass}`} aria-hidden="true" />
+      )}
       {isMilestone && <Diamond className="w-2.5 h-2.5 fill-current shrink-0 relative z-10" />}
       {label}
     </>
@@ -732,7 +740,7 @@ export const TaskRowHeader: React.FC<TaskRowHeaderProps> = ({
   <div
     style={style}
     className={`h-full min-h-[50px] flex items-center gap-2 ${
-      treeRail ? 'pl-2' : 'pl-1'
+      treeRail ? 'pl-7' : 'pl-1'
     } min-w-0 ${className}`}
   >
     {treeRail && (
@@ -760,7 +768,7 @@ export const TaskRowHeader: React.FC<TaskRowHeaderProps> = ({
       <span className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
     )}
 
-    {idBadge && <EntityIdBadge {...idBadge} />}
+    {idBadge && <EntityIdBadge {...idBadge} variant={idBadge.variant ?? 'task'} />}
 
     {nameSlot}
 

@@ -1,7 +1,22 @@
-export const APP_VERSION = '1.36.1';
+export const APP_VERSION = '1.37.0';
 
 export const DEFAULT_TRUNCATE_CHAR_LIMIT = 37;
 export const TRUNCATE_LIMIT_STORAGE_KEY = 'ganttflow_truncate_char_limit';
+export const ANTI_DUPLICATE_STORAGE_KEY = 'ganttflow_antiduplicate_config';
+
+export interface AntiDuplicateConfig {
+  enabled: boolean;
+  sensitivity: number; // 0.35 (high) .. 0.75 (strict), default 0.5
+  checkProjects: boolean;
+  checkTasks: boolean;
+}
+
+export const DEFAULT_ANTI_DUPLICATE_CONFIG: AntiDuplicateConfig = {
+  enabled: true,
+  sensitivity: 0.5,
+  checkProjects: true,
+  checkTasks: true,
+};
 
 export type TaskType = 'task' | 'milestone';
 
@@ -84,6 +99,7 @@ export interface GanttProject {
   url?: string; // Auto-generated or linked Jira URL when name starts with DIGI-..., HDEV-..., or HUAT-...
   tags?: string[]; // Optional temporary / cross-cutting tags (e.g. urgente, requerimientoXX)
   statusComments?: StatusComment[]; // Chronological status update log for this project
+  updated?: boolean; // Flag indicating whether this project has been marked as updated
 }
 
 export interface GanttItem {
@@ -111,6 +127,7 @@ export interface GanttItem {
   url?: string; // Auto-generated or linked Jira URL when name starts with DIGI-..., HDEV-..., or HUAT-...
   tags?: string[]; // Optional temporary / cross-cutting tags (e.g. urgente, requerimientoXX)
   statusComments?: StatusComment[]; // Chronological status update log for this task/milestone
+  updated?: boolean; // Flag indicating whether this task/milestone has been marked as updated
 }
 
 export interface ComputedGanttItem extends GanttItem {

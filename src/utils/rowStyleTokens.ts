@@ -37,6 +37,21 @@ export function getSelectedFrameShadow(
   return `inset ${barPx}px 0 0 ${barColor}, inset 0 0 0 ${ringPx}px ${ringColor}`;
 }
 
+/**
+ * Inset box-shadow for a sticky left cell in Table view: draws the thick left bar
+ * and top/bottom ring borders (omitting the right border so the selection frame
+ * continues seamlessly across the frozen column divider), plus the sticky drop shadow.
+ */
+export function getStickySelectedFrameShadow(
+  barColor: string,
+  ringColor: string = barColor,
+  ringPx: number = 2,
+  barPx: number = ROW_SELECTED_BAR_PX,
+  stickyShadow: string = '2px 0 6px -2px rgba(0,0,0,0.08)'
+): string {
+  return `inset ${barPx}px 0 0 ${barColor}, inset 0 ${ringPx}px 0 ${ringColor}, inset 0 -${ringPx}px 0 ${ringColor}, ${stickyShadow}`;
+}
+
 /** Thin left accent band using the project's hex color. */
 export function getProjectBandShadow(hex: string, px: number = ROW_PROJECT_BAND_PX): string {
   return `inset ${px}px 0 0 ${hex}`;

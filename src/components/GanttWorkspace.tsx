@@ -151,11 +151,13 @@ import { collectAvailableTeams, evaluateTableHierarchyFilter } from '../utils/ta
 import { getProjectAccent } from '../utils/themeTokens';
 import {
   ROW_PROJECT_BAND_PX,
+  ROW_SELECTED_BAR_PX,
   ROW_SELECTED_BG_CLASS,
   ROW_SELECTED_COLORS,
   getChildBandShadow,
   getProjectBandShadow,
   getSelectedFrameShadow,
+  getStickySelectedFrameShadow,
 } from '../utils/rowStyleTokens';
 export type { GanttSearchFieldsConfig };
 export { DEFAULT_GANTT_SEARCH_FIELDS };
@@ -7491,11 +7493,24 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                             {/* Frozen Elemento cell for Release */}
                             <div
                               data-unified-col-cell="name"
-                              style={{ width: nameColumnWidth }}
+                              style={{
+                                width: nameColumnWidth,
+                                ...(viewFormat === 'table'
+                                  ? {
+                                      boxShadow: isReleaseSelected
+                                        ? getStickySelectedFrameShadow(
+                                            ROW_SELECTED_COLORS.release,
+                                            ROW_SELECTED_COLORS.release,
+                                            2,
+                                            ROW_SELECTED_BAR_PX,
+                                            '2px 0 6px -2px rgba(0,0,0,0.2)'
+                                          )
+                                        : '2px 0 6px -2px rgba(0,0,0,0.2)',
+                                    }
+                                  : {}),
+                              }}
                               className={`shrink-0 px-3 flex items-center border-r border-white/15 dark:border-zinc-300 min-w-0 ${relStickyBg} ${
-                                viewFormat === 'table'
-                                  ? 'sticky left-0 z-20 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.2)]'
-                                  : ''
+                                viewFormat === 'table' ? 'sticky left-0 z-20' : ''
                               }`}
                             >
                               {(() => {
@@ -7684,9 +7699,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 : isProjectDragTarget
                                 ? 'z-10 bg-indigo-100/80 dark:bg-indigo-950/60'
                                 : isProjectSelected
-                                ? 'z-10 bg-indigo-100/95 dark:bg-indigo-950/60 text-[#0C0C09] dark:text-white'
+                                ? 'z-10 bg-indigo-100 dark:bg-indigo-950 text-[#0C0C09] dark:text-white'
                                 : isProjectMultiSelected
-                                ? 'z-10 bg-indigo-100/75 dark:bg-indigo-950/45 text-[#0C0C09] dark:text-white'
+                                ? 'z-10 bg-indigo-50 dark:bg-indigo-950/70 text-[#0C0C09] dark:text-white'
                                 : projTheme.groupRowBg
                             }`}
                           >
@@ -7695,6 +7710,26 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               data-unified-col-cell="name"
                               style={{
                                 width: nameColumnWidth,
+                                ...(viewFormat === 'table'
+                                  ? {
+                                      boxShadow: isProjectSelected
+                                        ? getStickySelectedFrameShadow(ROW_SELECTED_COLORS.item)
+                                        : isProjectMultiSelected
+                                        ? getStickySelectedFrameShadow(
+                                            ROW_SELECTED_COLORS.multi,
+                                            ROW_SELECTED_COLORS.multi,
+                                            1.5
+                                          )
+                                        : isProjectDragTarget
+                                        ? getStickySelectedFrameShadow(
+                                            ROW_SELECTED_COLORS.item,
+                                            ROW_SELECTED_COLORS.multi,
+                                            2,
+                                            ROW_PROJECT_BAND_PX
+                                          )
+                                        : `${getProjectBandShadow(projAccent.hex)}, 2px 0 6px -2px rgba(0,0,0,0.08)`,
+                                    }
+                                  : {}),
                                 ...(viewFormat === 'table' && !hasProjectStateBg
                                   ? {
                                       backgroundImage: `linear-gradient(rgba(${projAccent.rgb}, 0.09), rgba(${projAccent.rgb}, 0.09))`,
@@ -7705,8 +7740,12 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 isFixedRowHeight ? 'items-center' : 'items-start py-2'
                               } border-r border-[#E2E2DC] dark:border-zinc-800 min-w-0 ${
                                 viewFormat === 'table'
-                                  ? `sticky left-0 z-20 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)] ${
+                                  ? `sticky left-0 z-20 ${
                                       isProjectSelected
+                                        ? 'bg-indigo-100 dark:bg-indigo-950'
+                                        : isProjectMultiSelected
+                                        ? 'bg-indigo-50 dark:bg-indigo-950/70'
+                                        : isProjectDragTarget
                                         ? 'bg-indigo-100 dark:bg-indigo-950'
                                         : 'bg-white dark:bg-[#0C0C09]'
                                     }`
@@ -8240,10 +8279,14 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                           } ${
                             isRowSelected
                               ? item.hasConflict
-                                ? 'z-10 bg-rose-100/90 dark:bg-rose-950/55 text-[#0C0C09] dark:text-white'
+                                ? 'z-10 bg-rose-100 dark:bg-rose-950 text-[#0C0C09] dark:text-white'
+                                : viewFormat === 'table'
+                                ? 'z-10 bg-indigo-100 dark:bg-indigo-950 text-[#0C0C09] dark:text-white'
                                 : `z-10 ${ROW_SELECTED_BG_CLASS} text-[#0C0C09] dark:text-white`
                               : isMultiSelectedItem
-                              ? 'z-10 bg-indigo-100/75 dark:bg-indigo-950/45 text-[#0C0C09] dark:text-white'
+                              ? viewFormat === 'table'
+                                ? 'z-10 bg-indigo-50 dark:bg-indigo-950/70 text-[#0C0C09] dark:text-white'
+                                : 'z-10 bg-indigo-100/75 dark:bg-indigo-950/45 text-[#0C0C09] dark:text-white'
                               : item.hidden
                               ? 'opacity-60 bg-zinc-50/70 dark:bg-zinc-900/30'
                               : row.isFilteredContext
@@ -8260,6 +8303,26 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                             data-unified-col-cell="name"
                             style={{
                               width: nameColumnWidth,
+                              ...(viewFormat === 'table'
+                                ? {
+                                    boxShadow: isRowSelected
+                                      ? item.hasConflict
+                                        ? getStickySelectedFrameShadow(
+                                            ROW_SELECTED_COLORS.conflict,
+                                            ROW_SELECTED_COLORS.conflictRing
+                                          )
+                                        : getStickySelectedFrameShadow(ROW_SELECTED_COLORS.item)
+                                      : isMultiSelectedItem
+                                      ? getStickySelectedFrameShadow(
+                                          ROW_SELECTED_COLORS.multi,
+                                          ROW_SELECTED_COLORS.multi,
+                                          1.5
+                                        )
+                                      : groupByProject
+                                      ? `${getChildBandShadow(projAccent.rgb)}, 2px 0 6px -2px rgba(0,0,0,0.08)`
+                                      : '2px 0 6px -2px rgba(0,0,0,0.08)',
+                                  }
+                                : {}),
                               ...(viewFormat === 'table' && groupByProject && !hasItemStateBg
                                 ? {
                                     backgroundImage: `linear-gradient(rgba(${projAccent.rgb}, 0.045), rgba(${projAccent.rgb}, 0.045))`,
@@ -8270,9 +8333,13 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               isFixedRowHeight ? 'items-center' : 'items-start py-2'
                             } border-r border-[#E2E2DC] dark:border-zinc-800 min-w-0 ${
                               viewFormat === 'table'
-                                ? `sticky left-0 z-20 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)] ${
+                                ? `sticky left-0 z-20 ${
                                     isRowSelected
-                                      ? 'bg-indigo-100 dark:bg-indigo-950'
+                                      ? item.hasConflict
+                                        ? 'bg-rose-100 dark:bg-rose-950'
+                                        : 'bg-indigo-100 dark:bg-indigo-950'
+                                      : isMultiSelectedItem
+                                      ? 'bg-indigo-50 dark:bg-indigo-950/70'
                                       : isHovered
                                       ? 'bg-[#F4F4F1] dark:bg-zinc-900'
                                       : 'bg-white dark:bg-[#0C0C09]'

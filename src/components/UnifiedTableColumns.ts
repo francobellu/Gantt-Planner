@@ -19,6 +19,7 @@ export type UnifiedColumnKey =
   | 'isCritical'
   | 'isExternal'
   | 'compliance'
+  | 'updated'
   | 'tags'
   | 'statusComments'
   | 'notes';
@@ -53,6 +54,7 @@ export const UNIFIED_COLUMNS: UnifiedColumnDef[] = [
   { key: 'isCritical', label: 'Ruta Crítica', shortLabel: 'Crítica', defaultWidth: 88, minWidth: 72, maxWidth: 130, align: 'center' },
   { key: 'isExternal', label: 'Hito Ext.', defaultWidth: 78, minWidth: 64, maxWidth: 120, align: 'center' },
   { key: 'compliance', label: 'Cumplimiento', defaultWidth: 136, minWidth: 88, maxWidth: 220 },
+  { key: 'updated', label: 'Actualizado', shortLabel: 'Act.', defaultWidth: 100, minWidth: 74, maxWidth: 140, align: 'center' },
   { key: 'tags', label: 'Etiquetas', defaultWidth: 168, minWidth: 96, maxWidth: 300 },
   { key: 'statusComments', label: 'Seguimiento', defaultWidth: 270, minWidth: 170, maxWidth: 560 },
   { key: 'notes', label: 'Notas / Descripción', shortLabel: 'Notas', defaultWidth: 230, minWidth: 130, maxWidth: 520 },
@@ -85,6 +87,7 @@ export const TABLE_DEFAULT_VISIBLE_COLS: UnifiedColumnKey[] = [
   'isCritical',
   'isExternal',
   'compliance',
+  'updated',
   'tags',
   'statusComments',
   'notes',

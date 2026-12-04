@@ -1095,6 +1095,7 @@ export function sanitizeGanttItem(
     ...(resolvedUrl ? { url: resolvedUrl } : {}),
     ...(tags ? { tags } : {}),
     ...(statusComments ? { statusComments } : {}),
+    ...(raw.updated ? { updated: true } : {}),
   };
 
   if (!isExternalMilestone && raw.projectId != null && String(raw.projectId).trim()) {
@@ -5654,6 +5655,150 @@ export function revertHistoryEntry(params: {
     ...(nextReportsLayout ? { reportsLayout: nextReportsLayout } : {}),
     revertedCount,
   };
+}
+
+export interface DuplicateMatch {
+  id: string;
+  name: string;
+  subtitle?: string;
+  score: number;
+  reason: 'exact' | 'ticket' | 'words';
+  matchedWords: string[];
+}
+
+const DUPLICATE_STOPWORDS = new Set([
+  'de', 'la', 'el', 'en', 'para', 'con', 'por', 'sin', 'sobre', 'entre',
+  'y', 'o', 'a', 'del', 'al', 'los', 'las', 'un', 'una', 'unos', 'unas',
+  'the', 'and', 'for', 'with', 'of', 'to', 'in', 'on', 'new',
+  'nuevo', 'nueva', 'proyecto', 'tarea', 'subtarea',
+]);
+
+/** Lowercases, strips diacritics, replaces punctuation with spaces, and collapses whitespace. */
+export function normalizeDuplicateText(text: string): string {
+  return String(text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/** Extracts Jira-like ticket codes (e.g. DIGI-123, HDEV-456, HUAT-12). */
+export function extractTicketCodes(text: string): string[] {
+  const matches = String(text || '').toUpperCase().match(/\b[A-Z]{2,8}-\d{1,8}\b/g);
+  if (!matches) return [];
+  return Array.from(new Set(matches));
+}
+
+/** Tokenizes a name into meaningful non-stopword terms. */
+export function tokenizeForDuplicateCheck(text: string): string[] {
+  const norm = normalizeDuplicateText(text);
+  if (!norm) return [];
+  return Array.from(
+    new Set(
+      norm
+        .split(' ')
+        .filter((w) => w.length > 0 && !DUPLICATE_STOPWORDS.has(w) && (w.length >= 2 || /^\d+$/.test(w)))
+    )
+  );
+}
+
+function wordsMatch(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (a.length >= 4 && b.length >= 4) {
+    if (a.startsWith(b) || b.startsWith(a)) {
+      const minLen = Math.min(a.length, b.length);
+      const maxLen = Math.max(a.length, b.length);
+      return maxLen - minLen <= 2;
+    }
+  }
+  return false;
+}
+
+/**
+ * Analyzes `candidateName` against existing items/projects and returns potential duplicates
+ * ranked by similarity score (exact match, ticket code match, or meaningful word overlap).
+ */
+export function findPotentialDuplicates(
+  candidateName: string,
+  candidates: Array<{ id: string; name: string; subtitle?: string }>,
+  options?: { excludeId?: string; minScore?: number; maxResults?: number }
+): DuplicateMatch[] {
+  const minScore = options?.minScore ?? 0.5;
+  const maxResults = options?.maxResults ?? 3;
+  const excludeId = options?.excludeId;
+
+  const normA = normalizeDuplicateText(candidateName);
+  if (!normA) return [];
+
+  const ticketsA = extractTicketCodes(candidateName);
+  const tokensA = tokenizeForDuplicateCheck(candidateName);
+
+  const results: DuplicateMatch[] = [];
+
+  for (const cand of candidates) {
+    if (!cand || cand.id === excludeId) continue;
+    const normB = normalizeDuplicateText(cand.name);
+    if (!normB) continue;
+
+    if (normA === normB && tokensA.length > 0) {
+      results.push({
+        id: cand.id,
+        name: cand.name,
+        subtitle: cand.subtitle,
+        score: 1,
+        reason: 'exact',
+        matchedWords: tokensA,
+      });
+      continue;
+    }
+
+    const ticketsB = extractTicketCodes(cand.name);
+    const sharedTickets = ticketsA.filter((t) => ticketsB.includes(t));
+    if (sharedTickets.length > 0) {
+      results.push({
+        id: cand.id,
+        name: cand.name,
+        subtitle: cand.subtitle,
+        score: 0.95,
+        reason: 'ticket',
+        matchedWords: sharedTickets,
+      });
+      continue;
+    }
+
+    if (tokensA.length === 0) continue;
+    const tokensB = tokenizeForDuplicateCheck(cand.name);
+    if (tokensB.length === 0) continue;
+
+    const matchedWords: string[] = [];
+    for (const ta of tokensA) {
+      if (tokensB.some((tb) => wordsMatch(ta, tb))) {
+        matchedWords.push(ta);
+      }
+    }
+
+    if (matchedWords.length === 0) continue;
+
+    const unionSize = new Set([...tokensA, ...tokensB]).size;
+    const jaccard = unionSize > 0 ? matchedWords.length / unionSize : 0;
+    const containment = matchedWords.length / Math.min(tokensA.length, tokensB.length);
+    const score = Number((0.6 * jaccard + 0.4 * containment).toFixed(3));
+
+    if (score >= minScore) {
+      results.push({
+        id: cand.id,
+        name: cand.name,
+        subtitle: cand.subtitle,
+        score,
+        reason: 'words',
+        matchedWords,
+      });
+    }
+  }
+
+  results.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  return results.slice(0, maxResults);
 }
 
 

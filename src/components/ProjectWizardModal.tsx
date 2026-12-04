@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Calendar,
   Check,
   FolderPlus,
@@ -10,11 +11,13 @@ import {
   X,
 } from 'lucide-react';
 import {
+  AntiDuplicateConfig,
+  DEFAULT_ANTI_DUPLICATE_CONFIG,
   GanttProject,
   ProjectPlatform,
   Release,
 } from '../types/gantt';
-import { formatDateISO } from '../utils/ganttEngine';
+import { findPotentialDuplicates, formatDateISO } from '../utils/ganttEngine';
 import { getReleaseDateSpan } from '../utils/releaseEngine';
 import { TagInput } from './TagInput';
 
@@ -69,6 +72,8 @@ interface ProjectWizardModalProps {
   isOpen: boolean;
   onClose: () => void;
   releases: Release[];
+  existingProjects?: GanttProject[];
+  antiDuplicateConfig?: AntiDuplicateConfig;
   existingTeams?: string[];
   existingTags?: string[];
   initialReleaseId?: string;
@@ -90,6 +95,8 @@ export const ProjectWizardModal: React.FC<ProjectWizardModalProps> = ({
   isOpen,
   onClose,
   releases,
+  existingProjects = [],
+  antiDuplicateConfig = DEFAULT_ANTI_DUPLICATE_CONFIG,
   existingTeams = [],
   existingTags = [],
   initialReleaseId,
@@ -430,6 +437,52 @@ export const ProjectWizardModal: React.FC<ProjectWizardModalProps> = ({
                   />
                 </div>
               </div>
+
+              {antiDuplicateConfig.enabled &&
+                antiDuplicateConfig.checkProjects &&
+                name.trim().length >= 2 && (() => {
+                  const matches = findPotentialDuplicates(
+                    name,
+                    existingProjects.map((p) => {
+                      const rel = releases.find((r) => r.id === p.releaseId);
+                      return {
+                        id: p.id,
+                        name: p.name,
+                        subtitle: rel ? rel.code : 'Sin release',
+                      };
+                    }),
+                    { minScore: antiDuplicateConfig.sensitivity, maxResults: 3 }
+                  );
+                  if (matches.length === 0) return null;
+                  return (
+                    <div
+                      data-testid="wizard-duplicate-warning"
+                      className="flex items-start gap-2 p-2.5 rounded-[4px] bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-[11px] text-amber-900 dark:text-amber-200"
+                    >
+                      <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="font-bold">
+                          Posible proyecto duplicado detectado
+                        </div>
+                        <ul className="space-y-0.5">
+                          {matches.map((m) => (
+                            <li key={m.id} className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-semibold">«{m.name}»</span>
+                              {m.subtitle && (
+                                <span className="px-1 py-0 rounded bg-amber-200/70 dark:bg-amber-900/60 font-mono text-[9.5px]">
+                                  {m.subtitle}
+                                </span>
+                              )}
+                              <span className="text-[10px] opacity-80">
+                                ({Math.round(m.score * 100)}% · {m.matchedWords.join(', ')})
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  );
+                })()}
 
               <div>
                 <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">

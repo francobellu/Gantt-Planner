@@ -56,6 +56,9 @@ import {
   SavedScenario,
   TaskColor,
   TaskType,
+  ANTI_DUPLICATE_STORAGE_KEY,
+  AntiDuplicateConfig,
+  DEFAULT_ANTI_DUPLICATE_CONFIG,
   TRUNCATE_LIMIT_STORAGE_KEY,
   VIEW_STATE_SESSION_STORAGE_KEY,
   WORK_CALENDAR_STORAGE_KEY,
@@ -77,6 +80,7 @@ import {
   describeItemStateChanges,
   describeProjectStateChanges,
   filterGroupsBySelectedProjects,
+  findPotentialDuplicates,
   formatDateDisplay,
   formatDateISO,
   formatFieldDiffsInline,
@@ -1419,6 +1423,67 @@ export function App({
     } catch {}
   }, [truncateCharLimit]);
 
+  const [antiDuplicateConfig, setAntiDuplicateConfig] = useState<AntiDuplicateConfig>(() => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const raw = window.localStorage.getItem(ANTI_DUPLICATE_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            enabled: parsed.enabled !== false,
+            sensitivity:
+              typeof parsed.sensitivity === 'number' &&
+              parsed.sensitivity >= 0.25 &&
+              parsed.sensitivity <= 0.9
+                ? parsed.sensitivity
+                : DEFAULT_ANTI_DUPLICATE_CONFIG.sensitivity,
+            checkProjects: parsed.checkProjects !== false,
+            checkTasks: parsed.checkTasks !== false,
+          };
+        }
+      }
+    } catch {}
+    return { ...DEFAULT_ANTI_DUPLICATE_CONFIG };
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ANTI_DUPLICATE_STORAGE_KEY, JSON.stringify(antiDuplicateConfig));
+    } catch {}
+  }, [antiDuplicateConfig]);
+
+  const warnIfPotentialDuplicate = (
+    kind: 'project' | 'task',
+    candidateName: string,
+    excludeId?: string,
+    projectId?: string
+  ) => {
+    if (!antiDuplicateConfig.enabled) return;
+    if (kind === 'project' && !antiDuplicateConfig.checkProjects) return;
+    if (kind === 'task' && !antiDuplicateConfig.checkTasks) return;
+    const trimmed = candidateName.trim();
+    if (!trimmed || /^nuevo proyecto$/i.test(trimmed) || /^nueva tarea$/i.test(trimmed)) return;
+
+    const pool =
+      kind === 'project'
+        ? effectiveProjects.map((p) => ({ id: p.id, name: p.name }))
+        : items
+            .filter((it) => !projectId || it.projectId === projectId)
+            .map((it) => ({ id: it.id, name: it.name }));
+
+    const matches = findPotentialDuplicates(trimmed, pool, {
+      excludeId,
+      minScore: antiDuplicateConfig.sensitivity,
+      maxResults: 1,
+    });
+    if (matches.length > 0) {
+      const m = matches[0];
+      showToast(
+        `⚠️ Posible duplicado: «${trimmed}» se parece a «${m.name}» (${Math.round(m.score * 100)}% · ${m.matchedWords.join(', ')})`
+      );
+    }
+  };
+
   const [showSettingsModal, setShowSettingsModal] = useState<boolean>(
     Boolean(initialSettingsOpen || initialProjectMenuOpen)
   );
@@ -1944,6 +2009,7 @@ export function App({
         actionType = 'edit_item';
         actionLabel = 'Edición';
         desc = `Renombrar '${prevItem.name}' a '${cleanItem.name}'`;
+        warnIfPotentialDuplicate('task', cleanItem.name, cleanItem.id, cleanItem.projectId);
       } else if (prevItem.progress !== cleanItem.progress) {
         actionType = 'edit_item';
         actionLabel = 'Edición';
@@ -2201,6 +2267,7 @@ export function App({
     };
     const nextProjects = [...effectiveProjects, clean];
     setProjects(nextProjects);
+    warnIfPotentialDuplicate('project', clean.name, clean.id);
     setSelectedProjectIds((prev) =>
       prev.includes(clean.id) ? prev : [...prev, clean.id]
     );
@@ -2261,6 +2328,7 @@ export function App({
     };
     const nextProjects = [...effectiveProjects, clean];
     setProjects(nextProjects);
+    warnIfPotentialDuplicate('project', clean.name, clean.id);
     setSelectedProjectIds((prev) =>
       prev.includes(clean.id) ? prev : [...prev, clean.id]
     );
@@ -2568,6 +2636,9 @@ export function App({
     if (nextItems !== items) {
       setItems(nextItems);
     }
+    if (prevProj && prevProj.name !== updatedProj.name) {
+      warnIfPotentialDuplicate('project', updatedProj.name, updatedProj.id);
+    }
     const projDiffs = describeProjectStateChanges(prevProj, updatedProj, releases);
     const prevLocked = Boolean(prevProj?.locked);
     const nextLocked = Boolean(updatedProj.locked);
@@ -2740,6 +2811,9 @@ export function App({
     });
     if (nextItems !== items) {
       setItems(nextItems);
+    }
+    if (prevProj && prevProj.name !== updatedProj.name) {
+      warnIfPotentialDuplicate('project', updatedProj.name, updatedProj.id);
     }
 
     recordPlanChange(
@@ -3305,7 +3379,7 @@ export function App({
     <div
       className={`${
         currentView === 'gantt' ? 'h-screen overflow-hidden' : 'min-h-screen'
-      } flex flex-col bg-[#F4F4F1] dark:bg-[#0C0C09] text-[#0C0C09] dark:text-[#F4F4F1] selection:bg-[#0C0C09]/15 relative font-sans`}
+      } flex flex-col bg-[#F4F4F1] dark:bg-[#0C0C09] text-[#0C0C09] dark:text-[#F4F4F1] selection:bg-indigo-500/20 selection:text-inherit dark:selection:bg-indigo-400/35 relative font-sans`}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
@@ -4103,6 +4177,8 @@ export function App({
         onOpenReleaseNotes={() => openSettings('changelog')}
         workCalendar={workCalendar}
         onChangeWorkCalendar={setWorkCalendar}
+        antiDuplicateConfig={antiDuplicateConfig}
+        onChangeAntiDuplicateConfig={setAntiDuplicateConfig}
         releases={releases}
         projects={effectiveProjects}
         items={computedItems}
@@ -4155,6 +4231,8 @@ export function App({
         isOpen={headerWizardOpen}
         onClose={() => setHeaderWizardOpen(false)}
         releases={releases}
+        existingProjects={effectiveProjects}
+        antiDuplicateConfig={antiDuplicateConfig}
         existingTeams={collectAvailableTeams(computedItems)}
         initialReleaseId={(() => {
           const activeRelCode = pageViewStateRef.current.gantt?.tableReleaseFilter;

@@ -18,6 +18,16 @@
   }
 }
 
+::selection {
+  background-color: rgba(79, 70, 229, 0.22);
+  color: inherit;
+}
+
+.dark ::selection {
+  background-color: rgba(129, 140, 248, 0.35);
+  color: inherit;
+}
+
 /* Custom minimal hairline scrollbars */
 ::-webkit-scrollbar {
   width: 5px;

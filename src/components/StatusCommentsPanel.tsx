@@ -1,5 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { MessageSquare, Send, Trash2, X, Zap } from 'lucide-react';
+import {
+  Bold,
+  Code,
+  Italic,
+  List,
+  ListOrdered,
+  MessageSquare,
+  Send,
+  Strikethrough,
+  Trash2,
+  X,
+  Zap,
+} from 'lucide-react';
 import {
   ComputedGanttItem,
   GanttItem,
@@ -14,6 +26,104 @@ import {
   deleteStatusCommentFromEntity,
   ProjectRollupComment,
 } from '../utils/ganttEngine';
+
+type StatusFormatAction = 'bold' | 'italic' | 'strike' | 'code' | 'ul' | 'ol';
+
+function renderInlineFormattedText(line: string, keyPrefix: string): React.ReactNode[] {
+  const tokenRe = /(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|~~[^~\n]+?~~|`[^`\n]+?`)/g;
+  const nodes: React.ReactNode[] = [];
+  let lastIdx = 0;
+  let match: RegExpExecArray | null;
+  let tokenIdx = 0;
+  while ((match = tokenRe.exec(line)) !== null) {
+    if (match.index > lastIdx) {
+      nodes.push(line.slice(lastIdx, match.index));
+    }
+    const token = match[0];
+    const key = `${keyPrefix}-${tokenIdx++}`;
+    if (token.startsWith('**') && token.endsWith('**')) {
+      nodes.push(
+        <strong key={key} className="font-semibold text-[#0C0C09] dark:text-white">
+          {token.slice(2, -2)}
+        </strong>
+      );
+    } else if (token.startsWith('~~') && token.endsWith('~~')) {
+      nodes.push(
+        <del key={key} className="line-through opacity-75">
+          {token.slice(2, -2)}
+        </del>
+      );
+    } else if (token.startsWith('`') && token.endsWith('`')) {
+      nodes.push(
+        <code
+          key={key}
+          className="px-1 py-0.2 rounded bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 font-mono text-[10.5px]"
+        >
+          {token.slice(1, -1)}
+        </code>
+      );
+    } else if (token.startsWith('*') && token.endsWith('*')) {
+      nodes.push(
+        <em key={key} className="italic">
+          {token.slice(1, -1)}
+        </em>
+      );
+    } else {
+      nodes.push(token);
+    }
+    lastIdx = match.index + token.length;
+  }
+  if (lastIdx < line.length) {
+    nodes.push(line.slice(lastIdx));
+  }
+  return nodes.length > 0 ? nodes : [line];
+}
+
+export const FormattedStatusText: React.FC<{
+  text: string;
+  compact?: boolean;
+  className?: string;
+}> = ({ text, compact = false, className = '' }) => {
+  if (compact) {
+    return (
+      <div className={`text-[11.5px] text-[#0C0C09] dark:text-zinc-200 leading-snug truncate ${className}`}>
+        {renderInlineFormattedText(text.replace(/\r?\n+/g, ' · '), 'inline')}
+      </div>
+    );
+  }
+  const lines = text.split(/\r?\n/);
+  return (
+    <div className={`text-xs text-[#0C0C09] dark:text-zinc-100 leading-relaxed space-y-0.5 ${className}`}>
+      {lines.map((line, idx) => {
+        const ulMatch = line.match(/^\s*[-•*]\s+(.*)$/);
+        if (ulMatch) {
+          return (
+            <div key={idx} className="flex items-start gap-1.5 pl-1">
+              <span className="text-indigo-500 dark:text-indigo-400 font-bold select-none">•</span>
+              <span className="flex-1 break-words">{renderInlineFormattedText(ulMatch[1], `ul-${idx}`)}</span>
+            </div>
+          );
+        }
+        const olMatch = line.match(/^\s*(\d+)\.\s+(.*)$/);
+        if (olMatch) {
+          return (
+            <div key={idx} className="flex items-start gap-1.5 pl-1">
+              <span className="font-mono text-[11px] font-bold text-indigo-600 dark:text-indigo-400 select-none">
+                {`${olMatch[1]}.`}
+              </span>
+              <span className="flex-1 break-words">{renderInlineFormattedText(olMatch[2], `ol-${idx}`)}</span>
+            </div>
+          );
+        }
+        return (
+          <div key={idx} className="whitespace-pre-wrap break-words min-h-[1em]">
+            {line ? renderInlineFormattedText(line, `p-${idx}`) : '\u00A0'}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
 
 const ALERT_SHORT_LABELS: Record<ProjectAlertLevel, string> = {
   0: 'Normal',
@@ -237,6 +347,86 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
 
       {/* Composer */}
       <div className="rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-[#FCFCFA] dark:bg-zinc-900/60 p-2.5 space-y-2">
+        {/* Basic Text Formatting Toolbar */}
+        <div
+          data-testid="status-comment-format-toolbar"
+          className="flex items-center gap-0.5 flex-wrap pb-1 border-b border-[#E2E2DC]/80 dark:border-zinc-800"
+        >
+          {(
+            [
+              { action: 'bold', icon: Bold, title: 'Negrita (⌘/Ctrl + B)' },
+              { action: 'italic', icon: Italic, title: 'Cursiva (⌘/Ctrl + I)' },
+              { action: 'strike', icon: Strikethrough, title: 'Tachado' },
+              { action: 'code', icon: Code, title: 'Código en línea' },
+              { action: 'ul', icon: List, title: 'Lista con viñetas' },
+              { action: 'ol', icon: ListOrdered, title: 'Lista numerada' },
+            ] as const
+          ).map(({ action, icon: Icon, title }) => (
+            <button
+              key={action}
+              type="button"
+              data-testid={`status-format-${action}-btn`}
+              title={title}
+              aria-label={title}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                const el = textareaRef.current;
+                const start = el?.selectionStart ?? text.length;
+                const end = el?.selectionEnd ?? text.length;
+                const selected = text.slice(start, end);
+                let nextText = text;
+                let nextSelStart = start;
+                let nextSelEnd = end;
+                if (action === 'bold' || action === 'italic' || action === 'strike' || action === 'code') {
+                  const marker =
+                    action === 'bold'
+                      ? '**'
+                      : action === 'italic'
+                      ? '*'
+                      : action === 'strike'
+                      ? '~~'
+                      : '`';
+                  const inner = selected || 'texto';
+                  const wrapped = `${marker}${inner}${marker}`;
+                  nextText = text.slice(0, start) + wrapped + text.slice(end);
+                  nextSelStart = start + marker.length;
+                  nextSelEnd = nextSelStart + inner.length;
+                } else {
+                  const lineStart = text.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+                  const lineEndRaw = text.indexOf('\n', end);
+                  const lineEnd = lineEndRaw === -1 ? text.length : lineEndRaw;
+                  const block = text.slice(lineStart, lineEnd);
+                  const lines = block.split('\n');
+                  const formattedBlock = lines
+                    .map((l, idx) =>
+                      action === 'ul'
+                        ? l.startsWith('- ')
+                          ? l.slice(2)
+                          : `- ${l}`
+                        : /^\d+\.\s/.test(l)
+                        ? l.replace(/^\d+\.\s/, '')
+                        : `${idx + 1}. ${l}`
+                    )
+                    .join('\n');
+                  nextText = text.slice(0, lineStart) + formattedBlock + text.slice(lineEnd);
+                  nextSelStart = lineStart;
+                  nextSelEnd = lineStart + formattedBlock.length;
+                }
+                setText(nextText);
+                if (typeof requestAnimationFrame === 'function') {
+                  requestAnimationFrame(() => {
+                    el?.focus();
+                    el?.setSelectionRange(nextSelStart, nextSelEnd);
+                  });
+                }
+              }}
+              className="p-1 rounded-[3px] text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
+            >
+              <Icon className="w-3.5 h-3.5" />
+            </button>
+          ))}
+        </div>
+
         <textarea
           ref={textareaRef}
           data-testid="status-comment-input"
@@ -247,6 +437,32 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
             if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
               e.preventDefault();
               handlePublish();
+            } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
+              e.preventDefault();
+              const el = textareaRef.current;
+              const start = el?.selectionStart ?? text.length;
+              const end = el?.selectionEnd ?? text.length;
+              const inner = text.slice(start, end) || 'texto';
+              setText(`${text.slice(0, start)}**${inner}**${text.slice(end)}`);
+              if (typeof requestAnimationFrame === 'function') {
+                requestAnimationFrame(() => {
+                  el?.focus();
+                  el?.setSelectionRange(start + 2, start + 2 + inner.length);
+                });
+              }
+            } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
+              e.preventDefault();
+              const el = textareaRef.current;
+              const start = el?.selectionStart ?? text.length;
+              const end = el?.selectionEnd ?? text.length;
+              const inner = text.slice(start, end) || 'texto';
+              setText(`${text.slice(0, start)}*${inner}*${text.slice(end)}`);
+              if (typeof requestAnimationFrame === 'function') {
+                requestAnimationFrame(() => {
+                  el?.focus();
+                  el?.setSelectionRange(start + 1, start + 1 + inner.length);
+                });
+              }
             }
           }}
           placeholder="Escribe una actualización de seguimiento... (⌘/Ctrl + Enter)"
@@ -419,9 +635,7 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
                   )}
                 </div>
 
-                <p className="text-xs text-[#0C0C09] dark:text-zinc-100 whitespace-pre-wrap leading-relaxed">
-                  {c.text}
-                </p>
+                <FormattedStatusText text={c.text} />
 
                 {(c.alertLevelAfter !== undefined || c.progressAfter !== undefined) && (
                   <div className="flex items-center gap-1.5 flex-wrap pt-0.5">

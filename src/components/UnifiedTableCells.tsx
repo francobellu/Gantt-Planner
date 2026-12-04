@@ -20,7 +20,7 @@ import {
 import { checkTaskReleaseCompliance } from '../utils/releaseEngine';
 import { getProjectAccent } from '../utils/themeTokens';
 import { AlertLevelBadge, CommentsCountBadge } from './TableRowPrimitives';
-import { EntityCommentsDrawerTarget, formatCommentShortDate } from './StatusCommentsPanel';
+import { EntityCommentsDrawerTarget, formatCommentShortDate, FormattedStatusText } from './StatusCommentsPanel';
 import { UnifiedColumnKey } from './UnifiedTableColumns';
 
 const TEAM_COLOR_BADGE_MAP: Record<string, { container: string; dot: string }> = {
@@ -255,13 +255,7 @@ export const StatusCommentsInlineCell: React.FC<{
             {`↳ ${latest.sourceCode}${latest.sourceName ? ` · ${latest.sourceName}` : ''}`}
           </div>
         )}
-        <div
-          className={`text-[11.5px] text-[#0C0C09] dark:text-zinc-200 leading-snug ${
-            compact ? 'truncate' : 'whitespace-pre-wrap break-words'
-          }`}
-        >
-          {latest.text}
-        </div>
+        <FormattedStatusText text={latest.text} compact={compact} />
         {!compact && (
           <div className="flex items-center gap-1.5 flex-wrap font-mono text-[9.5px] text-[#6B6B66] dark:text-zinc-400">
             <span>{formatCommentShortDate(latest.createdAt)}</span>
@@ -282,6 +276,33 @@ export const StatusCommentsInlineCell: React.FC<{
     </button>
   );
 };
+
+const UpdatedFlagCell: React.FC<{
+  checked: boolean;
+  testId: string;
+  label: string;
+  onToggle?: () => void;
+}> = ({ checked, testId, label, onToggle }) => (
+  <button
+    type="button"
+    data-testid={testId}
+    data-updated-flag={checked ? 'true' : 'false'}
+    onClick={(e) => {
+      e.stopPropagation();
+      onToggle?.();
+    }}
+    title={checked ? `${label}: Actualizado (clic para desmarcar)` : `${label}: Pendiente (clic para marcar como actualizado)`}
+    aria-pressed={checked}
+    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] border font-mono text-[10px] font-bold transition cursor-pointer ${
+      checked
+        ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
+        : 'bg-white/70 dark:bg-zinc-900 border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-400 hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300'
+    }`}
+  >
+    <CheckCircle2 className={`w-3 h-3 shrink-0 ${checked ? 'opacity-100' : 'opacity-40'}`} />
+    <span>{checked ? 'Sí' : 'No'}</span>
+  </button>
+);
 
 interface SharedCellContext {
   colKey: UnifiedColumnKey;
@@ -642,6 +663,27 @@ export function renderUnifiedProjectCell(
         </div>
       );
     }
+
+    case 'updated':
+      return (
+        <div
+          key={colKey}
+          data-unified-col-cell={colKey}
+          style={{ width }}
+          className={`shrink-0 px-2 flex items-center justify-center ${borderCls}`}
+        >
+          <UpdatedFlagCell
+            checked={Boolean(project.updated)}
+            testId={`project-updated-flag-${project.id}`}
+            label={project.name || 'Proyecto'}
+            onToggle={
+              onUpdateProject
+                ? () => onUpdateProject({ ...project, updated: !project.updated })
+                : undefined
+            }
+          />
+        </div>
+      );
 
     case 'statusComments': {
       const rollupComments = isProjectRollupMode
@@ -1114,6 +1156,27 @@ export function renderUnifiedItemCell(
           ) : (
             <span className="text-[11px] opacity-40">—</span>
           )}
+        </div>
+      );
+
+    case 'updated':
+      return (
+        <div
+          key={colKey}
+          data-unified-col-cell={colKey}
+          style={{ width }}
+          className={`shrink-0 px-2 flex items-center justify-center ${borderCls}`}
+        >
+          <UpdatedFlagCell
+            checked={Boolean(item.updated)}
+            testId={`task-updated-flag-${item.id}`}
+            label={item.name || 'Tarea'}
+            onToggle={
+              onUpdateItem
+                ? () => onUpdateItem({ ...item, updated: !item.updated }, autoCascade)
+                : undefined
+            }
+          />
         </div>
       );
 

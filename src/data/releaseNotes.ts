@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.37.0',
+    date: '04 Dic 2026',
+    title: 'Detector antiduplicado y mejoras en comentarios',
+    isLatest: true,
+    features: [
+      'Detector antiduplicado al crear o renombrar proyectos y tareas con ajustes de sensibilidad en Ajustes',
+      'mejoras en panel de comentarios y seguimiento',
+      'ajustes de estilos de fila',
+    ],
+  },
+  {
     version: '1.36.1',
     date: '02 Dic 2026',
     title: 'Atajos Option+Tab y Shift+Option+Tab para navegar entre pestañas',
-    isLatest: true,
     features: [
       'Añadido atajo bidireccional circular Option+Tab (pestaña siguiente) y Shift+Option+Tab (pestaña anterior) en App.tsx y useWorkspaceTabs.ts, operativo incluso con el foco en el buscador',
       'Mejorado también Option+1..9 para soportar teclados macOS en español mediante e.code (Digit1..Digit9)',

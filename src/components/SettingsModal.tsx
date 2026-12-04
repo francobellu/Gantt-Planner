@@ -23,6 +23,8 @@ import {
 } from 'lucide-react';
 import {
   APP_VERSION,
+  AntiDuplicateConfig,
+  DEFAULT_ANTI_DUPLICATE_CONFIG,
   DEFAULT_TRUNCATE_CHAR_LIMIT,
   GanttItem,
   GanttProject,
@@ -55,6 +57,8 @@ interface SettingsModalProps {
   onOpenReleaseNotes?: () => void;
   workCalendar?: WorkCalendarConfig;
   onChangeWorkCalendar?: (next: WorkCalendarConfig) => void;
+  antiDuplicateConfig?: AntiDuplicateConfig;
+  onChangeAntiDuplicateConfig?: (next: AntiDuplicateConfig) => void;
   // Projects visibility & management category
   selectedProjectIds?: string[];
   hiddenReleaseIds?: string[];
@@ -98,6 +102,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onOpenReleaseNotes,
   workCalendar = { workdaysOnly: false, holidays: [] },
   onChangeWorkCalendar,
+  antiDuplicateConfig = DEFAULT_ANTI_DUPLICATE_CONFIG,
+  onChangeAntiDuplicateConfig,
   releases = [],
   projects = [],
   items = [],
@@ -628,6 +634,138 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         )}
                       </div>
                     )}
+                  </div>
+                )}
+              </div>
+
+              {/* Card 2b: Detector Antiduplicado */}
+              <div
+                data-testid="settings-antidup-card"
+                className="flex flex-col gap-2.5 p-4 rounded-[8px] bg-[#F4F4F1]/80 dark:bg-zinc-900/70 border border-[#E2E2DC] dark:border-zinc-800"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 font-bold text-[#0C0C09] dark:text-zinc-100 text-xs">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    <span>Detector Antiduplicado</span>
+                  </div>
+                  {onChangeAntiDuplicateConfig && (
+                    <button
+                      type="button"
+                      onClick={() => onChangeAntiDuplicateConfig({ ...DEFAULT_ANTI_DUPLICATE_CONFIG })}
+                      className="text-[10px] text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-white flex items-center gap-1 hover:underline cursor-pointer"
+                      title="Restablecer configuración antiduplicado"
+                    >
+                      <RotateCcw className="w-2.5 h-2.5" />
+                      <span>Por defecto</span>
+                    </button>
+                  )}
+                </div>
+
+                <p className="text-[11px] text-[#6B6B66] dark:text-zinc-400 leading-relaxed">
+                  Analiza el nombre al crear o renombrar proyectos y tareas (ignorando tildes,
+                  mayúsculas, orden de palabras y conectores comunes) para avisarte si podría ser
+                  un duplicado de un elemento existente.
+                </p>
+
+                <label className="flex items-center justify-between p-2.5 rounded-[6px] bg-white dark:bg-zinc-950 border border-[#E2E2DC] dark:border-zinc-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-zinc-900">
+                  <div>
+                    <div className="font-semibold text-[#0C0C09] dark:text-zinc-200 text-xs">
+                      Activar avisos antiduplicado
+                    </div>
+                    <div className="text-[10px] text-[#6B6B66] dark:text-zinc-400">
+                      Muestra advertencias en tiempo real en el asistente y al renombrar elementos
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    data-testid="settings-antidup-enabled-checkbox"
+                    checked={antiDuplicateConfig.enabled}
+                    onChange={(e) =>
+                      onChangeAntiDuplicateConfig?.({
+                        ...antiDuplicateConfig,
+                        enabled: e.target.checked,
+                      })
+                    }
+                    className="rounded-[2px] border-[#0C0C09] dark:border-zinc-700 text-[#007AFF] focus:ring-0 cursor-pointer"
+                  />
+                </label>
+
+                {antiDuplicateConfig.enabled && (
+                  <div className="space-y-2 pt-0.5">
+                    <div className="flex items-center justify-between gap-2 p-2.5 rounded-[6px] bg-white dark:bg-zinc-950 border border-[#E2E2DC] dark:border-zinc-800">
+                      <div>
+                        <div className="font-semibold text-[#0C0C09] dark:text-zinc-200 text-xs">
+                          Sensibilidad de coincidencia
+                        </div>
+                        <div className="text-[10px] text-[#6B6B66] dark:text-zinc-400">
+                          Umbral mínimo de similitud por palabras clave ({Math.round(antiDuplicateConfig.sensitivity * 100)}%)
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        {[
+                          { label: 'Alta (35%)', value: 0.35, id: 'high' },
+                          { label: 'Media (50%)', value: 0.5, id: 'medium' },
+                          { label: 'Estricta (70%)', value: 0.7, id: 'strict' },
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            data-testid={`settings-antidup-sensitivity-${opt.id}`}
+                            onClick={() =>
+                              onChangeAntiDuplicateConfig?.({
+                                ...antiDuplicateConfig,
+                                sensitivity: opt.value,
+                              })
+                            }
+                            className={`px-2 py-1 rounded-[4px] text-[10px] font-mono transition cursor-pointer ${
+                              Math.abs(antiDuplicateConfig.sensitivity - opt.value) < 0.05
+                                ? 'bg-[#007AFF] text-white font-bold shadow-xs'
+                                : 'bg-[#F4F4F1] dark:bg-zinc-800 text-[#6B6B66] dark:text-zinc-400 border border-[#E2E2DC] dark:border-zinc-700 hover:text-[#0C0C09]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <label className="flex items-center justify-between p-2.5 rounded-[6px] bg-white dark:bg-zinc-950 border border-[#E2E2DC] dark:border-zinc-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-zinc-900">
+                        <span className="font-semibold text-[#0C0C09] dark:text-zinc-200 text-xs">
+                          Comprobar proyectos
+                        </span>
+                        <input
+                          type="checkbox"
+                          data-testid="settings-antidup-projects-checkbox"
+                          checked={antiDuplicateConfig.checkProjects}
+                          onChange={(e) =>
+                            onChangeAntiDuplicateConfig?.({
+                              ...antiDuplicateConfig,
+                              checkProjects: e.target.checked,
+                            })
+                          }
+                          className="rounded-[2px] border-[#0C0C09] dark:border-zinc-700 text-[#007AFF] focus:ring-0 cursor-pointer"
+                        />
+                      </label>
+
+                      <label className="flex items-center justify-between p-2.5 rounded-[6px] bg-white dark:bg-zinc-950 border border-[#E2E2DC] dark:border-zinc-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-zinc-900">
+                        <span className="font-semibold text-[#0C0C09] dark:text-zinc-200 text-xs">
+                          Comprobar tareas e hitos
+                        </span>
+                        <input
+                          type="checkbox"
+                          data-testid="settings-antidup-tasks-checkbox"
+                          checked={antiDuplicateConfig.checkTasks}
+                          onChange={(e) =>
+                            onChangeAntiDuplicateConfig?.({
+                              ...antiDuplicateConfig,
+                              checkTasks: e.target.checked,
+                            })
+                          }
+                          className="rounded-[2px] border-[#0C0C09] dark:border-zinc-700 text-[#007AFF] focus:ring-0 cursor-pointer"
+                        />
+                      </label>
+                    </div>
                   </div>
                 )}
               </div>
