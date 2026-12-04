@@ -60,6 +60,13 @@ import { StatusCommentsSection } from './StatusCommentsPanel';
 import { TagInput } from './TagInput';
 
 export type RightSidebarTab = 'details' | 'changes' | 'commits' | 'warnings';
+export type WarningsSubTab = 'conflicts' | 'duplicates';
+
+export interface FocusedWarningTarget {
+  subTab: WarningsSubTab;
+  entityId: string;
+  nonce?: number;
+}
 
 export interface ConflictItemSummary {
   id: string;
@@ -115,6 +122,10 @@ interface RightSidePanelProps {
   onDismissDuplicate?: (pairKey: string) => void;
   onDismissAllDuplicates?: () => void;
   onNavigateToDuplicateEntity?: (kind: 'project' | 'task', id: string, projectId?: string) => void;
+  // Warnings sub-tab & focused target props
+  activeWarningsSubTab?: WarningsSubTab;
+  onChangeWarningsSubTab?: (subTab: WarningsSubTab) => void;
+  focusedWarningTarget?: FocusedWarningTarget | null;
   // Step-by-step history props (for Cambios tab)
   history?: PlanHistoryEntry[];
   currentHistoryIndex?: number;
@@ -190,6 +201,9 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
   onDismissDuplicate,
   onDismissAllDuplicates,
   onNavigateToDuplicateEntity,
+  activeWarningsSubTab,
+  onChangeWarningsSubTab,
+  focusedWarningTarget = null,
   history,
   currentHistoryIndex,
   onRestoreHistorySnapshot,
@@ -211,6 +225,27 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
   });
   const [isResizingPanel, setIsResizingPanel] = useState(false);
   const resizeDragRef = useRef<{ startX: number; startWidth: number } | null>(null);
+  const [internalWarningsSubTab, setInternalWarningsSubTab] = useState<WarningsSubTab>(() =>
+    conflictItems.length === 0 && duplicateAlerts.length > 0 ? 'duplicates' : 'conflicts'
+  );
+  const effectiveWarningsSubTab: WarningsSubTab = activeWarningsSubTab ?? internalWarningsSubTab;
+  const handleSelectWarningsSubTab = (subTab: WarningsSubTab) => {
+    setInternalWarningsSubTab(subTab);
+    onChangeWarningsSubTab?.(subTab);
+  };
+  const warningsPanelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (activeTab !== 'warnings' || !focusedWarningTarget || typeof window === 'undefined') return;
+    if (focusedWarningTarget.subTab !== effectiveWarningsSubTab) return;
+    const raf = window.requestAnimationFrame(() => {
+      const container = warningsPanelRef.current;
+      if (!container) return;
+      const focusedEl = container.querySelector('[data-warning-focused="true"]') as HTMLElement | null;
+      focusedEl?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [activeTab, effectiveWarningsSubTab, focusedWarningTarget]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -774,51 +809,113 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
         </div>
       )}
 
+      {/* Sub-tabs inside Warnings: Conflictos de dependencias | Potenciales duplicados */}
+      {activeTab === 'warnings' && (
+        <div
+          data-testid="sidebar-warnings-subtabs"
+          className="px-2.5 py-1.5 border-b border-[#E2E2DC] dark:border-zinc-800 bg-[#F4F4F1]/80 dark:bg-zinc-900/60 flex items-center gap-1 shrink-0"
+        >
+          <button
+            type="button"
+            data-testid="sidebar-warnings-subtab-conflicts"
+            onClick={() => handleSelectWarningsSubTab('conflicts')}
+            className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-1 rounded-[3px] text-[11px] font-semibold transition cursor-pointer ${
+              effectiveWarningsSubTab === 'conflicts'
+                ? 'bg-white dark:bg-zinc-800 text-[#0C0C09] dark:text-white border border-[#E2E2DC] dark:border-zinc-700 shadow-xs'
+                : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-200'
+            }`}
+          >
+            <AlertTriangle
+              className={`w-3 h-3 shrink-0 ${
+                conflictItems.length > 0 ? 'text-rose-500' : ''
+              }`}
+            />
+            <span>Conflictos</span>
+            {conflictItems.length > 0 && (
+              <span className="px-1 py-0.2 rounded-full bg-rose-600 text-white font-mono text-[9px] font-bold">
+                {conflictItems.length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            data-testid="sidebar-warnings-subtab-duplicates"
+            onClick={() => handleSelectWarningsSubTab('duplicates')}
+            className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-1 rounded-[3px] text-[11px] font-semibold transition cursor-pointer ${
+              effectiveWarningsSubTab === 'duplicates'
+                ? 'bg-white dark:bg-zinc-800 text-[#0C0C09] dark:text-white border border-[#E2E2DC] dark:border-zinc-700 shadow-xs'
+                : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-200'
+            }`}
+          >
+            <Copy
+              className={`w-3 h-3 shrink-0 ${
+                duplicateAlerts.length > 0 ? 'text-amber-500 dark:text-amber-400' : ''
+              }`}
+            />
+            <span>Duplicados</span>
+            {duplicateAlerts.length > 0 && (
+              <span className="px-1 py-0.2 rounded-full bg-amber-600 text-white font-mono text-[9px] font-bold">
+                {duplicateAlerts.length}
+              </span>
+            )}
+          </button>
+        </div>
+      )}
+
       {/* Body */}
       {activeTab === 'warnings' ? (
         <div
+          ref={warningsPanelRef}
           data-testid="warnings-panel"
-          className="flex-1 overflow-y-auto p-3.5 text-xs flex flex-col gap-4"
+          className="flex-1 overflow-y-auto p-3.5 text-xs flex flex-col gap-3"
         >
-          {conflictItems.length === 0 && duplicateAlerts.length === 0 ? (
-            <div
-              data-testid="warnings-empty-state"
-              className="rounded-[4px] border border-dashed border-emerald-300 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/20 p-5 text-center text-xs text-emerald-700 dark:text-emerald-300 my-auto"
-            >
-              Sin conflictos ni posibles duplicados pendientes.
-            </div>
-          ) : (
-            <>
-              {conflictItems.length > 0 && (
-                <div data-testid="conflict-warning-banner" className="flex flex-col gap-3">
-                  <div className="flex items-start gap-2 p-2.5 rounded-[4px] bg-rose-500/10 border border-rose-500/30 text-rose-800 dark:text-rose-200 text-[11px]">
-                    <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-                    <span>
-                      Detectamos <strong>{conflictItems.length}</strong> tarea(s) cuya fecha inicial
-                      es anterior a la fecha final de sus tareas predecesoras:
-                    </span>
-                  </div>
+          {effectiveWarningsSubTab === 'conflicts' ? (
+            conflictItems.length === 0 ? (
+              <div
+                data-testid="conflicts-empty-state"
+                className="rounded-[4px] border border-dashed border-emerald-300 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/20 p-5 text-center text-xs text-emerald-700 dark:text-emerald-300 my-auto"
+              >
+                Sin conflictos de dependencias en el cronograma.
+              </div>
+            ) : (
+              <div data-testid="conflict-warning-banner" className="flex flex-col gap-3">
+                <div className="flex items-start gap-2 p-2.5 rounded-[4px] bg-rose-500/10 border border-rose-500/30 text-rose-800 dark:text-rose-200 text-[11px]">
+                  <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                  <span>
+                    Detectamos <strong>{conflictItems.length}</strong> tarea(s) cuya fecha inicial
+                    es anterior a la fecha final de sus tareas predecesoras:
+                  </span>
+                </div>
 
-                  <button
-                    type="button"
-                    data-testid="auto-schedule-btn"
-                    onClick={onResolveAllConflicts}
-                    className="w-full px-3 py-2 rounded-[4px] bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition"
-                  >
-                    <span>Reprogramar en cascada automáticamente</span>
-                  </button>
+                <button
+                  type="button"
+                  data-testid="auto-schedule-btn"
+                  onClick={onResolveAllConflicts}
+                  className="w-full px-3 py-2 rounded-[4px] bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition"
+                >
+                  <span>Reprogramar en cascada automáticamente</span>
+                </button>
 
-                  <div
-                    data-testid="conflict-items-list"
-                    className="flex flex-col gap-2"
-                  >
-                    {conflictItems.map((cItem) => (
+                <div
+                  data-testid="conflict-items-list"
+                  className="flex flex-col gap-2"
+                >
+                  {conflictItems.map((cItem) => {
+                    const isFocused =
+                      focusedWarningTarget?.subTab === 'conflicts' &&
+                      focusedWarningTarget.entityId === cItem.id;
+                    return (
                       <button
                         key={cItem.id}
                         type="button"
                         data-testid={`conflict-item-btn-${cItem.id}`}
+                        data-warning-focused={isFocused ? 'true' : undefined}
                         onClick={() => onNavigateToConflictItem(cItem)}
-                        className="w-full text-left p-2.5 rounded-[4px] bg-rose-500/5 hover:bg-rose-500/15 border border-rose-500/30 text-rose-900 dark:text-rose-100 transition cursor-pointer flex flex-col gap-1"
+                        className={`w-full text-left p-2.5 rounded-[4px] transition cursor-pointer flex flex-col gap-1 border ${
+                          isFocused
+                            ? 'bg-rose-500/15 border-rose-500 ring-2 ring-rose-500/70 text-rose-950 dark:text-white'
+                            : 'bg-rose-500/5 hover:bg-rose-500/15 border-rose-500/30 text-rose-900 dark:text-rose-100'
+                        }`}
                       >
                         <div className="text-[11px] font-semibold leading-snug">
                           {cItem.projectName && (
@@ -834,117 +931,133 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                           </div>
                         )}
                       </button>
-                    ))}
-                  </div>
+                    );
+                  })}
                 </div>
-              )}
+              </div>
+            )
+          ) : duplicateAlerts.length === 0 ? (
+            <div
+              data-testid="duplicates-empty-state"
+              className="rounded-[4px] border border-dashed border-[#D4D4CE] dark:border-zinc-700 bg-[#FAFAF8] dark:bg-zinc-900/40 p-5 text-center text-xs text-[#6B6B66] dark:text-zinc-400 my-auto"
+            >
+              Sin posibles duplicados pendientes.
+            </div>
+          ) : (
+            <div data-testid="duplicates-panel" className="flex flex-col gap-3">
+              <div className="flex items-start justify-between gap-2 p-2.5 rounded-[4px] bg-[#F4F4F1] dark:bg-zinc-800/70 border border-indigo-500/25 text-[#0C0C09] dark:text-zinc-200 text-[11px]">
+                <div className="flex items-start gap-2 min-w-0">
+                  <Copy className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                  <span>
+                    Detectamos <strong>{duplicateAlerts.length}</strong> posible(s) duplicado(s).
+                    Puedes descartarlos para no volver a verlos.
+                  </span>
+                </div>
+                {duplicateAlerts.length > 1 && onDismissAllDuplicates && (
+                  <button
+                    type="button"
+                    data-testid="dismiss-all-duplicates-btn"
+                    onClick={onDismissAllDuplicates}
+                    className="px-2 py-1 rounded-[3px] border border-[#D4D4CE] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-black/5 dark:hover:bg-white/10 text-[10px] font-semibold shrink-0 cursor-pointer transition"
+                  >
+                    Descartar todos
+                  </button>
+                )}
+              </div>
 
-              {duplicateAlerts.length > 0 && (
-                <div data-testid="duplicates-panel" className="flex flex-col gap-3">
-                  <div className="flex items-start justify-between gap-2 p-2.5 rounded-[4px] bg-[#F4F4F1] dark:bg-zinc-800/70 border border-indigo-500/25 text-[#0C0C09] dark:text-zinc-200 text-[11px]">
-                    <div className="flex items-start gap-2 min-w-0">
-                      <Copy className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
-                      <span>
-                        Detectamos <strong>{duplicateAlerts.length}</strong> posible(s) duplicado(s).
-                        Puedes descartarlos para no volver a verlos.
-                      </span>
-                    </div>
-                    {duplicateAlerts.length > 1 && onDismissAllDuplicates && (
-                      <button
-                        type="button"
-                        data-testid="dismiss-all-duplicates-btn"
-                        onClick={onDismissAllDuplicates}
-                        className="px-2 py-1 rounded-[3px] border border-[#D4D4CE] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-black/5 dark:hover:bg-white/10 text-[10px] font-semibold shrink-0 cursor-pointer transition"
-                      >
-                        Descartar todos
-                      </button>
-                    )}
-                  </div>
-
-                  <div data-testid="duplicate-alerts-list" className="flex flex-col gap-2">
-                    {duplicateAlerts.map((alert) => (
-                      <div
-                        key={alert.pairKey}
-                        data-testid={`duplicate-alert-card-${alert.pairKey}`}
-                        className="p-2.5 rounded-[4px] bg-[#FAFAF8] dark:bg-zinc-900/60 border border-[#E2E2DC] dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-100 flex flex-col gap-1.5"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="px-1.5 py-0.2 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-mono text-[9.5px] font-bold uppercase shrink-0">
-                                {alert.kind === 'project' ? 'Proyecto' : 'Tarea'}
-                              </span>
-                              <button
-                                type="button"
-                                data-testid={`duplicate-source-btn-${alert.sourceId}`}
-                                onClick={() =>
-                                  onNavigateToDuplicateEntity?.(
-                                    alert.kind,
-                                    alert.sourceId,
-                                    alert.projectId
-                                  )
-                                }
-                                className="font-semibold text-left hover:underline underline-offset-2 cursor-pointer truncate max-w-full"
-                                title={`Ir a ${alert.sourceName}`}
-                              >
-                                «{alert.sourceName}»
-                              </button>
-                              {alert.sourceSubtitle && (
-                                <span className="px-1 py-0 rounded bg-black/5 dark:bg-white/10 font-mono text-[9.5px] text-[#6B6B66] dark:text-zinc-400">
-                                  {alert.sourceSubtitle}
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="text-[11px] text-[#6B6B66] dark:text-zinc-400 flex items-center gap-1 flex-wrap">
-                              <span>Posible duplicado de:</span>
-                              <button
-                                type="button"
-                                data-testid={`duplicate-target-btn-${alert.targetId}`}
-                                onClick={() =>
-                                  onNavigateToDuplicateEntity?.(
-                                    alert.kind,
-                                    alert.targetId,
-                                    alert.projectId
-                                  )
-                                }
-                                className="font-semibold text-indigo-700 dark:text-indigo-300 hover:underline underline-offset-2 cursor-pointer"
-                                title={`Ir a ${alert.targetName}`}
-                              >
-                                «{alert.targetName}»
-                              </button>
-                              {alert.targetSubtitle && (
-                                <span className="px-1 py-0 rounded bg-black/5 dark:bg-white/10 font-mono text-[9.5px]">
-                                  {alert.targetSubtitle}
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="text-[10px] font-mono text-[#6B6B66] dark:text-zinc-400">
-                              {Math.round(alert.score * 100)}% · {alert.matchedWords.join(', ')}
-                            </div>
-                          </div>
-
-                          {onDismissDuplicate && (
+              <div data-testid="duplicate-alerts-list" className="flex flex-col gap-2">
+                {duplicateAlerts.map((alert) => {
+                  const isFocused =
+                    focusedWarningTarget?.subTab === 'duplicates' &&
+                    (alert.sourceId === focusedWarningTarget.entityId ||
+                      alert.targetId === focusedWarningTarget.entityId);
+                  return (
+                    <div
+                      key={alert.pairKey}
+                      data-testid={`duplicate-alert-card-${alert.pairKey}`}
+                      data-warning-focused={isFocused ? 'true' : undefined}
+                      className={`p-2.5 rounded-[4px] text-[#0C0C09] dark:text-zinc-100 flex flex-col gap-1.5 border transition ${
+                        isFocused
+                          ? 'bg-indigo-50/70 dark:bg-indigo-950/35 border-indigo-500 ring-2 ring-indigo-500/60'
+                          : 'bg-[#FAFAF8] dark:bg-zinc-900/60 border-[#E2E2DC] dark:border-zinc-700'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="px-1.5 py-0.2 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-mono text-[9.5px] font-bold uppercase shrink-0">
+                              {alert.kind === 'project' ? 'Proyecto' : 'Tarea'}
+                            </span>
                             <button
                               type="button"
-                              data-testid={`dismiss-duplicate-btn-${alert.pairKey}`}
-                              onClick={() => onDismissDuplicate(alert.pairKey)}
-                              title="Descartar y no volver a mostrar"
-                              aria-label="Descartar aviso de duplicado"
-                              className="px-2 py-1 rounded-[3px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-black/5 dark:hover:bg-white/10 text-[10px] font-medium text-[#6B6B66] dark:text-zinc-300 hover:text-[#0C0C09] dark:hover:text-white flex items-center gap-1 shrink-0 cursor-pointer transition"
+                              data-testid={`duplicate-source-btn-${alert.sourceId}`}
+                              onClick={() =>
+                                onNavigateToDuplicateEntity?.(
+                                  alert.kind,
+                                  alert.sourceId,
+                                  alert.projectId
+                                )
+                              }
+                              className="font-semibold text-left hover:underline underline-offset-2 cursor-pointer truncate max-w-full"
+                              title={`Ir a ${alert.sourceName}`}
                             >
-                              <X className="w-3 h-3" />
-                              <span>Descartar</span>
+                              «{alert.sourceName}»
                             </button>
-                          )}
+                            {alert.sourceSubtitle && (
+                              <span className="px-1 py-0 rounded bg-black/5 dark:bg-white/10 font-mono text-[9.5px] text-[#6B6B66] dark:text-zinc-400">
+                                {alert.sourceSubtitle}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="text-[11px] text-[#6B6B66] dark:text-zinc-400 flex items-center gap-1 flex-wrap">
+                            <span>Posible duplicado de:</span>
+                            <button
+                              type="button"
+                              data-testid={`duplicate-target-btn-${alert.targetId}`}
+                              onClick={() =>
+                                onNavigateToDuplicateEntity?.(
+                                  alert.kind,
+                                  alert.targetId,
+                                  alert.projectId
+                                )
+                              }
+                              className="font-semibold text-indigo-700 dark:text-indigo-300 hover:underline underline-offset-2 cursor-pointer"
+                              title={`Ir a ${alert.targetName}`}
+                            >
+                              «{alert.targetName}»
+                            </button>
+                            {alert.targetSubtitle && (
+                              <span className="px-1 py-0 rounded bg-black/5 dark:bg-white/10 font-mono text-[9.5px]">
+                                {alert.targetSubtitle}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="text-[10px] font-mono text-[#6B6B66] dark:text-zinc-400">
+                            {Math.round(alert.score * 100)}% · {alert.matchedWords.join(', ')}
+                          </div>
                         </div>
+
+                        {onDismissDuplicate && (
+                          <button
+                            type="button"
+                            data-testid={`dismiss-duplicate-btn-${alert.pairKey}`}
+                            onClick={() => onDismissDuplicate(alert.pairKey)}
+                            title="Descartar y no volver a mostrar"
+                            aria-label="Descartar aviso de duplicado"
+                            className="px-2 py-1 rounded-[3px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-black/5 dark:hover:bg-white/10 text-[10px] font-medium text-[#6B6B66] dark:text-zinc-300 hover:text-[#0C0C09] dark:hover:text-white flex items-center gap-1 shrink-0 cursor-pointer transition"
+                          >
+                            <X className="w-3 h-3" />
+                            <span>Descartar</span>
+                          </button>
+                        )}
                       </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           )}
         </div>
       ) : activeTab === 'changes' ? (

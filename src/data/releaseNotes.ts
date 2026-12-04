@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.40.3',
+    date: '04 Dic 2026',
+    title: 'Subpestañas y foco en Warnings',
+    isLatest: true,
+    features: [
+      'Añadidas 2 subpestañas dentro de Warnings: Conflictos y Duplicados',
+      'Al clicar el triángulo de un proyecto o tarea se abre la subpestaña correspondiente enfocando y desplazándose hasta su warning',
+    ],
+  },
+  {
     version: '1.40.2',
     date: '04 Dic 2026',
     title: 'Triángulo de duplicados en columna Nombre y fix Actualizado',
-    isLatest: true,
     features: [
       'Eliminado el botón índigo de duplicados de la cabecera',
       'Añadido el botón triángulo de warning en la columna del nombre para proyectos y tareas duplicadas abriendo la pestaña Warnings',

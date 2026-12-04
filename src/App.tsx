@@ -129,7 +129,12 @@ import { ReleasesModal } from './components/ReleasesModal';
 import { SettingsCategory, SettingsModal } from './components/SettingsModal';
 import { ReleaseNotesModal } from './components/ReleaseNotesModal';
 import { ProjectLockedAlertModal } from './components/ProjectLockedAlertModal';
-import { RightSidePanel, RightSidebarTab } from './components/RightSidePanel';
+import {
+  FocusedWarningTarget,
+  RightSidePanel,
+  RightSidebarTab,
+  WarningsSubTab,
+} from './components/RightSidePanel';
 import { ProjectWizardModal, ProjectWizardPayload } from './components/ProjectWizardModal';
 import {
   downloadFilteredExcelFile,
@@ -573,6 +578,8 @@ export function App({
     initialCommitsSidebarOpen
   );
   const [rightSidebarTab, setRightSidebarTab] = useState<RightSidebarTab>(initialRightSidebarTab);
+  const [warningsSubTab, setWarningsSubTab] = useState<WarningsSubTab>('conflicts');
+  const [focusedWarningTarget, setFocusedWarningTarget] = useState<FocusedWarningTarget | null>(null);
 
   useEffect(() => {
     if (!showCommitsSidebar || typeof document === 'undefined') return;
@@ -3732,6 +3739,8 @@ export function App({
               onClick={() => {
                 setShowCommitsSidebar(true);
                 setRightSidebarTab('warnings');
+                setWarningsSubTab('conflicts');
+                setFocusedWarningTarget(null);
               }}
               className="px-2 py-1 rounded-[4px] border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition shrink-0"
               title="Ver conflictos de dependencias en Warnings"
@@ -3989,9 +3998,15 @@ export function App({
               onCreateTaskDirect={handleCreateTaskDirect}
               onCreateUnassignedTask={handleCreateUnassignedTask}
               duplicateAlerts={duplicateAlerts}
-              onOpenWarnings={() => {
+              onOpenWarnings={(subTab, entityId) => {
                 setShowCommitsSidebar(true);
                 setRightSidebarTab('warnings');
+                if (subTab) {
+                  setWarningsSubTab(subTab);
+                  setFocusedWarningTarget(
+                    entityId ? { subTab, entityId, nonce: Date.now() } : null
+                  );
+                }
               }}
               scrollContainerRef={scrollContainerRef}
               showTable={showTable}
@@ -4093,6 +4108,12 @@ export function App({
             onDismissDuplicate={handleDismissDuplicate}
             onDismissAllDuplicates={handleDismissAllDuplicates}
             onNavigateToDuplicateEntity={handleNavigateToDuplicateEntity}
+            activeWarningsSubTab={warningsSubTab}
+            onChangeWarningsSubTab={(sub) => {
+              setWarningsSubTab(sub);
+              setFocusedWarningTarget(null);
+            }}
+            focusedWarningTarget={focusedWarningTarget}
             history={history}
             currentHistoryIndex={historyIndex}
             onRestoreHistorySnapshot={handleRestoreSnapshot}

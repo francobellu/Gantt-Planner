@@ -268,7 +268,7 @@ interface GanttWorkspaceProps {
   onCreateTaskDirect?: (projectId: string) => void;
   onCreateUnassignedTask?: () => void;
   duplicateAlerts?: PotentialDuplicateAlert[];
-  onOpenWarnings?: () => void;
+  onOpenWarnings?: (subTab?: 'conflicts' | 'duplicates', entityId?: string) => void;
   scrollContainerRef: React.RefObject<HTMLDivElement>;
   initialSelectedItemId?: string;
   initialHoveredItemId?: string;
@@ -8016,7 +8016,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                       onMouseDown={(e) => e.stopPropagation()}
                                       onClick={(e) => {
                                         e.stopPropagation();
-                                        onOpenWarnings?.();
+                                        onOpenWarnings?.('duplicates', group.project.id);
                                       }}
                                       title={`Posible duplicado (${projectDuplicateAlertsMap
                                         .get(group.project.id)!
@@ -8666,10 +8666,11 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                       <button
                                         type="button"
                                         draggable={false}
+                                        data-testid={`task-conflict-warning-${item.id}`}
                                         onMouseDown={(e) => e.stopPropagation()}
                                         onClick={(e) => {
                                           e.stopPropagation();
-                                          onOpenWarnings?.();
+                                          onOpenWarnings?.('conflicts', item.id);
                                         }}
                                         title={item.conflictMessage}
                                         className="text-[#DC2626] hover:bg-rose-500/10 rounded p-0.5 transition cursor-pointer shrink-0"
@@ -8685,7 +8686,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                         onMouseDown={(e) => e.stopPropagation()}
                                         onClick={(e) => {
                                           e.stopPropagation();
-                                          onOpenWarnings?.();
+                                          onOpenWarnings?.('duplicates', item.id);
                                         }}
                                         title={`Posible duplicado (${taskDuplicateAlertsMap
                                           .get(item.id)!
