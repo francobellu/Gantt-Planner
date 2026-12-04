@@ -552,8 +552,8 @@ export const ReleaseRowHeader: React.FC<ReleaseRowHeaderProps> = ({
           }`}
           title={
             areProjectsCollapsed
-              ? `Expandir tareas de los proyectos de ${releaseCode}`
-              : `Colapsar tareas de los proyectos de ${releaseCode}`
+              ? `Expandir tareas de los proyectos de ${releaseCode} (C)`
+              : `Colapsar tareas de los proyectos de ${releaseCode} (C)`
           }
           aria-label={
             areProjectsCollapsed

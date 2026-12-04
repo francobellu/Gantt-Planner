@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.43.2',
+    date: '04 Dic 2026',
+    title: 'Atajos C y Shift+C para colapsado',
+    isLatest: true,
+    features: [
+      'Añadido atajo C para colapsar/expandir tareas de los proyectos de la release activa y Shift+C para colapsar/expandir todas las releases, con tooltips y documentación en Ayuda',
+    ],
+  },
+  {
     version: '1.43.1',
     date: '04 Dic 2026',
     title: 'Posición exacta al arrastrar proyecto entre releases',
-    isLatest: true,
     features: [
       'Al arrastrar un proyecto a otra release o Sin release se inserta exactamente antes o después del proyecto sobre el que se suelta (y desplaza solo las filas a partir de ese punto)',
     ],

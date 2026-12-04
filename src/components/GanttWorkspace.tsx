@@ -5487,11 +5487,72 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         }
         e.preventDefault();
         commitRemoveDependency(selectedDepLink.predId, selectedDepLink.succId);
+        return;
+      }
+
+      if (
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === 'c'
+      ) {
+        const activeEl = document.activeElement as HTMLElement | null;
+        if (
+          activeEl &&
+          (activeEl.tagName === 'INPUT' ||
+            activeEl.tagName === 'TEXTAREA' ||
+            activeEl.tagName === 'SELECT' ||
+            activeEl.isContentEditable ||
+            activeEl.closest('[role="dialog"]'))
+        ) {
+          return;
+        }
+        if (document.querySelector('[role="dialog"]')) return;
+
+        if (e.shiftKey) {
+          if (groupingMode === 'release' && visibleReleaseIdsForCollapse.length > 0) {
+            e.preventDefault();
+            handleToggleAllReleasesCollapse();
+          }
+          return;
+        }
+
+        if (onSetProjectsCollapsedInRelease) {
+          let targetRelId: string | undefined =
+            selectedDiagramReleaseId && selectedDiagramReleaseId !== '__unassigned__'
+              ? selectedDiagramReleaseId
+              : undefined;
+          if (!targetRelId && selectedDiagramProjectId) {
+            targetRelId = projectsRef.current.find((p) => p.id === selectedDiagramProjectId)?.releaseId;
+          } else if (!targetRelId && selectedItemId) {
+            const it = itemsRef.current.find((x) => x.id === selectedItemId);
+            if (it?.projectId) {
+              targetRelId = projectsRef.current.find((p) => p.id === it.projectId)?.releaseId;
+            }
+          } else if (!targetRelId && visibleReleaseIdsForCollapse.length > 0) {
+            targetRelId = visibleReleaseIdsForCollapse[0];
+          }
+          e.preventDefault();
+          handleToggleProjectsCollapseInRelease(targetRelId);
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedDepLink, items, autoCascade, isFocusMode, onExitFocusMode]);
+  }, [
+    selectedDepLink,
+    items,
+    autoCascade,
+    isFocusMode,
+    onExitFocusMode,
+    groupingMode,
+    visibleReleaseIdsForCollapse,
+    areAllReleasesCollapsed,
+    selectedDiagramReleaseId,
+    selectedDiagramProjectId,
+    selectedItemId,
+    onSetProjectsCollapsedInRelease,
+  ]);
 
   const handleBarClick = (e: React.MouseEvent, itemId: string) => {
     e.stopPropagation();
@@ -7215,7 +7276,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                 data-testid="toggle-all-releases-collapse-btn"
                 onClick={handleToggleAllReleasesCollapse}
                 aria-label={areAllReleasesCollapsed ? 'Expandir todas las releases' : 'Colapsar todas las releases'}
-                title={areAllReleasesCollapsed ? 'Expandir todas las releases' : 'Colapsar todas las releases'}
+                title={areAllReleasesCollapsed ? 'Expandir todas las releases (Shift + C)' : 'Colapsar todas las releases (Shift + C)'}
                 className={`w-7 h-7 flex items-center justify-center rounded-[3px] border transition cursor-pointer shrink-0 ${
                   areAllReleasesCollapsed
                     ? 'bg-[#0C0C09] border-[#0C0C09] text-white dark:bg-zinc-100 dark:border-white dark:text-[#0C0C09]'
@@ -7231,7 +7292,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               <div className="pointer-events-none absolute top-full mt-1.5 left-1/2 -translate-x-1/2 hidden group-hover:flex flex-col items-center z-50 animate-fade-in">
                 <div className="w-1.5 h-1.5 bg-[#0C0C09] dark:bg-zinc-100 rotate-45 -mb-0.5" />
                 <div className="bg-[#0C0C09] dark:bg-zinc-100 text-white dark:text-[#0C0C09] text-[10px] font-medium px-2 py-0.5 rounded shadow-lg whitespace-nowrap">
-                  {areAllReleasesCollapsed ? 'Expandir todas las releases' : 'Colapsar todas las releases'}
+                  {areAllReleasesCollapsed ? 'Expandir todas las releases (Shift + C)' : 'Colapsar todas las releases (Shift + C)'}
                 </div>
               </div>
             </div>
