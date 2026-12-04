@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.43.3',
+    date: '04 Dic 2026',
+    title: 'Mejora visual y precisión al arrastrar proyectos',
+    isLatest: true,
+    features: [
+      'Reducida zona central de fusión al 26% (37% superior/inferior para reordenar fácilmente)',
+      'Desplazado el ghost de arrastre fuera de la fila objetivo para no taparla',
+      'Ocultado el badge flotante Sin release cuando no aplica',
+    ],
+  },
+  {
     version: '1.43.2',
     date: '04 Dic 2026',
     title: 'Atajos C y Shift+C para colapsado',
-    isLatest: true,
     features: [
       'Añadido atajo C para colapsar/expandir tareas de los proyectos de la release activa y Shift+C para colapsar/expandir todas las releases, con tooltips y documentación en Ayuda',
     ],

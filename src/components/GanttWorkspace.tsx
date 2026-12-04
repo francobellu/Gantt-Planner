@@ -2845,7 +2845,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         if (hoveredProj) hoveredReleaseId = hoveredProj.releaseId || '__unassigned__';
       }
 
-      // Check 50% center zone of a hovered project row for Drag-to-Merge
+      // Check narrow 26% center zone (37%..63%) of a hovered project row for Drag-to-Merge,
+      // leaving generous 37% top/bottom edges for effortless before/after reordering
       if (onMergeProjectsRef.current && hoveredProjectEl) {
         const directProjId =
           hoveredProjectEl.getAttribute('data-project-group') ||
@@ -2853,7 +2854,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         if (directProjId && directProjId !== projectId) {
           const rect = hoveredProjectEl.getBoundingClientRect();
           const relY = clientY - rect.top;
-          if (relY >= rect.height * 0.25 && relY <= rect.height * 0.75) {
+          if (relY >= rect.height * 0.37 && relY <= rect.height * 0.63) {
             if (dragOverReleaseRef.current !== null) {
               dragOverReleaseRef.current = null;
               setDragOverReleaseId(null);
@@ -8069,9 +8070,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               isDraggingThisProject
                                 ? 'opacity-40 bg-indigo-50/50 dark:bg-indigo-950/30 cursor-grabbing'
                                 : isProjectReorderTargetBefore
-                                ? 'border-t-2 border-t-indigo-600 dark:border-t-indigo-400 bg-indigo-50/60 dark:bg-indigo-950/40'
+                                ? 'z-20 border-t-[3px] border-t-indigo-600 dark:border-t-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/40'
                                 : isProjectReorderTargetAfter
-                                ? 'border-b-2 border-b-indigo-600 dark:border-b-indigo-400 bg-indigo-50/60 dark:bg-indigo-950/40'
+                                ? 'z-20 border-b-[3px] border-b-indigo-600 dark:border-b-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/40'
                                 : isProjectDragTarget
                                 ? 'z-10 bg-indigo-100/80 dark:bg-indigo-950/60'
                                 : isProjectSelected
@@ -11944,8 +11945,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               data-dragging-project-id={draggedProject.id}
               className="fixed top-0 left-0 pointer-events-none z-[100] select-none"
               style={{
-                width: dragProjectPreview.width,
+                width: Math.min(dragProjectPreview.width, 260),
                 transform: `translate3d(${Math.round(dragProjectPreview.x - dragProjectPreview.offsetX)}px, ${Math.round(dragProjectPreview.y - dragProjectPreview.offsetY)}px, 0)`,
+                paddingTop: 26,
+                paddingLeft: 18,
                 willChange: 'transform',
               }}
             >
@@ -11998,6 +12001,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
 
         {draggingProjectId &&
           onMoveProjectToRelease &&
+          dragOverProject?.position !== 'merge' &&
+          (!dragOverReleaseId || dragOverReleaseId === '__unassigned__') &&
           !(typeof document !== 'undefined' &&
             document.querySelector('[data-release-group="__unassigned__"]')) &&
           (projects.find((p) => p.id === draggingProjectId)?.releaseId || '') !== '' && (
