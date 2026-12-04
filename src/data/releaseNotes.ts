@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.41.2',
+    date: '04 Dic 2026',
+    title: 'Campos visibles fuera de Fechas y configuración',
+    isLatest: true,
+    features: [
+      'Movidos Color, Plataforma, Release, Nivel Alerta y Actualizado fuera del bloque colapsable Fechas y configuración en el detalle de proyecto',
+    ],
+  },
+  {
     version: '1.41.1',
     date: '04 Dic 2026',
     title: 'Coloreado en menú contextual de release y proyecto',
-    isLatest: true,
     features: [
       'Movido Colorear proyectos de la release al menú contextual (clic derecho) de Release y Colorear tareas al menú contextual de Proyecto, eliminándolos del panel de Detalles',
     ],
