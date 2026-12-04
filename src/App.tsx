@@ -3924,6 +3924,7 @@ export function App({
               onUpdateProject={handleUpdateProject}
               onReorderProject={handleReorderProject}
               onMoveProject={handleMoveProject}
+              onMoveProjectToRelease={handleAssignProjectToRelease}
               onChangeProjectColor={handleChangeProjectColor}
               onDeleteProject={handleDeleteProject}
               onCreateProject={handleCreateProject}

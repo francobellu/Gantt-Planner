@@ -259,6 +259,7 @@ interface GanttWorkspaceProps {
   onUpdateProject?: (project: GanttProject) => void;
   onReorderProject?: (projectId: string, direction: 'up' | 'down') => void;
   onMoveProject?: (sourceProjectId: string, targetProjectId: string, position: 'before' | 'after') => void;
+  onMoveProjectToRelease?: (projectId: string, releaseId: string | undefined) => void;
   onChangeProjectColor?: (projectId: string, newColor: TaskColor) => void;
   onDeleteProject?: (projectId: string) => void;
   onCreateProject?: (project: GanttProject) => void;
@@ -696,7 +697,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   onUpdateProject,
   onReorderProject,
   onMoveProject,
-  onChangeProjectColor,
+  onMoveProjectToRelease,  onChangeProjectColor,
   onDeleteProject,
   onCreateProject,
   onCreateDigiTask,
@@ -2260,6 +2261,11 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   } | null>(null);
   const onMoveProjectRef = useRef(onMoveProject);
   onMoveProjectRef.current = onMoveProject;
+  const onMoveProjectToReleaseRef = useRef(onMoveProjectToRelease);
+  onMoveProjectToReleaseRef.current = onMoveProjectToRelease;
+  // Release under the pointer while dragging a project ('__unassigned__' = Sin release)
+  const [dragOverReleaseId, setDragOverReleaseId] = useState<string | null>(null);
+  const dragOverReleaseRef = useRef<string | null>(null);
 
   const [contextMenu, setContextMenu] = useState<{
     type: 'project' | 'task';
@@ -2691,8 +2697,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     const resetProjectDragVisuals = () => {
       draggingProjectIdRef.current = null;
       dragOverProjectRef.current = null;
+      dragOverReleaseRef.current = null;
       setDraggingProjectId(null);
       setDragOverProject(null);
+      setDragOverReleaseId(null);
       setDragProjectPreview(null);
       if (typeof document !== 'undefined') {
         document.body.style.cursor = '';
@@ -2731,6 +2739,43 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
 
       const scrollDelta = (splitPaneRef.current?.scrollTop ?? 0) - initialScrollTop;
       const moveY = clientY + scrollDelta;
+
+      // Cross-release drop: pointer over another release (header/bar), one of its projects,
+      // or the "Sin release" drop zone.
+      const hoveredEl =
+        typeof document !== 'undefined' ? document.elementFromPoint(clientX, clientY) : null;
+      const hoveredReleaseEl = hoveredEl?.closest(
+        '[data-release-group], [data-release-summary-bar], [data-release-drop-zone]'
+      );
+      const hoveredProjectEl = hoveredEl?.closest(
+        '[data-project-group], [data-project-summary-bar]'
+      );
+      let hoveredReleaseId: string | null = null;
+      if (hoveredReleaseEl) {
+        hoveredReleaseId =
+          hoveredReleaseEl.getAttribute('data-release-group') ||
+          hoveredReleaseEl.getAttribute('data-release-summary-bar') ||
+          hoveredReleaseEl.getAttribute('data-release-drop-zone');
+      } else if (hoveredProjectEl) {
+        const hoveredProjId =
+          hoveredProjectEl.getAttribute('data-project-group') ||
+          hoveredProjectEl.getAttribute('data-project-summary-bar');
+        const hoveredProj = projects.find((p) => p.id === hoveredProjId);
+        if (hoveredProj) hoveredReleaseId = hoveredProj.releaseId || '__unassigned__';
+      }
+      const crossReleaseId =
+        hoveredReleaseId && hoveredReleaseId !== (sourceReleaseId || '__unassigned__')
+          ? hoveredReleaseId
+          : null;
+      if (crossReleaseId !== dragOverReleaseRef.current) {
+        dragOverReleaseRef.current = crossReleaseId;
+        setDragOverReleaseId(crossReleaseId);
+      }
+      if (crossReleaseId) {
+        dragOverProjectRef.current = null;
+        setDragOverProject(null);
+        return;
+      }
 
       let matched: (typeof projSnapshots)[number] | null = null;
       let minDistance = Infinity;
@@ -2803,7 +2848,18 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       detachListeners();
       const activeSource = draggingProjectIdRef.current;
       const activeTarget = dragOverProjectRef.current;
+      const activeRelease = dragOverReleaseRef.current;
       resetProjectDragVisuals();
+
+      if (activeSource && activeRelease && onMoveProjectToReleaseRef.current) {
+        if (guardProjectUnlocked(activeSource, 'mover proyecto a otra release')) {
+          onMoveProjectToReleaseRef.current(
+            activeSource,
+            activeRelease === '__unassigned__' ? undefined : activeRelease
+          );
+        }
+        return;
+      }
 
       if (
         activeSource &&
@@ -7458,6 +7514,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                             data-unified-row-id={row.rowId}
                             data-release-group={rGroup.release.id}
                             data-selected-release-row={isReleaseSelected ? 'true' : undefined}
+                            data-release-drop-target={
+                              dragOverReleaseId === rGroup.release.id ? 'true' : undefined
+                            }
                             onClick={(e) => {
                               const targetEl = e.target as HTMLElement | null;
                               if (targetEl?.closest('button')) return;
@@ -7482,6 +7541,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               minWidth: tableMinWidth,
                               ...(isReleaseSelected
                                 ? { boxShadow: getSelectedFrameShadow(ROW_SELECTED_COLORS.release) }
+                                : {}),
+                              ...(dragOverReleaseId === rGroup.release.id
+                                ? { boxShadow: 'inset 0 0 0 3px #34d399' }
                                 : {}),
                               ...rowShiftStyle,
                             }}
@@ -11532,16 +11594,44 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                   {draggedGroup ? `${draggedGroup.duration}d · ${draggedGroup.progress}%` : 'Proyecto'}
                 </span>
               </div>
-              {targetProject && (
-                <div className="mt-1 inline-flex items-center px-2 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-semibold shadow-lg">
-                  {dragOverProject?.position === 'before'
-                    ? `↑ Antes de: ${targetProject.name}`
-                    : `↓ Después de: ${targetProject.name}`}
+              {dragOverReleaseId ? (
+                <div className="mt-1 inline-flex items-center px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-semibold shadow-lg">
+                  {dragOverReleaseId === '__unassigned__'
+                    ? '→ Mover a: Sin release'
+                    : `→ Mover a release: ${
+                        releases.find((r) => r.id === dragOverReleaseId)?.code || dragOverReleaseId
+                      }`}
                 </div>
+              ) : (
+                targetProject && (
+                  <div className="mt-1 inline-flex items-center px-2 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-semibold shadow-lg">
+                    {dragOverProject?.position === 'before'
+                      ? `↑ Antes de: ${targetProject.name}`
+                      : `↓ Después de: ${targetProject.name}`}
+                  </div>
+                )
               )}
             </div>
           );
         })()}
+
+        {draggingProjectId &&
+          onMoveProjectToRelease &&
+          !(typeof document !== 'undefined' &&
+            document.querySelector('[data-release-group="__unassigned__"]')) &&
+          (projects.find((p) => p.id === draggingProjectId)?.releaseId || '') !== '' && (
+            <div
+              data-release-drop-zone="__unassigned__"
+              data-testid="project-drop-zone-no-release"
+              className={`fixed bottom-14 left-1/2 -translate-x-1/2 z-[90] px-4 py-2 rounded-[6px] border-2 border-dashed text-xs font-bold shadow-xl ${
+                dragOverReleaseId === '__unassigned__'
+                  ? 'bg-emerald-600 text-white border-emerald-300'
+                  : 'bg-white dark:bg-zinc-900 text-[#0C0C09] dark:text-zinc-100 border-[#6B6B66]'
+              }`}
+            >
+              Soltar aquí → Sin release
+            </div>
+          )}
 
         {contextMenu && (() => {
           const maxLeft = typeof window !== 'undefined' ? Math.max(8, window.innerWidth - 252) : 960;

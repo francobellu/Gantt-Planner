@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.39.0',
+    date: '04 Dic 2026',
+    title: 'Arrastrar proyectos entre releases y a Sin release',
+    isLatest: true,
+    features: [
+      'Al arrastrar un proyecto en la tabla se puede soltar sobre otra release, sobre uno de sus proyectos o sobre la zona Sin release para reasignarlo',
+      'resalta la release destino y muestra la etiqueta de destino',
+    ],
+  },
+  {
     version: '1.38.0',
     date: '04 Dic 2026',
     title: 'Coloración automática de proyectos y tareas',
-    isLatest: true,
     features: [
       'Los proyectos nuevos y las tareas nuevas reciben automáticamente el color menos usado dentro de su release o proyecto',
       'botones en el panel lateral para aplicar el algoritmo a proyectos de una release y a tareas de un proyecto existentes (los proyectos bloqueados conservan su color)',
