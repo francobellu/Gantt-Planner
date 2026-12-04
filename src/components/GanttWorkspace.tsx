@@ -37,6 +37,7 @@ import {
   Flame,
   FolderKanban,
   GitBranch,
+  GitMerge,
   GripHorizontal,
   GripVertical,
   Lock,
@@ -263,6 +264,7 @@ interface GanttWorkspaceProps {
   onUpdateProject?: (project: GanttProject) => void;
   onReorderProject?: (projectId: string, direction: 'up' | 'down') => void;
   onMoveProject?: (sourceProjectId: string, targetProjectId: string, position: 'before' | 'after') => void;
+  onMergeProjects?: (sourceProjectId: string, targetProjectId: string) => void;
   onMoveProjectToRelease?: (projectId: string, releaseId: string | undefined) => void;
   onChangeProjectColor?: (projectId: string, newColor: TaskColor) => void;
   onAutoColorProjects?: (releaseId?: string) => void;
@@ -307,7 +309,7 @@ interface GanttWorkspaceProps {
   } | null;
   initialDragOverProject?: {
     id: string;
-    position: 'before' | 'after';
+    position: 'before' | 'after' | 'merge';
   } | null;
   initialContextMenu?: {
     type: 'project' | 'task';
@@ -706,6 +708,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   onUpdateProject,
   onReorderProject,
   onMoveProject,
+  onMergeProjects,
   onMoveProjectToRelease,  onChangeProjectColor,
   onAutoColorProjects,
   onAutoColorTasks,
@@ -2299,7 +2302,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   );
   const [dragOverProject, setDragOverProject] = useState<{
     id: string;
-    position: 'before' | 'after';
+    position: 'before' | 'after' | 'merge';
   } | null>(initialDragOverProject);
   const [dragProjectPreview, setDragProjectPreview] = useState<{
     projectId: string;
@@ -2323,10 +2326,12 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   const draggingProjectIdRef = useRef<string | null>(null);
   const dragOverProjectRef = useRef<{
     id: string;
-    position: 'before' | 'after';
+    position: 'before' | 'after' | 'merge';
   } | null>(null);
   const onMoveProjectRef = useRef(onMoveProject);
   onMoveProjectRef.current = onMoveProject;
+  const onMergeProjectsRef = useRef(onMergeProjects);
+  onMergeProjectsRef.current = onMergeProjects;
   const onMoveProjectToReleaseRef = useRef(onMoveProjectToRelease);
   onMoveProjectToReleaseRef.current = onMoveProjectToRelease;
   // Release under the pointer while dragging a project ('__unassigned__' = Sin release)
@@ -2834,6 +2839,28 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         const hoveredProj = projectsRef.current.find((p) => p.id === hoveredProjId);
         if (hoveredProj) hoveredReleaseId = hoveredProj.releaseId || '__unassigned__';
       }
+
+      // Check 50% center zone of a hovered project row for Drag-to-Merge
+      if (onMergeProjectsRef.current && hoveredProjectEl) {
+        const directProjId =
+          hoveredProjectEl.getAttribute('data-project-group') ||
+          hoveredProjectEl.getAttribute('data-project-summary-bar');
+        if (directProjId && directProjId !== projectId) {
+          const rect = hoveredProjectEl.getBoundingClientRect();
+          const relY = clientY - rect.top;
+          if (relY >= rect.height * 0.25 && relY <= rect.height * 0.75) {
+            if (dragOverReleaseRef.current !== null) {
+              dragOverReleaseRef.current = null;
+              setDragOverReleaseId(null);
+            }
+            const mergeOver = { id: directProjId, position: 'merge' as const };
+            dragOverProjectRef.current = mergeOver;
+            setDragOverProject(mergeOver);
+            return;
+          }
+        }
+      }
+
       const crossReleaseId =
         hoveredReleaseId && hoveredReleaseId !== (sourceReleaseId || '__unassigned__')
           ? hoveredReleaseId
@@ -2922,6 +2949,22 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       const activeRelease = dragOverReleaseRef.current;
       resetProjectDragVisuals();
 
+      if (
+        activeSource &&
+        activeTarget &&
+        activeTarget.position === 'merge' &&
+        activeSource !== activeTarget.id &&
+        onMergeProjectsRef.current
+      ) {
+        if (
+          guardProjectUnlocked(activeSource, 'fusionar proyecto') &&
+          guardProjectUnlocked(activeTarget.id, 'fusionar en proyecto bloqueado')
+        ) {
+          onMergeProjectsRef.current(activeSource, activeTarget.id);
+        }
+        return;
+      }
+
       if (activeSource && activeRelease && onMoveProjectToReleaseRef.current) {
         if (guardProjectUnlocked(activeSource, 'mover proyecto a otra release')) {
           onMoveProjectToReleaseRef.current(
@@ -2935,6 +2978,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       if (
         activeSource &&
         activeTarget &&
+        activeTarget.position !== 'merge' &&
         activeSource !== activeTarget.id &&
         onMoveProjectRef.current
       ) {
@@ -4306,7 +4350,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           }
         }
       }
-    } else if (draggingProjectId && dragOverProject) {
+    } else if (draggingProjectId && dragOverProject && dragOverProject.position !== 'merge') {
       const findProjectSlice = (pid: string): [number, number] | null => {
         const start = displayRows.findIndex(
           (r) => r.kind === 'project' && r.group.project.id === pid
@@ -7824,11 +7868,15 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                         const isProjectReorderTargetAfter =
                           dragOverProject?.id === group.project.id &&
                           dragOverProject.position === 'after';
+                        const isProjectMergeTarget =
+                          dragOverProject?.id === group.project.id &&
+                          dragOverProject.position === 'merge';
                         const projAccent = getProjectAccent(group.project.color);
                         const hasProjectStateBg =
                           isDraggingThisProject ||
                           isProjectReorderTargetBefore ||
                           isProjectReorderTargetAfter ||
+                          isProjectMergeTarget ||
                           isProjectDragTarget ||
                           isProjectSelected ||
                           isProjectMultiSelected;
@@ -7837,6 +7885,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                             key={row.rowId}
                             data-unified-row-id={row.rowId}
                             data-project-group={group.project.id}
+                            data-project-merge-target={isProjectMergeTarget ? 'true' : undefined}
                             data-selected-project-row={isProjectSelected ? 'true' : undefined}
                             data-project-locked={group.project.locked ? 'true' : 'false'}
                             data-multi-selected={isProjectMultiSelected ? 'true' : 'false'}
@@ -7844,14 +7893,18 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                             style={{
                               ...(isFixedRowHeight ? { height: ROW_HEIGHT } : { minHeight: ROW_HEIGHT }),
                               minWidth: tableMinWidth,
-                              boxShadow: isProjectSelected
+                              boxShadow: isProjectMergeTarget
+                                ? 'inset 0 0 0 2px #D97706, 0 0 0 2px rgba(245, 158, 11, 0.28)'
+                                : isProjectSelected
                                 ? getSelectedFrameShadow(ROW_SELECTED_COLORS.item)
                                 : isProjectMultiSelected
                                 ? getSelectedFrameShadow(ROW_SELECTED_COLORS.multi, ROW_SELECTED_COLORS.multi, 1.5)
                                 : isProjectDragTarget
                                 ? getSelectedFrameShadow(ROW_SELECTED_COLORS.item, ROW_SELECTED_COLORS.multi, 2, ROW_PROJECT_BAND_PX)
                                 : getProjectBandShadow(projAccent.hex),
-                              ...(hasProjectStateBg
+                              ...(isProjectMergeTarget
+                                ? { backgroundColor: 'rgba(245, 158, 11, 0.14)' }
+                                : hasProjectStateBg
                                 ? {}
                                 : { backgroundColor: `rgba(${projAccent.rgb}, 0.09)` }),
                               ...rowShiftStyle,
@@ -8104,6 +8157,16 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                         });
                                       }}
                                     />
+                                  )}
+
+                                  {isProjectMergeTarget && (
+                                    <span
+                                      data-testid={`project-merge-target-badge-${group.project.id}`}
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500 text-white text-[10px] font-bold shrink-0 shadow-xs"
+                                    >
+                                      <GitMerge className="w-3 h-3" />
+                                      <span>Fusionar aquí</span>
+                                    </span>
                                   )}
 
                                   <span
@@ -11793,10 +11856,19 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                 </div>
               ) : (
                 targetProject && (
-                  <div className="mt-1 inline-flex items-center px-2 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-semibold shadow-lg">
-                    {dragOverProject?.position === 'before'
-                      ? `↑ Antes de: ${targetProject.name}`
-                      : `↓ Después de: ${targetProject.name}`}
+                  <div
+                    className={`mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded text-white text-[10px] font-semibold shadow-lg ${
+                      dragOverProject?.position === 'merge' ? 'bg-amber-600' : 'bg-indigo-600'
+                    }`}
+                  >
+                    {dragOverProject?.position === 'merge' && <GitMerge className="w-3 h-3 shrink-0" />}
+                    <span>
+                      {dragOverProject?.position === 'merge'
+                        ? `Fusionar en: «${targetProject.name}»`
+                        : dragOverProject?.position === 'before'
+                        ? `↑ Antes de: ${targetProject.name}`
+                        : `↓ Después de: ${targetProject.name}`}
+                    </span>
                   </div>
                 )
               )}

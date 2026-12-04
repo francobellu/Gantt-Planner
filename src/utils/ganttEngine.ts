@@ -6025,3 +6025,168 @@ export function detectAllPotentialDuplicates(
 
 
 
+
+export interface ProjectMergeConflicts {
+  releaseDiffers: boolean;
+  platformDiffers: boolean;
+  alertDiffers: boolean;
+  hasDuplicateGenericTasks: boolean;
+}
+
+export function detectProjectMergeConflicts(
+  source: GanttProject,
+  target: GanttProject,
+  items: GanttItem[]
+): ProjectMergeConflicts {
+  const releaseDiffers = (source.releaseId || '') !== (target.releaseId || '');
+  const platformDiffers =
+    (normalizePlatform(source.platform) || 'iOS/Android') !==
+    (normalizePlatform(target.platform) || 'iOS/Android');
+  const alertDiffers = (source.alertLevel ?? 0) !== (target.alertLevel ?? 0);
+
+  const sourceGeneric = items.some(
+    (it) => it.projectId === source.id && isReleaseAssociatedTask(it)
+  );
+  const targetGeneric = items.some(
+    (it) => it.projectId === target.id && isReleaseAssociatedTask(it)
+  );
+
+  return {
+    releaseDiffers,
+    platformDiffers,
+    alertDiffers,
+    hasDuplicateGenericTasks: sourceGeneric && targetGeneric,
+  };
+}
+
+export interface MergeProjectsOverrides {
+  name?: string;
+  releaseId?: string;
+  platform?: ProjectPlatform;
+  alertLevel?: ProjectAlertLevel;
+  color?: TaskColor;
+  description?: string;
+  skipDuplicateGenericTasks?: boolean;
+}
+
+/**
+ * Merges `sourceProjectId` into `targetProjectId` without losing tracking data:
+ * - Combines `statusComments` chronologically (deduplicated by id).
+ * - Unions `tags` without duplicates.
+ * - Concatenates differing non-empty `description` values (unless overridden).
+ * - Moves all tasks/milestones from `sourceProjectId` into `targetProjectId`.
+ */
+export function mergeProjectsIntoTarget(
+  projects: GanttProject[],
+  items: GanttItem[],
+  sourceProjectId: string,
+  targetProjectId: string,
+  overrides?: MergeProjectsOverrides,
+  releases: Release[] = []
+): { projects: GanttProject[]; items: GanttItem[]; mergedProject: GanttProject | null } {
+  if (!sourceProjectId || !targetProjectId || sourceProjectId === targetProjectId) {
+    return { projects, items, mergedProject: null };
+  }
+  const source = projects.find((p) => p.id === sourceProjectId);
+  const target = projects.find((p) => p.id === targetProjectId);
+  if (!source || !target) {
+    return { projects, items, mergedProject: null };
+  }
+
+  // Merge statusComments chronologically (newest first), deduplicated by id
+  const commentMap = new Map<string, StatusComment>();
+  for (const c of [...(target.statusComments || []), ...(source.statusComments || [])]) {
+    if (c && c.id && !commentMap.has(c.id)) {
+      commentMap.set(c.id, c);
+    }
+  }
+  const mergedComments = Array.from(commentMap.values()).sort((a, b) =>
+    (b.createdAt || '').localeCompare(a.createdAt || '')
+  );
+
+  // Merge tags without duplicates
+  const mergedTags = sanitizeTags([...(target.tags || []), ...(source.tags || [])]);
+
+  // Merge descriptions without losing content
+  const targetDesc = (target.description || '').trim();
+  const sourceDesc = (source.description || '').trim();
+  let mergedDesc: string | undefined;
+  if (overrides?.description !== undefined) {
+    mergedDesc = overrides.description.trim() || undefined;
+  } else if (targetDesc && sourceDesc && targetDesc !== sourceDesc) {
+    mergedDesc = `${targetDesc}\n\n--- Fusionado desde «${source.name}» ---\n${sourceDesc}`;
+  } else {
+    mergedDesc = targetDesc || sourceDesc || undefined;
+  }
+
+  const nextReleaseId =
+    overrides && 'releaseId' in overrides ? overrides.releaseId : target.releaseId;
+  const nextPlatform =
+    overrides?.platform ?? normalizePlatform(target.platform) ?? normalizePlatform(source.platform);
+  const nextAlertLevel =
+    overrides?.alertLevel !== undefined ? overrides.alertLevel : target.alertLevel;
+
+  const mergedProject: GanttProject = {
+    ...target,
+    name: overrides?.name?.trim() || target.name,
+    releaseId: nextReleaseId || undefined,
+    platform: nextPlatform,
+    alertLevel: nextAlertLevel,
+    color: overrides?.color || target.color,
+    url: target.url || source.url,
+    description: mergedDesc,
+    tags: mergedTags,
+    statusComments: mergedComments.length > 0 ? mergedComments : undefined,
+    updated: Boolean(target.updated || source.updated) || undefined,
+  };
+
+  const targetHasGeneric = items.some(
+    (it) => it.projectId === targetProjectId && isReleaseAssociatedTask(it)
+  );
+  const removedItemIds = new Set<string>();
+  const targetRel = nextReleaseId ? releases.find((r) => r.id === nextReleaseId) : undefined;
+
+  const nextItemsRaw: GanttItem[] = [];
+  for (const it of items) {
+    if (it.projectId === sourceProjectId) {
+      const isGeneric = isReleaseAssociatedTask(it);
+      const hasCustomData =
+        (it.statusComments && it.statusComments.length > 0) ||
+        (it.dependencies && it.dependencies.length > 0);
+      if (overrides?.skipDuplicateGenericTasks && targetHasGeneric && isGeneric && !hasCustomData) {
+        removedItemIds.add(it.id);
+        continue;
+      }
+      const movedItem: GanttItem = {
+        ...it,
+        projectId: targetProjectId,
+        releaseId: isGeneric ? nextReleaseId || undefined : it.releaseId,
+      };
+      if (isGeneric && targetRel && targetRel.startDate && targetRel.endDate) {
+        movedItem.startDate = targetRel.startDate;
+        movedItem.endDate = targetRel.endDate;
+        movedItem.duration = Math.max(
+          1,
+          differenceInCalendarDays(parseDateSafe(targetRel.endDate), parseDateSafe(targetRel.startDate)) + 1
+        );
+      }
+      nextItemsRaw.push(movedItem);
+    } else {
+      nextItemsRaw.push(it);
+    }
+  }
+
+  const nextItems =
+    removedItemIds.size > 0
+      ? nextItemsRaw.map((it) => ({
+          ...it,
+          dependencies: it.dependencies.filter((d) => !removedItemIds.has(d)),
+        }))
+      : nextItemsRaw;
+
+  const nextProjects = projects
+    .filter((p) => p.id !== sourceProjectId)
+    .map((p) => (p.id === targetProjectId ? mergedProject : p));
+
+  return { projects: nextProjects, items: nextItems, mergedProject };
+}

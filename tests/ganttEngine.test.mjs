@@ -4509,7 +4509,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.42.1', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.43.0', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5324,7 +5324,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.42.1', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.43.0', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5498,7 +5498,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.42.1', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.43.0', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6022,8 +6022,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.42.1
-  assert.equal(pkg.version, '1.42.1', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.43.0
+  assert.equal(pkg.version, '1.43.0', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6121,7 +6121,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.42.1', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.43.0', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6185,7 +6185,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.42.1') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.42.1');
+    assert.ok(settingsHtml.includes('v1.43.0') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.43.0');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6339,14 +6339,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.42.1');
+    assert.strictEqual(mod.APP_VERSION, '1.43.0');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.42.1', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.43.0', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.42.1 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.43.0 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -8171,7 +8171,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.42.1', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.43.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8372,7 +8372,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.42.1', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.43.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8453,8 +8453,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.42.1 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.42.1 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.43.0 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.43.0 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8465,7 +8465,7 @@ test('Test 75: v1.42.1 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.42.1', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.43.0', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8527,9 +8527,9 @@ test('Test 75: v1.42.1 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.42.1', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.42.1', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.42.1 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.43.0', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.43.0', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.43.0 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8726,7 +8726,7 @@ test('Test 75: v1.42.1 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.42.1 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.43.0 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -16854,6 +16854,177 @@ test('Tabla: iconos de plataforma con mini selector y colapsado de tareas por re
     );
     assert.ok(ctxHtml.includes('data-testid="gantt-ctx-toggle-release-projects-collapse"'));
     assert.ok(ctxHtml.includes('data-testid="gantt-ctx-toggle-all-releases-collapse"'));
+  } finally {
+    await fs.unlink(tmpFile).catch(() => {});
+  }
+});
+
+
+test('Drag-to-Merge de proyectos: zona merge visual sin desplazamiento, fusión sin pérdida de seguimiento/descripción y modal solo ante conflictos', async () => {
+  const esbuild = await import('esbuild');
+  const fs = await import('node:fs/promises');
+  const path = await import('node:path');
+  const { pathToFileURL } = await import('node:url');
+  const React = await import('react');
+  const { renderToString } = await import('react-dom/server');
+
+  const tmpFile = path.resolve(
+    path.dirname(new URL(import.meta.url).pathname),
+    `tmp_merge_projects_${Date.now()}.mjs`
+  );
+
+  try {
+    await esbuild.build({
+      stdin: {
+        contents: `
+          export { detectProjectMergeConflicts, mergeProjectsIntoTarget } from './src/utils/ganttEngine.ts';
+          export { MergeProjectModal } from './src/components/MergeProjectModal.tsx';
+          export { GanttWorkspace } from './src/components/GanttWorkspace.tsx';
+        `,
+        resolveDir: process.cwd(),
+        loader: 'ts',
+      },
+      bundle: true,
+      platform: 'node',
+      format: 'esm',
+      outfile: tmpFile,
+      packages: 'external',
+    });
+
+    const mod = await import(pathToFileURL(tmpFile).href);
+
+    const releases = [
+      { id: 'r1', code: 'R1', name: 'Release 1', startDate: '2026-12-01', endDate: '2026-12-31', milestones: [] },
+      { id: 'r2', code: 'R2', name: 'Release 2', startDate: '2027-01-01', endDate: '2027-01-31', milestones: [] },
+    ];
+    const pSrc = {
+      id: 'p-src',
+      name: 'Login V2',
+      color: 'rose',
+      releaseId: 'r2',
+      platform: 'iOS',
+      alertLevel: 2,
+      description: 'Notas origen',
+      tags: ['auth', 'ios'],
+      statusComments: [
+        { id: 'c-src', createdAt: '2026-12-04T12:00:00.000Z', text: 'Comentario origen' },
+      ],
+    };
+    const pTgt = {
+      id: 'p-tgt',
+      name: 'Login Principal',
+      color: 'indigo',
+      releaseId: 'r1',
+      platform: 'iOS/Android',
+      alertLevel: 0,
+      description: 'Notas destino',
+      tags: ['auth', 'core'],
+      statusComments: [
+        { id: 'c-tgt', createdAt: '2026-12-04T10:00:00.000Z', text: 'Comentario destino' },
+      ],
+    };
+    const items = computeGanttMetrics([
+      {
+        id: 't-digi-src',
+        projectId: 'p-src',
+        name: 'DIGI',
+        type: 'task',
+        startDate: '2027-01-01',
+        endDate: '2027-01-31',
+        duration: 31,
+        progress: 0,
+        dependencies: [],
+      },
+      {
+        id: 't-feat-src',
+        projectId: 'p-src',
+        name: 'Biometría',
+        type: 'task',
+        startDate: '2026-12-05',
+        endDate: '2026-12-08',
+        duration: 4,
+        progress: 20,
+        dependencies: [],
+      },
+      {
+        id: 't-digi-tgt',
+        projectId: 'p-tgt',
+        name: 'DIGI',
+        type: 'task',
+        startDate: '2026-12-01',
+        endDate: '2026-12-31',
+        duration: 31,
+        progress: 0,
+        dependencies: [],
+      },
+    ]);
+
+    // 1. Conflict detection
+    const conflicts = mod.detectProjectMergeConflicts(pSrc, pTgt, items);
+    assert.equal(conflicts.releaseDiffers, true);
+    assert.equal(conflicts.platformDiffers, true);
+    assert.equal(conflicts.alertDiffers, true);
+    assert.equal(conflicts.hasDuplicateGenericTasks, true);
+
+    // 2. Merge preserves all comments chronologically, tags union, both descriptions, and moves tasks
+    const res = mod.mergeProjectsIntoTarget(
+      [pSrc, pTgt],
+      items,
+      'p-src',
+      'p-tgt',
+      { releaseId: 'r1', platform: 'iOS/Android', alertLevel: 2, skipDuplicateGenericTasks: true },
+      releases
+    );
+    assert.equal(res.projects.length, 1);
+    assert.equal(res.mergedProject.id, 'p-tgt');
+    assert.equal(res.mergedProject.alertLevel, 2);
+    assert.deepEqual(
+      res.mergedProject.statusComments.map((c) => c.id),
+      ['c-src', 'c-tgt']
+    );
+    assert.deepEqual(res.mergedProject.tags, ['auth', 'core', 'ios']);
+    assert.ok(
+      res.mergedProject.description.includes('Notas destino') &&
+        res.mergedProject.description.includes('Notas origen')
+    );
+    assert.equal(res.items.length, 2);
+    assert.ok(res.items.every((it) => it.projectId === 'p-tgt'));
+
+    // 3. MergeProjectModal renders conflict controls
+    const modalHtml = renderToString(
+      React.createElement(mod.MergeProjectModal, {
+        sourceProject: pSrc,
+        targetProject: pTgt,
+        conflicts,
+        releases,
+        onConfirm: () => {},
+        onCancel: () => {},
+      })
+    );
+    assert.ok(modalHtml.includes('data-testid="merge-project-modal"'));
+    assert.ok(modalHtml.includes('data-testid="confirm-merge-projects-btn"'));
+
+    // 4. GanttWorkspace renders distinct merge highlight & ghost pill (not reorder line)
+    const wsHtml = renderToString(
+      React.createElement(mod.GanttWorkspace, {
+        items,
+        projects: [pSrc, pTgt],
+        releases,
+        groupByProject: true,
+        showTable: true,
+        scrollContainerRef: { current: null },
+        onUpdateItem: () => {},
+        onDeleteItem: () => {},
+        onDuplicateItem: () => {},
+        onQuickAdd: () => {},
+        onMergeProjects: () => {},
+        initialDragProjectPreview: { projectId: 'p-src', x: 100, y: 100 },
+        initialDragOverProject: { id: 'p-tgt', position: 'merge' },
+      })
+    );
+    assert.ok(wsHtml.includes('data-project-merge-target="true"'));
+    assert.ok(wsHtml.includes('data-testid="project-merge-target-badge-p-tgt"'));
+    assert.ok(wsHtml.includes('Fusionar aquí'));
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }

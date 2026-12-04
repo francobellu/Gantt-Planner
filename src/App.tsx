@@ -84,6 +84,10 @@ import {
   DEFAULT_DAY_WIDTH,
   describeItemStateChanges,
   describeProjectStateChanges,
+  detectProjectMergeConflicts,
+  mergeProjectsIntoTarget,
+  MergeProjectsOverrides,
+  ProjectMergeConflicts,
   filterGroupsBySelectedProjects,
   formatDateDisplay,
   formatDateISO,
@@ -129,6 +133,7 @@ import { ReleasesModal } from './components/ReleasesModal';
 import { SettingsCategory, SettingsModal } from './components/SettingsModal';
 import { ReleaseNotesModal } from './components/ReleaseNotesModal';
 import { ProjectLockedAlertModal } from './components/ProjectLockedAlertModal';
+import { MergeProjectModal } from './components/MergeProjectModal';
 import {
   FocusedWarningTarget,
   RightSidePanel,
@@ -1545,6 +1550,11 @@ export function App({
     project: GanttProject;
     attemptedAction?: string;
   } | null>(null);
+  const [pendingProjectMerge, setPendingProjectMerge] = useState<{
+    source: GanttProject;
+    target: GanttProject;
+    conflicts: ProjectMergeConflicts;
+  } | null>(null);
 
   // Minimalist UI toggles and menus
   const [showMetricsDrawer, setShowMetricsDrawer] = useState<boolean>(false);
@@ -2930,6 +2940,60 @@ export function App({
     );
   };
 
+  const executeMergeProjects = (
+    sourceId: string,
+    targetId: string,
+    overrides?: MergeProjectsOverrides
+  ) => {
+    const sourceProj = effectiveProjects.find((p) => p.id === sourceId);
+    const targetProj = effectiveProjects.find((p) => p.id === targetId);
+    if (!sourceProj || !targetProj) return;
+    const { projects: nextProjects, items: nextItems, mergedProject } = mergeProjectsIntoTarget(
+      effectiveProjects,
+      items,
+      sourceId,
+      targetId,
+      overrides,
+      releases
+    );
+    if (!mergedProject) return;
+    setProjects(nextProjects);
+    setItems(nextItems);
+    setSelectedProjectIds((prev) =>
+      prev.includes(sourceId)
+        ? Array.from(new Set([...prev.filter((id) => id !== sourceId), targetId]))
+        : prev
+    );
+    setSelectedEntity({ type: 'project', id: targetId, name: mergedProject.name });
+    recordPlanChange(
+      'edit_project',
+      'Fusión',
+      `Fusionar proyecto '${sourceProj.name}' en '${mergedProject.name}'`,
+      nextItems,
+      nextProjects,
+      targetId
+    );
+    showToast(`Proyecto «${sourceProj.name}» fusionado en «${mergedProject.name}» (⌘Z para deshacer)`);
+  };
+
+  const handleRequestMergeProjects = (sourceId: string, targetId: string) => {
+    const sourceProj = guardAppProjectUnlocked(sourceId, 'fusionar proyecto');
+    if (!sourceProj) return;
+    const targetProj = guardAppProjectUnlocked(targetId, 'fusionar en proyecto bloqueado');
+    if (!targetProj) return;
+    const conflicts = detectProjectMergeConflicts(sourceProj, targetProj, items);
+    const hasConflicts =
+      conflicts.releaseDiffers ||
+      conflicts.platformDiffers ||
+      conflicts.alertDiffers ||
+      conflicts.hasDuplicateGenericTasks;
+    if (!hasConflicts) {
+      executeMergeProjects(sourceId, targetId);
+      return;
+    }
+    setPendingProjectMerge({ source: sourceProj, target: targetProj, conflicts });
+  };
+
   const showToast = (msg: string) => {
     setScenarioSavedToast(msg);
     setTimeout(() => {
@@ -4001,6 +4065,7 @@ export function App({
               onUpdateProject={handleUpdateProject}
               onReorderProject={handleReorderProject}
               onMoveProject={handleMoveProject}
+              onMergeProjects={handleRequestMergeProjects}
               onMoveProjectToRelease={handleAssignProjectToRelease}
               onChangeProjectColor={handleChangeProjectColor}
               onAutoColorProjects={handleAutoColorProjects}
@@ -4387,6 +4452,24 @@ export function App({
         }}
         onClose={() => setAppLockedAlert(null)}
       />
+
+      {pendingProjectMerge && (
+        <MergeProjectModal
+          sourceProject={pendingProjectMerge.source}
+          targetProject={pendingProjectMerge.target}
+          conflicts={pendingProjectMerge.conflicts}
+          releases={releases}
+          onConfirm={(overrides) => {
+            executeMergeProjects(
+              pendingProjectMerge.source.id,
+              pendingProjectMerge.target.id,
+              overrides
+            );
+            setPendingProjectMerge(null);
+          }}
+          onCancel={() => setPendingProjectMerge(null)}
+        />
+      )}
 
       {/* Global 3-Step Project Creation Wizard Modal (opened from top header button) */}
       <ProjectWizardModal
