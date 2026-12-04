@@ -2811,22 +2811,27 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       const hoveredEl =
         typeof document !== 'undefined' ? document.elementFromPoint(clientX, clientY) : null;
       const hoveredReleaseEl = hoveredEl?.closest(
-        '[data-release-group], [data-release-summary-bar], [data-release-drop-zone]'
+        '[data-release-group], [data-release-summary-bar], [data-release-drop-zone], [data-add-project-row]'
       );
       const hoveredProjectEl = hoveredEl?.closest(
-        '[data-project-group], [data-project-summary-bar]'
+        '[data-project-group], [data-project-summary-bar], [data-project-child-band], [data-timeline-project-band], [data-empty-project-row], [data-add-task-row]'
       );
       let hoveredReleaseId: string | null = null;
       if (hoveredReleaseEl) {
         hoveredReleaseId =
           hoveredReleaseEl.getAttribute('data-release-group') ||
           hoveredReleaseEl.getAttribute('data-release-summary-bar') ||
-          hoveredReleaseEl.getAttribute('data-release-drop-zone');
+          hoveredReleaseEl.getAttribute('data-release-drop-zone') ||
+          hoveredReleaseEl.getAttribute('data-add-project-row');
       } else if (hoveredProjectEl) {
         const hoveredProjId =
           hoveredProjectEl.getAttribute('data-project-group') ||
-          hoveredProjectEl.getAttribute('data-project-summary-bar');
-        const hoveredProj = projects.find((p) => p.id === hoveredProjId);
+          hoveredProjectEl.getAttribute('data-project-summary-bar') ||
+          hoveredProjectEl.getAttribute('data-project-child-band') ||
+          hoveredProjectEl.getAttribute('data-timeline-project-band') ||
+          hoveredProjectEl.getAttribute('data-empty-project-row') ||
+          hoveredProjectEl.getAttribute('data-add-task-row');
+        const hoveredProj = projectsRef.current.find((p) => p.id === hoveredProjId);
         if (hoveredProj) hoveredReleaseId = hoveredProj.releaseId || '__unassigned__';
       }
       const crossReleaseId =

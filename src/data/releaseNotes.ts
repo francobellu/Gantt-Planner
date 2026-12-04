@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.42.1',
+    date: '04 Dic 2026',
+    title: 'Fix drop de proyecto sobre filas hijas de otra release',
+    isLatest: true,
+    features: [
+      'Corregido el hit-testing al arrastrar un proyecto sobre tareas, filas + Nueva Tarea o + Nuevo Proyecto de otra release o Sin release',
+    ],
+  },
+  {
     version: '1.42.0',
     date: '04 Dic 2026',
     title: 'Iconos de plataforma y colapsado por release',
-    isLatest: true,
     features: [
       'Sustituido el texto de plataforma en la tabla por iconos iOS/Android con mini selector desplegable',
       'Añadido colapsado/expandido de todas las tareas de proyectos por release (en cabecera y clic derecho) y de todas las releases (en barra superior y clic derecho)',
