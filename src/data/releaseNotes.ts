@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.41.0',
+    date: '04 Dic 2026',
+    title: 'Editor WYSIWYG en seguimiento y Excel RichText',
+    isLatest: true,
+    features: [
+      'Caja de texto de seguimiento convertida a editor WYSIWYG (contentEditable) que renderiza negrita, cursiva, tachado, código y listas directamente al escribir',
+      'Exportación a Excel migrada a exceljs con RichText real en la columna de Seguimiento',
+    ],
+  },
+  {
     version: '1.40.3',
     date: '04 Dic 2026',
     title: 'Subpestañas y foco en Warnings',
-    isLatest: true,
     features: [
       'Añadidas 2 subpestañas dentro de Warnings: Conflictos y Duplicados',
       'Al clicar el triángulo de un proyecto o tarea se abre la subpestaña correspondiente enfocando y desplazándose hasta su warning',

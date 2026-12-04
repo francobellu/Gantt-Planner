@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import type ExcelJS from 'exceljs';
 import {
   ComputedGanttItem,
   GanttProject,
@@ -642,17 +643,239 @@ export function exportFullGanttToWorkbook(
 }
 
 /**
- * Downloads the full Gantt Excel workbook in the browser.
+ * Parses a status comment string (optionally prefixed with `[YYYY-MM-DD] ` and `P1T1: `)
+ * containing Markdown subset (**bold**, *italic*, ~~strike~~, `code`, `- ` / `1. ` lists)
+ * into ExcelJS RichText runs.
  */
-export function downloadGanttExcelFile(
+export function parseStatusMarkdownToExcelRichText(raw: string): ExcelJS.RichText[] {
+  if (!raw || raw === '—') {
+    return [{ text: raw || '—', font: { name: 'Calibri', size: 10 } }];
+  }
+
+  const runs: ExcelJS.RichText[] = [];
+  const baseFont: Partial<ExcelJS.Font> = { name: 'Calibri', size: 10 };
+
+  // Preserve leading `[YYYY-MM-DD] ` if present on first line
+  let body = raw;
+  const dateMatch = body.match(/^(\[\d{4}-\d{2}-\d{2}\]\s+)/);
+  if (dateMatch) {
+    runs.push({
+      text: dateMatch[1],
+      font: { ...baseFont, bold: true, color: { argb: 'FF4B5563' } },
+    });
+    body = body.slice(dateMatch[1].length);
+  }
+
+  const pushInlineRuns = (line: string) => {
+    const tokenRe = /(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|~~[^~\n]+?~~|`[^`\n]+?`)/g;
+    let lastIdx = 0;
+    let match: RegExpExecArray | null;
+    while ((match = tokenRe.exec(line)) !== null) {
+      if (match.index > lastIdx) {
+        runs.push({ text: line.slice(lastIdx, match.index), font: { ...baseFont } });
+      }
+      const token = match[0];
+      if (token.startsWith('**') && token.endsWith('**')) {
+        runs.push({ text: token.slice(2, -2), font: { ...baseFont, bold: true } });
+      } else if (token.startsWith('~~') && token.endsWith('~~')) {
+        runs.push({
+          text: token.slice(2, -2),
+          font: { ...baseFont, strike: true, color: { argb: 'FF6B7280' } },
+        });
+      } else if (token.startsWith('`') && token.endsWith('`')) {
+        runs.push({
+          text: token.slice(1, -1),
+          font: { name: 'Consolas', size: 10, color: { argb: 'FF1F2937' } },
+        });
+      } else if (token.startsWith('*') && token.endsWith('*')) {
+        runs.push({ text: token.slice(1, -1), font: { ...baseFont, italic: true } });
+      } else {
+        runs.push({ text: token, font: { ...baseFont } });
+      }
+      lastIdx = match.index + token.length;
+    }
+    if (lastIdx < line.length) {
+      runs.push({ text: line.slice(lastIdx), font: { ...baseFont } });
+    }
+  };
+
+  const lines = body.split(/\r?\n/);
+  lines.forEach((line, idx) => {
+    if (idx > 0) {
+      runs.push({ text: '\n', font: { ...baseFont } });
+    }
+    const ulMatch = line.match(/^\s*[-•*]\s+(.*)$/);
+    if (ulMatch) {
+      runs.push({
+        text: '• ',
+        font: { ...baseFont, bold: true, color: { argb: 'FF4F46E5' } },
+      });
+      pushInlineRuns(ulMatch[1]);
+      return;
+    }
+    const olMatch = line.match(/^\s*(\d+\.)\s+(.*)$/);
+    if (olMatch) {
+      runs.push({
+        text: `${olMatch[1]} `,
+        font: { ...baseFont, bold: true, color: { argb: 'FF4F46E5' } },
+      });
+      pushInlineRuns(olMatch[2]);
+      return;
+    }
+    pushInlineRuns(line);
+  });
+
+  return runs.length > 0 ? runs : [{ text: raw, font: { ...baseFont } }];
+}
+
+function triggerExcelBufferDownload(buffer: ArrayBuffer | Uint8Array, filename: string): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  const blob = new Blob([bytes.buffer as ArrayBuffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function loadExcelJS(): Promise<typeof ExcelJS> {
+  if (typeof window !== 'undefined') {
+    // @ts-expect-error Browser bundle does not ship a dedicated .d.ts
+    const mod = await import('exceljs/dist/exceljs.min.js');
+    return (
+      (mod as unknown as { default?: typeof ExcelJS }).default ||
+      (window as unknown as { ExcelJS: typeof ExcelJS }).ExcelJS
+    );
+  }
+  const nodePkg = 'exceljs';
+  const mod = await import(/* @vite-ignore */ nodePkg);
+  return (mod as unknown as { default?: typeof ExcelJS }).default || (mod as unknown as typeof ExcelJS);
+}
+
+/**
+ * Exports full Gantt report to an ExcelJS Workbook with real RichText formatting
+ * on the Seguimiento column (bold, italic, strike, monospace code, bullets).
+ */
+export async function exportFullGanttToExcelJSWorkbook(
+  releases: Release[],
+  projects: GanttProject[],
+  items: ComputedGanttItem[],
+  options?: { rollupProjectSubtasks?: boolean }
+): Promise<ExcelJS.Workbook> {
+  const ExcelJSRuntime = await loadExcelJS();
+  const wb = new ExcelJSRuntime.Workbook();
+  const cronoRows = generateCronogramaCompletoRows(releases, projects, items, options);
+
+  const wsHierarchy = wb.addWorksheet('Informe Planificación');
+  wsHierarchy.columns = [
+    { width: 18 },
+    { width: 38 },
+    { width: 16 },
+    { width: 28 },
+    { width: 18 },
+    { width: 18 },
+    { width: 14 },
+    { width: 12 },
+    { width: 14 },
+    { width: 14 },
+    { width: 14 },
+    { width: 18 },
+    { width: 14 },
+    { width: 36 },
+    { width: 12 },
+    { width: 12 },
+    { width: 30 },
+    { width: 26 },
+    { width: 44 }, // Seguimiento (col 19, 1-based)
+    { width: 42 },
+  ];
+
+  const headerRow = wsHierarchy.addRow(CRONOGRAMA_HEADER);
+  headerRow.font = { name: 'Calibri', size: 10, bold: true };
+
+  const commentColIndex = CRONOGRAMA_HEADER.indexOf('Seguimiento') + 1;
+  for (const r of cronoRows) {
+    const commentStr = r.latestComment || '—';
+    const row = wsHierarchy.addRow([
+      r.hierarchyLabel,
+      r.name,
+      r.releaseCode,
+      r.projectName,
+      r.platform,
+      r.team,
+      r.alertLevel !== undefined ? `Nivel ${r.alertLevel}` : '—',
+      r.type,
+      r.startDate,
+      r.endDate,
+      r.duration,
+      r.slack,
+      r.progress,
+      r.dependency,
+      r.isCritical ? 'SÍ' : 'NO',
+      r.isExternal ? 'SÍ' : 'NO',
+      r.compliance,
+      r.tagsLabel || '—',
+      commentStr,
+      r.notes,
+    ]);
+    if (commentColIndex > 0 && commentStr !== '—') {
+      const cell = row.getCell(commentColIndex);
+      cell.value = { richText: parseStatusMarkdownToExcelRichText(commentStr) };
+      cell.alignment = { wrapText: true, vertical: 'top' };
+    }
+  }
+
+  if (releases && releases.length > 0) {
+    const relRows = generateReleaseSummaryRows(releases, projects);
+    const wsReleases = wb.addWorksheet('Catálogo Releases');
+    wsReleases.columns = [
+      { width: 16 },
+      { width: 30 },
+      { width: 12 },
+      { width: 14 },
+      { width: 14 },
+      { width: 16 },
+      { width: 40 },
+      { width: 50 },
+    ];
+    const relHeader = wsReleases.addRow(RELEASE_SUMMARY_HEADER);
+    relHeader.font = { name: 'Calibri', size: 10, bold: true };
+    for (const r of relRows) {
+      wsReleases.addRow([
+        r.code,
+        r.name,
+        r.month,
+        r.startDate,
+        r.endDate,
+        r.duration,
+        r.assignedProjects,
+        r.keyMilestones,
+      ]);
+    }
+  }
+
+  return wb;
+}
+
+/**
+ * Downloads the full Gantt Excel workbook in the browser (with RichText Seguimiento cells).
+ */
+export async function downloadGanttExcelFile(
   releases: Release[],
   projects: GanttProject[],
   items: ComputedGanttItem[],
   filename = 'GanttFlow_Cronograma_Completo.xlsx',
   options?: { rollupProjectSubtasks?: boolean }
-): void {
-  const wb = exportFullGanttToWorkbook(releases, projects, items, options);
-  XLSX.writeFile(wb, filename);
+): Promise<void> {
+  const wb = await exportFullGanttToExcelJSWorkbook(releases, projects, items, options);
+  const buffer = await wb.xlsx.writeBuffer();
+  triggerExcelBufferDownload(buffer as ArrayBuffer, filename);
 }
 
 export interface FilteredExcelColumnSpec {
@@ -749,13 +972,81 @@ export function exportFilteredViewToWorkbook(
   return wb;
 }
 
-export function downloadFilteredExcelFile(
+/**
+ * Exports a filtered ExcelJS workbook with real RichText formatting on statusComments cells.
+ */
+export async function exportFilteredViewToExcelJSWorkbook(
+  releases: Release[],
+  projects: GanttProject[],
+  items: ComputedGanttItem[],
+  payload: FilteredExcelExportPayload
+): Promise<ExcelJS.Workbook> {
+  const ExcelJSRuntime = await loadExcelJS();
+  const wb = new ExcelJSRuntime.Workbook();
+  const allRows = generateCronogramaCompletoRows(releases, projects, items, {
+    rollupProjectSubtasks: payload.rollupProjectSubtasks,
+  });
+
+  const filteredRows = allRows.filter((r) => {
+    if (r.level === 'RELEASE') {
+      return !r.releaseId || payload.visibleReleaseIds.has(r.releaseId);
+    }
+    if (r.level === 'PROYECTO') {
+      return Boolean(r.projectId && payload.visibleProjectIds.has(r.projectId));
+    }
+    return Boolean(r.itemId && payload.visibleItemIds.has(r.itemId));
+  });
+
+  const cols = payload.columns.length > 0 ? payload.columns : [{ key: 'name', label: 'Elemento' }];
+  const ws = wb.addWorksheet('Vista Filtrada');
+  ws.columns = [
+    { width: 16 },
+    ...cols.map((c) => ({
+      width:
+        c.key === 'statusComments' || c.key === 'notes'
+          ? 44
+          : c.key === 'name'
+          ? 38
+          : c.key === 'dependency'
+          ? 32
+          : 18,
+    })),
+  ];
+
+  const headerRow = ws.addRow(['Jerarquía', ...cols.map((c) => c.label)]);
+  headerRow.font = { name: 'Calibri', size: 10, bold: true };
+
+  for (const row of filteredRows) {
+    const excelRow = ws.addRow([
+      row.hierarchyLabel,
+      ...cols.map((c) => {
+        const extractor = EXCEL_COL_VALUE_EXTRACTOR[c.key];
+        return extractor ? extractor(row) : '—';
+      }),
+    ]);
+    cols.forEach((c, idx) => {
+      if (c.key === 'statusComments') {
+        const rawComment = row.latestComment || '—';
+        if (rawComment !== '—') {
+          const cell = excelRow.getCell(idx + 2);
+          cell.value = { richText: parseStatusMarkdownToExcelRichText(rawComment) };
+          cell.alignment = { wrapText: true, vertical: 'top' };
+        }
+      }
+    });
+  }
+
+  return wb;
+}
+
+export async function downloadFilteredExcelFile(
   releases: Release[],
   projects: GanttProject[],
   items: ComputedGanttItem[],
   payload: FilteredExcelExportPayload,
   filename = 'GanttFlow_Vista_Actual.xlsx'
-): void {
-  const wb = exportFilteredViewToWorkbook(releases, projects, items, payload);
-  XLSX.writeFile(wb, filename);
+): Promise<void> {
+  const wb = await exportFilteredViewToExcelJSWorkbook(releases, projects, items, payload);
+  const buffer = await wb.xlsx.writeBuffer();
+  triggerExcelBufferDownload(buffer as ArrayBuffer, filename);
 }

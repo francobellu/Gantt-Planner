@@ -29,6 +29,95 @@ import {
 
 type StatusFormatAction = 'bold' | 'italic' | 'strike' | 'code' | 'ul' | 'ol';
 
+/**
+ * Serializes a contentEditable DOM subtree into the Markdown subset supported by
+ * `FormattedStatusText` (**bold**, *italic*, ~~strike~~, `code`, `- ` lists, `1. ` lists).
+ */
+export function serializeRichEditorDomToMarkdown(root: HTMLElement): string {
+  const serializeInline = (node: Node): string => {
+    if (node.nodeType === 3) {
+      return (node.textContent || '').replace(/\u00A0/g, ' ');
+    }
+    if (node.nodeType !== 1) return '';
+    const el = node as HTMLElement;
+    const tag = el.tagName.toLowerCase();
+    if (tag === 'br') return '\n';
+    const inner = Array.from(el.childNodes).map(serializeInline).join('');
+    if (!inner) return '';
+    if (tag === 'strong' || tag === 'b') return `**${inner}**`;
+    if (tag === 'em' || tag === 'i') return `*${inner}*`;
+    if (tag === 'del' || tag === 's' || tag === 'strike') return `~~${inner}~~`;
+    if (tag === 'code') return `\`${inner}\``;
+    return inner;
+  };
+
+  const lines: string[] = [];
+  const pushInlineLines = (raw: string) => {
+    const cleaned = raw.replace(/\n+$/, '');
+    if (cleaned.includes('\n')) {
+      lines.push(...cleaned.split('\n'));
+    } else {
+      lines.push(cleaned);
+    }
+  };
+
+  const walkBlock = (node: Node) => {
+    if (node.nodeType === 3) {
+      const txt = (node.textContent || '').replace(/\u00A0/g, ' ');
+      if (txt) pushInlineLines(txt);
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    const el = node as HTMLElement;
+    const tag = el.tagName.toLowerCase();
+
+    if (tag === 'ul') {
+      for (const child of Array.from(el.children)) {
+        if (child.tagName.toLowerCase() === 'li') {
+          const liText = Array.from(child.childNodes).map(serializeInline).join('').trim();
+          lines.push(`- ${liText}`);
+        }
+      }
+      return;
+    }
+
+    if (tag === 'ol') {
+      let idx = 1;
+      for (const child of Array.from(el.children)) {
+        if (child.tagName.toLowerCase() === 'li') {
+          const liText = Array.from(child.childNodes).map(serializeInline).join('').trim();
+          lines.push(`${idx++}. ${liText}`);
+        }
+      }
+      return;
+    }
+
+    if (tag === 'div' || tag === 'p') {
+      const hasBlockKids = Array.from(el.children).some((c) => {
+        const t = c.tagName.toLowerCase();
+        return t === 'ul' || t === 'ol' || t === 'div' || t === 'p';
+      });
+      if (hasBlockKids) {
+        Array.from(el.childNodes).forEach(walkBlock);
+      } else {
+        const inlineText = Array.from(el.childNodes).map(serializeInline).join('');
+        pushInlineLines(inlineText);
+      }
+      return;
+    }
+
+    if (tag === 'br') {
+      lines.push('');
+      return;
+    }
+
+    pushInlineLines(serializeInline(el));
+  };
+
+  Array.from(root.childNodes).forEach(walkBlock);
+  return lines.join('\n').replace(/\n+$/, '');
+}
+
 function renderInlineFormattedText(line: string, keyPrefix: string): React.ReactNode[] {
   const tokenRe = /(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|~~[^~\n]+?~~|`[^`\n]+?`)/g;
   const nodes: React.ReactNode[] = [];
@@ -220,7 +309,7 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
   const [draftProgress, setDraftProgress] = useState<number>(currentProgress);
   const [scope, setScope] = useState<'all' | 'own'>(defaultScope);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const editorRef = useRef<HTMLDivElement | null>(null);
 
   const entityId = isItem ? item?.id : project?.id;
 
@@ -228,6 +317,10 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
     setDraftAlert(currentAlert);
     setDraftProgress(currentProgress);
     setConfirmDeleteId(null);
+    setText('');
+    if (editorRef.current) {
+      editorRef.current.innerHTML = '';
+    }
   }, [entityId, currentAlert, currentProgress]);
 
   useEffect(() => {
@@ -235,8 +328,8 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
   }, [entityId, defaultScope]);
 
   useEffect(() => {
-    if (autoFocus && textareaRef.current) {
-      textareaRef.current.focus();
+    if (autoFocus && editorRef.current) {
+      editorRef.current.focus();
     }
   }, [autoFocus, entityId]);
 
@@ -279,6 +372,7 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
       });
       onUpdateItem(updated, false);
       setText('');
+      if (editorRef.current) editorRef.current.innerHTML = '';
       return;
     }
 
@@ -289,7 +383,69 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
       });
       onUpdateProject(updated);
       setText('');
+      if (editorRef.current) editorRef.current.innerHTML = '';
     }
+  };
+
+  const syncEditorToMarkdown = () => {
+    const el = editorRef.current;
+    if (!el) return;
+    setText(serializeRichEditorDomToMarkdown(el));
+  };
+
+  const applyEditorFormat = (action: StatusFormatAction) => {
+    const el = editorRef.current;
+    if (!el) return;
+    el.focus();
+
+    if (action === 'code') {
+      const sel = typeof window !== 'undefined' ? window.getSelection() : null;
+      if (sel && sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0);
+        if (el.contains(range.commonAncestorContainer)) {
+          const ancestorEl =
+            range.commonAncestorContainer.nodeType === 1
+              ? (range.commonAncestorContainer as HTMLElement)
+              : range.commonAncestorContainer.parentElement;
+          const existingCode = ancestorEl?.closest('code');
+          if (existingCode && el.contains(existingCode)) {
+            const txtNode = document.createTextNode(existingCode.textContent || '');
+            existingCode.replaceWith(txtNode);
+            const nextRange = document.createRange();
+            nextRange.selectNodeContents(txtNode);
+            sel.removeAllRanges();
+            sel.addRange(nextRange);
+          } else {
+            const codeEl = document.createElement('code');
+            codeEl.className =
+              'px-1 py-0.2 rounded bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 font-mono text-[10.5px]';
+            const selectedText = range.toString() || 'código';
+            codeEl.textContent = selectedText;
+            range.deleteContents();
+            range.insertNode(codeEl);
+            const nextRange = document.createRange();
+            nextRange.setStartAfter(codeEl);
+            nextRange.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(nextRange);
+          }
+        }
+      }
+      syncEditorToMarkdown();
+      return;
+    }
+
+    const cmdMap: Record<Exclude<StatusFormatAction, 'code'>, string> = {
+      bold: 'bold',
+      italic: 'italic',
+      strike: 'strikeThrough',
+      ul: 'insertUnorderedList',
+      ol: 'insertOrderedList',
+    };
+    if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
+      document.execCommand(cmdMap[action], false);
+    }
+    syncEditorToMarkdown();
   };
 
   const handleDelete = (comment: ProjectRollupComment) => {
@@ -369,57 +525,7 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
               title={title}
               aria-label={title}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                const el = textareaRef.current;
-                const start = el?.selectionStart ?? text.length;
-                const end = el?.selectionEnd ?? text.length;
-                const selected = text.slice(start, end);
-                let nextText = text;
-                let nextSelStart = start;
-                let nextSelEnd = end;
-                if (action === 'bold' || action === 'italic' || action === 'strike' || action === 'code') {
-                  const marker =
-                    action === 'bold'
-                      ? '**'
-                      : action === 'italic'
-                      ? '*'
-                      : action === 'strike'
-                      ? '~~'
-                      : '`';
-                  const inner = selected || 'texto';
-                  const wrapped = `${marker}${inner}${marker}`;
-                  nextText = text.slice(0, start) + wrapped + text.slice(end);
-                  nextSelStart = start + marker.length;
-                  nextSelEnd = nextSelStart + inner.length;
-                } else {
-                  const lineStart = text.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
-                  const lineEndRaw = text.indexOf('\n', end);
-                  const lineEnd = lineEndRaw === -1 ? text.length : lineEndRaw;
-                  const block = text.slice(lineStart, lineEnd);
-                  const lines = block.split('\n');
-                  const formattedBlock = lines
-                    .map((l, idx) =>
-                      action === 'ul'
-                        ? l.startsWith('- ')
-                          ? l.slice(2)
-                          : `- ${l}`
-                        : /^\d+\.\s/.test(l)
-                        ? l.replace(/^\d+\.\s/, '')
-                        : `${idx + 1}. ${l}`
-                    )
-                    .join('\n');
-                  nextText = text.slice(0, lineStart) + formattedBlock + text.slice(lineEnd);
-                  nextSelStart = lineStart;
-                  nextSelEnd = lineStart + formattedBlock.length;
-                }
-                setText(nextText);
-                if (typeof requestAnimationFrame === 'function') {
-                  requestAnimationFrame(() => {
-                    el?.focus();
-                    el?.setSelectionRange(nextSelStart, nextSelEnd);
-                  });
-                }
-              }}
+              onClick={() => applyEditorFormat(action)}
               className="p-1 rounded-[3px] text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
             >
               <Icon className="w-3.5 h-3.5" />
@@ -427,47 +533,46 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
           ))}
         </div>
 
-        <textarea
-          ref={textareaRef}
-          data-testid="status-comment-input"
-          rows={compact ? 2 : 3}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        <div className="relative">
+          {text.length === 0 && (
+            <div className="pointer-events-none absolute left-2.5 top-1.5 text-xs text-[#9A9A94] select-none">
+              Escribe una actualización de seguimiento... (⌘/Ctrl + Enter)
+            </div>
+          )}
+          <div
+            ref={editorRef}
+            role="textbox"
+            aria-multiline="true"
+            aria-label="Actualización de seguimiento"
+            data-testid="status-comment-input"
+            contentEditable={true}
+            suppressContentEditableWarning={true}
+            onInput={syncEditorToMarkdown}
+            onPaste={(e) => {
               e.preventDefault();
-              handlePublish();
-            } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
-              e.preventDefault();
-              const el = textareaRef.current;
-              const start = el?.selectionStart ?? text.length;
-              const end = el?.selectionEnd ?? text.length;
-              const inner = text.slice(start, end) || 'texto';
-              setText(`${text.slice(0, start)}**${inner}**${text.slice(end)}`);
-              if (typeof requestAnimationFrame === 'function') {
-                requestAnimationFrame(() => {
-                  el?.focus();
-                  el?.setSelectionRange(start + 2, start + 2 + inner.length);
-                });
+              const plain = e.clipboardData?.getData('text/plain') || '';
+              if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
+                document.execCommand('insertText', false, plain);
               }
-            } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
-              e.preventDefault();
-              const el = textareaRef.current;
-              const start = el?.selectionStart ?? text.length;
-              const end = el?.selectionEnd ?? text.length;
-              const inner = text.slice(start, end) || 'texto';
-              setText(`${text.slice(0, start)}*${inner}*${text.slice(end)}`);
-              if (typeof requestAnimationFrame === 'function') {
-                requestAnimationFrame(() => {
-                  el?.focus();
-                  el?.setSelectionRange(start + 1, start + 1 + inner.length);
-                });
+              syncEditorToMarkdown();
+            }}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                e.preventDefault();
+                handlePublish();
+              } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
+                e.preventDefault();
+                applyEditorFormat('bold');
+              } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
+                e.preventDefault();
+                applyEditorFormat('italic');
               }
-            }
-          }}
-          placeholder="Escribe una actualización de seguimiento... (⌘/Ctrl + Enter)"
-          className="w-full px-2.5 py-1.5 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-[#0C0C09] dark:text-zinc-100 placeholder:text-[#9A9A94] focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30 resize-y"
-        />
+            }}
+            className={`w-full px-2.5 py-1.5 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-[#0C0C09] dark:text-zinc-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30 overflow-y-auto break-words [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_code]:px-1 [&_code]:rounded [&_code]:bg-zinc-100 dark:[&_code]:bg-zinc-800 [&_code]:border [&_code]:border-zinc-200 dark:[&_code]:border-zinc-700 [&_code]:font-mono [&_code]:text-[10.5px] [&_s]:line-through [&_del]:line-through ${
+              compact ? 'min-h-[44px] max-h-[140px]' : 'min-h-[64px] max-h-[200px]'
+            }`}
+          />
+        </div>
 
         {/* Optional Alert Level selector */}
         <div className="flex items-center justify-between gap-2 flex-wrap">
