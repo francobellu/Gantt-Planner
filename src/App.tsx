@@ -69,6 +69,7 @@ import {
   autoScheduleConflicts,
   calculateDurationFromDates,
   cascadeDependencies,
+  detectAllPotentialDuplicates,
   AUTO_COLOR_PALETTE,
   suggestProjectColor,
   suggestTaskColor,
@@ -85,7 +86,6 @@ import {
   describeItemStateChanges,
   describeProjectStateChanges,
   filterGroupsBySelectedProjects,
-  findPotentialDuplicates,
   formatDateDisplay,
   formatDateISO,
   formatFieldDiffsInline,
@@ -1457,37 +1457,38 @@ export function App({
     } catch {}
   }, [antiDuplicateConfig]);
 
-  const warnIfPotentialDuplicate = (
-    kind: 'project' | 'task',
-    candidateName: string,
-    excludeId?: string,
-    projectId?: string
-  ) => {
-    if (!antiDuplicateConfig.enabled) return;
-    if (kind === 'project' && !antiDuplicateConfig.checkProjects) return;
-    if (kind === 'task' && !antiDuplicateConfig.checkTasks) return;
-    const trimmed = candidateName.trim();
-    if (!trimmed || /^nuevo proyecto$/i.test(trimmed) || /^nueva tarea$/i.test(trimmed)) return;
+  const DISMISSED_DUPLICATES_STORAGE_KEY = 'ganttflow_dismissed_duplicates_v1';
+  const [dismissedDuplicateKeys, setDismissedDuplicateKeys] = useState<string[]>(() => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const raw = window.localStorage.getItem(DISMISSED_DUPLICATES_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            return parsed.filter((k): k is string => typeof k === 'string');
+          }
+        }
+      }
+    } catch {}
+    return [];
+  });
 
-    const pool =
-      kind === 'project'
-        ? effectiveProjects.map((p) => ({ id: p.id, name: p.name }))
-        : items
-            .filter((it) => !projectId || it.projectId === projectId)
-            .map((it) => ({ id: it.id, name: it.name }));
-
-    const matches = findPotentialDuplicates(trimmed, pool, {
-      excludeId,
-      minScore: antiDuplicateConfig.sensitivity,
-      maxResults: 1,
-    });
-    if (matches.length > 0) {
-      const m = matches[0];
-      showToast(
-        `⚠️ Posible duplicado: «${trimmed}» se parece a «${m.name}» (${Math.round(m.score * 100)}% · ${m.matchedWords.join(', ')})`
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        DISMISSED_DUPLICATES_STORAGE_KEY,
+        JSON.stringify(dismissedDuplicateKeys)
       );
-    }
-  };
+    } catch {}
+  }, [dismissedDuplicateKeys]);
+
+  // Duplicate detection is surfaced non-intrusively via the header badge & Duplicados tab
+  const warnIfPotentialDuplicate = (
+    _kind: 'project' | 'task',
+    _candidateName: string,
+    _excludeId?: string,
+    _projectId?: string
+  ) => {};
 
   const [showSettingsModal, setShowSettingsModal] = useState<boolean>(
     Boolean(initialSettingsOpen || initialProjectMenuOpen)
@@ -1811,6 +1812,30 @@ export function App({
       })),
     [projectGroups]
   );
+
+  const duplicateAlerts = useMemo(
+    () =>
+      detectAllPotentialDuplicates(
+        effectiveProjects,
+        items,
+        releases,
+        antiDuplicateConfig,
+        dismissedDuplicateKeys
+      ),
+    [effectiveProjects, items, releases, antiDuplicateConfig, dismissedDuplicateKeys]
+  );
+
+  const handleDismissDuplicate = (pairKey: string) => {
+    setDismissedDuplicateKeys((prev) => (prev.includes(pairKey) ? prev : [...prev, pairKey]));
+  };
+
+  const handleDismissAllDuplicates = () => {
+    setDismissedDuplicateKeys((prev) => {
+      const next = new Set(prev);
+      for (const a of duplicateAlerts) next.add(a.pairKey);
+      return Array.from(next);
+    });
+  };
 
   // Keep active workspace automatically synced in localStorage
   useEffect(() => {
@@ -2930,6 +2955,39 @@ export function App({
     }
   };
 
+  const handleNavigateToDuplicateEntity = (
+    kind: 'project' | 'task',
+    id: string,
+    projectId?: string
+  ) => {
+    if (kind === 'project') {
+      const proj = effectiveProjects.find((p) => p.id === id);
+      if (!proj) return;
+      setSelectedProjectIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      if (proj.releaseId && hiddenReleaseIds.includes(proj.releaseId)) {
+        setHiddenReleaseIds((prev) => prev.filter((rid) => rid !== proj.releaseId));
+      }
+      if (selectedPlatform !== 'all') setSelectedPlatform('all');
+      setSelectedEntity({ type: 'project', id: proj.id, name: proj.name });
+      return;
+    }
+
+    const item = computedItems.find((it) => it.id === id);
+    if (!item) return;
+    const pid = projectId || item.projectId;
+    if (pid) {
+      setProjects((prev) => prev.map((p) => (p.id === pid ? { ...p, collapsed: false } : p)));
+      setSelectedProjectIds((prev) => (prev.includes(pid) ? prev : [...prev, pid]));
+    }
+    const parentProj = effectiveProjects.find((p) => p.id === pid);
+    const targetReleaseId = item.releaseId || parentProj?.releaseId;
+    if (targetReleaseId && hiddenReleaseIds.includes(targetReleaseId)) {
+      setHiddenReleaseIds((prev) => prev.filter((rid) => rid !== targetReleaseId));
+    }
+    if (selectedPlatform !== 'all') setSelectedPlatform('all');
+    setSelectedEntity({ type: 'task', id: item.id, name: item.name });
+  };
+
   const handleNavigateToConflictItem = (conflictItem: {
     id: string;
     name: string;
@@ -3667,6 +3725,23 @@ export function App({
             <Settings className="w-3.5 h-3.5 text-current" />
           </button>
 
+          {/* Compact Potential Duplicate Indicator Pill (opens Duplicados tab in RightSidePanel) */}
+          {duplicateAlerts.length > 0 && (
+            <button
+              type="button"
+              data-testid="header-duplicates-pill"
+              onClick={() => {
+                setShowCommitsSidebar(true);
+                setRightSidebarTab('duplicates');
+              }}
+              className="px-2 py-1 rounded-[4px] border border-indigo-500/35 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition shrink-0"
+              title="Ver posibles duplicados en el panel lateral"
+            >
+              <Copy className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <span>{duplicateAlerts.length}</span>
+            </button>
+          )}
+
           {/* Compact Conflict Indicator Pill (opens Conflictos tab in RightSidePanel) */}
           {metrics.conflictCount > 0 && (
             <button
@@ -4027,6 +4102,10 @@ export function App({
             conflictItems={metrics.conflictItems}
             onNavigateToConflictItem={handleNavigateToConflictItem}
             onResolveAllConflicts={handleResolveAllConflicts}
+            duplicateAlerts={duplicateAlerts}
+            onDismissDuplicate={handleDismissDuplicate}
+            onDismissAllDuplicates={handleDismissAllDuplicates}
+            onNavigateToDuplicateEntity={handleNavigateToDuplicateEntity}
             history={history}
             currentHistoryIndex={historyIndex}
             onRestoreHistorySnapshot={handleRestoreSnapshot}

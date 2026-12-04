@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.40.0',
+    date: '04 Dic 2026',
+    title: 'Badge de duplicados en cabecera con estilo neutro y dismiss persistente',
+    isLatest: true,
+    features: [
+      'Sustituido el aviso warning de duplicados por un badge adicional en la cabecera junto al de conflictos sin color de warning',
+      'nueva pestaña Duplicados en el panel lateral indicando de qué elemento es posible duplicado con navegación directa',
+      'botones para descartar individualmente o en bloque de forma persistente',
+    ],
+  },
+  {
     version: '1.39.0',
     date: '04 Dic 2026',
     title: 'Arrastrar proyectos entre releases y a Sin release',
-    isLatest: true,
     features: [
       'Al arrastrar un proyecto en la tabla se puede soltar sobre otra release, sobre uno de sus proyectos o sobre la zona Sin release para reasignarlo',
       'resalta la release destino y muestra la etiqueta de destino',

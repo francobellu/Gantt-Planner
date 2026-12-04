@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
   Calendar,
   Check,
+  Copy,
   FolderPlus,
   Plus,
   RotateCcw,
@@ -121,6 +121,7 @@ export const ProjectWizardModal: React.FC<ProjectWizardModalProps> = ({
   const [endDateEdited, setEndDateEdited] = useState<boolean>(false);
   const [subtasks, setSubtasks] = useState<InternalSubtask[]>([]);
   const [nextId, setNextId] = useState<number>(1);
+  const [duplicateDismissed, setDuplicateDismissed] = useState<boolean>(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -140,6 +141,7 @@ export const ProjectWizardModal: React.FC<ProjectWizardModalProps> = ({
     setEndDateEdited(false);
     setSubtasks([]);
     setNextId(1);
+    setDuplicateDismissed(false);
   }, [isOpen, initialReleaseId, initialStep, releases, todayISO]);
 
   useEffect(() => {
@@ -440,6 +442,7 @@ export const ProjectWizardModal: React.FC<ProjectWizardModalProps> = ({
 
               {antiDuplicateConfig.enabled &&
                 antiDuplicateConfig.checkProjects &&
+                !duplicateDismissed &&
                 name.trim().length >= 2 && (() => {
                   const matches = findPotentialDuplicates(
                     name,
@@ -457,19 +460,22 @@ export const ProjectWizardModal: React.FC<ProjectWizardModalProps> = ({
                   return (
                     <div
                       data-testid="wizard-duplicate-warning"
-                      className="flex items-start gap-2 p-2.5 rounded-[4px] bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-[11px] text-amber-900 dark:text-amber-200"
+                      className="flex items-start gap-2 p-2.5 rounded-[4px] bg-[#F4F4F1] dark:bg-zinc-800/80 border border-indigo-500/30 text-[11px] text-[#0C0C09] dark:text-zinc-200"
                     >
-                      <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                      <Copy className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="font-bold">
-                          Posible proyecto duplicado detectado
+                          Posible duplicado detectado
                         </div>
                         <ul className="space-y-0.5">
                           {matches.map((m) => (
                             <li key={m.id} className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-[10px] text-[#6B6B66] dark:text-zinc-400">
+                                Similar a:
+                              </span>
                               <span className="font-semibold">«{m.name}»</span>
                               {m.subtitle && (
-                                <span className="px-1 py-0 rounded bg-amber-200/70 dark:bg-amber-900/60 font-mono text-[9.5px]">
+                                <span className="px-1 py-0 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-mono text-[9.5px]">
                                   {m.subtitle}
                                 </span>
                               )}
@@ -480,6 +486,16 @@ export const ProjectWizardModal: React.FC<ProjectWizardModalProps> = ({
                           ))}
                         </ul>
                       </div>
+                      <button
+                        type="button"
+                        data-testid="wizard-duplicate-dismiss-btn"
+                        onClick={() => setDuplicateDismissed(true)}
+                        title="Descartar aviso"
+                        aria-label="Descartar aviso"
+                        className="p-0.5 rounded text-[#6B6B66] hover:text-[#0C0C09] dark:text-zinc-400 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer shrink-0"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   );
                 })()}

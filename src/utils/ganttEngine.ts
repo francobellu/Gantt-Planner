@@ -8,6 +8,7 @@ import {
 } from 'date-fns';
 import { es } from 'date-fns/locale';
 import {
+  AntiDuplicateConfig,
   ComputedGanttItem,
   ComputedProjectGroup,
   ComputedReleaseGroup,
@@ -5896,6 +5897,128 @@ export function findPotentialDuplicates(
 
   results.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
   return results.slice(0, maxResults);
+}
+
+export interface PotentialDuplicateAlert {
+  pairKey: string;
+  kind: 'project' | 'task';
+  sourceId: string;
+  sourceName: string;
+  sourceSubtitle?: string;
+  targetId: string;
+  targetName: string;
+  targetSubtitle?: string;
+  projectId?: string;
+  score: number;
+  reason: 'exact' | 'ticket' | 'words';
+  matchedWords: string[];
+}
+
+const GENERIC_DUPLICATE_IGNORE_RE =
+  /^(nuevo proyecto|proyecto\s*\d+|nueva tarea|digi|scr|nuevo hito(\s+externo)?)$/i;
+
+/**
+ * Scans all projects and tasks for potential duplicates according to `config`,
+ * deduplicating symmetric pairs and excluding any `dismissedKeys`.
+ */
+export function detectAllPotentialDuplicates(
+  projects: GanttProject[],
+  items: GanttItem[],
+  releases: Release[],
+  config: AntiDuplicateConfig,
+  dismissedKeys?: Set<string> | string[]
+): PotentialDuplicateAlert[] {
+  if (!config.enabled) return [];
+
+  const dismissed =
+    dismissedKeys instanceof Set ? dismissedKeys : new Set(dismissedKeys || []);
+  const seenPairs = new Set<string>();
+  const alerts: PotentialDuplicateAlert[] = [];
+
+  if (config.checkProjects) {
+    const releaseMap = new Map(releases.map((r) => [r.id, r.code]));
+    const pool = projects
+      .filter((p) => p.name && !GENERIC_DUPLICATE_IGNORE_RE.test(p.name.trim()))
+      .map((p) => ({
+        id: p.id,
+        name: p.name.trim(),
+        subtitle: (p.releaseId ? releaseMap.get(p.releaseId) : undefined) || 'Sin release',
+      }));
+
+    for (const src of pool) {
+      const matches = findPotentialDuplicates(src.name, pool, {
+        excludeId: src.id,
+        minScore: config.sensitivity,
+        maxResults: 2,
+      });
+      for (const m of matches) {
+        const pairKey = `project:${[src.id, m.id].sort().join('::')}`;
+        if (seenPairs.has(pairKey) || dismissed.has(pairKey)) continue;
+        seenPairs.add(pairKey);
+        alerts.push({
+          pairKey,
+          kind: 'project',
+          sourceId: src.id,
+          sourceName: src.name,
+          sourceSubtitle: src.subtitle,
+          targetId: m.id,
+          targetName: m.name,
+          targetSubtitle: m.subtitle,
+          score: m.score,
+          reason: m.reason,
+          matchedWords: m.matchedWords,
+        });
+      }
+    }
+  }
+
+  if (config.checkTasks) {
+    const projectMap = new Map(projects.map((p) => [p.id, p.name]));
+    const itemsByProject = new Map<string, Array<{ id: string; name: string; subtitle?: string }>>();
+    for (const it of items) {
+      if (!it.projectId || !it.name || GENERIC_DUPLICATE_IGNORE_RE.test(it.name.trim())) continue;
+      const list = itemsByProject.get(it.projectId) || [];
+      list.push({
+        id: it.id,
+        name: it.name.trim(),
+        subtitle: projectMap.get(it.projectId),
+      });
+      itemsByProject.set(it.projectId, list);
+    }
+
+    for (const [projId, pool] of itemsByProject.entries()) {
+      if (pool.length < 2) continue;
+      for (const src of pool) {
+        const matches = findPotentialDuplicates(src.name, pool, {
+          excludeId: src.id,
+          minScore: config.sensitivity,
+          maxResults: 2,
+        });
+        for (const m of matches) {
+          const pairKey = `task:${[src.id, m.id].sort().join('::')}`;
+          if (seenPairs.has(pairKey) || dismissed.has(pairKey)) continue;
+          seenPairs.add(pairKey);
+          alerts.push({
+            pairKey,
+            kind: 'task',
+            sourceId: src.id,
+            sourceName: src.name,
+            sourceSubtitle: src.subtitle,
+            targetId: m.id,
+            targetName: m.name,
+            targetSubtitle: m.subtitle,
+            projectId: projId,
+            score: m.score,
+            reason: m.reason,
+            matchedWords: m.matchedWords,
+          });
+        }
+      }
+    }
+  }
+
+  alerts.sort((a, b) => b.score - a.score || a.sourceName.localeCompare(b.sourceName));
+  return alerts;
 }
 
 
