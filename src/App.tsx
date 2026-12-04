@@ -581,6 +581,7 @@ export function App({
       '[data-testid="right-side-panel"]',
       '[data-testid="toggle-commits-sidebar-btn"]',
       '[data-testid="header-conflicts-pill"]',
+      '[data-testid="header-duplicates-pill"]',
       '[data-task-row]',
       '[data-project-group]',
       '[data-timeline-task]',
@@ -3725,34 +3726,34 @@ export function App({
             <Settings className="w-3.5 h-3.5 text-current" />
           </button>
 
-          {/* Compact Potential Duplicate Indicator Pill (opens Duplicados tab in RightSidePanel) */}
+          {/* Compact Potential Duplicate Indicator Pill (opens Warnings tab in RightSidePanel) */}
           {duplicateAlerts.length > 0 && (
             <button
               type="button"
               data-testid="header-duplicates-pill"
               onClick={() => {
                 setShowCommitsSidebar(true);
-                setRightSidebarTab('duplicates');
+                setRightSidebarTab('warnings');
               }}
               className="px-2 py-1 rounded-[4px] border border-indigo-500/35 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition shrink-0"
-              title="Ver posibles duplicados en el panel lateral"
+              title="Ver posibles duplicados en Warnings"
             >
               <Copy className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
               <span>{duplicateAlerts.length}</span>
             </button>
           )}
 
-          {/* Compact Conflict Indicator Pill (opens Conflictos tab in RightSidePanel) */}
+          {/* Compact Conflict Indicator Pill (opens Warnings tab in RightSidePanel) */}
           {metrics.conflictCount > 0 && (
             <button
               type="button"
               data-testid="header-conflicts-pill"
               onClick={() => {
                 setShowCommitsSidebar(true);
-                setRightSidebarTab('conflicts');
+                setRightSidebarTab('warnings');
               }}
               className="px-2 py-1 rounded-[4px] border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition shrink-0"
-              title="Ver conflictos de dependencias en el panel lateral"
+              title="Ver conflictos de dependencias en Warnings"
             >
               <AlertTriangle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
               <span>{metrics.conflictCount}</span>

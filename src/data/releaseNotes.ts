@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.40.1',
+    date: '04 Dic 2026',
+    title: 'Unificar pestaña Warnings',
+    isLatest: true,
+    features: [
+      'Unificadas las pestañas Conflictos y Duplicados en una sola pestaña Warnings con icono de triángulo en el panel lateral',
+      'Los badges de conflictos y duplicados en la cabecera abren directamente la pestaña Warnings',
+    ],
+  },
+  {
     version: '1.40.0',
     date: '04 Dic 2026',
     title: 'Badge de duplicados en cabecera con estilo neutro y dismiss persistente',
-    isLatest: true,
     features: [
       'Sustituido el aviso warning de duplicados por un badge adicional en la cabecera junto al de conflictos sin color de warning',
       'nueva pestaña Duplicados en el panel lateral indicando de qué elemento es posible duplicado con navegación directa',
