@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.43.1',
+    date: '04 Dic 2026',
+    title: 'Posición exacta al arrastrar proyecto entre releases',
+    isLatest: true,
+    features: [
+      'Al arrastrar un proyecto a otra release o Sin release se inserta exactamente antes o después del proyecto sobre el que se suelta (y desplaza solo las filas a partir de ese punto)',
+    ],
+  },
+  {
     version: '1.43.0',
     date: '04 Dic 2026',
     title: 'Fusión de proyectos por drag and drop',
-    isLatest: true,
     features: [
       'Añadida zona central (50%) de fusión al arrastrar un proyecto sobre otro con resaltado distintivo sin desplazamiento de filas',
       'Combinación automática de seguimiento, etiquetas, descripción y tareas con modal ligero solo si hay conflictos de release, plataforma, alerta o tareas genéricas',

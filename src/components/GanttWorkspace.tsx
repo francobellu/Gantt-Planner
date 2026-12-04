@@ -265,7 +265,12 @@ interface GanttWorkspaceProps {
   onReorderProject?: (projectId: string, direction: 'up' | 'down') => void;
   onMoveProject?: (sourceProjectId: string, targetProjectId: string, position: 'before' | 'after') => void;
   onMergeProjects?: (sourceProjectId: string, targetProjectId: string) => void;
-  onMoveProjectToRelease?: (projectId: string, releaseId: string | undefined) => void;
+  onMoveProjectToRelease?: (
+    projectId: string,
+    releaseId: string | undefined,
+    targetProjectId?: string,
+    position?: 'before' | 'after'
+  ) => void;
   onChangeProjectColor?: (projectId: string, newColor: TaskColor) => void;
   onAutoColorProjects?: (releaseId?: string) => void;
   onAutoColorTasks?: (projectId: string) => void;
@@ -2870,8 +2875,35 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         setDragOverReleaseId(crossReleaseId);
       }
       if (crossReleaseId) {
-        dragOverProjectRef.current = null;
-        setDragOverProject(null);
+        let crossTarget: { id: string; position: 'before' | 'after' } | null = null;
+        if (hoveredProjectEl) {
+          const directProjId =
+            hoveredProjectEl.getAttribute('data-project-group') ||
+            hoveredProjectEl.getAttribute('data-project-summary-bar');
+          if (directProjId && directProjId !== projectId) {
+            const rect = hoveredProjectEl.getBoundingClientRect();
+            const pos: 'before' | 'after' = clientY - rect.top < rect.height / 2 ? 'before' : 'after';
+            crossTarget = { id: directProjId, position: pos };
+          } else {
+            const childProjId =
+              hoveredProjectEl.getAttribute('data-project-child-band') ||
+              hoveredProjectEl.getAttribute('data-timeline-project-band') ||
+              hoveredProjectEl.getAttribute('data-empty-project-row') ||
+              hoveredProjectEl.getAttribute('data-add-task-row');
+            if (childProjId && childProjId !== projectId) {
+              crossTarget = { id: childProjId, position: 'after' };
+            }
+          }
+        } else if (hoveredReleaseEl?.hasAttribute('data-add-project-row')) {
+          const relProjs = projectsRef.current.filter(
+            (p) => (p.releaseId || '__unassigned__') === crossReleaseId && p.id !== projectId
+          );
+          if (relProjs.length > 0) {
+            crossTarget = { id: relProjs[relProjs.length - 1].id, position: 'after' };
+          }
+        }
+        dragOverProjectRef.current = crossTarget;
+        setDragOverProject(crossTarget);
         return;
       }
 
@@ -2969,7 +3001,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         if (guardProjectUnlocked(activeSource, 'mover proyecto a otra release')) {
           onMoveProjectToReleaseRef.current(
             activeSource,
-            activeRelease === '__unassigned__' ? undefined : activeRelease
+            activeRelease === '__unassigned__' ? undefined : activeRelease,
+            activeTarget && activeTarget.position !== 'merge' ? activeTarget.id : undefined,
+            activeTarget && activeTarget.position !== 'merge' ? activeTarget.position : undefined
           );
         }
         return;
@@ -4405,9 +4439,32 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         }
       }
     } else if (draggingProjectId && dragOverReleaseId) {
+      let shiftStartIdx = -1;
+      if (dragOverProject && dragOverProject.position !== 'merge') {
+        const tgtIdx = displayRows.findIndex(
+          (r) => r.kind === 'project' && r.group.project.id === dragOverProject.id
+        );
+        if (tgtIdx !== -1) {
+          if (dragOverProject.position === 'before') {
+            shiftStartIdx = tgtIdx;
+          } else {
+            let endIdx = tgtIdx;
+            while (endIdx + 1 < displayRows.length) {
+              const next = displayRows[endIdx + 1];
+              if (next.kind === 'project' || next.kind === 'release' || next.kind === 'add-project') {
+                break;
+              }
+              endIdx++;
+            }
+            shiftStartIdx = endIdx + 1;
+          }
+        }
+      }
+
       if (dragOverReleaseId === '__unassigned__') {
         let inUnassignedProject = false;
-        for (const row of displayRows) {
+        for (let i = 0; i < displayRows.length; i++) {
+          const row = displayRows[i];
           if (row.kind === 'release') {
             inUnassignedProject = false;
             continue;
@@ -4415,7 +4472,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           if (row.kind === 'project') {
             inUnassignedProject = !row.group.project.releaseId;
           }
-          if (inUnassignedProject) {
+          if (inUnassignedProject && (shiftStartIdx === -1 || i >= shiftStartIdx)) {
             map.set(row.rowId, ROW_HEIGHT);
           }
         }
@@ -4429,7 +4486,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             if (row.kind === 'release') break;
             if (row.kind === 'project' && !row.group.project.releaseId) break;
             if (row.kind === 'add-project' && row.group.release.id !== dragOverReleaseId) break;
-            map.set(row.rowId, ROW_HEIGHT);
+            if (shiftStartIdx === -1 || i >= shiftStartIdx) {
+              map.set(row.rowId, ROW_HEIGHT);
+            }
           }
         }
       }

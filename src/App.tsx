@@ -2905,16 +2905,31 @@ export function App({
     );
   };
 
-  const handleAssignProjectToRelease = (projectId: string, releaseId?: string) => {
+  const handleAssignProjectToRelease = (
+    projectId: string,
+    releaseId?: string,
+    targetProjectId?: string,
+    position?: 'before' | 'after'
+  ) => {
     const prevProj = guardAppProjectUnlocked(projectId, 'asignar una release al proyecto');
     if (!prevProj) return;
     const updatedProj: GanttProject = {
       ...prevProj,
       releaseId: releaseId || undefined,
     };
-    const nextProjects = effectiveProjects.map((p) =>
+    let nextProjects: GanttProject[] = effectiveProjects.map((p) =>
       p.id === projectId ? { ...p, releaseId: releaseId || undefined } : p
     );
+    if (targetProjectId && position && targetProjectId !== projectId) {
+      nextProjects = moveProject(nextProjects, projectId, targetProjectId, position);
+    } else {
+      const firstInTargetRelease = nextProjects.find(
+        (p) => p.id !== projectId && (p.releaseId || undefined) === (releaseId || undefined)
+      );
+      if (firstInTargetRelease) {
+        nextProjects = moveProject(nextProjects, projectId, firstInTargetRelease.id, 'before');
+      }
+    }
     setProjects(nextProjects);
     const rel = releases.find((r) => r.id === releaseId);
 
