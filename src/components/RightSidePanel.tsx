@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
   Crosshair,
@@ -1516,6 +1517,28 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                       <option value={3}>3 — Alta</option>
                     </select>
                   </div>
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
+                      Actualizado
+                    </label>
+                    <button
+                      type="button"
+                      data-testid="sidebar-task-updated-toggle"
+                      data-updated-flag={selectedTask.updated ? 'true' : 'false'}
+                      aria-pressed={Boolean(selectedTask.updated)}
+                      onClick={() =>
+                        onUpdateItem({ ...selectedTask, updated: !selectedTask.updated }, false)
+                      }
+                      className={`w-full inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-[4px] border text-xs font-mono font-bold transition cursor-pointer ${
+                        selectedTask.updated
+                          ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-white dark:bg-zinc-900 border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-400 hover:border-emerald-400'
+                      }`}
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      {selectedTask.updated ? 'Sí' : 'No'}
+                    </button>
+                  </div>
                 </div>
 
                 {/* Expandable: Fechas y progreso */}
@@ -2120,6 +2143,28 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                       <option value={2}>2 — Media</option>
                       <option value={3}>3 — Alta</option>
                     </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
+                      Actualizado
+                    </label>
+                    <button
+                      type="button"
+                      data-testid="sidebar-project-updated-toggle"
+                      data-updated-flag={selectedProject.updated ? 'true' : 'false'}
+                      aria-pressed={Boolean(selectedProject.updated)}
+                      onClick={() =>
+                        onUpdateProject({ ...selectedProject, updated: !selectedProject.updated })
+                      }
+                      className={`w-full inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-[4px] border text-xs font-mono font-bold transition cursor-pointer ${
+                        selectedProject.updated
+                          ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-white dark:bg-zinc-900 border-[#0C0C09] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-400 hover:border-emerald-400'
+                      }`}
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      {selectedProject.updated ? 'Sí' : 'No'}
+                    </button>
                   </div>
                 </div>
 

@@ -1579,7 +1579,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
 
   const guardedUpdateItem = (updated: GanttItem, cascade: boolean) => {
     const prev = itemsRef.current.find((it) => it.id === updated.id);
-    if (!guardItemUnlocked(prev || updated, `editar «${updated.name}»`)) return;
+    const isUpdatedFlagToggle = !!prev && Boolean(prev.updated) !== Boolean(updated.updated);
+    if (!isUpdatedFlagToggle && !guardItemUnlocked(prev || updated, `editar «${updated.name}»`)) {
+      return;
+    }
     if (
       prev &&
       updated.projectId !== prev.projectId &&
@@ -1648,7 +1651,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     actionLabel = 'editar proyecto'
   ) => {
     const current = projectsRef.current.find((p) => p.id === project.id);
-    if (current?.locked && project.locked) {
+    const onlyUpdatedFlagChanged =
+      !!current && Boolean(current.updated) !== Boolean(project.updated);
+    if (current?.locked && project.locked && !onlyUpdatedFlagChanged) {
       setLockedAlertState({ project: current, attemptedAction: actionLabel });
       return;
     }

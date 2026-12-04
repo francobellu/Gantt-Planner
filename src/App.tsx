@@ -2619,7 +2619,9 @@ export function App({
 
   const handleUpdateProject = (updatedProj: GanttProject) => {
     const prevProj = effectiveProjects.find((p) => p.id === updatedProj.id);
-    if (prevProj?.locked && updatedProj.locked) {
+    const onlyUpdatedFlagChanged =
+      !!prevProj && Boolean(prevProj.updated) !== Boolean(updatedProj.updated);
+    if (prevProj?.locked && updatedProj.locked && !onlyUpdatedFlagChanged) {
       setAppLockedAlert({
         project: prevProj,
         attemptedAction: 'editar las propiedades del proyecto',

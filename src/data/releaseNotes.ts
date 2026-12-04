@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.37.1',
+    date: '04 Dic 2026',
+    title: 'Campo Actualizado editable desde el panel lateral y corregido en proyectos',
+    isLatest: true,
+    features: [
+      'El flag Actualizado ahora se puede cambiar desde el panel lateral de detalle (tareas y proyectos)',
+      'corregido que sanitizeProject descartaba el valor, impidiendo cambiarlo desde la tabla en proyectos',
+      'el flag se puede alternar aunque el proyecto esté bloqueado',
+    ],
+  },
+  {
     version: '1.37.0',
     date: '04 Dic 2026',
     title: 'Detector antiduplicado y mejoras en comentarios',
-    isLatest: true,
     features: [
       'Detector antiduplicado al crear o renombrar proyectos y tareas con ajustes de sensibilidad en Ajustes',
       'mejoras en panel de comentarios y seguimiento',

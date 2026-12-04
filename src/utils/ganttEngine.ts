@@ -725,6 +725,7 @@ export function sanitizeProject(
     platform,
     ...(alertLevel !== undefined ? { alertLevel } : {}),
     ...(raw.locked ? { locked: true } : {}),
+    ...(raw.updated ? { updated: true } : {}),
     ...(tags ? { tags } : {}),
     ...(statusComments ? { statusComments } : {}),
     collapsed: Boolean(raw.collapsed),
