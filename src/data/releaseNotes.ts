@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.40.2',
+    date: '04 Dic 2026',
+    title: 'Triángulo de duplicados en columna Nombre y fix Actualizado',
+    isLatest: true,
+    features: [
+      'Eliminado el botón índigo de duplicados de la cabecera',
+      'Añadido el botón triángulo de warning en la columna del nombre para proyectos y tareas duplicadas abriendo la pestaña Warnings',
+      'Evitado que el arrastre de fila bloquee el clic del botón Actualizado en la tabla',
+    ],
+  },
+  {
     version: '1.40.1',
     date: '04 Dic 2026',
     title: 'Unificar pestaña Warnings',
-    isLatest: true,
     features: [
       'Unificadas las pestañas Conflictos y Duplicados en una sola pestaña Warnings con icono de triángulo en el panel lateral',
       'Los badges de conflictos y duplicados en la cabecera abren directamente la pestaña Warnings',

@@ -9,7 +9,6 @@ import {
   Check,
   CheckCircle2,
   Compass,
-  Copy,
   Diamond,
   Download,
   Eye,
@@ -581,7 +580,6 @@ export function App({
       '[data-testid="right-side-panel"]',
       '[data-testid="toggle-commits-sidebar-btn"]',
       '[data-testid="header-conflicts-pill"]',
-      '[data-testid="header-duplicates-pill"]',
       '[data-task-row]',
       '[data-project-group]',
       '[data-timeline-task]',
@@ -3726,23 +3724,6 @@ export function App({
             <Settings className="w-3.5 h-3.5 text-current" />
           </button>
 
-          {/* Compact Potential Duplicate Indicator Pill (opens Warnings tab in RightSidePanel) */}
-          {duplicateAlerts.length > 0 && (
-            <button
-              type="button"
-              data-testid="header-duplicates-pill"
-              onClick={() => {
-                setShowCommitsSidebar(true);
-                setRightSidebarTab('warnings');
-              }}
-              className="px-2 py-1 rounded-[4px] border border-indigo-500/35 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition shrink-0"
-              title="Ver posibles duplicados en Warnings"
-            >
-              <Copy className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-              <span>{duplicateAlerts.length}</span>
-            </button>
-          )}
-
           {/* Compact Conflict Indicator Pill (opens Warnings tab in RightSidePanel) */}
           {metrics.conflictCount > 0 && (
             <button
@@ -4007,6 +3988,11 @@ export function App({
               onCreateDigiTask={handleCreateDigiTask}
               onCreateTaskDirect={handleCreateTaskDirect}
               onCreateUnassignedTask={handleCreateUnassignedTask}
+              duplicateAlerts={duplicateAlerts}
+              onOpenWarnings={() => {
+                setShowCommitsSidebar(true);
+                setRightSidebarTab('warnings');
+              }}
               scrollContainerRef={scrollContainerRef}
               showTable={showTable}
               onToggleShowTable={() => setShowTable((prev) => !prev)}

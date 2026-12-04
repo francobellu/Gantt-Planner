@@ -115,6 +115,7 @@ import {
   normalizeTag,
   OrthogonalPoint,
   parseDateSafe,
+  PotentialDuplicateAlert,
   removeDependencyLink,
   resolveElementUrl,
   sanitizeGanttItem,
@@ -266,6 +267,8 @@ interface GanttWorkspaceProps {
   onCreateDigiTask?: (project: GanttProject, taskType?: 'DIGI' | 'SCR') => void;
   onCreateTaskDirect?: (projectId: string) => void;
   onCreateUnassignedTask?: () => void;
+  duplicateAlerts?: PotentialDuplicateAlert[];
+  onOpenWarnings?: () => void;
   scrollContainerRef: React.RefObject<HTMLDivElement>;
   initialSelectedItemId?: string;
   initialHoveredItemId?: string;
@@ -703,6 +706,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   onCreateDigiTask,
   onCreateTaskDirect,
   onCreateUnassignedTask,
+  duplicateAlerts = [],
+  onOpenWarnings,
   scrollContainerRef,
   showTable: showTableProp,
   onToggleShowTable,
@@ -1397,6 +1402,32 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     setSelectedDepLink(null);
     onSelectEntity?.(next);
   };
+
+  const projectDuplicateAlertsMap = useMemo(() => {
+    const map = new Map<string, PotentialDuplicateAlert[]>();
+    for (const a of duplicateAlerts) {
+      if (a.kind !== 'project') continue;
+      for (const id of [a.sourceId, a.targetId]) {
+        const list = map.get(id) || [];
+        list.push(a);
+        map.set(id, list);
+      }
+    }
+    return map;
+  }, [duplicateAlerts]);
+
+  const taskDuplicateAlertsMap = useMemo(() => {
+    const map = new Map<string, PotentialDuplicateAlert[]>();
+    for (const a of duplicateAlerts) {
+      if (a.kind !== 'task') continue;
+      for (const id of [a.sourceId, a.targetId]) {
+        const list = map.get(id) || [];
+        list.push(a);
+        map.set(id, list);
+      }
+    }
+    return map;
+  }, [duplicateAlerts]);
 
   const handleSelectTaskFromTable = (item: ComputedGanttItem, e: React.MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) {
@@ -7977,6 +8008,29 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                     {group.items.length} ítems
                                   </span>
 
+                                  {(projectDuplicateAlertsMap.get(group.project.id)?.length ?? 0) > 0 && (
+                                    <button
+                                      type="button"
+                                      draggable={false}
+                                      data-testid={`project-duplicate-warning-${group.project.id}`}
+                                      onMouseDown={(e) => e.stopPropagation()}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onOpenWarnings?.();
+                                      }}
+                                      title={`Posible duplicado (${projectDuplicateAlertsMap
+                                        .get(group.project.id)!
+                                        .map((a) =>
+                                          a.sourceId === group.project.id ? a.targetName : a.sourceName
+                                        )
+                                        .join(', ')}) — clic para ver Warnings`}
+                                      aria-label="Ver warning de posible duplicado del proyecto"
+                                      className="p-0.5 rounded text-amber-600 dark:text-amber-400 hover:bg-amber-500/15 transition cursor-pointer shrink-0"
+                                    >
+                                      <AlertTriangle className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+
                                   {group.items.length === 0 && (
                                     <button
                                       type="button"
@@ -8609,12 +8663,41 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                       </span>
                                     )}
                                     {item.hasConflict && (
-                                      <span
+                                      <button
+                                        type="button"
+                                        draggable={false}
+                                        onMouseDown={(e) => e.stopPropagation()}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          onOpenWarnings?.();
+                                        }}
                                         title={item.conflictMessage}
-                                        className="text-[#DC2626] shrink-0"
+                                        className="text-[#DC2626] hover:bg-rose-500/10 rounded p-0.5 transition cursor-pointer shrink-0"
                                       >
                                         <AlertTriangle className="w-3.5 h-3.5" />
-                                      </span>
+                                      </button>
+                                    )}
+                                    {(taskDuplicateAlertsMap.get(item.id)?.length ?? 0) > 0 && (
+                                      <button
+                                        type="button"
+                                        draggable={false}
+                                        data-testid={`task-duplicate-warning-${item.id}`}
+                                        onMouseDown={(e) => e.stopPropagation()}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          onOpenWarnings?.();
+                                        }}
+                                        title={`Posible duplicado (${taskDuplicateAlertsMap
+                                          .get(item.id)!
+                                          .map((a) =>
+                                            a.sourceId === item.id ? a.targetName : a.sourceName
+                                          )
+                                          .join(', ')}) — clic para ver Warnings`}
+                                        aria-label="Ver warning de posible duplicado"
+                                        className="p-0.5 rounded text-amber-600 dark:text-amber-400 hover:bg-amber-500/15 transition cursor-pointer shrink-0"
+                                      >
+                                        <AlertTriangle className="w-3.5 h-3.5" />
+                                      </button>
                                     )}
                                     {releaseViolations.length > 0 && !unifiedActiveColSet.has('compliance') && (
                                       <span

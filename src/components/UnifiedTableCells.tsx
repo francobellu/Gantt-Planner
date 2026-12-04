@@ -285,8 +285,10 @@ const UpdatedFlagCell: React.FC<{
 }> = ({ checked, testId, label, onToggle }) => (
   <button
     type="button"
+    draggable={false}
     data-testid={testId}
     data-updated-flag={checked ? 'true' : 'false'}
+    onMouseDown={(e) => e.stopPropagation()}
     onClick={(e) => {
       e.stopPropagation();
       onToggle?.();
