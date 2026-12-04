@@ -2742,33 +2742,113 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
 
     const sourceProj = projects.find((p) => p.id === projectId);
     const sourceReleaseId = sourceProj?.releaseId || '';
+    const sourceReleaseKey = sourceReleaseId || '__unassigned__';
     const initialScrollTop = splitPaneRef.current?.scrollTop ?? 0;
 
-    const tableProjSnapshots = Array.from(
-      document.querySelectorAll<HTMLElement>('[data-project-group]')
+    // Snapshot all unshifted row rects at drag start so rowVisualShifts CSS transforms
+    // never alter hit-testing coordinates during drag (eliminating 60Hz hover flicker).
+    const tableProjNodes = Array.from(document.querySelectorAll<HTMLElement>('[data-project-group]'));
+    const headerProjNodes =
+      tableProjNodes.length > 0
+        ? tableProjNodes
+        : Array.from(document.querySelectorAll<HTMLElement>('[data-project-summary-bar]'));
+    const allProjHeaderSnapshots = headerProjNodes
+      .map((node) => {
+        const projId =
+          node.getAttribute('data-project-group') || node.getAttribute('data-project-summary-bar');
+        const proj = projects.find((p) => p.id === projId);
+        if (!projId || !proj) return null;
+        const rect = node.getBoundingClientRect();
+        return {
+          projId,
+          releaseId: proj.releaseId || '__unassigned__',
+          top: rect.top,
+          bottom: rect.bottom,
+          height: rect.height,
+        };
+      })
+      .filter(
+        (
+          x
+        ): x is {
+          projId: string;
+          releaseId: string;
+          top: number;
+          bottom: number;
+          height: number;
+        } => Boolean(x)
+      );
+
+    const projSnapshots = allProjHeaderSnapshots.filter((s) => s.releaseId === sourceReleaseKey);
+
+    const allProjBandSnapshots = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        '[data-project-child-band], [data-timeline-project-band], [data-empty-project-row], [data-add-task-row]'
+      )
     )
       .map((node) => {
-        const projId = node.getAttribute('data-project-group');
+        const projId =
+          node.getAttribute('data-project-child-band') ||
+          node.getAttribute('data-timeline-project-band') ||
+          node.getAttribute('data-empty-project-row') ||
+          node.getAttribute('data-add-task-row');
         const proj = projects.find((p) => p.id === projId);
-        if (!projId || !proj || (proj.releaseId || '') !== sourceReleaseId) return null;
+        if (!projId || !proj) return null;
         const rect = node.getBoundingClientRect();
-        return { projId, top: rect.top, bottom: rect.bottom, height: rect.height };
+        return {
+          projId,
+          releaseId: proj.releaseId || '__unassigned__',
+          top: rect.top,
+          bottom: rect.bottom,
+          height: rect.height,
+        };
       })
-      .filter((x): x is { projId: string; top: number; bottom: number; height: number } => Boolean(x));
+      .filter(
+        (
+          x
+        ): x is {
+          projId: string;
+          releaseId: string;
+          top: number;
+          bottom: number;
+          height: number;
+        } => Boolean(x)
+      );
 
-    const timelineProjSnapshots =
-      tableProjSnapshots.length === 0
-        ? Array.from(document.querySelectorAll<HTMLElement>('[data-project-summary-bar]'))
-            .map((node) => {
-              const projId = node.getAttribute('data-project-summary-bar');
-              const proj = projects.find((p) => p.id === projId);
-              if (!projId || !proj || (proj.releaseId || '') !== sourceReleaseId) return null;
-              const rect = node.getBoundingClientRect();
-              return { projId, top: rect.top, bottom: rect.bottom, height: rect.height };
-            })
-            .filter((x): x is { projId: string; top: number; bottom: number; height: number } => Boolean(x))
-        : [];
-    const projSnapshots = tableProjSnapshots.length > 0 ? tableProjSnapshots : timelineProjSnapshots;
+    const tableReleaseNodes = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-release-group], [data-add-project-row]')
+    );
+    const releaseNodes =
+      tableReleaseNodes.length > 0
+        ? tableReleaseNodes
+        : Array.from(document.querySelectorAll<HTMLElement>('[data-release-summary-bar]'));
+    const allReleaseSnapshots = releaseNodes
+      .map((node) => {
+        const releaseId =
+          node.getAttribute('data-release-group') ||
+          node.getAttribute('data-release-summary-bar') ||
+          node.getAttribute('data-add-project-row');
+        if (!releaseId) return null;
+        const rect = node.getBoundingClientRect();
+        return {
+          releaseId,
+          isAddProjectRow: node.hasAttribute('data-add-project-row'),
+          top: rect.top,
+          bottom: rect.bottom,
+          height: rect.height,
+        };
+      })
+      .filter(
+        (
+          x
+        ): x is {
+          releaseId: string;
+          isAddProjectRow: boolean;
+          top: number;
+          bottom: number;
+          height: number;
+        } => Boolean(x)
+      );
 
     const resetProjectDragVisuals = () => {
       draggingProjectIdRef.current = null;
@@ -2813,89 +2893,86 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         });
       }
 
+      const commitDragOverProject = (
+        next: { id: string; position: 'before' | 'after' | 'merge' } | null
+      ) => {
+        const prev = dragOverProjectRef.current;
+        if (prev?.id === next?.id && prev?.position === next?.position) return;
+        dragOverProjectRef.current = next;
+        setDragOverProject(next);
+      };
+
       const scrollDelta = (splitPaneRef.current?.scrollTop ?? 0) - initialScrollTop;
       const moveY = clientY + scrollDelta;
 
-      // Cross-release drop: pointer over another release (header/bar), one of its projects,
-      // or the "Sin release" drop zone.
-      const hoveredEl =
-        typeof document !== 'undefined' ? document.elementFromPoint(clientX, clientY) : null;
-      const hoveredReleaseEl = hoveredEl?.closest(
-        '[data-release-group], [data-release-summary-bar], [data-release-drop-zone], [data-add-project-row]'
-      );
-      const hoveredProjectEl = hoveredEl?.closest(
-        '[data-project-group], [data-project-summary-bar], [data-project-child-band], [data-timeline-project-band], [data-empty-project-row], [data-add-task-row]'
-      );
-      let hoveredReleaseId: string | null = null;
-      if (hoveredReleaseEl) {
-        hoveredReleaseId =
-          hoveredReleaseEl.getAttribute('data-release-group') ||
-          hoveredReleaseEl.getAttribute('data-release-summary-bar') ||
-          hoveredReleaseEl.getAttribute('data-release-drop-zone') ||
-          hoveredReleaseEl.getAttribute('data-add-project-row');
-      } else if (hoveredProjectEl) {
-        const hoveredProjId =
-          hoveredProjectEl.getAttribute('data-project-group') ||
-          hoveredProjectEl.getAttribute('data-project-summary-bar') ||
-          hoveredProjectEl.getAttribute('data-project-child-band') ||
-          hoveredProjectEl.getAttribute('data-timeline-project-band') ||
-          hoveredProjectEl.getAttribute('data-empty-project-row') ||
-          hoveredProjectEl.getAttribute('data-add-task-row');
-        const hoveredProj = projectsRef.current.find((p) => p.id === hoveredProjId);
-        if (hoveredProj) hoveredReleaseId = hoveredProj.releaseId || '__unassigned__';
-      }
-
-      // Check narrow 26% center zone (37%..63%) of a hovered project row for Drag-to-Merge,
-      // leaving generous 37% top/bottom edges for effortless before/after reordering
-      if (onMergeProjectsRef.current && hoveredProjectEl) {
-        const directProjId =
-          hoveredProjectEl.getAttribute('data-project-group') ||
-          hoveredProjectEl.getAttribute('data-project-summary-bar');
-        if (directProjId && directProjId !== projectId) {
-          const rect = hoveredProjectEl.getBoundingClientRect();
-          const relY = clientY - rect.top;
-          if (relY >= rect.height * 0.37 && relY <= rect.height * 0.63) {
-            if (dragOverReleaseRef.current !== null) {
-              dragOverReleaseRef.current = null;
-              setDragOverReleaseId(null);
-            }
-            const mergeOver = { id: directProjId, position: 'merge' as const };
-            dragOverProjectRef.current = mergeOver;
-            setDragOverProject(mergeOver);
-            return;
+      // Check fixed "Sin release" drop zone by bounding rect (it is fixed and never shifts)
+      let dropZoneReleaseId: string | null = null;
+      if (typeof document !== 'undefined') {
+        const dropZoneEl = document.querySelector<HTMLElement>('[data-release-drop-zone]');
+        if (dropZoneEl) {
+          const r = dropZoneEl.getBoundingClientRect();
+          if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+            dropZoneReleaseId = dropZoneEl.getAttribute('data-release-drop-zone');
           }
         }
       }
 
+      if (dropZoneReleaseId) {
+        const crossDrop = dropZoneReleaseId !== sourceReleaseKey ? dropZoneReleaseId : null;
+        if (crossDrop !== dragOverReleaseRef.current) {
+          dragOverReleaseRef.current = crossDrop;
+          setDragOverReleaseId(crossDrop);
+        }
+        commitDragOverProject(null);
+        return;
+      }
+
+      // Hit-test against unshifted snapshots (immune to rowVisualShifts CSS transforms)
+      const headerSnap =
+        allProjHeaderSnapshots.find((s) => moveY >= s.top && moveY <= s.bottom) || null;
+      const releaseSnap =
+        allReleaseSnapshots.find((s) => moveY >= s.top && moveY <= s.bottom) || null;
+      const bandSnap =
+        allProjBandSnapshots.find((s) => moveY >= s.top && moveY <= s.bottom) || null;
+
+      // Check narrow 26% center zone (37%..63%) of a hovered project row for Drag-to-Merge,
+      // leaving generous 37% top/bottom edges for effortless before/after reordering
+      if (onMergeProjectsRef.current && headerSnap && headerSnap.projId !== projectId) {
+        const relY = moveY - headerSnap.top;
+        if (relY >= headerSnap.height * 0.37 && relY <= headerSnap.height * 0.63) {
+          if (dragOverReleaseRef.current !== null) {
+            dragOverReleaseRef.current = null;
+            setDragOverReleaseId(null);
+          }
+          commitDragOverProject({ id: headerSnap.projId, position: 'merge' });
+          return;
+        }
+      }
+
+      let hoveredReleaseId: string | null = null;
+      if (releaseSnap) {
+        hoveredReleaseId = releaseSnap.releaseId;
+      } else if (headerSnap) {
+        hoveredReleaseId = headerSnap.releaseId;
+      } else if (bandSnap) {
+        hoveredReleaseId = bandSnap.releaseId;
+      }
+
       const crossReleaseId =
-        hoveredReleaseId && hoveredReleaseId !== (sourceReleaseId || '__unassigned__')
-          ? hoveredReleaseId
-          : null;
+        hoveredReleaseId && hoveredReleaseId !== sourceReleaseKey ? hoveredReleaseId : null;
       if (crossReleaseId !== dragOverReleaseRef.current) {
         dragOverReleaseRef.current = crossReleaseId;
         setDragOverReleaseId(crossReleaseId);
       }
       if (crossReleaseId) {
         let crossTarget: { id: string; position: 'before' | 'after' } | null = null;
-        if (hoveredProjectEl) {
-          const directProjId =
-            hoveredProjectEl.getAttribute('data-project-group') ||
-            hoveredProjectEl.getAttribute('data-project-summary-bar');
-          if (directProjId && directProjId !== projectId) {
-            const rect = hoveredProjectEl.getBoundingClientRect();
-            const pos: 'before' | 'after' = clientY - rect.top < rect.height / 2 ? 'before' : 'after';
-            crossTarget = { id: directProjId, position: pos };
-          } else {
-            const childProjId =
-              hoveredProjectEl.getAttribute('data-project-child-band') ||
-              hoveredProjectEl.getAttribute('data-timeline-project-band') ||
-              hoveredProjectEl.getAttribute('data-empty-project-row') ||
-              hoveredProjectEl.getAttribute('data-add-task-row');
-            if (childProjId && childProjId !== projectId) {
-              crossTarget = { id: childProjId, position: 'after' };
-            }
-          }
-        } else if (hoveredReleaseEl?.hasAttribute('data-add-project-row')) {
+        if (headerSnap && headerSnap.projId !== projectId) {
+          const pos: 'before' | 'after' =
+            moveY - headerSnap.top < headerSnap.height / 2 ? 'before' : 'after';
+          crossTarget = { id: headerSnap.projId, position: pos };
+        } else if (bandSnap && bandSnap.projId !== projectId) {
+          crossTarget = { id: bandSnap.projId, position: 'after' };
+        } else if (releaseSnap?.isAddProjectRow) {
           const relProjs = projectsRef.current.filter(
             (p) => (p.releaseId || '__unassigned__') === crossReleaseId && p.id !== projectId
           );
@@ -2903,8 +2980,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             crossTarget = { id: relProjs[relProjs.length - 1].id, position: 'after' };
           }
         }
-        dragOverProjectRef.current = crossTarget;
-        setDragOverProject(crossTarget);
+        commitDragOverProject(crossTarget);
         return;
       }
 
@@ -2938,12 +3014,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           if (tIdx === sIdx + 1 && rawPos === 'before') pos = 'after';
           if (tIdx === sIdx - 1 && rawPos === 'after') pos = 'before';
         }
-        const nextOver = { id: matched.projId, position: pos };
-        dragOverProjectRef.current = nextOver;
-        setDragOverProject(nextOver);
+        commitDragOverProject({ id: matched.projId, position: pos });
       } else {
-        dragOverProjectRef.current = null;
-        setDragOverProject(null);
+        commitDragOverProject(null);
       }
     };
 

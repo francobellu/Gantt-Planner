@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.43.5',
+    date: '04 Dic 2026',
+    title: 'Eliminar parpadeo al arrastrar proyectos',
+    isLatest: true,
+    features: [
+      'Usado hit-testing por snapshots sin desplazamiento en startProjectRowReorderDrag y memoizado el cambio de dragOverProject para eliminar el parpadeo al reordenar entre releases',
+    ],
+  },
+  {
     version: '1.43.4',
     date: '04 Dic 2026',
     title: 'Atajo Shift + → para conmutar colapsado',
-    isLatest: true,
     features: [
       'Configurado Shift + Flecha Derecha para conmutar entre expandir y colapsar las tareas de los proyectos de la release activa (o todas las releases), actualizado tooltip y Ayuda',
     ],
