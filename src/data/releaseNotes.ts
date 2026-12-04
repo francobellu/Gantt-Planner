@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.41.4',
+    date: '04 Dic 2026',
+    title: 'Colores, sangrías y copiar/pegar formateado en seguimiento',
+    isLatest: true,
+    features: [
+      'Añadido selector de color de texto, botones/atajos de sangría (Tab / Shift+Tab) y copiar/pegar con formato HTML en comentarios de seguimiento',
+      'Preservados colores y sangrías en la exportación RichText a Excel',
+    ],
+  },
+  {
     version: '1.41.3',
     date: '04 Dic 2026',
     title: 'Animación al arrastrar proyecto entre releases',
-    isLatest: true,
     features: [
       'Añadido desplazamiento animado de los proyectos existentes en la release destino al arrastrar un proyecto desde otra release',
     ],

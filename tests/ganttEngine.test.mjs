@@ -4509,7 +4509,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.41.3', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.41.4', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5324,7 +5324,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.41.3', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.41.4', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5498,7 +5498,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.41.3', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.41.4', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6022,8 +6022,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.41.3
-  assert.equal(pkg.version, '1.41.3', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.41.4
+  assert.equal(pkg.version, '1.41.4', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6121,7 +6121,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.41.3', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.41.4', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6185,7 +6185,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.41.3') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.41.3');
+    assert.ok(settingsHtml.includes('v1.41.4') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.41.4');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6339,14 +6339,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.41.3');
+    assert.strictEqual(mod.APP_VERSION, '1.41.4');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.41.3', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.41.4', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.41.3 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.41.4 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -8171,7 +8171,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.41.3', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.41.4', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8372,7 +8372,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.41.3', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.41.4', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8453,8 +8453,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.41.3 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.41.3 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.41.4 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.41.4 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8465,7 +8465,7 @@ test('Test 75: v1.41.3 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.41.3', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.41.4', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8527,9 +8527,9 @@ test('Test 75: v1.41.3 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.41.3', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.41.3', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.41.3 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.41.4', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.41.4', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.41.4 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8726,7 +8726,7 @@ test('Test 75: v1.41.3 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.41.3 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.41.4 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -16612,7 +16612,12 @@ test('Seguimiento WYSIWYG contentEditable y exportación Excel RichText con exce
     await esbuild.build({
       stdin: {
         contents: `
-          export { StatusCommentsSection, serializeRichEditorDomToMarkdown } from './src/components/StatusCommentsPanel.tsx';
+          export {
+            StatusCommentsSection,
+            serializeRichEditorDomToMarkdown,
+            statusMarkdownToHtml,
+            normalizeStatusColorToHex,
+          } from './src/components/StatusCommentsPanel.tsx';
           export {
             parseStatusMarkdownToExcelRichText,
             exportFullGanttToExcelJSWorkbook,
@@ -16631,17 +16636,25 @@ test('Seguimiento WYSIWYG contentEditable y exportación Excel RichText con exce
 
     const mod = await import(pathToFileURL(tmpFile).href);
 
-    // 1. parseStatusMarkdownToExcelRichText produces bold, italic, strike, code, and bullet runs
+    // 1. parseStatusMarkdownToExcelRichText produces bold, italic, strike, code, color, indent, and bullet runs
     const runs = mod.parseStatusMarkdownToExcelRichText(
-      '[2026-12-04] **Negrita** *cursiva* ~~tachado~~ `codigo`\n- Punto uno\n1. Paso uno'
+      '[2026-12-04] **Negrita** *cursiva* ~~tachado~~ `codigo` {c:#E11D48}**Rojo**{/c}\n- Punto uno\n  - Subpunto\n1. Paso uno'
     );
-    assert.ok(Array.isArray(runs) && runs.length >= 6);
+    assert.ok(Array.isArray(runs) && runs.length >= 8);
     assert.ok(runs.some((r) => r.text === 'Negrita' && r.font?.bold === true));
     assert.ok(runs.some((r) => r.text === 'cursiva' && r.font?.italic === true));
     assert.ok(runs.some((r) => r.text === 'tachado' && r.font?.strike === true));
     assert.ok(runs.some((r) => r.text === 'codigo' && r.font?.name === 'Consolas'));
+    assert.ok(runs.some((r) => r.text === 'Rojo' && r.font?.bold === true && r.font?.color?.argb === 'FFE11D48'));
+    assert.ok(runs.some((r) => r.text === '  '));
     assert.ok(runs.some((r) => r.text === '• '));
     assert.ok(runs.some((r) => r.text === '1. '));
+
+    // statusMarkdownToHtml preserves colors, bold, and nested indents for formatted copy/paste
+    const htmlCopy = mod.statusMarkdownToHtml('{c:#E11D48}**Alerta**{/c}\n  - Detalle');
+    assert.ok(htmlCopy.includes('color:#E11D48') && htmlCopy.includes('<strong>Alerta</strong>'));
+    assert.ok(htmlCopy.includes('<blockquote><ul><li>Detalle</li></ul></blockquote>'));
+    assert.equal(mod.normalizeStatusColorToHex('rgb(225, 29, 72)'), '#E11D48');
 
     // 2. exportFullGanttToExcelJSWorkbook writes RichText cell in Seguimiento and valid xlsx buffer
     const releases = [
@@ -16698,7 +16711,7 @@ test('Seguimiento WYSIWYG contentEditable y exportación Excel RichText con exce
     // 3. StatusCommentsSection renders contentEditable WYSIWYG editor with data-testid="status-comment-input"
     const html = renderToString(
       React.createElement(mod.StatusCommentsSection, {
-        entityType: 'task',
+        entityType: 'item',
         item: items[0],
         project: projects[0],
         projectIndex: 1,
@@ -16706,6 +16719,10 @@ test('Seguimiento WYSIWYG contentEditable y exportación Excel RichText con exce
       })
     );
     assert.ok(html.includes('data-testid="status-comment-input"'));
+    assert.ok(html.includes('data-testid="status-format-indent-btn"'));
+    assert.ok(html.includes('data-testid="status-format-outdent-btn"'));
+    assert.ok(html.includes('data-testid="status-format-color-btn"'));
+    assert.ok(html.includes('data-testid="status-comment-copy-c1"'));
     assert.ok(html.includes('contenteditable="true"') || html.includes('contentEditable="true"'));
   } finally {
     await fs.unlink(tmpFile).catch(() => {});

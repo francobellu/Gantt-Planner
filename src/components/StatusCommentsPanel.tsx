@@ -1,11 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bold,
+  Check,
   Code,
+  Copy,
+  IndentDecrease,
+  IndentIncrease,
   Italic,
   List,
   ListOrdered,
   MessageSquare,
+  Palette,
   Send,
   Strikethrough,
   Trash2,
@@ -27,11 +32,50 @@ import {
   ProjectRollupComment,
 } from '../utils/ganttEngine';
 
-type StatusFormatAction = 'bold' | 'italic' | 'strike' | 'code' | 'ul' | 'ol';
+type StatusFormatAction = 'bold' | 'italic' | 'strike' | 'code' | 'ul' | 'ol' | 'indent' | 'outdent';
+
+export const STATUS_TEXT_COLORS: Array<{ id: string; label: string; hex: string | null; swatch: string }> = [
+  { id: 'default', label: 'Predeterminado', hex: null, swatch: 'bg-[#0C0C09] dark:bg-zinc-200' },
+  { id: 'indigo', label: 'Índigo', hex: '#4F46E5', swatch: 'bg-indigo-600' },
+  { id: 'blue', label: 'Azul', hex: '#2563EB', swatch: 'bg-blue-600' },
+  { id: 'emerald', label: 'Verde', hex: '#059669', swatch: 'bg-emerald-600' },
+  { id: 'amber', label: 'Ámbar', hex: '#D97706', swatch: 'bg-amber-600' },
+  { id: 'rose', label: 'Rojo / Rosa', hex: '#E11D48', swatch: 'bg-rose-600' },
+  { id: 'violet', label: 'Violeta', hex: '#7C3AED', swatch: 'bg-violet-600' },
+  { id: 'slate', label: 'Gris', hex: '#475569', swatch: 'bg-slate-600' },
+];
+
+export function normalizeStatusColorToHex(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const val = raw.trim().toLowerCase();
+  if (!val || val === 'inherit' || val === 'initial' || val === 'currentcolor') return null;
+  if (/^#[0-9a-f]{6}$/i.test(val)) {
+    const up = val.toUpperCase();
+    if (up === '#0C0C09' || up === '#000000' || up === '#18181B' || up === '#F4F4F5' || up === '#FFFFFF') {
+      return null;
+    }
+    return up;
+  }
+  if (/^#[0-9a-f]{3}$/i.test(val)) {
+    const r = val[1];
+    const g = val[2];
+    const b = val[3];
+    return normalizeStatusColorToHex(`#${r}${r}${g}${g}${b}${b}`);
+  }
+  const rgbMatch = val.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+  if (rgbMatch) {
+    const hex = [rgbMatch[1], rgbMatch[2], rgbMatch[3]]
+      .map((n) => Math.max(0, Math.min(255, Number(n))).toString(16).padStart(2, '0'))
+      .join('');
+    return normalizeStatusColorToHex(`#${hex}`);
+  }
+  return null;
+}
 
 /**
  * Serializes a contentEditable DOM subtree into the Markdown subset supported by
- * `FormattedStatusText` (**bold**, *italic*, ~~strike~~, `code`, `- ` lists, `1. ` lists).
+ * `FormattedStatusText` (**bold**, *italic*, ~~strike~~, `code`, {c:#HEX}color{/c},
+ * 2-space indents, `- ` lists, `1. ` lists).
  */
 export function serializeRichEditorDomToMarkdown(root: HTMLElement): string {
   const serializeInline = (node: Node): string => {
@@ -42,51 +86,102 @@ export function serializeRichEditorDomToMarkdown(root: HTMLElement): string {
     const el = node as HTMLElement;
     const tag = el.tagName.toLowerCase();
     if (tag === 'br') return '\n';
-    const inner = Array.from(el.childNodes).map(serializeInline).join('');
+    let inner = Array.from(el.childNodes).map(serializeInline).join('');
     if (!inner) return '';
-    if (tag === 'strong' || tag === 'b') return `**${inner}**`;
-    if (tag === 'em' || tag === 'i') return `*${inner}*`;
-    if (tag === 'del' || tag === 's' || tag === 'strike') return `~~${inner}~~`;
-    if (tag === 'code') return `\`${inner}\``;
+    if (tag === 'strong' || tag === 'b') inner = `**${inner}**`;
+    else if (tag === 'em' || tag === 'i') inner = `*${inner}*`;
+    else if (tag === 'del' || tag === 's' || tag === 'strike') inner = `~~${inner}~~`;
+    else if (tag === 'code') inner = `\`${inner}\``;
+
+    const hexColor = normalizeStatusColorToHex(
+      el.getAttribute('data-status-color') || el.style?.color || (tag === 'font' ? el.getAttribute('color') : null)
+    );
+    if (hexColor && !inner.startsWith('{c:')) {
+      inner = `{c:${hexColor}}${inner}{/c}`;
+    }
     return inner;
   };
 
   const lines: string[] = [];
-  const pushInlineLines = (raw: string) => {
+  const pushInlineLines = (raw: string, indentLevel: number) => {
+    const prefix = '  '.repeat(indentLevel);
     const cleaned = raw.replace(/\n+$/, '');
     if (cleaned.includes('\n')) {
-      lines.push(...cleaned.split('\n'));
+      cleaned.split('\n').forEach((l) => lines.push(`${prefix}${l}`));
     } else {
-      lines.push(cleaned);
+      lines.push(`${prefix}${cleaned}`);
     }
   };
 
-  const walkBlock = (node: Node) => {
+  const walkBlock = (node: Node, indentLevel = 0) => {
     if (node.nodeType === 3) {
       const txt = (node.textContent || '').replace(/\u00A0/g, ' ');
-      if (txt) pushInlineLines(txt);
+      if (txt) pushInlineLines(txt, indentLevel);
       return;
     }
     if (node.nodeType !== 1) return;
     const el = node as HTMLElement;
     const tag = el.tagName.toLowerCase();
 
+    if (tag === 'blockquote') {
+      Array.from(el.childNodes).forEach((child) => walkBlock(child, indentLevel + 1));
+      return;
+    }
+
     if (tag === 'ul') {
+      const prefix = '  '.repeat(indentLevel);
       for (const child of Array.from(el.children)) {
-        if (child.tagName.toLowerCase() === 'li') {
-          const liText = Array.from(child.childNodes).map(serializeInline).join('').trim();
-          lines.push(`- ${liText}`);
+        const cTag = child.tagName.toLowerCase();
+        if (cTag === 'li') {
+          const nestedLists = Array.from(child.children).filter((c) => {
+            const ct = c.tagName.toLowerCase();
+            return ct === 'ul' || ct === 'ol';
+          });
+          const inlineParts: string[] = [];
+          for (const cn of Array.from(child.childNodes)) {
+            if (cn.nodeType === 1) {
+              const ct = (cn as HTMLElement).tagName.toLowerCase();
+              if (ct === 'ul' || ct === 'ol') continue;
+            }
+            inlineParts.push(serializeInline(cn));
+          }
+          const liText = inlineParts.join('').trim();
+          if (liText || nestedLists.length === 0) {
+            lines.push(`${prefix}- ${liText}`);
+          }
+          nestedLists.forEach((nl) => walkBlock(nl, indentLevel + 1));
+        } else if (cTag === 'ul' || cTag === 'ol') {
+          walkBlock(child, indentLevel + 1);
         }
       }
       return;
     }
 
     if (tag === 'ol') {
+      const prefix = '  '.repeat(indentLevel);
       let idx = 1;
       for (const child of Array.from(el.children)) {
-        if (child.tagName.toLowerCase() === 'li') {
-          const liText = Array.from(child.childNodes).map(serializeInline).join('').trim();
-          lines.push(`${idx++}. ${liText}`);
+        const cTag = child.tagName.toLowerCase();
+        if (cTag === 'li') {
+          const nestedLists = Array.from(child.children).filter((c) => {
+            const ct = c.tagName.toLowerCase();
+            return ct === 'ul' || ct === 'ol';
+          });
+          const inlineParts: string[] = [];
+          for (const cn of Array.from(child.childNodes)) {
+            if (cn.nodeType === 1) {
+              const ct = (cn as HTMLElement).tagName.toLowerCase();
+              if (ct === 'ul' || ct === 'ol') continue;
+            }
+            inlineParts.push(serializeInline(cn));
+          }
+          const liText = inlineParts.join('').trim();
+          if (liText || nestedLists.length === 0) {
+            lines.push(`${prefix}${idx++}. ${liText}`);
+          }
+          nestedLists.forEach((nl) => walkBlock(nl, indentLevel + 1));
+        } else if (cTag === 'ul' || cTag === 'ol') {
+          walkBlock(child, indentLevel + 1);
         }
       }
       return;
@@ -95,13 +190,13 @@ export function serializeRichEditorDomToMarkdown(root: HTMLElement): string {
     if (tag === 'div' || tag === 'p') {
       const hasBlockKids = Array.from(el.children).some((c) => {
         const t = c.tagName.toLowerCase();
-        return t === 'ul' || t === 'ol' || t === 'div' || t === 'p';
+        return t === 'ul' || t === 'ol' || t === 'div' || t === 'p' || t === 'blockquote';
       });
       if (hasBlockKids) {
-        Array.from(el.childNodes).forEach(walkBlock);
+        Array.from(el.childNodes).forEach((child) => walkBlock(child, indentLevel));
       } else {
         const inlineText = Array.from(el.childNodes).map(serializeInline).join('');
-        pushInlineLines(inlineText);
+        pushInlineLines(inlineText, indentLevel);
       }
       return;
     }
@@ -111,15 +206,135 @@ export function serializeRichEditorDomToMarkdown(root: HTMLElement): string {
       return;
     }
 
-    pushInlineLines(serializeInline(el));
+    pushInlineLines(serializeInline(el), indentLevel);
   };
 
-  Array.from(root.childNodes).forEach(walkBlock);
+  Array.from(root.childNodes).forEach((child) => walkBlock(child, 0));
   return lines.join('\n').replace(/\n+$/, '');
 }
 
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function statusInlineMarkdownToHtml(line: string): string {
+  const tokenRe = /(\{c:#[0-9a-fA-F]{6}\}[\s\S]*?\{\/c\}|\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|~~[^~\n]+?~~|`[^`\n]+?`)/g;
+  let out = '';
+  let lastIdx = 0;
+  let match: RegExpExecArray | null;
+  while ((match = tokenRe.exec(line)) !== null) {
+    if (match.index > lastIdx) {
+      out += escapeHtml(line.slice(lastIdx, match.index));
+    }
+    const token = match[0];
+    if (token.startsWith('{c:') && token.endsWith('{/c}')) {
+      const closeBrace = token.indexOf('}');
+      const hex = token.slice(3, closeBrace);
+      const inner = token.slice(closeBrace + 1, -4);
+      out += `<span data-status-color="${escapeHtml(hex)}" style="color:${escapeHtml(hex)}">${statusInlineMarkdownToHtml(inner)}</span>`;
+    } else if (token.startsWith('**') && token.endsWith('**')) {
+      out += `<strong>${statusInlineMarkdownToHtml(token.slice(2, -2))}</strong>`;
+    } else if (token.startsWith('~~') && token.endsWith('~~')) {
+      out += `<del>${statusInlineMarkdownToHtml(token.slice(2, -2))}</del>`;
+    } else if (token.startsWith('`') && token.endsWith('`')) {
+      out += `<code>${escapeHtml(token.slice(1, -1))}</code>`;
+    } else if (token.startsWith('*') && token.endsWith('*')) {
+      out += `<em>${statusInlineMarkdownToHtml(token.slice(1, -1))}</em>`;
+    } else {
+      out += escapeHtml(token);
+    }
+    lastIdx = match.index + token.length;
+  }
+  if (lastIdx < line.length) {
+    out += escapeHtml(line.slice(lastIdx));
+  }
+  return out;
+}
+
+/**
+ * Converts our Markdown subset into clean semantic HTML for formatted clipboard copy/paste.
+ */
+export function statusMarkdownToHtml(markdown: string): string {
+  const lines = markdown.split(/\r?\n/);
+  const parts: string[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    const ulMatch = line.match(/^(\s*)[•*-]\s+(.*)$/);
+    if (ulMatch) {
+      const indent = Math.floor(ulMatch[1].length / 2);
+      const itemsHtml: string[] = [];
+      while (i < lines.length) {
+        const m = lines[i].match(/^(\s*)[•*-]\s+(.*)$/);
+        if (!m || Math.floor(m[1].length / 2) !== indent) break;
+        itemsHtml.push(`<li>${statusInlineMarkdownToHtml(m[2])}</li>`);
+        i++;
+      }
+      const ulHtml = `<ul>${itemsHtml.join('')}</ul>`;
+      parts.push(indent > 0 ? `${'<blockquote>'.repeat(indent)}${ulHtml}${'</blockquote>'.repeat(indent)}` : ulHtml);
+      continue;
+    }
+    const olMatch = line.match(/^(\s*)\d+\.\s+(.*)$/);
+    if (olMatch) {
+      const indent = Math.floor(olMatch[1].length / 2);
+      const itemsHtml: string[] = [];
+      while (i < lines.length) {
+        const m = lines[i].match(/^(\s*)\d+\.\s+(.*)$/);
+        if (!m || Math.floor(m[1].length / 2) !== indent) break;
+        itemsHtml.push(`<li>${statusInlineMarkdownToHtml(m[2])}</li>`);
+        i++;
+      }
+      const olHtml = `<ol>${itemsHtml.join('')}</ol>`;
+      parts.push(indent > 0 ? `${'<blockquote>'.repeat(indent)}${olHtml}${'</blockquote>'.repeat(indent)}` : olHtml);
+      continue;
+    }
+    const indentMatch = line.match(/^(\s*)(.*)$/);
+    const indent = Math.floor((indentMatch?.[1].length ?? 0) / 2);
+    const body = indentMatch?.[2] ?? line;
+    const pHtml = `<div>${body ? statusInlineMarkdownToHtml(body) : '<br>'}</div>`;
+    parts.push(indent > 0 ? `${'<blockquote>'.repeat(indent)}${pHtml}${'</blockquote>'.repeat(indent)}` : pHtml);
+    i++;
+  }
+  return parts.join('');
+}
+
+/**
+ * Sanitizes pasted external HTML keeping only safe formatting tags and text colors.
+ */
+export function sanitizePastedHtml(rawHtml: string): string {
+  if (typeof DOMParser === 'undefined') return escapeHtml(rawHtml);
+  const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
+  const allowedTags = new Set([
+    'strong', 'b', 'em', 'i', 'del', 's', 'strike', 'code',
+    'ul', 'ol', 'li', 'blockquote', 'p', 'div', 'br', 'span', 'font',
+  ]);
+  const cleanNode = (node: Node): string => {
+    if (node.nodeType === 3) {
+      return escapeHtml(node.textContent || '');
+    }
+    if (node.nodeType !== 1) return '';
+    const el = node as HTMLElement;
+    const tag = el.tagName.toLowerCase();
+    if (tag === 'script' || tag === 'style' || tag === 'meta' || tag === 'link') return '';
+    const inner = Array.from(el.childNodes).map(cleanNode).join('');
+    if (tag === 'br') return '<br>';
+    if (!allowedTags.has(tag)) return inner;
+    const color = normalizeStatusColorToHex(
+      el.getAttribute('data-status-color') || el.style?.color || (tag === 'font' ? el.getAttribute('color') : null)
+    );
+    const normalizedTag = tag === 'font' ? 'span' : tag;
+    const colorAttr = color ? ` data-status-color="${escapeHtml(color)}" style="color:${escapeHtml(color)}"` : '';
+    return `<${normalizedTag}${colorAttr}>${inner}</${normalizedTag}>`;
+  };
+  return Array.from(doc.body.childNodes).map(cleanNode).join('');
+}
+
 function renderInlineFormattedText(line: string, keyPrefix: string): React.ReactNode[] {
-  const tokenRe = /(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|~~[^~\n]+?~~|`[^`\n]+?`)/g;
+  const tokenRe = /(\{c:#[0-9a-fA-F]{6}\}[\s\S]*?\{\/c\}|\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|~~[^~\n]+?~~|`[^`\n]+?`)/g;
   const nodes: React.ReactNode[] = [];
   let lastIdx = 0;
   let match: RegExpExecArray | null;
@@ -130,16 +345,25 @@ function renderInlineFormattedText(line: string, keyPrefix: string): React.React
     }
     const token = match[0];
     const key = `${keyPrefix}-${tokenIdx++}`;
-    if (token.startsWith('**') && token.endsWith('**')) {
+    if (token.startsWith('{c:') && token.endsWith('{/c}')) {
+      const closeBrace = token.indexOf('}');
+      const hex = token.slice(3, closeBrace);
+      const inner = token.slice(closeBrace + 1, -4);
+      nodes.push(
+        <span key={key} style={{ color: hex }}>
+          {renderInlineFormattedText(inner, `${key}-c`)}
+        </span>
+      );
+    } else if (token.startsWith('**') && token.endsWith('**')) {
       nodes.push(
         <strong key={key} className="font-semibold text-[#0C0C09] dark:text-white">
-          {token.slice(2, -2)}
+          {renderInlineFormattedText(token.slice(2, -2), `${key}-b`)}
         </strong>
       );
     } else if (token.startsWith('~~') && token.endsWith('~~')) {
       nodes.push(
         <del key={key} className="line-through opacity-75">
-          {token.slice(2, -2)}
+          {renderInlineFormattedText(token.slice(2, -2), `${key}-s`)}
         </del>
       );
     } else if (token.startsWith('`') && token.endsWith('`')) {
@@ -154,7 +378,7 @@ function renderInlineFormattedText(line: string, keyPrefix: string): React.React
     } else if (token.startsWith('*') && token.endsWith('*')) {
       nodes.push(
         <em key={key} className="italic">
-          {token.slice(1, -1)}
+          {renderInlineFormattedText(token.slice(1, -1), `${key}-i`)}
         </em>
       );
     } else {
@@ -176,7 +400,7 @@ export const FormattedStatusText: React.FC<{
   if (compact) {
     return (
       <div className={`text-[11.5px] text-[#0C0C09] dark:text-zinc-200 leading-snug truncate ${className}`}>
-        {renderInlineFormattedText(text.replace(/\r?\n+/g, ' · '), 'inline')}
+        {renderInlineFormattedText(text.replace(/\r?\n+/g, ' · ').trim(), 'inline')}
       </div>
     );
   }
@@ -184,10 +408,13 @@ export const FormattedStatusText: React.FC<{
   return (
     <div className={`text-xs text-[#0C0C09] dark:text-zinc-100 leading-relaxed space-y-0.5 ${className}`}>
       {lines.map((line, idx) => {
+        const leadingSpaces = line.match(/^(\s*)/)?.[1].length ?? 0;
+        const indentLevel = Math.floor(leadingSpaces / 2);
+        const indentStyle = indentLevel > 0 ? { paddingLeft: `${indentLevel * 14}px` } : undefined;
         const ulMatch = line.match(/^\s*[-•*]\s+(.*)$/);
         if (ulMatch) {
           return (
-            <div key={idx} className="flex items-start gap-1.5 pl-1">
+            <div key={idx} style={indentStyle} className="flex items-start gap-1.5 pl-1">
               <span className="text-indigo-500 dark:text-indigo-400 font-bold select-none">•</span>
               <span className="flex-1 break-words">{renderInlineFormattedText(ulMatch[1], `ul-${idx}`)}</span>
             </div>
@@ -196,7 +423,7 @@ export const FormattedStatusText: React.FC<{
         const olMatch = line.match(/^\s*(\d+)\.\s+(.*)$/);
         if (olMatch) {
           return (
-            <div key={idx} className="flex items-start gap-1.5 pl-1">
+            <div key={idx} style={indentStyle} className="flex items-start gap-1.5 pl-1">
               <span className="font-mono text-[11px] font-bold text-indigo-600 dark:text-indigo-400 select-none">
                 {`${olMatch[1]}.`}
               </span>
@@ -204,9 +431,10 @@ export const FormattedStatusText: React.FC<{
             </div>
           );
         }
+        const body = line.slice(leadingSpaces);
         return (
-          <div key={idx} className="whitespace-pre-wrap break-words min-h-[1em]">
-            {line ? renderInlineFormattedText(line, `p-${idx}`) : '\u00A0'}
+          <div key={idx} style={indentStyle} className="whitespace-pre-wrap break-words min-h-[1em]">
+            {body ? renderInlineFormattedText(body, `p-${idx}`) : '\u00A0'}
           </div>
         );
       })}
@@ -309,6 +537,8 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
   const [draftProgress, setDraftProgress] = useState<number>(currentProgress);
   const [scope, setScope] = useState<'all' | 'own'>(defaultScope);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [showColorMenu, setShowColorMenu] = useState<boolean>(false);
+  const [copiedCommentId, setCopiedCommentId] = useState<string | null>(null);
   const editorRef = useRef<HTMLDivElement | null>(null);
 
   const entityId = isItem ? item?.id : project?.id;
@@ -441,11 +671,55 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
       strike: 'strikeThrough',
       ul: 'insertUnorderedList',
       ol: 'insertOrderedList',
+      indent: 'indent',
+      outdent: 'outdent',
     };
     if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
       document.execCommand(cmdMap[action], false);
     }
     syncEditorToMarkdown();
+  };
+
+  const applyEditorColor = (hex: string | null) => {
+    const el = editorRef.current;
+    if (!el) return;
+    el.focus();
+    if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
+      if (hex) {
+        document.execCommand('styleWithCSS', false, 'true');
+        document.execCommand('foreColor', false, hex);
+      } else {
+        document.execCommand('removeFormat', false);
+      }
+    }
+    setShowColorMenu(false);
+    syncEditorToMarkdown();
+  };
+
+  const handleCopyFormattedComment = async (comment: ProjectRollupComment) => {
+    const html = statusMarkdownToHtml(comment.text);
+    const plain = comment.text;
+    try {
+      if (
+        typeof navigator !== 'undefined' &&
+        navigator.clipboard &&
+        typeof ClipboardItem !== 'undefined' &&
+        typeof navigator.clipboard.write === 'function'
+      ) {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            'text/html': new Blob([html], { type: 'text/html' }),
+            'text/plain': new Blob([plain], { type: 'text/plain' }),
+          }),
+        ]);
+      } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(plain);
+      }
+      setCopiedCommentId(comment.id);
+      setTimeout(() => setCopiedCommentId((prev) => (prev === comment.id ? null : prev)), 1500);
+    } catch {
+      // Ignore clipboard permission errors
+    }
   };
 
   const handleDelete = (comment: ProjectRollupComment) => {
@@ -516,6 +790,8 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
               { action: 'code', icon: Code, title: 'Código en línea' },
               { action: 'ul', icon: List, title: 'Lista con viñetas' },
               { action: 'ol', icon: ListOrdered, title: 'Lista numerada' },
+              { action: 'indent', icon: IndentIncrease, title: 'Aumentar sangría (Tab)' },
+              { action: 'outdent', icon: IndentDecrease, title: 'Reducir sangría (Shift + Tab)' },
             ] as const
           ).map(({ action, icon: Icon, title }) => (
             <button
@@ -531,6 +807,44 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
               <Icon className="w-3.5 h-3.5" />
             </button>
           ))}
+
+          <div className="relative">
+            <button
+              type="button"
+              data-testid="status-format-color-btn"
+              title="Color de texto"
+              aria-label="Color de texto"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setShowColorMenu((prev) => !prev)}
+              className={`p-1 rounded-[3px] transition cursor-pointer ${
+                showColorMenu
+                  ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300'
+                  : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10'
+              }`}
+            >
+              <Palette className="w-3.5 h-3.5" />
+            </button>
+            {showColorMenu && (
+              <div
+                data-testid="status-format-color-menu"
+                onMouseDown={(e) => e.preventDefault()}
+                className="absolute left-0 top-full mt-1 z-30 p-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg flex items-center gap-1"
+              >
+                {STATUS_TEXT_COLORS.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    data-testid={`status-format-color-swatch-${c.id}`}
+                    title={c.label}
+                    aria-label={`Color ${c.label}`}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => applyEditorColor(c.hex)}
+                    className={`w-4 h-4 rounded-full ${c.swatch} border border-black/15 dark:border-white/20 hover:scale-110 transition cursor-pointer`}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="relative">
@@ -550,9 +864,17 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
             onInput={syncEditorToMarkdown}
             onPaste={(e) => {
               e.preventDefault();
+              const htmlData = e.clipboardData?.getData('text/html');
               const plain = e.clipboardData?.getData('text/plain') || '';
               if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
-                document.execCommand('insertText', false, plain);
+                if (htmlData && htmlData.trim()) {
+                  const cleanHtml = sanitizePastedHtml(htmlData);
+                  document.execCommand('insertHTML', false, cleanHtml);
+                } else if (/(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|~~[^~\n]+?~~|`[^`\n]+?`|\{c:#[0-9a-fA-F]{6}\}|^\s*[-•*]\s+|^\s*\d+\.\s+)/m.test(plain)) {
+                  document.execCommand('insertHTML', false, statusMarkdownToHtml(plain));
+                } else {
+                  document.execCommand('insertText', false, plain);
+                }
               }
               syncEditorToMarkdown();
             }}
@@ -566,9 +888,12 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
               } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
                 e.preventDefault();
                 applyEditorFormat('italic');
+              } else if (e.key === 'Tab') {
+                e.preventDefault();
+                applyEditorFormat(e.shiftKey ? 'outdent' : 'indent');
               }
             }}
-            className={`w-full px-2.5 py-1.5 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-[#0C0C09] dark:text-zinc-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30 overflow-y-auto break-words [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_code]:px-1 [&_code]:rounded [&_code]:bg-zinc-100 dark:[&_code]:bg-zinc-800 [&_code]:border [&_code]:border-zinc-200 dark:[&_code]:border-zinc-700 [&_code]:font-mono [&_code]:text-[10.5px] [&_s]:line-through [&_del]:line-through ${
+            className={`w-full px-2.5 py-1.5 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-[#0C0C09] dark:text-zinc-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30 overflow-y-auto break-words [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_blockquote]:pl-4 [&_blockquote]:m-0 [&_code]:px-1 [&_code]:rounded [&_code]:bg-zinc-100 dark:[&_code]:bg-zinc-800 [&_code]:border [&_code]:border-zinc-200 dark:[&_code]:border-zinc-700 [&_code]:font-mono [&_code]:text-[10.5px] [&_s]:line-through [&_del]:line-through ${
               compact ? 'min-h-[44px] max-h-[140px]' : 'min-h-[64px] max-h-[200px]'
             }`}
           />
@@ -728,15 +1053,31 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
                       </button>
                     </div>
                   ) : (
-                    <button
-                      type="button"
-                      data-testid={`status-comment-delete-${c.id}`}
-                      onClick={() => setConfirmDeleteId(c.id)}
-                      className="p-0.5 rounded text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
-                      title="Eliminar comentario"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        data-testid={`status-comment-copy-${c.id}`}
+                        onClick={() => void handleCopyFormattedComment(c)}
+                        className="p-0.5 rounded text-zinc-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition cursor-pointer"
+                        title="Copiar comentario con formato"
+                        aria-label="Copiar comentario con formato"
+                      >
+                        {copiedCommentId === c.id ? (
+                          <Check className="w-3 h-3 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-3 h-3" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid={`status-comment-delete-${c.id}`}
+                        onClick={() => setConfirmDeleteId(c.id)}
+                        className="p-0.5 rounded text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
+                        title="Eliminar comentario"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
                   )}
                 </div>
 

@@ -666,36 +666,47 @@ export function parseStatusMarkdownToExcelRichText(raw: string): ExcelJS.RichTex
     body = body.slice(dateMatch[1].length);
   }
 
-  const pushInlineRuns = (line: string) => {
-    const tokenRe = /(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|~~[^~\n]+?~~|`[^`\n]+?`)/g;
+  const pushInlineRuns = (line: string, inheritedFont: Partial<ExcelJS.Font> = baseFont) => {
+    const tokenRe = /(\{c:#[0-9a-fA-F]{6}\}[\s\S]*?\{\/c\}|\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|~~[^~\n]+?~~|`[^`\n]+?`)/g;
     let lastIdx = 0;
     let match: RegExpExecArray | null;
     while ((match = tokenRe.exec(line)) !== null) {
       if (match.index > lastIdx) {
-        runs.push({ text: line.slice(lastIdx, match.index), font: { ...baseFont } });
+        runs.push({ text: line.slice(lastIdx, match.index), font: { ...inheritedFont } });
       }
       const token = match[0];
-      if (token.startsWith('**') && token.endsWith('**')) {
-        runs.push({ text: token.slice(2, -2), font: { ...baseFont, bold: true } });
+      if (token.startsWith('{c:') && token.endsWith('{/c}')) {
+        const closeBrace = token.indexOf('}');
+        const hex = token.slice(3, closeBrace).slice(1).toUpperCase();
+        const inner = token.slice(closeBrace + 1, -4);
+        pushInlineRuns(inner, { ...inheritedFont, color: { argb: `FF${hex}` } });
+      } else if (token.startsWith('**') && token.endsWith('**')) {
+        pushInlineRuns(token.slice(2, -2), { ...inheritedFont, bold: true });
       } else if (token.startsWith('~~') && token.endsWith('~~')) {
-        runs.push({
-          text: token.slice(2, -2),
-          font: { ...baseFont, strike: true, color: { argb: 'FF6B7280' } },
+        pushInlineRuns(token.slice(2, -2), {
+          ...inheritedFont,
+          strike: true,
+          color: inheritedFont.color || { argb: 'FF6B7280' },
         });
       } else if (token.startsWith('`') && token.endsWith('`')) {
         runs.push({
           text: token.slice(1, -1),
-          font: { name: 'Consolas', size: 10, color: { argb: 'FF1F2937' } },
+          font: {
+            ...inheritedFont,
+            name: 'Consolas',
+            size: 10,
+            color: inheritedFont.color || { argb: 'FF1F2937' },
+          },
         });
       } else if (token.startsWith('*') && token.endsWith('*')) {
-        runs.push({ text: token.slice(1, -1), font: { ...baseFont, italic: true } });
+        pushInlineRuns(token.slice(1, -1), { ...inheritedFont, italic: true });
       } else {
-        runs.push({ text: token, font: { ...baseFont } });
+        runs.push({ text: token, font: { ...inheritedFont } });
       }
       lastIdx = match.index + token.length;
     }
     if (lastIdx < line.length) {
-      runs.push({ text: line.slice(lastIdx), font: { ...baseFont } });
+      runs.push({ text: line.slice(lastIdx), font: { ...inheritedFont } });
     }
   };
 
@@ -704,8 +715,11 @@ export function parseStatusMarkdownToExcelRichText(raw: string): ExcelJS.RichTex
     if (idx > 0) {
       runs.push({ text: '\n', font: { ...baseFont } });
     }
+    const leadingSpaces = line.match(/^(\s*)/)?.[1] ?? '';
+    const indentPrefix = leadingSpaces.length >= 2 ? '  '.repeat(Math.floor(leadingSpaces.length / 2)) : '';
     const ulMatch = line.match(/^\s*[-•*]\s+(.*)$/);
     if (ulMatch) {
+      if (indentPrefix) runs.push({ text: indentPrefix, font: { ...baseFont } });
       runs.push({
         text: '• ',
         font: { ...baseFont, bold: true, color: { argb: 'FF4F46E5' } },
@@ -715,6 +729,7 @@ export function parseStatusMarkdownToExcelRichText(raw: string): ExcelJS.RichTex
     }
     const olMatch = line.match(/^\s*(\d+\.)\s+(.*)$/);
     if (olMatch) {
+      if (indentPrefix) runs.push({ text: indentPrefix, font: { ...baseFont } });
       runs.push({
         text: `${olMatch[1]} `,
         font: { ...baseFont, bold: true, color: { argb: 'FF4F46E5' } },
