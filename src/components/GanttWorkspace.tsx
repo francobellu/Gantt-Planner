@@ -4324,10 +4324,39 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           }
         }
       }
+    } else if (draggingProjectId && dragOverReleaseId) {
+      if (dragOverReleaseId === '__unassigned__') {
+        let inUnassignedProject = false;
+        for (const row of displayRows) {
+          if (row.kind === 'release') {
+            inUnassignedProject = false;
+            continue;
+          }
+          if (row.kind === 'project') {
+            inUnassignedProject = !row.group.project.releaseId;
+          }
+          if (inUnassignedProject) {
+            map.set(row.rowId, ROW_HEIGHT);
+          }
+        }
+      } else {
+        const relIdx = displayRows.findIndex(
+          (r) => r.kind === 'release' && r.group.release.id === dragOverReleaseId
+        );
+        if (relIdx !== -1) {
+          for (let i = relIdx + 1; i < displayRows.length; i++) {
+            const row = displayRows[i];
+            if (row.kind === 'release') break;
+            if (row.kind === 'project' && !row.group.project.releaseId) break;
+            if (row.kind === 'add-project' && row.group.release.id !== dragOverReleaseId) break;
+            map.set(row.rowId, ROW_HEIGHT);
+          }
+        }
+      }
     }
 
     return map;
-  }, [displayRows, draggingRowId, draggingMultiRowIds, dragOverRow, draggingProjectId, dragOverProject]);
+  }, [displayRows, draggingRowId, draggingMultiRowIds, dragOverRow, draggingProjectId, dragOverProject, dragOverReleaseId]);
 
   // Unified keyboard navigation & tree shortcuts (shared hook with Planificación)
   const ganttNavRows: (TableNavRow & { rowIndex: number; row: DisplayRow })[] = [];

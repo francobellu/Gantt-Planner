@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.41.3',
+    date: '04 Dic 2026',
+    title: 'Animación al arrastrar proyecto entre releases',
+    isLatest: true,
+    features: [
+      'Añadido desplazamiento animado de los proyectos existentes en la release destino al arrastrar un proyecto desde otra release',
+    ],
+  },
+  {
     version: '1.41.2',
     date: '04 Dic 2026',
     title: 'Campos visibles fuera de Fechas y configuración',
-    isLatest: true,
     features: [
       'Movidos Color, Plataforma, Release, Nivel Alerta y Actualizado fuera del bloque colapsable Fechas y configuración en el detalle de proyecto',
     ],
