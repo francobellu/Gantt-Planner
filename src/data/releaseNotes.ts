@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.42.0',
+    date: '04 Dic 2026',
+    title: 'Iconos de plataforma y colapsado por release',
+    isLatest: true,
+    features: [
+      'Sustituido el texto de plataforma en la tabla por iconos iOS/Android con mini selector desplegable',
+      'Añadido colapsado/expandido de todas las tareas de proyectos por release (en cabecera y clic derecho) y de todas las releases (en barra superior y clic derecho)',
+    ],
+  },
+  {
     version: '1.41.4',
     date: '04 Dic 2026',
     title: 'Colores, sangrías y copiar/pegar formateado en seguimiento',
-    isLatest: true,
     features: [
       'Añadido selector de color de texto, botones/atajos de sangría (Tab / Shift+Tab) y copiar/pegar con formato HTML en comentarios de seguimiento',
       'Preservados colores y sangrías en la exportación RichText a Excel',

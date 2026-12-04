@@ -21,6 +21,8 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   ChevronUp,
   Clock,
   Columns,
@@ -257,6 +259,7 @@ interface GanttWorkspaceProps {
   onQuickAdd: (type: 'task' | 'milestone', projectId?: string) => void;
   onToggleGroupByProject?: () => void;
   onToggleProjectCollapse?: (projectId: string) => void;
+  onSetProjectsCollapsedInRelease?: (releaseId: string | undefined, collapsed: boolean) => void;
   onUpdateProject?: (project: GanttProject) => void;
   onReorderProject?: (projectId: string, direction: 'up' | 'down') => void;
   onMoveProject?: (sourceProjectId: string, targetProjectId: string, position: 'before' | 'after') => void;
@@ -699,6 +702,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   onQuickAdd,
   onToggleGroupByProject,
   onToggleProjectCollapse,
+  onSetProjectsCollapsedInRelease,
   onUpdateProject,
   onReorderProject,
   onMoveProject,
@@ -1062,6 +1066,33 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       triggerCollapseAnimation(`proj:${projectId}`);
     }
     onToggleProjectCollapse?.(projectId);
+  };
+
+  const areProjectsCollapsedInRelease = (releaseId: string | undefined): boolean => {
+    const relProjects = projectsRef.current.filter(
+      (p) => (p.releaseId || undefined) === (releaseId || undefined)
+    );
+    return relProjects.length > 0 && relProjects.every((p) => Boolean(p.collapsed));
+  };
+
+  const handleToggleProjectsCollapseInRelease = (releaseId: string | undefined) => {
+    const allCollapsed = areProjectsCollapsedInRelease(releaseId);
+    onSetProjectsCollapsedInRelease?.(releaseId, !allCollapsed);
+  };
+
+  const visibleReleaseIdsForCollapse = releases
+    .filter((r) => !hiddenReleaseIds.includes(r.id))
+    .map((r) => r.id);
+  const areAllReleasesCollapsed =
+    visibleReleaseIdsForCollapse.length > 0 &&
+    visibleReleaseIdsForCollapse.every((id) => collapsedReleaseIds.has(id));
+
+  const handleToggleAllReleasesCollapse = () => {
+    if (areAllReleasesCollapsed) {
+      setCollapsedReleaseIds(new Set());
+    } else {
+      setCollapsedReleaseIds(new Set(visibleReleaseIdsForCollapse));
+    }
   };
 
   const getRowAnimDeltaY = (
@@ -7069,6 +7100,35 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             </div>
           </div>
 
+          {groupingMode === 'release' && visibleReleaseIdsForCollapse.length > 0 && (
+            <div className="relative group inline-flex items-center">
+              <button
+                type="button"
+                data-testid="toggle-all-releases-collapse-btn"
+                onClick={handleToggleAllReleasesCollapse}
+                aria-label={areAllReleasesCollapsed ? 'Expandir todas las releases' : 'Colapsar todas las releases'}
+                title={areAllReleasesCollapsed ? 'Expandir todas las releases' : 'Colapsar todas las releases'}
+                className={`w-7 h-7 flex items-center justify-center rounded-[3px] border transition cursor-pointer shrink-0 ${
+                  areAllReleasesCollapsed
+                    ? 'bg-[#0C0C09] border-[#0C0C09] text-white dark:bg-zinc-100 dark:border-white dark:text-[#0C0C09]'
+                    : 'bg-white dark:bg-zinc-800 border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-white hover:border-[#0C0C09] dark:hover:border-zinc-500'
+                }`}
+              >
+                {areAllReleasesCollapsed ? (
+                  <ChevronsUpDown className="w-3.5 h-3.5 text-current" />
+                ) : (
+                  <ChevronsDownUp className="w-3.5 h-3.5 text-current" />
+                )}
+              </button>
+              <div className="pointer-events-none absolute top-full mt-1.5 left-1/2 -translate-x-1/2 hidden group-hover:flex flex-col items-center z-50 animate-fade-in">
+                <div className="w-1.5 h-1.5 bg-[#0C0C09] dark:bg-zinc-100 rotate-45 -mb-0.5" />
+                <div className="bg-[#0C0C09] dark:bg-zinc-100 text-white dark:text-[#0C0C09] text-[10px] font-medium px-2 py-0.5 rounded shadow-lg whitespace-nowrap">
+                  {areAllReleasesCollapsed ? 'Expandir todas las releases' : 'Colapsar todas las releases'}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* 4. Hitos de Release Visibles */}
           <div ref={milestonesMenuRef} className="relative group inline-flex items-center" data-dropdown-container="true">
             <button
@@ -7665,6 +7725,13 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                     isShowingHiddenKids={Boolean(row.isShowingHiddenKids)}
                                     expandHiddenTestId={`gantt-expand-hidden-rel:${rGroup.release.id}`}
                                     onToggleExpandHidden={() => toggleExpandFilteredNode(`rel:${rGroup.release.id}`)}
+                                    areProjectsCollapsed={areProjectsCollapsedInRelease(rGroup.release.id)}
+                                    onToggleProjectsCollapse={
+                                      onSetProjectsCollapsedInRelease
+                                        ? () => handleToggleProjectsCollapseInRelease(rGroup.release.id)
+                                        : undefined
+                                    }
+                                    projectsCollapseTestId={`release-collapse-projects-btn-${rGroup.release.id}`}
                                     onToggleHideRelease={onToggleHideRelease}
                                     hideTestId={`hide-release-${rGroup.release.id}`}
                                     isFocused={isCurrentRelFocused}
@@ -12092,6 +12159,14 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           onClose={() => setReleaseContextMenu(null)}
           onCreateMilestone={() => onQuickAdd('milestone')}
           onAutoColorProjects={onAutoColorProjects}
+          areReleaseProjectsCollapsed={areProjectsCollapsedInRelease(releaseContextMenu?.releaseId)}
+          onToggleReleaseProjectsCollapse={
+            onSetProjectsCollapsedInRelease
+              ? (relId) => handleToggleProjectsCollapseInRelease(relId)
+              : undefined
+          }
+          areAllReleasesCollapsed={areAllReleasesCollapsed}
+          onToggleAllReleasesCollapse={handleToggleAllReleasesCollapse}
           onCreateProject={
             onCreateProject
               ? (releaseId) => {

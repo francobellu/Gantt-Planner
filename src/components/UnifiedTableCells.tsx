@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Flame, Globe, MessageSquare } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, Check, CheckCircle2, Flame, Globe, MessageSquare } from 'lucide-react';
 import {
   ComputedGanttItem,
   GanttItem,
@@ -20,6 +20,7 @@ import {
 import { checkTaskReleaseCompliance } from '../utils/releaseEngine';
 import { getProjectAccent } from '../utils/themeTokens';
 import { AlertLevelBadge, CommentsCountBadge } from './TableRowPrimitives';
+import { AndroidIcon, AppleIosIcon } from './PlatformIcons';
 import { EntityCommentsDrawerTarget, formatCommentShortDate, FormattedStatusText } from './StatusCommentsPanel';
 import { UnifiedColumnKey } from './UnifiedTableColumns';
 
@@ -38,6 +39,105 @@ const TEAM_COLOR_BADGE_MAP: Record<string, { container: string; dot: string }> =
   pink: { container: 'bg-pink-50 dark:bg-pink-950/60 border-pink-400/80 dark:border-pink-700 text-pink-800 dark:text-pink-200', dot: 'bg-[#DB2777] dark:bg-[#F472B6]' },
   slate: { container: 'bg-slate-100 dark:bg-zinc-800 border-slate-300 dark:border-zinc-700 text-slate-800 dark:text-zinc-200', dot: 'bg-[#475569] dark:bg-[#94A3B8]' },
   indigo: { container: 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-400/80 dark:border-indigo-700 text-indigo-800 dark:text-indigo-200', dot: 'bg-[#4F46E5] dark:bg-[#818CF8]' },
+};
+
+const PLATFORM_OPTIONS: Array<{ value: ProjectPlatform; label: string }> = [
+  { value: 'iOS/Android', label: 'iOS / Android' },
+  { value: 'iOS', label: 'iOS' },
+  { value: 'Android', label: 'Android' },
+];
+
+const PlatformIconsDisplay: React.FC<{ platform: ProjectPlatform }> = ({ platform }) => (
+  <span className="inline-flex items-center gap-1">
+    {(platform === 'iOS' || platform === 'iOS/Android') && (
+      <AppleIosIcon className="w-3.5 h-3.5 text-[#0C0C09] dark:text-zinc-100 shrink-0" />
+    )}
+    {(platform === 'Android' || platform === 'iOS/Android') && (
+      <AndroidIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+    )}
+  </span>
+);
+
+const PlatformIconSelector: React.FC<{
+  value: ProjectPlatform;
+  testId: string;
+  onChange?: (next: ProjectPlatform) => void;
+}> = ({ value, testId, onChange }) => {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div ref={wrapRef} className="relative inline-flex items-center">
+      <button
+        type="button"
+        draggable={false}
+        data-testid={testId}
+        data-platform={value}
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((prev) => !prev);
+        }}
+        title={`${value} (clic para cambiar)`}
+        aria-label={`Plataforma: ${value}`}
+        aria-expanded={open}
+        className="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-[4px] border border-transparent hover:border-[#D4D4CE] dark:hover:border-zinc-700 hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
+      >
+        <PlatformIconsDisplay platform={value} />
+      </button>
+      {open && (
+        <div
+          data-testid="platform-mini-selector"
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          className="absolute left-0 top-full mt-1 z-40 p-1 rounded-[6px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg flex items-center gap-1"
+        >
+          {PLATFORM_OPTIONS.map((opt) => {
+            const active = opt.value === value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                data-testid={`${testId}-opt-${opt.value}`}
+                title={opt.label}
+                aria-label={opt.label}
+                onClick={() => {
+                  onChange?.(opt.value);
+                  setOpen(false);
+                }}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-[4px] border transition cursor-pointer ${
+                  active
+                    ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60'
+                    : 'border-transparent hover:bg-black/5 dark:hover:bg-white/10'
+                }`}
+              >
+                <PlatformIconsDisplay platform={opt.value} />
+                {active && <Check className="w-2.5 h-2.5 text-indigo-600 dark:text-indigo-400 shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 };
 
 const InlineTeamBadgeCell: React.FC<{
@@ -511,20 +611,14 @@ export function renderUnifiedProjectCell(
           key={colKey}
           data-unified-col-cell={colKey}
           style={{ width }}
-          className={`shrink-0 px-1.5 flex items-center ${borderCls}`}
+          className={`shrink-0 px-1.5 flex items-center justify-center ${borderCls}`}
           onClick={(e) => e.stopPropagation()}
         >
-          <select
+          <PlatformIconSelector
             value={normalizePlatform(project.platform) || 'iOS/Android'}
-            onChange={(e) =>
-              onUpdateProject?.({ ...project, platform: e.target.value as ProjectPlatform })
-            }
-            className="w-full text-[11px] bg-transparent text-[#0C0C09] dark:text-zinc-200 border border-transparent hover:border-slate-300 dark:hover:border-zinc-700 rounded px-1 py-0.5 cursor-pointer"
-          >
-            <option value="iOS/Android">iOS/Android</option>
-            <option value="iOS">iOS</option>
-            <option value="Android">Android</option>
-          </select>
+            testId={`project-platform-btn-${project.id}`}
+            onChange={(nextPlatform) => onUpdateProject?.({ ...project, platform: nextPlatform })}
+          />
         </div>
       );
 
@@ -846,20 +940,14 @@ export function renderUnifiedItemCell(
           key={colKey}
           data-unified-col-cell={colKey}
           style={{ width }}
-          className={`shrink-0 px-1.5 flex items-center ${borderCls}`}
+          className={`shrink-0 px-1.5 flex items-center justify-center ${borderCls}`}
           onClick={(e) => e.stopPropagation()}
         >
-          <select
+          <PlatformIconSelector
             value={normalizePlatform(item.platform || project.platform) || 'iOS/Android'}
-            onChange={(e) =>
-              onUpdateItem?.({ ...item, platform: e.target.value as ProjectPlatform }, false)
-            }
-            className="w-full text-[11px] bg-transparent text-[#0C0C09] dark:text-zinc-200 border border-transparent hover:border-slate-300 dark:hover:border-zinc-700 rounded px-1 py-0.5 cursor-pointer"
-          >
-            <option value="iOS/Android">iOS/Android</option>
-            <option value="iOS">iOS</option>
-            <option value="Android">Android</option>
-          </select>
+            testId={`task-platform-btn-${item.id}`}
+            onChange={(nextPlatform) => onUpdateItem?.({ ...item, platform: nextPlatform }, false)}
+          />
         </div>
       );
 

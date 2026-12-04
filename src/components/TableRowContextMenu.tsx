@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Crosshair, Edit2, Eye, Flag, FolderPlus, Palette, Plus } from 'lucide-react';
+import { ChevronsDownUp, ChevronsUpDown, Crosshair, Edit2, Eye, Flag, FolderPlus, Palette, Plus } from 'lucide-react';
 
 export interface TableRowContextMenuState {
   x: number;
@@ -19,6 +19,10 @@ interface TableRowContextMenuProps {
   onCreateMilestone?: (projectId?: string) => void;
   onCreateProject?: (releaseId?: string) => void;
   onAutoColorProjects?: (releaseId?: string) => void;
+  areReleaseProjectsCollapsed?: boolean;
+  onToggleReleaseProjectsCollapse?: (releaseId?: string) => void;
+  areAllReleasesCollapsed?: boolean;
+  onToggleAllReleasesCollapse?: () => void;
   onToggleFocus?: (state: TableRowContextMenuState) => void;
   focusLabel?: string;
   onEditItem?: (state: TableRowContextMenuState) => void;
@@ -37,6 +41,10 @@ export const TableRowContextMenu: React.FC<TableRowContextMenuProps> = ({
   onCreateMilestone,
   onCreateProject,
   onAutoColorProjects,
+  areReleaseProjectsCollapsed = false,
+  onToggleReleaseProjectsCollapse,
+  areAllReleasesCollapsed = false,
+  onToggleAllReleasesCollapse,
   onToggleFocus,
   focusLabel,
   onEditItem,
@@ -143,6 +151,52 @@ export const TableRowContextMenu: React.FC<TableRowContextMenuProps> = ({
           >
             <Palette className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
             <span>Colorear proyectos de la release</span>
+          </button>
+        )}
+
+        {onToggleReleaseProjectsCollapse && state.level === 'RELEASE' && (
+          <button
+            type="button"
+            data-testid={`${testIdPrefix}-ctx-toggle-release-projects-collapse`}
+            onClick={() => {
+              onToggleReleaseProjectsCollapse(state.releaseId);
+              onClose();
+            }}
+            className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-[#0C0C09] dark:text-zinc-100 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer transition-colors"
+          >
+            {areReleaseProjectsCollapsed ? (
+              <ChevronsUpDown className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            ) : (
+              <ChevronsDownUp className="w-3.5 h-3.5 text-slate-600 dark:text-zinc-400 shrink-0" />
+            )}
+            <span>
+              {areReleaseProjectsCollapsed
+                ? 'Expandir tareas de proyectos'
+                : 'Colapsar tareas de proyectos'}
+            </span>
+          </button>
+        )}
+
+        {onToggleAllReleasesCollapse && state.level === 'RELEASE' && (
+          <button
+            type="button"
+            data-testid={`${testIdPrefix}-ctx-toggle-all-releases-collapse`}
+            onClick={() => {
+              onToggleAllReleasesCollapse();
+              onClose();
+            }}
+            className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-[#0C0C09] dark:text-zinc-100 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer transition-colors"
+          >
+            {areAllReleasesCollapsed ? (
+              <ChevronsUpDown className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            ) : (
+              <ChevronsDownUp className="w-3.5 h-3.5 text-slate-600 dark:text-zinc-400 shrink-0" />
+            )}
+            <span>
+              {areAllReleasesCollapsed
+                ? 'Expandir todas las releases'
+                : 'Colapsar todas las releases'}
+            </span>
           </button>
         )}
 

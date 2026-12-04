@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, ChevronRight, Diamond, EyeOff, GripVertical, MessageSquare, Sparkles } from 'lucide-react';
+import { AlertTriangle, ChevronRight, ChevronsDownUp, ChevronsUpDown, Diamond, EyeOff, GripVertical, MessageSquare, Sparkles } from 'lucide-react';
 import type { ProjectAlertLevel } from '../types/gantt';
 import { ALERT_LEVEL_CONFIG } from '../utils/themeTokens';
 
@@ -442,6 +442,9 @@ export interface ReleaseRowHeaderProps {
   isShowingHiddenKids?: boolean;
   expandHiddenTestId?: string;
   onToggleExpandHidden?: () => void;
+  areProjectsCollapsed?: boolean;
+  onToggleProjectsCollapse?: () => void;
+  projectsCollapseTestId?: string;
   onToggleHideRelease?: (releaseId: string) => void;
   hideTestId?: string;
   isFocused?: boolean;
@@ -474,6 +477,9 @@ export const ReleaseRowHeader: React.FC<ReleaseRowHeaderProps> = ({
   isShowingHiddenKids = false,
   expandHiddenTestId,
   onToggleExpandHidden,
+  areProjectsCollapsed = false,
+  onToggleProjectsCollapse,
+  projectsCollapseTestId,
   onToggleHideRelease,
   hideTestId,
   isFocused = false,
@@ -529,6 +535,38 @@ export const ReleaseRowHeader: React.FC<ReleaseRowHeaderProps> = ({
           variant="release"
           onToggle={onToggleExpandHidden}
         />
+      )}
+
+      {onToggleProjectsCollapse && projectsCount > 0 && (
+        <button
+          type="button"
+          data-testid={projectsCollapseTestId}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleProjectsCollapse();
+          }}
+          className={`p-1 rounded-[2px] flex items-center justify-center bg-white/20 hover:bg-white/30 text-white dark:bg-black/10 dark:hover:bg-black/20 dark:text-black transition-opacity cursor-pointer shrink-0 ${
+            areProjectsCollapsed
+              ? 'opacity-100 ring-1 ring-white/40 dark:ring-black/30'
+              : 'opacity-0 group-hover/release:opacity-100 focus-visible:opacity-100'
+          }`}
+          title={
+            areProjectsCollapsed
+              ? `Expandir tareas de los proyectos de ${releaseCode}`
+              : `Colapsar tareas de los proyectos de ${releaseCode}`
+          }
+          aria-label={
+            areProjectsCollapsed
+              ? `Expandir tareas de los proyectos de ${releaseCode}`
+              : `Colapsar tareas de los proyectos de ${releaseCode}`
+          }
+        >
+          {areProjectsCollapsed ? (
+            <ChevronsUpDown className="w-3.5 h-3.5" />
+          ) : (
+            <ChevronsDownUp className="w-3.5 h-3.5" />
+          )}
+        </button>
       )}
 
       {onToggleHideRelease && (

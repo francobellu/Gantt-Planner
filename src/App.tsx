@@ -2851,6 +2851,17 @@ export function App({
     setProjects(() => effectiveProjects.map((p) => ({ ...p, collapsed })));
   };
 
+  const handleSetProjectsCollapsedInRelease = (
+    releaseId: string | undefined,
+    collapsed: boolean
+  ) => {
+    setProjects(() =>
+      effectiveProjects.map((p) =>
+        (p.releaseId || undefined) === (releaseId || undefined) ? { ...p, collapsed } : p
+      )
+    );
+  };
+
   const handleDeleteProject = (projectId: string, skipConfirm = false) => {
     const proj = guardAppProjectUnlocked(projectId, 'eliminar el proyecto');
     if (!proj) return;
@@ -4010,6 +4021,7 @@ export function App({
                   );
                 }
               }}
+              onSetProjectsCollapsedInRelease={handleSetProjectsCollapsedInRelease}
               scrollContainerRef={scrollContainerRef}
               showTable={showTable}
               onToggleShowTable={() => setShowTable((prev) => !prev)}
