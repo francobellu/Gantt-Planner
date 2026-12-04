@@ -69,6 +69,11 @@ import {
   autoScheduleConflicts,
   calculateDurationFromDates,
   cascadeDependencies,
+  AUTO_COLOR_PALETTE,
+  suggestProjectColor,
+  suggestTaskColor,
+  autoColorProjectsInRelease,
+  autoColorTasksInProject,
   clampDayWidth,
   collectTimelineAnchorDates,
   computeFitToProjectScale,
@@ -2247,16 +2252,17 @@ export function App({
     const nextProjectIndex =
       effectiveProjects.reduce((max, p, i) => Math.max(max, p.projectIndex || i + 1), 0) + 1;
     const hasExplicitRelease = newProj && 'releaseId' in newProj;
+    const resolvedReleaseId = hasExplicitRelease
+      ? newProj.releaseId || undefined
+      : releases[0]?.id || 'rel-t-26-12-1';
     const clean = {
       ...sanitizeProject(
         {
           id: `proj-${Date.now()}`,
           projectIndex: nextProjectIndex,
           name: newProj?.name || `Proyecto ${nextProjectIndex}`,
-          color: newProj?.color || 'indigo',
-          releaseId: hasExplicitRelease
-            ? newProj.releaseId || undefined
-            : releases[0]?.id || 'rel-t-26-12-1',
+          color: newProj?.color || suggestProjectColor(effectiveProjects, resolvedReleaseId),
+          releaseId: resolvedReleaseId,
           platform: newProj?.platform || 'iOS/Android',
           ...newProj,
           isDemo: false,
@@ -2310,16 +2316,20 @@ export function App({
     const nextProjectIndex =
       effectiveProjects.reduce((max, p, i) => Math.max(max, p.projectIndex || i + 1), 0) + 1;
     const baseProj = payload.project || {};
+    const wizardReleaseId = baseProj.releaseId || undefined;
     const clean = {
       ...sanitizeProject(
         {
           id: `proj-${Date.now()}`,
           projectIndex: nextProjectIndex,
           name: baseProj.name || `Proyecto ${nextProjectIndex}`,
-          color: baseProj.color || 'indigo',
-          releaseId: baseProj.releaseId || undefined,
+          releaseId: wizardReleaseId,
           platform: baseProj.platform || 'iOS/Android',
           ...baseProj,
+          color:
+            baseProj.color && baseProj.color !== 'indigo'
+              ? baseProj.color
+              : suggestProjectColor(effectiveProjects, wizardReleaseId),
           isDemo: false,
         },
         effectiveProjects.length
@@ -2349,7 +2359,8 @@ export function App({
         progress: 0,
         dependencies: [],
         slack: 0,
-        color: clean.color || 'indigo',
+        color: AUTO_COLOR_PALETTE[idx % AUTO_COLOR_PALETTE.length],
+        customColor: true,
         releaseId: clean.releaseId,
         platform: st.platform || clean.platform,
         assignee: st.assignee || undefined,
@@ -2450,7 +2461,8 @@ export function App({
       progress: 0,
       dependencies: [],
       slack: 0,
-      color: project.color || 'indigo',
+      color: suggestTaskColor(items, project.id),
+      customColor: true,
       releaseId: project.releaseId,
       platform: project.platform,
     };
@@ -2748,6 +2760,52 @@ export function App({
       nextProjects,
       projectId
     );
+  };
+
+  const handleAutoColorProjects = (releaseId?: string) => {
+    const releaseProjects = effectiveProjects.filter(
+      (p) => (p.releaseId || undefined) === (releaseId || undefined)
+    );
+    const lockedProj = releaseProjects.find((p) => p.locked);
+    const nextProjects = autoColorProjectsInRelease(effectiveProjects, releaseId);
+    if (nextProjects.every((p, i) => p === effectiveProjects[i])) {
+      showToast('Los proyectos de esta release ya tienen colores distintos');
+      return;
+    }
+    setProjects(nextProjects);
+    const rel = releases.find((r) => r.id === releaseId);
+    recordPlanChange(
+      'change_project_color',
+      'Color de Proyecto',
+      `Colorear automáticamente ${releaseProjects.length} proyecto(s) de ${rel?.code || 'sin release'}`,
+      items,
+      nextProjects
+    );
+    showToast(
+      lockedProj
+        ? `Proyectos recoloreados (los bloqueados mantienen su color)`
+        : `Proyectos de ${rel?.code || 'sin release'} recoloreados`
+    );
+  };
+
+  const handleAutoColorTasks = (projectId: string) => {
+    const project = guardAppProjectUnlocked(projectId, 'colorear automáticamente las tareas');
+    if (!project) return;
+    const nextItems = autoColorTasksInProject(items, projectId);
+    if (nextItems.every((it, i) => it === items[i])) {
+      showToast('Las tareas de este proyecto ya tienen colores distintos');
+      return;
+    }
+    setItems(nextItems);
+    recordPlanChange(
+      'change_project_color',
+      'Color de Tareas',
+      `Colorear automáticamente las tareas de '${project.name}'`,
+      nextItems,
+      effectiveProjects,
+      projectId
+    );
+    showToast(`Tareas de '${project.name}' recoloreadas`);
   };
 
   const handleToggleProjectCollapse = (projectId: string) => {
@@ -3937,6 +3995,8 @@ export function App({
             onUpdateItem={handleUpdateInline}
             onDeleteTask={handleDeleteItem}
             onUpdateProject={handleUpdateProject}
+            onAutoColorProjects={handleAutoColorProjects}
+            onAutoColorTasks={handleAutoColorTasks}
             onToggleProjectLock={(proj) => {
               if (proj.locked) {
                 setAppLockedAlert({

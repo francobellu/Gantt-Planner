@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.38.0',
+    date: '04 Dic 2026',
+    title: 'Coloración automática de proyectos y tareas',
+    isLatest: true,
+    features: [
+      'Los proyectos nuevos y las tareas nuevas reciben automáticamente el color menos usado dentro de su release o proyecto',
+      'botones en el panel lateral para aplicar el algoritmo a proyectos de una release y a tareas de un proyecto existentes (los proyectos bloqueados conservan su color)',
+    ],
+  },
+  {
     version: '1.37.1',
     date: '04 Dic 2026',
     title: 'Campo Actualizado editable desde el panel lateral y corregido en proyectos',
-    isLatest: true,
     features: [
       'El flag Actualizado ahora se puede cambiar desde el panel lateral de detalle (tareas y proyectos)',
       'corregido que sanitizeProject descartaba el valor, impidiendo cambiarlo desde la tabla en proyectos',

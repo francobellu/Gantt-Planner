@@ -290,6 +290,102 @@ export function getItemEffectiveColor(item: {
   return item.color && VALID_COLORS.has(item.color) ? item.color : 'indigo';
 }
 
+/**
+ * Palette used by the automatic coloring algorithm. Ordered so that consecutive
+ * colors are visually distinct (similar hues such as blue/indigo/sky are spread apart).
+ */
+export const AUTO_COLOR_PALETTE: TaskColor[] = [
+  'indigo',
+  'emerald',
+  'amber',
+  'rose',
+  'cyan',
+  'violet',
+  'orange',
+  'teal',
+  'pink',
+  'blue',
+  'lime',
+  'sky',
+];
+
+/**
+ * Picks the palette color that is least used among `usedColors`.
+ * Ties are resolved by palette order, so colors repeat only after all have been used.
+ */
+export function pickLeastUsedColor(
+  usedColors: Array<TaskColor | undefined>,
+  palette: TaskColor[] = AUTO_COLOR_PALETTE
+): TaskColor {
+  const counts = new Map<TaskColor, number>(palette.map((c) => [c, 0]));
+  for (const c of usedColors) {
+    if (c && counts.has(c)) counts.set(c, (counts.get(c) || 0) + 1);
+  }
+  let best = palette[0];
+  let bestCount = Infinity;
+  for (const c of palette) {
+    const n = counts.get(c) || 0;
+    if (n < bestCount) {
+      best = c;
+      bestCount = n;
+    }
+  }
+  return best;
+}
+
+/** Suggests a color for a new project, minimizing repetition among projects of the same release. */
+export function suggestProjectColor(
+  projects: GanttProject[],
+  releaseId?: string
+): TaskColor {
+  const group = projects.filter((p) => (p.releaseId || undefined) === (releaseId || undefined));
+  return pickLeastUsedColor(group.map((p) => p.color));
+}
+
+/** Suggests a color for a new task, minimizing repetition among the tasks of the same project. */
+export function suggestTaskColor(items: GanttItem[], projectId: string): TaskColor {
+  const group = items.filter((it) => it.projectId === projectId && it.type === 'task');
+  return pickLeastUsedColor(group.map((it) => getItemEffectiveColor(it)));
+}
+
+/**
+ * Recolors all projects of a release (or those without release when `releaseId` is undefined)
+ * cycling through the palette so repetition is minimal. Locked projects keep their color.
+ */
+export function autoColorProjectsInRelease(
+  projects: GanttProject[],
+  releaseId?: string
+): GanttProject[] {
+  let cursor = 0;
+  return projects.map((p) => {
+    if ((p.releaseId || undefined) !== (releaseId || undefined)) return p;
+    if (p.locked) {
+      cursor++;
+      return p;
+    }
+    const color = AUTO_COLOR_PALETTE[cursor % AUTO_COLOR_PALETTE.length];
+    cursor++;
+    return p.color === color ? p : { ...p, color };
+  });
+}
+
+/**
+ * Recolors all tasks (not milestones) of a project cycling through the palette.
+ * Colors are marked as custom so they persist over team-based default colors.
+ */
+export function autoColorTasksInProject(
+  items: GanttItem[],
+  projectId: string
+): GanttItem[] {
+  let cursor = 0;
+  return items.map((it) => {
+    if (it.projectId !== projectId || it.type !== 'task') return it;
+    const color = AUTO_COLOR_PALETTE[cursor % AUTO_COLOR_PALETTE.length];
+    cursor++;
+    return it.color === color && it.customColor ? it : { ...it, color, customColor: true };
+  });
+}
+
 export const DEMO_PROJECT_IDS = new Set<string>([
   'proj-discovery',
   'proj-core',
