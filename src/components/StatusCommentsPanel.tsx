@@ -98,8 +98,15 @@ export function serializeRichEditorDomToMarkdown(root: HTMLElement): string {
     if (!inner) return '';
     if (tag === 'strong' || tag === 'b') inner = `**${inner}**`;
     else if (tag === 'em' || tag === 'i') inner = `*${inner}*`;
-    else if (tag === 'del' || tag === 's' || tag === 'strike') inner = `~~${inner}~~`;
-    else if (tag === 'code') inner = `\`${inner}\``;
+    else if (
+      tag === 'del' ||
+      tag === 's' ||
+      tag === 'strike' ||
+      (el.style?.textDecoration || '').includes('line-through') ||
+      (el.style?.textDecorationLine || '').includes('line-through')
+    ) {
+      inner = `~~${inner}~~`;
+    } else if (tag === 'code') inner = `\`${inner}\``;
 
     const hexColor = normalizeStatusColorToHex(
       el.getAttribute('data-status-color') || el.style?.color || (tag === 'font' ? el.getAttribute('color') : null)
@@ -893,6 +900,7 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
       outdent: 'outdent',
     };
     if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
+      document.execCommand('styleWithCSS', false, 'false');
       document.execCommand(cmdMap[action], false);
     }
     syncEditorToMarkdown();
@@ -1004,6 +1012,7 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
       outdent: 'outdent',
     };
     if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
+      document.execCommand('styleWithCSS', false, 'false');
       document.execCommand(cmdMap[action], false);
     }
     syncSubtaskEditorToMarkdown();
@@ -1081,6 +1090,18 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
     }
   ) => {
     const mod = e.metaKey || e.ctrlKey;
+    const isMinusKey =
+      e.key === '-' ||
+      e.key === '_' ||
+      e.key === '\u001f' ||
+      e.code === 'Minus' ||
+      e.code === 'NumpadSubtract' ||
+      e.keyCode === 189 ||
+      e.keyCode === 173 ||
+      (e.code === 'Slash' && e.key !== '/');
+    const isPeriodKey =
+      e.key === '.' || e.code === 'Period' || e.code === 'NumpadDecimal' || e.keyCode === 190;
+
     if (mod && e.key === 'Enter') {
       e.preventDefault();
       opts.onSave();
@@ -1093,11 +1114,13 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
     } else if (mod && !e.altKey && e.key.toLowerCase() === 'i') {
       e.preventDefault();
       opts.applyFormat('italic');
-    } else if (e.ctrlKey && !e.metaKey && !e.altKey && (e.key === '-' || e.code === 'Minus')) {
+    } else if (e.ctrlKey && !e.metaKey && !e.altKey && isMinusKey) {
       e.preventDefault();
+      e.stopPropagation();
       opts.applyFormat('strike');
-    } else if (e.ctrlKey && !e.metaKey && !e.altKey && (e.key === '.' || e.code === 'Period')) {
+    } else if (e.ctrlKey && !e.metaKey && !e.altKey && isPeriodKey) {
       e.preventDefault();
+      e.stopPropagation();
       opts.applyFormat('ul');
     } else if (e.key === 'Tab') {
       e.preventDefault();

@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.44.4',
+    date: '06 Dic 2026',
+    title: 'Corregir detección de Ctrl + - en teclados ISO/macOS y tachado CSS',
+    isLatest: true,
+    features: [
+      'Añadida detección compatible con teclados españoles/ISO en macOS (keyCode 189/173, Slash sin /, NumpadSubtract, _ y 0x1F) para Ctrl + -, desactivado styleWithCSS antes de strikeThrough y soporte de text-decoration: line-through al serializar',
+    ],
+  },
+  {
     version: '1.44.3',
     date: '06 Dic 2026',
     title: 'Atajos reversibles en editor Seguimiento (* espacio, Cmd+-, Cmd+.)',
-    isLatest: true,
     features: [
       'Añadida conversión automática reversible de * + espacio (o - + espacio) a viñeta, Cmd/Ctrl + - para alternar texto tachado y Cmd/Ctrl + . para alternar viñeta en el editor principal y en la edición de subtareas',
     ],
