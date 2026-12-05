@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.44.0',
+    date: '05 Dic 2026',
+    title: 'Nota única editable de Seguimiento con fecha de última edición',
+    isLatest: true,
+    features: [
+      'Convertido Seguimiento en una única caja WYSIWYG editable por elemento con fecha de última edición y auto-guardado al salir',
+      'unificadas notas previas sin pérdida de datos y actualizado el indicador Editado en la tabla',
+    ],
+  },
+  {
     version: '1.43.10',
     date: '05 Dic 2026',
     title: 'Evitar duplicación infinita del grupo virtual Hitos Externos',
-    isLatest: true,
     features: [
       'Filtrado el grupo virtual EXTERNAL_MILESTONES_GROUP_ID y deduplicados IDs de proyectos en groupItemsByProject, sanitizeScenario y effectiveProjects para evitar que se persistan copias fantasma de Hitos Externos y autolimpiar escenarios existentes',
     ],

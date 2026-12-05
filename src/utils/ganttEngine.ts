@@ -523,15 +523,155 @@ export function getLatestStatusComment(
 ): StatusComment | undefined {
   if (!Array.isArray(comments) || comments.length === 0) return undefined;
   let latest = comments[0];
-  let latestTs = new Date(latest.createdAt).getTime();
+  let latestTs = new Date(latest.updatedAt || latest.createdAt).getTime();
   for (let i = 1; i < comments.length; i++) {
-    const ts = new Date(comments[i].createdAt).getTime();
+    const ts = new Date(comments[i].updatedAt || comments[i].createdAt).getTime();
     if (ts > latestTs) {
       latest = comments[i];
       latestTs = ts;
     }
   }
   return latest;
+}
+
+export function getUnifiedStatusNote(comments?: StatusComment[]): {
+  id?: string;
+  text: string;
+  createdAt?: string;
+  updatedAt?: string;
+} {
+  if (!Array.isArray(comments) || comments.length === 0) {
+    return { text: '' };
+  }
+  if (comments.length === 1) {
+    const only = comments[0];
+    return {
+      id: only.id,
+      text: only.text || '',
+      createdAt: only.createdAt,
+      updatedAt: only.updatedAt || only.createdAt,
+    };
+  }
+  const sorted = [...comments].sort(
+    (a, b) =>
+      new Date(b.updatedAt || b.createdAt).getTime() -
+      new Date(a.updatedAt || a.createdAt).getTime()
+  );
+  const combined = sorted
+    .map((c) => (c.text || '').trim())
+    .filter(Boolean)
+    .join('\n\n');
+  return {
+    id: sorted[0].id,
+    text: combined,
+    createdAt: sorted[sorted.length - 1].createdAt,
+    updatedAt: sorted[0].updatedAt || sorted[0].createdAt,
+  };
+}
+
+export function saveUnifiedStatusNoteForItem(
+  item: GanttItem,
+  payload: {
+    text: string;
+    nextAlertLevel?: ProjectAlertLevel;
+    nextProgress?: number;
+    nowIso?: string;
+  }
+): GanttItem {
+  const trimmed = payload.text.trim();
+  const nowIso = payload.nowIso || new Date().toISOString();
+  const prevComments = Array.isArray(item.statusComments) ? item.statusComments : [];
+  const prevAlert = (item.alertLevel ?? 0) as ProjectAlertLevel;
+  const prevProgress = typeof item.progress === 'number' ? item.progress : 0;
+
+  let resolvedAlert: ProjectAlertLevel | undefined;
+  let resolvedProgress: number | undefined;
+
+  if (payload.nextAlertLevel !== undefined && payload.nextAlertLevel !== prevAlert) {
+    resolvedAlert = payload.nextAlertLevel;
+  }
+  if (payload.nextProgress !== undefined) {
+    const clamped = Math.min(100, Math.max(0, Math.round(payload.nextProgress)));
+    if (clamped !== prevProgress) {
+      resolvedProgress = clamped;
+    }
+  }
+
+  if (!trimmed) {
+    return {
+      ...item,
+      ...(resolvedAlert !== undefined ? { alertLevel: resolvedAlert } : {}),
+      ...(resolvedProgress !== undefined ? { progress: resolvedProgress } : {}),
+      statusComments: undefined,
+    };
+  }
+
+  const existingFirst = prevComments[0];
+  const existingOldest = prevComments[prevComments.length - 1];
+  const note: StatusComment = {
+    id: existingFirst?.id || `sc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    text: trimmed,
+    createdAt: existingOldest?.createdAt || nowIso,
+    updatedAt: nowIso,
+    ...(resolvedAlert !== undefined
+      ? { alertLevelBefore: prevAlert, alertLevelAfter: resolvedAlert }
+      : {}),
+    ...(resolvedProgress !== undefined
+      ? { progressBefore: prevProgress, progressAfter: resolvedProgress }
+      : {}),
+  };
+
+  return {
+    ...item,
+    ...(resolvedAlert !== undefined ? { alertLevel: resolvedAlert } : {}),
+    ...(resolvedProgress !== undefined ? { progress: resolvedProgress } : {}),
+    statusComments: [note],
+  };
+}
+
+export function saveUnifiedStatusNoteForProject(
+  project: GanttProject,
+  payload: {
+    text: string;
+    nextAlertLevel?: ProjectAlertLevel;
+    nowIso?: string;
+  }
+): GanttProject {
+  const trimmed = payload.text.trim();
+  const nowIso = payload.nowIso || new Date().toISOString();
+  const prevComments = Array.isArray(project.statusComments) ? project.statusComments : [];
+  const prevAlert = (project.alertLevel ?? 0) as ProjectAlertLevel;
+
+  let resolvedAlert: ProjectAlertLevel | undefined;
+  if (payload.nextAlertLevel !== undefined && payload.nextAlertLevel !== prevAlert) {
+    resolvedAlert = payload.nextAlertLevel;
+  }
+
+  if (!trimmed) {
+    return {
+      ...project,
+      ...(resolvedAlert !== undefined ? { alertLevel: resolvedAlert } : {}),
+      statusComments: undefined,
+    };
+  }
+
+  const existingFirst = prevComments[0];
+  const existingOldest = prevComments[prevComments.length - 1];
+  const note: StatusComment = {
+    id: existingFirst?.id || `sc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    text: trimmed,
+    createdAt: existingOldest?.createdAt || nowIso,
+    updatedAt: nowIso,
+    ...(resolvedAlert !== undefined
+      ? { alertLevelBefore: prevAlert, alertLevelAfter: resolvedAlert }
+      : {}),
+  };
+
+  return {
+    ...project,
+    ...(resolvedAlert !== undefined ? { alertLevel: resolvedAlert } : {}),
+    statusComments: [note],
+  };
 }
 
 export function addStatusCommentToItem(

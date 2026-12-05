@@ -15,6 +15,7 @@ import {
   formatDateDisplay,
   getItemEffectiveColor,
   getLatestStatusComment,
+  getUnifiedStatusNote,
   normalizePlatform,
 } from '../utils/ganttEngine';
 import { checkTaskReleaseCompliance } from '../utils/releaseEngine';
@@ -304,6 +305,7 @@ export const InlineClickTextCell: React.FC<{
 export interface StatusCommentsInlineEntry {
   text: string;
   createdAt: string;
+  updatedAt?: string;
   progressBefore?: number;
   progressAfter?: number;
   alertLevelBefore?: ProjectAlertLevel;
@@ -323,22 +325,22 @@ export const StatusCommentsInlineCell: React.FC<{
 }> = ({ latest, count, compact, openTestId, countTestId, rollupOriginTestId, onOpen }) => {
   const [copiedCell, setCopiedCell] = useState(false);
 
-  if (!latest) {
-    return (
-      <button
-        type="button"
-        data-testid={openTestId}
-        onClick={(e) => {
-          e.stopPropagation();
-          onOpen();
-        }}
-        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] border border-dashed border-[#E2E2DC] dark:border-zinc-700 text-[11px] text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:border-indigo-300 dark:hover:border-indigo-700 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 transition cursor-pointer"
-      >
-        <MessageSquare className="w-3 h-3 shrink-0" />
-        <span>+ Comentar</span>
-      </button>
-    );
-  }
+      if (!latest) {
+        return (
+          <button
+            type="button"
+            data-testid={openTestId}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpen();
+            }}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] border border-dashed border-[#E2E2DC] dark:border-zinc-700 text-[11px] text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:border-indigo-300 dark:hover:border-indigo-700 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 transition cursor-pointer"
+          >
+            <MessageSquare className="w-3 h-3 shrink-0" />
+            <span>+ Seguimiento</span>
+          </button>
+        );
+      }
 
   const handleCopyCell = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -388,7 +390,7 @@ export const StatusCommentsInlineCell: React.FC<{
         <FormattedStatusText text={latest.text} compact={compact} />
         {!compact && (
           <div className="flex items-center gap-1.5 flex-wrap font-mono text-[9.5px] text-[#6B6B66] dark:text-zinc-400 select-none">
-            <span>{formatCommentShortDate(latest.createdAt)}</span>
+            <span>{`Editado ${formatCommentShortDate(latest.updatedAt || latest.createdAt)}`}</span>
             {latest.progressAfter !== undefined && (
               <span className="px-1 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold">
                 {`${latest.progressBefore ?? 0}%→${latest.progressAfter}%`}
@@ -829,15 +831,28 @@ export function renderUnifiedProjectCell(
       );
 
     case 'statusComments': {
+      const ownUnified = getUnifiedStatusNote(project.statusComments);
       const rollupComments = isProjectRollupMode
         ? collectProjectRollupComments(project, projectItems, projectIndex)
-        : (project.statusComments || []).map((c) => ({
-            ...c,
-            sourceCode: undefined as string | undefined,
-            sourceName: undefined as string | undefined,
-          }));
-      const latest = rollupComments[0];
-      const count = rollupComments.length;
+        : [];
+      const firstOwn = getLatestStatusComment(project.statusComments);
+      const latest =
+        !isProjectRollupMode && ownUnified.text
+          ? {
+              ...(firstOwn || {
+                id: ownUnified.id || 'note',
+                text: ownUnified.text,
+                createdAt: ownUnified.createdAt || new Date().toISOString(),
+              }),
+              text: ownUnified.text,
+              updatedAt: ownUnified.updatedAt,
+              sourceCode: undefined as string | undefined,
+              sourceName: undefined as string | undefined,
+            }
+          : isProjectRollupMode
+          ? rollupComments[0]
+          : undefined;
+      const count = isProjectRollupMode ? rollupComments.length : ownUnified.text ? 1 : 0;
       return (
         <div
           key={colKey}
@@ -1371,8 +1386,20 @@ export function renderUnifiedItemCell(
     }
 
     case 'statusComments': {
-      const latest = getLatestStatusComment(item.statusComments);
-      const count = item.statusComments?.length ?? 0;
+      const unified = getUnifiedStatusNote(item.statusComments);
+      const firstLatest = getLatestStatusComment(item.statusComments);
+      const latest = unified.text
+        ? {
+            ...(firstLatest || {
+              id: unified.id || 'note',
+              text: unified.text,
+              createdAt: unified.createdAt || new Date().toISOString(),
+            }),
+            text: unified.text,
+            updatedAt: unified.updatedAt,
+          }
+        : undefined;
+      const count = unified.text ? 1 : 0;
       return (
         <div
           key={colKey}
