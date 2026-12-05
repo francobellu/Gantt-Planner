@@ -114,6 +114,7 @@ import {
   reorderTaskItem,
   resolveZoomPresetFromDayWidth,
   revertHistoryEntry,
+  EXTERNAL_MILESTONES_GROUP_ID,
   sanitizeGanttItem,
   sanitizeProject,
   sanitizeScenario,
@@ -1836,14 +1837,17 @@ export function App({
     [baseComputedItems, projects]
   );
 
-  // Synchronized list of projects (including any auto-recovered orphan project groups)
+  // Synchronized list of projects (including any auto-recovered orphan project groups,
+  // excluding the virtual EXTERNAL_MILESTONES_GROUP_ID so it is never persisted into projects[])
   // Preserve explicit unassigned projects (releaseId: undefined) instead of forcing releases[0]
   const effectiveProjects = useMemo(
     () =>
-      projectGroups.map((g) => ({
-        ...g.project,
-        releaseId: g.project.releaseId || undefined,
-      })),
+      projectGroups
+        .filter((g) => g.project.id !== EXTERNAL_MILESTONES_GROUP_ID)
+        .map((g) => ({
+          ...g.project,
+          releaseId: g.project.releaseId || undefined,
+        })),
     [projectGroups]
   );
 

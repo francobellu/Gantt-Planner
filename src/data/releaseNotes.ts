@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.43.10',
+    date: '05 Dic 2026',
+    title: 'Evitar duplicación infinita del grupo virtual Hitos Externos',
+    isLatest: true,
+    features: [
+      'Filtrado el grupo virtual EXTERNAL_MILESTONES_GROUP_ID y deduplicados IDs de proyectos en groupItemsByProject, sanitizeScenario y effectiveProjects para evitar que se persistan copias fantasma de Hitos Externos y autolimpiar escenarios existentes',
+    ],
+  },
+  {
     version: '1.43.9',
     date: '05 Dic 2026',
     title: 'Edición inline WYSIWYG de comentarios de seguimiento',
-    isLatest: true,
     features: [
       'Añadido updateStatusCommentInEntity en ganttEngine y edición inline WYSIWYG (con barra de formato, colores, listas, pegado formateado, Ctrl/Cmd+Enter y doble clic) en los comentarios de seguimiento',
     ],

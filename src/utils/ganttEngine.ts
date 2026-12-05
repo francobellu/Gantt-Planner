@@ -2016,9 +2016,16 @@ export function groupItemsByProject(
     (it) => !(it.type === 'milestone' && Boolean(it.isExternal))
   );
 
-  const effectiveProjects: GanttProject[] = (projects || []).map((p, i) =>
-    sanitizeProject(p, i)
-  );
+  const seenProjIds = new Set<string>();
+  const effectiveProjects: GanttProject[] = [];
+  for (let i = 0; i < (projects || []).length; i++) {
+    const p = sanitizeProject(projects[i], effectiveProjects.length);
+    if (p.id === EXTERNAL_MILESTONES_GROUP_ID || seenProjIds.has(p.id)) {
+      continue;
+    }
+    seenProjIds.add(p.id);
+    effectiveProjects.push(p);
+  }
 
   const projectMap = new Map<string, GanttProject>();
   for (const p of effectiveProjects) {
@@ -2754,9 +2761,23 @@ export function sanitizeScenario(
       ? `proj-${fallbackProjName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'default'}`
       : 'proj-default';
 
+  const rawRealProjects = Array.isArray(raw.projects)
+    ? (() => {
+        const seen = new Set<string>();
+        const out: GanttProject[] = [];
+        for (const p of raw.projects) {
+          const clean = sanitizeProject(p, out.length);
+          if (clean.id === EXTERNAL_MILESTONES_GROUP_ID || seen.has(clean.id)) continue;
+          seen.add(clean.id);
+          out.push(clean);
+        }
+        return out;
+      })()
+    : [];
+
   const baseProjects =
-    Array.isArray(raw.projects) && raw.projects.length > 0
-      ? raw.projects.map((p, idx) => sanitizeProject(p, idx))
+    rawRealProjects.length > 0
+      ? rawRealProjects
       : [
           sanitizeProject(
             {
@@ -2775,16 +2796,23 @@ export function sanitizeScenario(
     baseProjects
   );
 
-  const fallbackProjId = syncedGroups[0]?.project.id || 'proj-default';
+  const realSyncedProjects = syncedGroups
+    .filter((g) => g.project.id !== EXTERNAL_MILESTONES_GROUP_ID)
+    .map((g) => g.project);
+
+  const fallbackProjId = realSyncedProjects[0]?.id || 'proj-default';
   const resolvedItems = cleanItems.map((it) => ({
     ...it,
-    projectId: it.projectId || fallbackProjId,
+    projectId:
+      it.projectId && it.projectId !== EXTERNAL_MILESTONES_GROUP_ID
+        ? it.projectId
+        : fallbackProjId,
   }));
 
   return {
     id,
     name,
-    projects: syncedGroups.map((g) => g.project),
+    projects: realSyncedProjects,
     items: resolvedItems,
     updatedAt: raw.updatedAt || new Date().toISOString(),
     sourceTemplateId: raw.sourceTemplateId,
