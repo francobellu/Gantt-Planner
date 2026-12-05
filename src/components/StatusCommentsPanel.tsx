@@ -11,6 +11,7 @@ import {
   ListOrdered,
   MessageSquare,
   Palette,
+  Pencil,
   Save,
   Strikethrough,
   Trash2,
@@ -25,9 +26,7 @@ import {
   StatusComment,
 } from '../types/gantt';
 import {
-  collectProjectRollupComments,
   getUnifiedStatusNote,
-  ProjectRollupComment,
   saveUnifiedStatusNoteForItem,
   saveUnifiedStatusNoteForProject,
 } from '../utils/ganttEngine';
@@ -728,13 +727,20 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [justSaved, setJustSaved] = useState<boolean>(false);
   const [confirmClear, setConfirmClear] = useState<boolean>(false);
+  const [editingSubtaskId, setEditingSubtaskId] = useState<string | null>(null);
+  const [subtaskDraftText, setSubtaskDraftText] = useState<string>('');
+  const [subtaskShowColorMenu, setSubtaskShowColorMenu] = useState<boolean>(false);
   const editorRef = useRef<HTMLDivElement | null>(null);
+  const subtaskEditorRef = useRef<HTMLDivElement | null>(null);
   const lastLoadedKeyRef = useRef<string>('');
 
   useEffect(() => {
     setDraftAlert(currentAlert);
     setDraftProgress(currentProgress);
     setConfirmClear(false);
+    setEditingSubtaskId(null);
+    setSubtaskDraftText('');
+    setSubtaskShowColorMenu(false);
     const loadKey = `${entityId || ''}::${unifiedNote.text}`;
     if (lastLoadedKeyRef.current !== loadKey) {
       lastLoadedKeyRef.current = loadKey;
@@ -751,11 +757,32 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
     }
   }, [autoFocus, entityId]);
 
-  const subtaskNotes: ProjectRollupComment[] = useMemo(() => {
+  const subtaskNotes = useMemo(() => {
     if (isItem || !project) return [];
-    return collectProjectRollupComments(project, projectItems, projectIndex).filter(
-      (c) => c.ownerType === 'item'
+    const pPrefix = projectIndex ? `P${projectIndex}` : 'P';
+    let taskCounter = 0;
+    let milestoneCounter = 0;
+    const entries: Array<{
+      item: ComputedGanttItem;
+      code: string;
+      note: { id?: string; text: string; createdAt?: string; updatedAt?: string };
+    }> = [];
+    for (const it of projectItems) {
+      if (it.projectId !== project.id) continue;
+      if (it.type === 'milestone') milestoneCounter += 1;
+      else taskCounter += 1;
+      const code = it.type === 'milestone' ? `${pPrefix}M${milestoneCounter}` : `${pPrefix}T${taskCounter}`;
+      const note = getUnifiedStatusNote(it.statusComments);
+      if (note.text.trim()) {
+        entries.push({ item: it, code, note });
+      }
+    }
+    entries.sort(
+      (a, b) =>
+        new Date(b.note.updatedAt || b.note.createdAt || 0).getTime() -
+        new Date(a.note.updatedAt || a.note.createdAt || 0).getTime()
     );
+    return entries;
   }, [isItem, project, projectItems, projectIndex]);
 
   const alertChanged = draftAlert !== currentAlert;
@@ -894,6 +921,120 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
       setCopiedId(copyKey);
       setTimeout(() => setCopiedId((prev) => (prev === copyKey ? null : prev)), 1500);
     }
+  };
+
+  const syncSubtaskEditorToMarkdown = () => {
+    const el = subtaskEditorRef.current;
+    if (!el) return;
+    setSubtaskDraftText(serializeRichEditorDomToMarkdown(el));
+  };
+
+  const handleStartEditSubtask = (targetItem: ComputedGanttItem, initialText: string) => {
+    setSubtaskShowColorMenu(false);
+    setEditingSubtaskId(targetItem.id);
+    setSubtaskDraftText(initialText);
+    requestAnimationFrame(() => {
+      const el = subtaskEditorRef.current;
+      if (!el) return;
+      el.innerHTML = initialText ? statusMarkdownToHtml(initialText) : '';
+      el.focus();
+      if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        range.collapse(false);
+        const sel = window.getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(range);
+      }
+    });
+  };
+
+  const handleCancelEditSubtask = () => {
+    setEditingSubtaskId(null);
+    setSubtaskDraftText('');
+    setSubtaskShowColorMenu(false);
+  };
+
+  const applySubtaskFormat = (action: StatusFormatAction) => {
+    const el = subtaskEditorRef.current;
+    if (!el) return;
+    el.focus();
+    if (action === 'code') {
+      if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0) {
+          const range = sel.getRangeAt(0);
+          const containerEl =
+            range.commonAncestorContainer.nodeType === 1
+              ? (range.commonAncestorContainer as HTMLElement)
+              : range.commonAncestorContainer.parentElement;
+          const existingCode = containerEl?.closest('code');
+          if (existingCode && el.contains(existingCode)) {
+            const txtNode = document.createTextNode(existingCode.textContent || '');
+            existingCode.replaceWith(txtNode);
+            const nextRange = document.createRange();
+            nextRange.selectNodeContents(txtNode);
+            sel.removeAllRanges();
+            sel.addRange(nextRange);
+          } else {
+            const codeEl = document.createElement('code');
+            codeEl.className =
+              'px-1 py-0.2 rounded bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 font-mono text-[10.5px]';
+            codeEl.textContent = range.toString() || 'código';
+            range.deleteContents();
+            range.insertNode(codeEl);
+            const nextRange = document.createRange();
+            nextRange.setStartAfter(codeEl);
+            nextRange.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(nextRange);
+          }
+        }
+      }
+      syncSubtaskEditorToMarkdown();
+      return;
+    }
+    const cmdMap: Record<Exclude<StatusFormatAction, 'code'>, string> = {
+      bold: 'bold',
+      italic: 'italic',
+      strike: 'strikeThrough',
+      ul: 'insertUnorderedList',
+      ol: 'insertOrderedList',
+      indent: 'indent',
+      outdent: 'outdent',
+    };
+    if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
+      document.execCommand(cmdMap[action], false);
+    }
+    syncSubtaskEditorToMarkdown();
+  };
+
+  const applySubtaskColor = (hex: string | null) => {
+    const el = subtaskEditorRef.current;
+    if (!el) return;
+    el.focus();
+    if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
+      if (hex) {
+        document.execCommand('styleWithCSS', false, 'true');
+        document.execCommand('foreColor', false, hex);
+      } else {
+        document.execCommand('removeFormat', false);
+      }
+    }
+    setSubtaskShowColorMenu(false);
+    syncSubtaskEditorToMarkdown();
+  };
+
+  const handleSaveSubtaskNote = (targetItem: ComputedGanttItem, overrideText?: string) => {
+    if (!onUpdateItem) return;
+    const rawMd =
+      overrideText !== undefined
+        ? overrideText
+        : subtaskEditorRef.current
+        ? serializeRichEditorDomToMarkdown(subtaskEditorRef.current)
+        : subtaskDraftText;
+    onUpdateItem(saveUnifiedStatusNoteForItem(targetItem, { text: rawMd.trim() }), false);
+    handleCancelEditSubtask();
   };
 
   const primaryCopyKey = unifiedNote.id || 'note';
@@ -1199,48 +1340,203 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
         </div>
       </div>
 
-      {/* Subtask Seguimiento notes rollup when viewing a project */}
+      {/* Subtask Seguimiento notes rollup when viewing a project (1 unified editable note per subtask) */}
       {subtaskNotes.length > 0 && (
         <div className="space-y-1.5">
           <div className="text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 px-0.5">
             {`Seguimiento de subtareas (${subtaskNotes.length})`}
           </div>
           <div data-testid="status-comments-list" className="space-y-1.5">
-            {subtaskNotes.map((c) => (
-              <div
-                key={`${c.ownerId}-${c.id}`}
-                data-testid={`status-comment-card-${c.id}`}
-                className="rounded-[4px] border border-[#E2E2DC] dark:border-zinc-800 bg-white dark:bg-zinc-900 p-2 space-y-1"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    {c.sourceCode && (
+            {subtaskNotes.map(({ item: subItem, code, note }) => {
+              const isEditingSub = editingSubtaskId === subItem.id;
+              const copyKey = note.id || subItem.id;
+              return (
+                <div
+                  key={subItem.id}
+                  data-testid={`status-comment-card-${subItem.id}`}
+                  className="rounded-[4px] border border-[#E2E2DC] dark:border-zinc-800 bg-white dark:bg-zinc-900 p-2 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
                       <span className="inline-flex items-center px-1.5 py-0.5 rounded-[3px] bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-[9.5px] font-mono font-bold text-indigo-700 dark:text-indigo-300 truncate">
-                        {`↳ ${c.sourceCode}${c.sourceName ? ` · ${c.sourceName}` : ''}`}
+                        {`↳ ${code} · ${subItem.name}`}
                       </span>
+                      {note.updatedAt && (
+                        <span className="font-mono text-[9.5px] text-[#6B6B66] dark:text-zinc-400 shrink-0">
+                          {formatCommentDateTime(note.updatedAt)}
+                        </span>
+                      )}
+                    </div>
+                    {!isEditingSub && (
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        {onUpdateItem && (
+                          <button
+                            type="button"
+                            data-testid={`status-subtask-edit-${subItem.id}`}
+                            onClick={() => handleStartEditSubtask(subItem, note.text)}
+                            className="p-0.5 rounded text-zinc-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition cursor-pointer"
+                            title="Editar seguimiento de tarea"
+                            aria-label="Editar seguimiento de tarea"
+                          >
+                            <Pencil className="w-3 h-3" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          data-testid={`status-comment-copy-${copyKey}`}
+                          onClick={() => void handleCopyFormattedText(note.text, copyKey)}
+                          className="p-0.5 rounded text-zinc-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition cursor-pointer"
+                          title="Copiar seguimiento con formato"
+                          aria-label="Copiar seguimiento con formato"
+                        >
+                          {copiedId === copyKey ? (
+                            <Check className="w-3 h-3 text-emerald-600" />
+                          ) : (
+                            <Copy className="w-3 h-3" />
+                          )}
+                        </button>
+                      </div>
                     )}
-                    <span className="font-mono text-[9.5px] text-[#6B6B66] dark:text-zinc-400 shrink-0">
-                      {formatCommentDateTime(c.updatedAt || c.createdAt)}
-                    </span>
                   </div>
-                  <button
-                    type="button"
-                    data-testid={`status-comment-copy-${c.id}`}
-                    onClick={() => void handleCopyFormattedText(c.text, c.id)}
-                    className="p-0.5 rounded text-zinc-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition cursor-pointer shrink-0"
-                    title="Copiar seguimiento con formato"
-                    aria-label="Copiar seguimiento con formato"
-                  >
-                    {copiedId === c.id ? (
-                      <Check className="w-3 h-3 text-emerald-600" />
-                    ) : (
-                      <Copy className="w-3 h-3" />
-                    )}
-                  </button>
+
+                  {isEditingSub ? (
+                    <div className="space-y-1.5 pt-0.5">
+                      <div className="flex items-center gap-0.5 flex-wrap">
+                        {(
+                          [
+                            { action: 'bold' as const, icon: Bold, label: 'Negrita (⌘/Ctrl+B)' },
+                            { action: 'italic' as const, icon: Italic, label: 'Cursiva (⌘/Ctrl+I)' },
+                            { action: 'strike' as const, icon: Strikethrough, label: 'Tachado' },
+                            { action: 'code' as const, icon: Code, label: 'Código' },
+                            { action: 'ul' as const, icon: List, label: 'Lista con viñetas' },
+                            { action: 'ol' as const, icon: ListOrdered, label: 'Lista numerada' },
+                            { action: 'indent' as const, icon: IndentIncrease, label: 'Aumentar sangría (Tab)' },
+                            { action: 'outdent' as const, icon: IndentDecrease, label: 'Reducir sangría (Shift+Tab)' },
+                          ]
+                        ).map(({ action, icon: Icon, label }) => (
+                          <button
+                            key={action}
+                            type="button"
+                            title={label}
+                            aria-label={label}
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => applySubtaskFormat(action)}
+                            className="p-1 rounded-[3px] text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 transition cursor-pointer"
+                          >
+                            <Icon className="w-3 h-3" />
+                          </button>
+                        ))}
+                        <div className="relative">
+                          <button
+                            type="button"
+                            title="Color de texto"
+                            aria-label="Color de texto"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => setSubtaskShowColorMenu((prev) => !prev)}
+                            className="p-1 rounded-[3px] text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 transition cursor-pointer"
+                          >
+                            <Palette className="w-3 h-3" />
+                          </button>
+                          {subtaskShowColorMenu && (
+                            <div className="absolute left-0 top-full mt-1 z-30 flex items-center gap-1 p-1.5 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg">
+                              {STATUS_TEXT_COLORS.map((col) => (
+                                <button
+                                  key={col.id}
+                                  type="button"
+                                  title={col.label}
+                                  aria-label={`Color ${col.label}`}
+                                  onMouseDown={(e) => e.preventDefault()}
+                                  onClick={() => applySubtaskColor(col.hex)}
+                                  className={`w-4 h-4 rounded-full ${col.swatch} border border-black/15 dark:border-white/20 hover:scale-110 transition cursor-pointer`}
+                                />
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div
+                        ref={subtaskEditorRef}
+                        role="textbox"
+                        aria-multiline="true"
+                        aria-label={`Editar seguimiento de ${subItem.name}`}
+                        data-testid={`status-subtask-edit-input-${subItem.id}`}
+                        contentEditable={true}
+                        suppressContentEditableWarning={true}
+                        onInput={syncSubtaskEditorToMarkdown}
+                        onPaste={(e) => {
+                          e.preventDefault();
+                          const htmlData = e.clipboardData?.getData('text/html');
+                          const plain = e.clipboardData?.getData('text/plain') || '';
+                          if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
+                            if (htmlData && htmlData.trim()) {
+                              document.execCommand('insertHTML', false, sanitizePastedHtml(htmlData));
+                            } else if (/(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|~~[^~\n]+?~~|`[^`\n]+?`|\{c:#[0-9a-fA-F]{6}\}|^\s*[-•*]\s+|^\s*\d+\.\s+)/m.test(plain)) {
+                              document.execCommand('insertHTML', false, statusMarkdownToHtml(plain));
+                            } else {
+                              document.execCommand('insertText', false, plain);
+                            }
+                          }
+                          syncSubtaskEditorToMarkdown();
+                        }}
+                        onKeyDown={(e) => {
+                          if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                            e.preventDefault();
+                            handleSaveSubtaskNote(subItem);
+                          } else if (e.key === 'Escape') {
+                            e.preventDefault();
+                            handleCancelEditSubtask();
+                          } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
+                            e.preventDefault();
+                            applySubtaskFormat('bold');
+                          } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
+                            e.preventDefault();
+                            applySubtaskFormat('italic');
+                          } else if (e.key === 'Tab') {
+                            e.preventDefault();
+                            applySubtaskFormat(e.shiftKey ? 'outdent' : 'indent');
+                          }
+                        }}
+                        className="w-full min-h-[56px] max-h-[200px] px-2.5 py-1.5 rounded-[4px] border border-indigo-400 dark:border-indigo-600 bg-white dark:bg-zinc-950 text-xs text-[#0C0C09] dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-indigo-500/40 overflow-y-auto break-words [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_blockquote]:pl-4 [&_blockquote]:m-0 [&_code]:px-1 [&_code]:rounded [&_code]:bg-zinc-100 dark:[&_code]:bg-zinc-800 [&_code]:border [&_code]:border-zinc-200 dark:[&_code]:border-zinc-700 [&_code]:font-mono [&_code]:text-[10.5px] [&_s]:line-through [&_del]:line-through"
+                      />
+
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] text-[#6B6B66] dark:text-zinc-400">
+                          ⌘/Ctrl + Enter guardar · Esc cancelar
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={handleCancelEditSubtask}
+                            className="px-2 py-0.5 rounded-[3px] text-[10.5px] text-[#6B6B66] dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="button"
+                            data-testid={`status-subtask-save-${subItem.id}`}
+                            onClick={() => handleSaveSubtaskNote(subItem)}
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[3px] bg-indigo-600 text-white text-[10.5px] font-semibold hover:bg-indigo-500 transition cursor-pointer"
+                          >
+                            <Check className="w-3 h-3" />
+                            <span>Guardar</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      onDoubleClick={() => {
+                        if (onUpdateItem) handleStartEditSubtask(subItem, note.text);
+                      }}
+                      title={onUpdateItem ? 'Doble clic para editar seguimiento de esta tarea' : undefined}
+                    >
+                      <FormattedStatusText text={note.text} />
+                    </div>
+                  )}
                 </div>
-                <FormattedStatusText text={c.text} />
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

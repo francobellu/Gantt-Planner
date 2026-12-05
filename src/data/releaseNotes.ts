@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.44.2',
+    date: '06 Dic 2026',
+    title: 'Edición WYSIWYG unificada del seguimiento de subtareas desde el proyecto',
+    isLatest: true,
+    features: [
+      'Agrupado el seguimiento de subtareas en una sola nota unificada por tarea y añadida edición inline WYSIWYG (lápiz o doble clic, barra de formato, colores, pegado formateado y Ctrl/Cmd+Enter) directamente desde el panel de seguimiento del proyecto',
+    ],
+  },
+  {
     version: '1.44.1',
     date: '06 Dic 2026',
     title: 'Priorizar nota propia del proyecto en Seguimiento al colapsar',
-    isLatest: true,
     features: [
       'En filas de proyecto colapsadas, se muestra siempre la nota propia del proyecto si existe y solo se usa el rollup de subtareas como fallback cuando el proyecto no tiene nota propia',
     ],
