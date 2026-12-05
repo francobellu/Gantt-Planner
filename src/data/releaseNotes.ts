@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.44.1',
+    date: '06 Dic 2026',
+    title: 'Priorizar nota propia del proyecto en Seguimiento al colapsar',
+    isLatest: true,
+    features: [
+      'En filas de proyecto colapsadas, se muestra siempre la nota propia del proyecto si existe y solo se usa el rollup de subtareas como fallback cuando el proyecto no tiene nota propia',
+    ],
+  },
+  {
     version: '1.44.0',
     date: '05 Dic 2026',
     title: 'Nota única editable de Seguimiento con fecha de última edición',
-    isLatest: true,
     features: [
       'Convertido Seguimiento en una única caja WYSIWYG editable por elemento con fecha de última edición y auto-guardado al salir',
       'unificadas notas previas sin pérdida de datos y actualizado el indicador Editado en la tabla',

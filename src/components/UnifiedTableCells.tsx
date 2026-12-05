@@ -836,23 +836,27 @@ export function renderUnifiedProjectCell(
         ? collectProjectRollupComments(project, projectItems, projectIndex)
         : [];
       const firstOwn = getLatestStatusComment(project.statusComments);
-      const latest =
-        !isProjectRollupMode && ownUnified.text
-          ? {
-              ...(firstOwn || {
-                id: ownUnified.id || 'note',
-                text: ownUnified.text,
-                createdAt: ownUnified.createdAt || new Date().toISOString(),
-              }),
+      // Always prioritize the project's own Seguimiento note even when collapsed;
+      // only fall back to a subtask rollup note when the project itself has no note.
+      const latest = ownUnified.text
+        ? {
+            ...(firstOwn || {
+              id: ownUnified.id || 'note',
               text: ownUnified.text,
-              updatedAt: ownUnified.updatedAt,
-              sourceCode: undefined as string | undefined,
-              sourceName: undefined as string | undefined,
-            }
-          : isProjectRollupMode
-          ? rollupComments[0]
-          : undefined;
-      const count = isProjectRollupMode ? rollupComments.length : ownUnified.text ? 1 : 0;
+              createdAt: ownUnified.createdAt || new Date().toISOString(),
+            }),
+            text: ownUnified.text,
+            updatedAt: ownUnified.updatedAt,
+            sourceCode: undefined as string | undefined,
+            sourceName: undefined as string | undefined,
+          }
+        : isProjectRollupMode
+        ? rollupComments[0]
+        : undefined;
+      const subtaskNoteCount = isProjectRollupMode
+        ? rollupComments.filter((c) => c.ownerType === 'item').length
+        : 0;
+      const count = (ownUnified.text ? 1 : 0) + subtaskNoteCount;
       return (
         <div
           key={colKey}
