@@ -1096,9 +1096,9 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
       e.key === '\u001f' ||
       e.code === 'Minus' ||
       e.code === 'NumpadSubtract' ||
+      e.code === 'Slash' ||
       e.keyCode === 189 ||
-      e.keyCode === 173 ||
-      (e.code === 'Slash' && e.key !== '/');
+      e.keyCode === 173;
     const isPeriodKey =
       e.key === '.' || e.code === 'Period' || e.code === 'NumpadDecimal' || e.keyCode === 190;
 

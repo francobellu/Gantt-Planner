@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.44.5',
+    date: '06 Dic 2026',
+    title: 'Aceptar code Slash en Ctrl + - para teclados ISO en macOS',
+    isLatest: true,
+    features: [
+      'Eliminada la exclusión e.key !== / al detectar code Slash con Ctrl en macOS, ya que Chromium reporta key / con layout ASCII al pulsar Ctrl + - en teclados españoles/italianos',
+    ],
+  },
+  {
     version: '1.44.4',
     date: '06 Dic 2026',
     title: 'Corregir detección de Ctrl + - en teclados ISO/macOS y tachado CSS',
-    isLatest: true,
     features: [
       'Añadida detección compatible con teclados españoles/ISO en macOS (keyCode 189/173, Slash sin /, NumpadSubtract, _ y 0x1F) para Ctrl + -, desactivado styleWithCSS antes de strikeThrough y soporte de text-decoration: line-through al serializar',
     ],
