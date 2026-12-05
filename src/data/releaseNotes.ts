@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.43.6',
+    date: '05 Dic 2026',
+    title: 'Expandir calendario en zoom out horizontal y vertical',
+    isLatest: true,
+    features: [
+      'Medido el viewport del timeline con ResizeObserver para extender los días del calendario al hacer zoom out hasta cubrir todo el ancho y expandir el cuerpo del calendario verticalmente hasta el fondo del contenedor',
+    ],
+  },
+  {
     version: '1.43.5',
     date: '04 Dic 2026',
     title: 'Eliminar parpadeo al arrastrar proyectos',
-    isLatest: true,
     features: [
       'Usado hit-testing por snapshots sin desplazamiento en startProjectRowReorderDrag y memoizado el cambio de dragOverProject para eliminar el parpadeo al reordenar entre releases',
     ],

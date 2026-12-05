@@ -1521,6 +1521,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   const splitPaneRef = useRef<HTMLDivElement>(null);
   const tableHeaderRef = useRef<HTMLDivElement>(null);
   const calendarHeaderRef = useRef<HTMLDivElement>(null);
+  const [timelineViewportSize, setTimelineViewportSize] = useState<{
+    width: number;
+    height: number;
+  }>({ width: 0, height: 0 });
 
   const [hoveredDepKey, setHoveredDepKey] = useState<string | null>(
     initialHoveredDepKey || null
@@ -1972,6 +1976,30 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       else setInternalShowTable(false);
     }
   };
+
+  useEffect(() => {
+    const hEl = scrollContainerRef.current;
+    const vEl = splitPaneRef.current;
+    if (!hEl && !vEl) return;
+
+    const updateSize = () => {
+      const nextW = hEl ? hEl.clientWidth : 0;
+      const nextH = vEl ? vEl.clientHeight : 0;
+      setTimelineViewportSize((prev) =>
+        prev.width === nextW && prev.height === nextH ? prev : { width: nextW, height: nextH }
+      );
+    };
+
+    updateSize();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateSize);
+      return () => window.removeEventListener('resize', updateSize);
+    }
+    const ro = new ResizeObserver(updateSize);
+    if (hEl) ro.observe(hEl);
+    if (vEl) ro.observe(vEl);
+    return () => ro.disconnect();
+  }, [scrollContainerRef, showTable, viewFormat, splitWidth]);
 
   const startResizeUnifiedColumn = (colKey: UnifiedColumnKey, e: React.MouseEvent) => {
     e.preventDefault();
@@ -4821,12 +4849,25 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     return dates.size > 0 ? Array.from(dates) : undefined;
   }, [visibleProjectGroups, releases, timelineScopedItems, hiddenReleaseIds, displayRows]);
 
-  // Compute timeline date range with padding before and after project and visible releases
+  // Compute timeline date range with padding before and after project and visible releases,
+  // expanding horizontally when zoomed out so the calendar always covers the full viewport width.
   const { timelineDays, timelineStart, monthGroups, todayIndex } = useMemo(() => {
     const today = startOfDay(new Date());
     const { timelineStart: paddedStart, timelineEnd: paddedEnd } =
       computeTimelineBounds(timelineScopedItems, today, timelineDates);
-    const days = eachDayOfInterval({ start: paddedStart, end: paddedEnd });
+    const baseDays = eachDayOfInterval({ start: paddedStart, end: paddedEnd });
+    const minDaysForViewport =
+      timelineViewportSize.width > 0 && dayWidth > 0
+        ? Math.ceil(timelineViewportSize.width / dayWidth)
+        : 0;
+    const effectiveEnd =
+      baseDays.length < minDaysForViewport
+        ? addDays(paddedStart, minDaysForViewport - 1)
+        : paddedEnd;
+    const days =
+      effectiveEnd.getTime() === paddedEnd.getTime()
+        ? baseDays
+        : eachDayOfInterval({ start: paddedStart, end: effectiveEnd });
 
     // Group consecutive days by Month + Year for the top header tier
     const groups: { label: string; shortLabel: string; count: number }[] = [];
@@ -4851,7 +4892,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       monthGroups: groups,
       todayIndex: tIdx,
     };
-  }, [timelineScopedItems, timelineDates]);
+  }, [timelineScopedItems, timelineDates, timelineViewportSize.width, dayWidth]);
 
   const toggleMultiSelectProject = (projectId: string, shiftKey = false) => {
     if (shiftKey && lastMultiAnchorRef.current) {
@@ -6545,7 +6586,13 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   }, [depDragState, itemRowMap, enrichedItemById, items]);
 
   const totalCanvasWidth = timelineDays.length * dayWidth;
-  const totalCanvasHeight = Math.max(displayRows.length * ROW_HEIGHT + 56, 360) + collapseBottomSpacerPx;
+  const effectiveCanvasBodyHeight = Math.max(
+    displayRows.length * ROW_HEIGHT + 52,
+    Math.max(0, timelineViewportSize.height - HEADER_HEIGHT)
+  );
+  const totalCanvasHeight =
+    Math.max(displayRows.length * ROW_HEIGHT + 56, 360, timelineViewportSize.height) +
+    collapseBottomSpacerPx;
 
   // Group and tier milestone vertical guides to avoid label collision when dates coincide or are adjacent
   const milestoneGuides = useMemo(() => {
@@ -9281,7 +9328,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             </div>
 
             {/* Canvas Body: Background Columns + Horizontal Rows + SVG Dependencies + Project Summary & Task/Slack/Milestone Bars */}
-            <div className="relative z-10" style={{ height: displayRows.length * ROW_HEIGHT + 52 }}>
+            <div className="relative z-10" style={{ height: effectiveCanvasBodyHeight }}>
               {/* Vertical Day Columns & Weekend Shading (configurable) */}
               <div className="absolute inset-0 flex pointer-events-none z-[1]">
                 {timelineDays.map((day, idx) => {
