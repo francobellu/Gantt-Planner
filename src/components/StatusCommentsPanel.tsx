@@ -1037,6 +1037,78 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
     handleCancelEditSubtask();
   };
 
+  const tryToggleBulletFromAsteriskSpace = (
+    editorEl: HTMLDivElement | null,
+    applyFormat: (action: StatusFormatAction) => void
+  ): boolean => {
+    if (!editorEl || typeof window === 'undefined' || typeof document === 'undefined') return false;
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || !sel.isCollapsed) return false;
+    const range = sel.getRangeAt(0);
+    if (!editorEl.contains(range.startContainer)) return false;
+
+    let blockEl: HTMLElement = editorEl;
+    let cur: Node | null = range.startContainer;
+    while (cur && cur !== editorEl) {
+      if (cur.nodeType === 1) {
+        const tag = (cur as HTMLElement).tagName.toLowerCase();
+        if (tag === 'li' || tag === 'div' || tag === 'p') {
+          blockEl = cur as HTMLElement;
+          break;
+        }
+      }
+      cur = cur.parentNode;
+    }
+
+    const prefixRange = document.createRange();
+    prefixRange.selectNodeContents(blockEl);
+    prefixRange.setEnd(range.startContainer, range.startOffset);
+    const prefixText = prefixRange.toString().replace(/\u00A0/g, ' ');
+    if (prefixText !== '*' && prefixText !== '-') return false;
+
+    prefixRange.deleteContents();
+    applyFormat('ul');
+    return true;
+  };
+
+  const handleRichEditorKeyDown = (
+    e: React.KeyboardEvent<HTMLDivElement>,
+    opts: {
+      editorEl: HTMLDivElement | null;
+      applyFormat: (action: StatusFormatAction) => void;
+      onSave: () => void;
+      onCancel?: () => void;
+    }
+  ) => {
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key === 'Enter') {
+      e.preventDefault();
+      opts.onSave();
+    } else if (e.key === 'Escape' && opts.onCancel) {
+      e.preventDefault();
+      opts.onCancel();
+    } else if (mod && !e.altKey && e.key.toLowerCase() === 'b') {
+      e.preventDefault();
+      opts.applyFormat('bold');
+    } else if (mod && !e.altKey && e.key.toLowerCase() === 'i') {
+      e.preventDefault();
+      opts.applyFormat('italic');
+    } else if (e.ctrlKey && !e.metaKey && !e.altKey && (e.key === '-' || e.code === 'Minus')) {
+      e.preventDefault();
+      opts.applyFormat('strike');
+    } else if (e.ctrlKey && !e.metaKey && !e.altKey && (e.key === '.' || e.code === 'Period')) {
+      e.preventDefault();
+      opts.applyFormat('ul');
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      opts.applyFormat(e.shiftKey ? 'outdent' : 'indent');
+    } else if (e.key === ' ' && !mod && !e.altKey) {
+      if (tryToggleBulletFromAsteriskSpace(opts.editorEl, opts.applyFormat)) {
+        e.preventDefault();
+      }
+    }
+  };
+
   const primaryCopyKey = unifiedNote.id || 'note';
 
   return (
@@ -1118,9 +1190,9 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
             [
               { action: 'bold', icon: Bold, title: 'Negrita (⌘/Ctrl + B)' },
               { action: 'italic', icon: Italic, title: 'Cursiva (⌘/Ctrl + I)' },
-              { action: 'strike', icon: Strikethrough, title: 'Tachado' },
+              { action: 'strike', icon: Strikethrough, title: 'Tachado (Ctrl + -)' },
               { action: 'code', icon: Code, title: 'Código en línea' },
-              { action: 'ul', icon: List, title: 'Lista con viñetas' },
+              { action: 'ul', icon: List, title: 'Lista con viñetas (Ctrl + . o * + Espacio)' },
               { action: 'ol', icon: ListOrdered, title: 'Lista numerada' },
               { action: 'indent', icon: IndentIncrease, title: 'Aumentar sangría (Tab)' },
               { action: 'outdent', icon: IndentDecrease, title: 'Reducir sangría (Shift + Tab)' },
@@ -1220,21 +1292,13 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
               }
               syncEditorToMarkdown();
             }}
-            onKeyDown={(e) => {
-              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                e.preventDefault();
-                handleSave();
-              } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
-                e.preventDefault();
-                applyEditorFormat('bold');
-              } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
-                e.preventDefault();
-                applyEditorFormat('italic');
-              } else if (e.key === 'Tab') {
-                e.preventDefault();
-                applyEditorFormat(e.shiftKey ? 'outdent' : 'indent');
-              }
-            }}
+            onKeyDown={(e) =>
+              handleRichEditorKeyDown(e, {
+                editorEl: editorRef.current,
+                applyFormat: applyEditorFormat,
+                onSave: () => handleSave(),
+              })
+            }
             className={`w-full px-2.5 py-1.5 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-[#0C0C09] dark:text-zinc-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30 overflow-y-auto break-words [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_blockquote]:pl-4 [&_blockquote]:m-0 [&_code]:px-1 [&_code]:rounded [&_code]:bg-zinc-100 dark:[&_code]:bg-zinc-800 [&_code]:border [&_code]:border-zinc-200 dark:[&_code]:border-zinc-700 [&_code]:font-mono [&_code]:text-[10.5px] [&_s]:line-through [&_del]:line-through ${
               compact ? 'min-h-[84px] max-h-[220px]' : 'min-h-[120px] max-h-[320px]'
             }`}
@@ -1406,9 +1470,9 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
                           [
                             { action: 'bold' as const, icon: Bold, label: 'Negrita (⌘/Ctrl+B)' },
                             { action: 'italic' as const, icon: Italic, label: 'Cursiva (⌘/Ctrl+I)' },
-                            { action: 'strike' as const, icon: Strikethrough, label: 'Tachado' },
+                            { action: 'strike' as const, icon: Strikethrough, label: 'Tachado (Ctrl+-)' },
                             { action: 'code' as const, icon: Code, label: 'Código' },
-                            { action: 'ul' as const, icon: List, label: 'Lista con viñetas' },
+                            { action: 'ul' as const, icon: List, label: 'Lista con viñetas (Ctrl+. o * )' },
                             { action: 'ol' as const, icon: ListOrdered, label: 'Lista numerada' },
                             { action: 'indent' as const, icon: IndentIncrease, label: 'Aumentar sangría (Tab)' },
                             { action: 'outdent' as const, icon: IndentDecrease, label: 'Reducir sangría (Shift+Tab)' },
@@ -1479,24 +1543,14 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
                           }
                           syncSubtaskEditorToMarkdown();
                         }}
-                        onKeyDown={(e) => {
-                          if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                            e.preventDefault();
-                            handleSaveSubtaskNote(subItem);
-                          } else if (e.key === 'Escape') {
-                            e.preventDefault();
-                            handleCancelEditSubtask();
-                          } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
-                            e.preventDefault();
-                            applySubtaskFormat('bold');
-                          } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
-                            e.preventDefault();
-                            applySubtaskFormat('italic');
-                          } else if (e.key === 'Tab') {
-                            e.preventDefault();
-                            applySubtaskFormat(e.shiftKey ? 'outdent' : 'indent');
-                          }
-                        }}
+                        onKeyDown={(e) =>
+                          handleRichEditorKeyDown(e, {
+                            editorEl: subtaskEditorRef.current,
+                            applyFormat: applySubtaskFormat,
+                            onSave: () => handleSaveSubtaskNote(subItem),
+                            onCancel: handleCancelEditSubtask,
+                          })
+                        }
                         className="w-full min-h-[56px] max-h-[200px] px-2.5 py-1.5 rounded-[4px] border border-indigo-400 dark:border-indigo-600 bg-white dark:bg-zinc-950 text-xs text-[#0C0C09] dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-indigo-500/40 overflow-y-auto break-words [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_blockquote]:pl-4 [&_blockquote]:m-0 [&_code]:px-1 [&_code]:rounded [&_code]:bg-zinc-100 dark:[&_code]:bg-zinc-800 [&_code]:border [&_code]:border-zinc-200 dark:[&_code]:border-zinc-700 [&_code]:font-mono [&_code]:text-[10.5px] [&_s]:line-through [&_del]:line-through"
                       />
 

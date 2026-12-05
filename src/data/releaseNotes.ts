@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.44.3',
+    date: '06 Dic 2026',
+    title: 'Atajos reversibles en editor Seguimiento (* espacio, Cmd+-, Cmd+.)',
+    isLatest: true,
+    features: [
+      'Añadida conversión automática reversible de * + espacio (o - + espacio) a viñeta, Cmd/Ctrl + - para alternar texto tachado y Cmd/Ctrl + . para alternar viñeta en el editor principal y en la edición de subtareas',
+    ],
+  },
+  {
     version: '1.44.2',
     date: '06 Dic 2026',
     title: 'Edición WYSIWYG unificada del seguimiento de subtareas desde el proyecto',
-    isLatest: true,
     features: [
       'Agrupado el seguimiento de subtareas en una sola nota unificada por tarea y añadida edición inline WYSIWYG (lápiz o doble clic, barra de formato, colores, pegado formateado y Ctrl/Cmd+Enter) directamente desde el panel de seguimiento del proyecto',
     ],
