@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Check, CheckCircle2, Flame, Globe, MessageSquare } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Copy, Flame, Globe, MessageSquare } from 'lucide-react';
 import {
   ComputedGanttItem,
   GanttItem,
@@ -21,7 +21,12 @@ import { checkTaskReleaseCompliance } from '../utils/releaseEngine';
 import { getProjectAccent } from '../utils/themeTokens';
 import { AlertLevelBadge, CommentsCountBadge } from './TableRowPrimitives';
 import { AndroidIcon, AppleIosIcon } from './PlatformIcons';
-import { EntityCommentsDrawerTarget, formatCommentShortDate, FormattedStatusText } from './StatusCommentsPanel';
+import {
+  copyFormattedStatusText,
+  EntityCommentsDrawerTarget,
+  formatCommentShortDate,
+  FormattedStatusText,
+} from './StatusCommentsPanel';
 import { UnifiedColumnKey } from './UnifiedTableColumns';
 
 const TEAM_COLOR_BADGE_MAP: Record<string, { container: string; dot: string }> = {
@@ -316,6 +321,8 @@ export const StatusCommentsInlineCell: React.FC<{
   rollupOriginTestId?: string;
   onOpen: () => void;
 }> = ({ latest, count, compact, openTestId, countTestId, rollupOriginTestId, onOpen }) => {
+  const [copiedCell, setCopiedCell] = useState(false);
+
   if (!latest) {
     return (
       <button
@@ -333,31 +340,54 @@ export const StatusCommentsInlineCell: React.FC<{
     );
   }
 
+  const handleCopyCell = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const ok = await copyFormattedStatusText(latest.text);
+    if (ok) {
+      setCopiedCell(true);
+      setTimeout(() => setCopiedCell(false), 1500);
+    }
+  };
+
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       data-testid={openTestId}
+      onMouseDown={(e) => {
+        // Prevent parent row drag-and-drop so the user can select formatted text directly
+        e.stopPropagation();
+      }}
       onClick={(e) => {
         e.stopPropagation();
+        const selected = typeof window !== 'undefined' ? window.getSelection()?.toString() : '';
+        if (selected && selected.trim().length > 0) return;
         onOpen();
       }}
-      className={`w-full text-left flex ${
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          onOpen();
+        }
+      }}
+      className={`group/statuscell w-full text-left flex ${
         compact ? 'items-center' : 'items-start'
       } justify-between gap-2 px-1.5 py-1 rounded-[4px] border border-transparent hover:border-indigo-200 dark:hover:border-indigo-800 hover:bg-indigo-50/70 dark:hover:bg-indigo-950/30 transition cursor-pointer min-w-0`}
-      title={latest.text}
+      title="Clic para abrir seguimiento · Selecciona texto para copiar con formato"
     >
-      <div className="min-w-0 flex-1 space-y-0.5">
+      <div className="min-w-0 flex-1 space-y-0.5 select-text cursor-text">
         {!compact && latest.sourceCode && (
           <div
             data-testid={rollupOriginTestId}
-            className="inline-flex items-center px-1 py-0 rounded-[2px] bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-[9px] font-mono font-bold text-indigo-700 dark:text-indigo-300 max-w-full truncate"
+            className="inline-flex items-center px-1 py-0 rounded-[2px] bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-[9px] font-mono font-bold text-indigo-700 dark:text-indigo-300 max-w-full truncate select-none"
           >
             {`↳ ${latest.sourceCode}${latest.sourceName ? ` · ${latest.sourceName}` : ''}`}
           </div>
         )}
         <FormattedStatusText text={latest.text} compact={compact} />
         {!compact && (
-          <div className="flex items-center gap-1.5 flex-wrap font-mono text-[9.5px] text-[#6B6B66] dark:text-zinc-400">
+          <div className="flex items-center gap-1.5 flex-wrap font-mono text-[9.5px] text-[#6B6B66] dark:text-zinc-400 select-none">
             <span>{formatCommentShortDate(latest.createdAt)}</span>
             {latest.progressAfter !== undefined && (
               <span className="px-1 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold">
@@ -372,8 +402,25 @@ export const StatusCommentsInlineCell: React.FC<{
           </div>
         )}
       </div>
-      <CommentsCountBadge count={count} testId={countTestId} />
-    </button>
+      <div className="flex items-center gap-1 shrink-0 select-none">
+        <button
+          type="button"
+          data-testid={openTestId ? `${openTestId}-copy-btn` : undefined}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={handleCopyCell}
+          title={copiedCell ? 'Copiado con formato' : 'Copiar seguimiento con formato'}
+          aria-label="Copiar seguimiento con formato"
+          className={`p-1 rounded-[3px] border transition cursor-pointer ${
+            copiedCell
+              ? 'opacity-100 bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
+              : 'opacity-0 group-hover/statuscell:opacity-100 focus:opacity-100 bg-white/90 dark:bg-zinc-900 border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:border-indigo-300 dark:hover:border-indigo-700'
+          }`}
+        >
+          {copiedCell ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+        </button>
+        <CommentsCountBadge count={count} testId={countTestId} />
+      </div>
+    </div>
   );
 };
 

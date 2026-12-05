@@ -51,7 +51,15 @@ export function normalizeStatusColorToHex(raw: string | null | undefined): strin
   if (!val || val === 'inherit' || val === 'initial' || val === 'currentcolor') return null;
   if (/^#[0-9a-f]{6}$/i.test(val)) {
     const up = val.toUpperCase();
-    if (up === '#0C0C09' || up === '#000000' || up === '#18181B' || up === '#F4F4F5' || up === '#FFFFFF') {
+    if (
+      up === '#0C0C09' ||
+      up === '#000000' ||
+      up === '#18181B' ||
+      up === '#F4F4F5' ||
+      up === '#E4E4E7' ||
+      up === '#D4D4D8' ||
+      up === '#FFFFFF'
+    ) {
       return null;
     }
     return up;
@@ -84,6 +92,7 @@ export function serializeRichEditorDomToMarkdown(root: HTMLElement): string {
     }
     if (node.nodeType !== 1) return '';
     const el = node as HTMLElement;
+    if (el.getAttribute('data-status-marker') === 'true') return '';
     const tag = el.tagName.toLowerCase();
     if (tag === 'br') return '\n';
     let inner = Array.from(el.childNodes).map(serializeInline).join('');
@@ -188,15 +197,29 @@ export function serializeRichEditorDomToMarkdown(root: HTMLElement): string {
     }
 
     if (tag === 'div' || tag === 'p') {
+      const lineKind = el.getAttribute('data-status-line-kind');
+      const extraIndent = Math.max(0, Number(el.getAttribute('data-status-indent') || '0') || 0);
+      const effectiveIndent = indentLevel + extraIndent;
+      if (lineKind === 'ul') {
+        const inlineText = Array.from(el.childNodes).map(serializeInline).join('').trim();
+        lines.push(`${'  '.repeat(effectiveIndent)}- ${inlineText}`);
+        return;
+      }
+      if (lineKind === 'ol') {
+        const olNum = el.getAttribute('data-status-ol-num') || '1';
+        const inlineText = Array.from(el.childNodes).map(serializeInline).join('').trim();
+        lines.push(`${'  '.repeat(effectiveIndent)}${olNum}. ${inlineText}`);
+        return;
+      }
       const hasBlockKids = Array.from(el.children).some((c) => {
         const t = c.tagName.toLowerCase();
         return t === 'ul' || t === 'ol' || t === 'div' || t === 'p' || t === 'blockquote';
       });
       if (hasBlockKids) {
-        Array.from(el.childNodes).forEach((child) => walkBlock(child, indentLevel));
+        Array.from(el.childNodes).forEach((child) => walkBlock(child, effectiveIndent));
       } else {
         const inlineText = Array.from(el.childNodes).map(serializeInline).join('');
-        pushInlineLines(inlineText, indentLevel);
+        pushInlineLines(inlineText, effectiveIndent);
       }
       return;
     }
@@ -318,6 +341,7 @@ export function sanitizePastedHtml(rawHtml: string): string {
     }
     if (node.nodeType !== 1) return '';
     const el = node as HTMLElement;
+    if (el.getAttribute('data-status-marker') === 'true') return '';
     const tag = el.tagName.toLowerCase();
     if (tag === 'script' || tag === 'style' || tag === 'meta' || tag === 'link') return '';
     const inner = Array.from(el.childNodes).map(cleanNode).join('');
@@ -350,7 +374,7 @@ function renderInlineFormattedText(line: string, keyPrefix: string): React.React
       const hex = token.slice(3, closeBrace);
       const inner = token.slice(closeBrace + 1, -4);
       nodes.push(
-        <span key={key} style={{ color: hex }}>
+        <span key={key} data-status-color={hex} style={{ color: hex }}>
           {renderInlineFormattedText(inner, `${key}-c`)}
         </span>
       );
@@ -392,21 +416,160 @@ function renderInlineFormattedText(line: string, keyPrefix: string): React.React
   return nodes.length > 0 ? nodes : [line];
 }
 
+/**
+ * Copies a status Markdown string to the clipboard with both rich HTML (for formatted paste
+ * into another Seguimiento note or rich editors) and Markdown plain text fallback.
+ */
+export async function copyFormattedStatusText(markdown: string): Promise<boolean> {
+  const html = statusMarkdownToHtml(markdown);
+  const plain = markdown;
+  try {
+    if (
+      typeof navigator !== 'undefined' &&
+      navigator.clipboard &&
+      typeof ClipboardItem !== 'undefined' &&
+      typeof navigator.clipboard.write === 'function'
+    ) {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          'text/html': new Blob([html], { type: 'text/html' }),
+          'text/plain': new Blob([plain], { type: 'text/plain' }),
+        }),
+      ]);
+      return true;
+    }
+  } catch {
+    // Fall through to execCommand / writeText fallbacks
+  }
+  try {
+    if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
+      const onCopy = (ev: ClipboardEvent) => {
+        ev.preventDefault();
+        ev.clipboardData?.setData('text/html', html);
+        ev.clipboardData?.setData('text/plain', plain);
+      };
+      document.addEventListener('copy', onCopy, { once: true });
+      const ok = document.execCommand('copy');
+      document.removeEventListener('copy', onCopy);
+      if (ok) return true;
+    }
+  } catch {
+    // Fall through to writeText
+  }
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(plain);
+      return true;
+    }
+  } catch {
+    // Ignore clipboard permission errors
+  }
+  return false;
+}
+
+/**
+ * Serializes a user text selection inside `FormattedStatusText` into both rich semantic HTML
+ * and our canonical Markdown subset, preserving inline styles (bold, italic, strike, code, color),
+ * lists, and indentation even for partial selections.
+ */
+export function serializeFormattedSelectionToClipboard(
+  container: HTMLElement,
+  selection: Selection
+): { html: string; markdown: string } | null {
+  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
+  const range = selection.getRangeAt(0);
+  if (!container.contains(range.commonAncestorContainer)) return null;
+
+  const wrapper = document.createElement('div');
+  wrapper.appendChild(range.cloneContents());
+
+  // If the selection started/ended inside an inline formatting ancestor (e.g. <strong>, color <span>),
+  // wrap the cloned contents with those enclosing inline ancestors so formatting isn't lost.
+  const inlineAncestors: HTMLElement[] = [];
+  let cur: Node | null = range.commonAncestorContainer;
+  if (cur.nodeType === 3) cur = cur.parentNode;
+  while (cur && cur !== container && cur.nodeType === 1) {
+    const el = cur as HTMLElement;
+    const tag = el.tagName.toLowerCase();
+    if (
+      tag === 'strong' ||
+      tag === 'b' ||
+      tag === 'em' ||
+      tag === 'i' ||
+      tag === 'del' ||
+      tag === 's' ||
+      tag === 'strike' ||
+      tag === 'code' ||
+      el.hasAttribute('data-status-color')
+    ) {
+      inlineAncestors.push(el);
+    }
+    cur = cur.parentNode;
+  }
+
+  let contentRoot: HTMLElement = wrapper;
+  if (inlineAncestors.length > 0) {
+    let innerNodes = Array.from(wrapper.childNodes);
+    for (const anc of inlineAncestors) {
+      const cloneTag = document.createElement(anc.tagName.toLowerCase());
+      const colorAttr = anc.getAttribute('data-status-color');
+      if (colorAttr) {
+        cloneTag.setAttribute('data-status-color', colorAttr);
+        cloneTag.style.color = colorAttr;
+      }
+      innerNodes.forEach((n) => cloneTag.appendChild(n));
+      innerNodes = [cloneTag];
+    }
+    const outer = document.createElement('div');
+    innerNodes.forEach((n) => outer.appendChild(n));
+    contentRoot = outer;
+  }
+
+  const markdown = serializeRichEditorDomToMarkdown(contentRoot);
+  if (!markdown) return null;
+
+  const isSingleInlineLine =
+    !markdown.includes('\n') &&
+    !/^\s*(?:[-•*]|\d+\.)\s+/.test(markdown) &&
+    !markdown.startsWith('  ');
+  const html = isSingleInlineLine
+    ? statusInlineMarkdownToHtml(markdown)
+    : statusMarkdownToHtml(markdown);
+  return { html, markdown };
+}
+
 export const FormattedStatusText: React.FC<{
   text: string;
   compact?: boolean;
   className?: string;
 }> = ({ text, compact = false, className = '' }) => {
+  const handleCopy = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    if (typeof window === 'undefined') return;
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed) return;
+    const payload = serializeFormattedSelectionToClipboard(e.currentTarget, sel);
+    if (!payload) return;
+    e.preventDefault();
+    e.clipboardData.setData('text/html', payload.html);
+    e.clipboardData.setData('text/plain', payload.markdown);
+  };
+
   if (compact) {
     return (
-      <div className={`text-[11.5px] text-[#0C0C09] dark:text-zinc-200 leading-snug truncate ${className}`}>
+      <div
+        onCopy={handleCopy}
+        className={`text-[11.5px] text-[#0C0C09] dark:text-zinc-200 leading-snug truncate select-text ${className}`}
+      >
         {renderInlineFormattedText(text.replace(/\r?\n+/g, ' · ').trim(), 'inline')}
       </div>
     );
   }
   const lines = text.split(/\r?\n/);
   return (
-    <div className={`text-xs text-[#0C0C09] dark:text-zinc-100 leading-relaxed space-y-0.5 ${className}`}>
+    <div
+      onCopy={handleCopy}
+      className={`text-xs text-[#0C0C09] dark:text-zinc-100 leading-relaxed space-y-0.5 select-text ${className}`}
+    >
       {lines.map((line, idx) => {
         const leadingSpaces = line.match(/^(\s*)/)?.[1].length ?? 0;
         const indentLevel = Math.floor(leadingSpaces / 2);
@@ -414,8 +577,14 @@ export const FormattedStatusText: React.FC<{
         const ulMatch = line.match(/^\s*[-•*]\s+(.*)$/);
         if (ulMatch) {
           return (
-            <div key={idx} style={indentStyle} className="flex items-start gap-1.5 pl-1">
-              <span className="text-indigo-500 dark:text-indigo-400 font-bold select-none">•</span>
+            <div
+              key={idx}
+              data-status-line-kind="ul"
+              data-status-indent={indentLevel}
+              style={indentStyle}
+              className="flex items-start gap-1.5 pl-1"
+            >
+              <span data-status-marker="true" className="text-indigo-500 dark:text-indigo-400 font-bold select-none">•</span>
               <span className="flex-1 break-words">{renderInlineFormattedText(ulMatch[1], `ul-${idx}`)}</span>
             </div>
           );
@@ -423,8 +592,15 @@ export const FormattedStatusText: React.FC<{
         const olMatch = line.match(/^\s*(\d+)\.\s+(.*)$/);
         if (olMatch) {
           return (
-            <div key={idx} style={indentStyle} className="flex items-start gap-1.5 pl-1">
-              <span className="font-mono text-[11px] font-bold text-indigo-600 dark:text-indigo-400 select-none">
+            <div
+              key={idx}
+              data-status-line-kind="ol"
+              data-status-indent={indentLevel}
+              data-status-ol-num={olMatch[1]}
+              style={indentStyle}
+              className="flex items-start gap-1.5 pl-1"
+            >
+              <span data-status-marker="true" className="font-mono text-[11px] font-bold text-indigo-600 dark:text-indigo-400 select-none">
                 {`${olMatch[1]}.`}
               </span>
               <span className="flex-1 break-words">{renderInlineFormattedText(olMatch[2], `ol-${idx}`)}</span>
@@ -433,7 +609,13 @@ export const FormattedStatusText: React.FC<{
         }
         const body = line.slice(leadingSpaces);
         return (
-          <div key={idx} style={indentStyle} className="whitespace-pre-wrap break-words min-h-[1em]">
+          <div
+            key={idx}
+            data-status-line-kind="p"
+            data-status-indent={indentLevel}
+            style={indentStyle}
+            className="whitespace-pre-wrap break-words min-h-[1em]"
+          >
             {body ? renderInlineFormattedText(body, `p-${idx}`) : '\u00A0'}
           </div>
         );
@@ -697,28 +879,10 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
   };
 
   const handleCopyFormattedComment = async (comment: ProjectRollupComment) => {
-    const html = statusMarkdownToHtml(comment.text);
-    const plain = comment.text;
-    try {
-      if (
-        typeof navigator !== 'undefined' &&
-        navigator.clipboard &&
-        typeof ClipboardItem !== 'undefined' &&
-        typeof navigator.clipboard.write === 'function'
-      ) {
-        await navigator.clipboard.write([
-          new ClipboardItem({
-            'text/html': new Blob([html], { type: 'text/html' }),
-            'text/plain': new Blob([plain], { type: 'text/plain' }),
-          }),
-        ]);
-      } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(plain);
-      }
+    const copied = await copyFormattedStatusText(comment.text);
+    if (copied) {
       setCopiedCommentId(comment.id);
       setTimeout(() => setCopiedCommentId((prev) => (prev === comment.id ? null : prev)), 1500);
-    } catch {
-      // Ignore clipboard permission errors
     }
   };
 

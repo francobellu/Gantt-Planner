@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.43.8',
+    date: '05 Dic 2026',
+    title: 'Copiar y pegar texto formateado desde la columna Seguimiento',
+    isLatest: true,
+    features: [
+      'Permitida selección de texto en la columna Seguimiento sin activar arrastre ni abrir el panel',
+      'añadido onCopy con HTML semántico y Markdown en FormattedStatusText',
+      'añadido botón de copia rápida con formato en cada celda de Seguimiento',
+    ],
+  },
+  {
     version: '1.43.7',
     date: '05 Dic 2026',
     title: 'Conmutador de vistas en ciclo ida y vuelta (Tabla ↔ Dividida ↔ Cronograma)',
-    isLatest: true,
     features: [
       'Actualizado cycleLayoutMode y el conmutador de vistas para alternar en secuencia Tabla → Dividida → Cronograma → Dividida → Tabla con tooltips dinámicos según la dirección',
     ],
