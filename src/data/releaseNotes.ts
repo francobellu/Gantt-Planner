@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.43.9',
+    date: '05 Dic 2026',
+    title: 'Edición inline WYSIWYG de comentarios de seguimiento',
+    isLatest: true,
+    features: [
+      'Añadido updateStatusCommentInEntity en ganttEngine y edición inline WYSIWYG (con barra de formato, colores, listas, pegado formateado, Ctrl/Cmd+Enter y doble clic) en los comentarios de seguimiento',
+    ],
+  },
+  {
     version: '1.43.8',
     date: '05 Dic 2026',
     title: 'Copiar y pegar texto formateado desde la columna Seguimiento',
-    isLatest: true,
     features: [
       'Permitida selección de texto en la columna Seguimiento sin activar arrastre ni abrir el panel',
       'añadido onCopy con HTML semántico y Markdown en FormattedStatusText',

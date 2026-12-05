@@ -627,6 +627,32 @@ export function deleteStatusCommentFromEntity<T extends { statusComments?: Statu
   };
 }
 
+export function updateStatusCommentInEntity<T extends { statusComments?: StatusComment[] }>(
+  entity: T,
+  commentId: string,
+  nextText: string,
+  nowIso: string = new Date().toISOString()
+): T {
+  const trimmed = nextText.trim();
+  if (!trimmed) return entity;
+  const prev = Array.isArray(entity.statusComments) ? entity.statusComments : [];
+  let changed = false;
+  const next = prev.map((c) => {
+    if (c.id !== commentId) return c;
+    changed = true;
+    return {
+      ...c,
+      text: trimmed,
+      updatedAt: nowIso,
+    };
+  });
+  if (!changed) return entity;
+  return {
+    ...entity,
+    statusComments: next,
+  };
+}
+
 export function collectProjectRollupComments(
   project: GanttProject,
   projectItems: ComputedGanttItem[],

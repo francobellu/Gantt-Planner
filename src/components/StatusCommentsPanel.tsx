@@ -11,6 +11,7 @@ import {
   ListOrdered,
   MessageSquare,
   Palette,
+  Pencil,
   Send,
   Strikethrough,
   Trash2,
@@ -30,6 +31,7 @@ import {
   collectProjectRollupComments,
   deleteStatusCommentFromEntity,
   ProjectRollupComment,
+  updateStatusCommentInEntity,
 } from '../utils/ganttEngine';
 
 type StatusFormatAction = 'bold' | 'italic' | 'strike' | 'code' | 'ul' | 'ol' | 'indent' | 'outdent';
@@ -721,7 +723,11 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [showColorMenu, setShowColorMenu] = useState<boolean>(false);
   const [copiedCommentId, setCopiedCommentId] = useState<string | null>(null);
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editDraftText, setEditDraftText] = useState<string>('');
+  const [editShowColorMenu, setEditShowColorMenu] = useState<boolean>(false);
   const editorRef = useRef<HTMLDivElement | null>(null);
+  const editEditorRef = useRef<HTMLDivElement | null>(null);
 
   const entityId = isItem ? item?.id : project?.id;
 
@@ -729,6 +735,9 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
     setDraftAlert(currentAlert);
     setDraftProgress(currentProgress);
     setConfirmDeleteId(null);
+    setEditingCommentId(null);
+    setEditDraftText('');
+    setEditShowColorMenu(false);
     setText('');
     if (editorRef.current) {
       editorRef.current.innerHTML = '';
@@ -898,7 +907,137 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
         onUpdateItem(deleteStatusCommentFromEntity(targetItem, comment.id), false);
       }
     }
+    if (editingCommentId === comment.id) {
+      setEditingCommentId(null);
+      setEditDraftText('');
+      setEditShowColorMenu(false);
+    }
     setConfirmDeleteId(null);
+  };
+
+  const syncEditEditorToMarkdown = () => {
+    const el = editEditorRef.current;
+    if (!el) return;
+    const md = serializeRichEditorDomToMarkdown(el);
+    setEditDraftText(md);
+  };
+
+  const handleStartEdit = (comment: ProjectRollupComment) => {
+    setConfirmDeleteId(null);
+    setEditShowColorMenu(false);
+    setEditingCommentId(comment.id);
+    setEditDraftText(comment.text);
+    requestAnimationFrame(() => {
+      const el = editEditorRef.current;
+      if (!el) return;
+      el.innerHTML = statusMarkdownToHtml(comment.text);
+      el.focus();
+      if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        range.collapse(false);
+        const sel = window.getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(range);
+      }
+    });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingCommentId(null);
+    setEditDraftText('');
+    setEditShowColorMenu(false);
+  };
+
+  const applyEditFormat = (action: StatusFormatAction) => {
+    const el = editEditorRef.current;
+    if (!el) return;
+    el.focus();
+    if (action === 'code') {
+      if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0) {
+          const range = sel.getRangeAt(0);
+          const containerEl =
+            range.commonAncestorContainer.nodeType === 1
+              ? (range.commonAncestorContainer as HTMLElement)
+              : range.commonAncestorContainer.parentElement;
+          const existingCode = containerEl?.closest('code');
+          if (existingCode && el.contains(existingCode)) {
+            const txtNode = document.createTextNode(existingCode.textContent || '');
+            existingCode.replaceWith(txtNode);
+            const nextRange = document.createRange();
+            nextRange.selectNodeContents(txtNode);
+            sel.removeAllRanges();
+            sel.addRange(nextRange);
+          } else {
+            const codeEl = document.createElement('code');
+            codeEl.className =
+              'px-1 py-0.2 rounded bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 font-mono text-[10.5px]';
+            const selectedText = range.toString() || 'código';
+            codeEl.textContent = selectedText;
+            range.deleteContents();
+            range.insertNode(codeEl);
+            const nextRange = document.createRange();
+            nextRange.setStartAfter(codeEl);
+            nextRange.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(nextRange);
+          }
+        }
+      }
+      syncEditEditorToMarkdown();
+      return;
+    }
+    const cmdMap: Record<Exclude<StatusFormatAction, 'code'>, string> = {
+      bold: 'bold',
+      italic: 'italic',
+      strike: 'strikeThrough',
+      ul: 'insertUnorderedList',
+      ol: 'insertOrderedList',
+      indent: 'indent',
+      outdent: 'outdent',
+    };
+    if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
+      document.execCommand(cmdMap[action], false);
+    }
+    syncEditEditorToMarkdown();
+  };
+
+  const applyEditColor = (hex: string | null) => {
+    const el = editEditorRef.current;
+    if (!el) return;
+    el.focus();
+    if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
+      if (hex) {
+        document.execCommand('styleWithCSS', false, 'true');
+        document.execCommand('foreColor', false, hex);
+      } else {
+        document.execCommand('removeFormat', false);
+      }
+    }
+    setEditShowColorMenu(false);
+    syncEditEditorToMarkdown();
+  };
+
+  const handleSaveEdit = (comment: ProjectRollupComment) => {
+    const rawMd = editEditorRef.current
+      ? serializeRichEditorDomToMarkdown(editEditorRef.current)
+      : editDraftText;
+    const trimmed = rawMd.trim();
+    if (!trimmed) return;
+    if (comment.ownerType === 'project' && project && onUpdateProject) {
+      onUpdateProject(updateStatusCommentInEntity(project, comment.id, trimmed));
+    } else if (comment.ownerType === 'item' && onUpdateItem) {
+      const targetItem =
+        isItem && item && item.id === comment.ownerId
+          ? item
+          : projectItems.find((it) => it.id === comment.ownerId);
+      if (targetItem) {
+        onUpdateItem(updateStatusCommentInEntity(targetItem, comment.id, trimmed), false);
+      }
+    }
+    handleCancelEdit();
   };
 
   return (
@@ -1174,6 +1313,10 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
         <div data-testid="status-comments-list" className="space-y-2">
           {displayedComments.map((c, idx) => {
             const isConfirming = confirmDeleteId === c.id;
+            const isEditing = editingCommentId === c.id;
+            const canEditThis =
+              (c.ownerType === 'project' && Boolean(project && onUpdateProject)) ||
+              (c.ownerType === 'item' && Boolean(onUpdateItem));
             return (
               <div
                 key={`${c.ownerId}-${c.id}`}
@@ -1197,6 +1340,7 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
                   <span className="font-mono text-[10px] text-[#6B6B66] dark:text-zinc-400">
                     {formatCommentDateTime(c.createdAt)}
                     {idx === 0 ? ' · Último' : ''}
+                    {c.updatedAt ? ' · editado' : ''}
                   </span>
                   {isConfirming ? (
                     <div className="flex items-center gap-1">
@@ -1216,8 +1360,20 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
                         Cancelar
                       </button>
                     </div>
-                  ) : (
+                  ) : !isEditing ? (
                     <div className="flex items-center gap-1">
+                      {canEditThis && (
+                        <button
+                          type="button"
+                          data-testid={`status-comment-edit-${c.id}`}
+                          onClick={() => handleStartEdit(c)}
+                          className="p-0.5 rounded text-zinc-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition cursor-pointer"
+                          title="Editar comentario"
+                          aria-label="Editar comentario"
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                      )}
                       <button
                         type="button"
                         data-testid={`status-comment-copy-${c.id}`}
@@ -1242,10 +1398,147 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
                         <Trash2 className="w-3 h-3" />
                       </button>
                     </div>
-                  )}
+                  ) : null}
                 </div>
 
-                <FormattedStatusText text={c.text} />
+                {isEditing ? (
+                  <div className="space-y-1.5 pt-0.5">
+                    <div className="flex items-center gap-0.5 flex-wrap">
+                      {(
+                        [
+                          { action: 'bold' as const, icon: Bold, label: 'Negrita (⌘/Ctrl+B)' },
+                          { action: 'italic' as const, icon: Italic, label: 'Cursiva (⌘/Ctrl+I)' },
+                          { action: 'strike' as const, icon: Strikethrough, label: 'Tachado' },
+                          { action: 'code' as const, icon: Code, label: 'Código' },
+                          { action: 'ul' as const, icon: List, label: 'Lista con viñetas' },
+                          { action: 'ol' as const, icon: ListOrdered, label: 'Lista numerada' },
+                          { action: 'indent' as const, icon: IndentIncrease, label: 'Aumentar sangría (Tab)' },
+                          { action: 'outdent' as const, icon: IndentDecrease, label: 'Reducir sangría (Shift+Tab)' },
+                        ]
+                      ).map(({ action, icon: Icon, label }) => (
+                        <button
+                          key={action}
+                          type="button"
+                          title={label}
+                          aria-label={label}
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => applyEditFormat(action)}
+                          className="p-1 rounded-[3px] text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 transition cursor-pointer"
+                        >
+                          <Icon className="w-3 h-3" />
+                        </button>
+                      ))}
+                      <div className="relative">
+                        <button
+                          type="button"
+                          title="Color de texto"
+                          aria-label="Color de texto"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => setEditShowColorMenu((prev) => !prev)}
+                          className="p-1 rounded-[3px] text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 transition cursor-pointer"
+                        >
+                          <Palette className="w-3 h-3" />
+                        </button>
+                        {editShowColorMenu && (
+                          <div className="absolute left-0 top-full mt-1 z-30 flex items-center gap-1 p-1.5 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg">
+                            {STATUS_TEXT_COLORS.map((col) => (
+                              <button
+                                key={col.id}
+                                type="button"
+                                title={col.label}
+                                aria-label={`Color ${col.label}`}
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => applyEditColor(col.hex)}
+                                className={`w-4 h-4 rounded-full ${col.swatch} border border-black/15 dark:border-white/20 hover:scale-110 transition cursor-pointer`}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div
+                      ref={editEditorRef}
+                      role="textbox"
+                      aria-multiline="true"
+                      aria-label="Editar comentario de seguimiento"
+                      data-testid={`status-comment-edit-input-${c.id}`}
+                      contentEditable={true}
+                      suppressContentEditableWarning={true}
+                      onInput={syncEditEditorToMarkdown}
+                      onPaste={(e) => {
+                        e.preventDefault();
+                        const htmlData = e.clipboardData?.getData('text/html');
+                        const plain = e.clipboardData?.getData('text/plain') || '';
+                        if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
+                          if (htmlData && htmlData.trim()) {
+                            const cleanHtml = sanitizePastedHtml(htmlData);
+                            document.execCommand('insertHTML', false, cleanHtml);
+                          } else if (/(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|~~[^~\n]+?~~|`[^`\n]+?`|\{c:#[0-9a-fA-F]{6}\}|^\s*[-•*]\s+|^\s*\d+\.\s+)/m.test(plain)) {
+                            document.execCommand('insertHTML', false, statusMarkdownToHtml(plain));
+                          } else {
+                            document.execCommand('insertText', false, plain);
+                          }
+                        }
+                        syncEditEditorToMarkdown();
+                      }}
+                      onKeyDown={(e) => {
+                        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                          e.preventDefault();
+                          handleSaveEdit(c);
+                        } else if (e.key === 'Escape') {
+                          e.preventDefault();
+                          handleCancelEdit();
+                        } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
+                          e.preventDefault();
+                          applyEditFormat('bold');
+                        } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
+                          e.preventDefault();
+                          applyEditFormat('italic');
+                        } else if (e.key === 'Tab') {
+                          e.preventDefault();
+                          applyEditFormat(e.shiftKey ? 'outdent' : 'indent');
+                        }
+                      }}
+                      className="w-full min-h-[52px] max-h-[200px] px-2.5 py-1.5 rounded-[4px] border border-indigo-400 dark:border-indigo-600 bg-white dark:bg-zinc-950 text-xs text-[#0C0C09] dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-indigo-500/40 overflow-y-auto break-words [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_blockquote]:pl-4 [&_blockquote]:m-0 [&_code]:px-1 [&_code]:rounded [&_code]:bg-zinc-100 dark:[&_code]:bg-zinc-800 [&_code]:border [&_code]:border-zinc-200 dark:[&_code]:border-zinc-700 [&_code]:font-mono [&_code]:text-[10.5px] [&_s]:line-through [&_del]:line-through"
+                    />
+
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] text-[#6B6B66] dark:text-zinc-400">
+                        ⌘/Ctrl + Enter guardar · Esc cancelar
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          data-testid={`status-comment-cancel-edit-${c.id}`}
+                          onClick={handleCancelEdit}
+                          className="px-2 py-0.5 rounded-[3px] text-[10.5px] text-[#6B6B66] dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          data-testid={`status-comment-save-edit-${c.id}`}
+                          disabled={editDraftText.trim().length === 0}
+                          onClick={() => handleSaveEdit(c)}
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[3px] bg-indigo-600 text-white text-[10.5px] font-semibold hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                        >
+                          <Check className="w-3 h-3" />
+                          <span>Guardar</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    onDoubleClick={() => {
+                      if (canEditThis) handleStartEdit(c);
+                    }}
+                    title={canEditThis ? 'Doble clic para editar' : undefined}
+                  >
+                    <FormattedStatusText text={c.text} />
+                  </div>
+                )}
 
                 {(c.alertLevelAfter !== undefined || c.progressAfter !== undefined) && (
                   <div className="flex items-center gap-1.5 flex-wrap pt-0.5">

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.43.8';
+export const APP_VERSION = '1.43.9';
 
 export const DEFAULT_TRUNCATE_CHAR_LIMIT = 37;
 export const TRUNCATE_LIMIT_STORAGE_KEY = 'ganttflow_truncate_char_limit';
@@ -30,6 +30,7 @@ export interface StatusComment {
   id: string;
   text: string;
   createdAt: string; // ISO-8601 timestamp
+  updatedAt?: string; // ISO-8601 timestamp when edited
   progressBefore?: number;
   progressAfter?: number;
   alertLevelBefore?: ProjectAlertLevel;
