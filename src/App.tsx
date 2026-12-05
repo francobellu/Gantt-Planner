@@ -507,22 +507,40 @@ export function App({
     setViewFormat(next);
   };
 
+  const [layoutCycleDirection, setLayoutCycleDirection] = useState<'to-timeline' | 'to-table'>(
+    'to-timeline'
+  );
+  const layoutCycleDirectionRef = useRef<'to-timeline' | 'to-table'>('to-timeline');
+  layoutCycleDirectionRef.current = layoutCycleDirection;
+
   const cycleLayoutMode = () => {
     if (currentView !== 'gantt') {
       setCurrentView('gantt');
       return;
     }
-    // 3-state cycle: 1: Solo Cronograma ('timeline') → 2: Dividida ('split') → 3: Tabla ('table') → 1: Solo Cronograma
+    // Ping-pong cycle: Tabla → Dividida → Cronograma → Dividida → Tabla
     beforeViewFormatChangeRef.current?.();
-    if (viewFormat === 'gantt' && !showTable) {
-      // 1 (timeline) -> 2 (split)
+    if (viewFormat === 'table') {
+      // Tabla -> Dividida (próximo paso: Cronograma)
+      layoutCycleDirectionRef.current = 'to-timeline';
+      setLayoutCycleDirection('to-timeline');
       workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, { viewFormat: 'gantt', showTable: true });
     } else if (viewFormat === 'gantt' && showTable) {
-      // 2 (split) -> 3 (table)
-      workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, { viewFormat: 'table', showTable: true });
+      // Dividida -> Cronograma o Tabla según la dirección actual
+      if (layoutCycleDirectionRef.current === 'to-timeline') {
+        layoutCycleDirectionRef.current = 'to-table';
+        setLayoutCycleDirection('to-table');
+        workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, { viewFormat: 'gantt', showTable: false });
+      } else {
+        layoutCycleDirectionRef.current = 'to-timeline';
+        setLayoutCycleDirection('to-timeline');
+        workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, { viewFormat: 'table', showTable: true });
+      }
     } else {
-      // 3 (table) -> 1 (timeline)
-      workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, { viewFormat: 'gantt', showTable: false });
+      // Cronograma -> Dividida (próximo paso: Tabla)
+      layoutCycleDirectionRef.current = 'to-table';
+      setLayoutCycleDirection('to-table');
+      workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, { viewFormat: 'gantt', showTable: true });
     }
   };
 
@@ -4106,6 +4124,7 @@ export function App({
               showTable={showTable}
               onToggleShowTable={() => setShowTable((prev) => !prev)}
               onCycleLayoutMode={cycleLayoutMode}
+              layoutCycleDirection={layoutCycleDirection}
               showRowSeparators={showRowSeparators}
               onToggleRowSeparators={() => setShowRowSeparators((prev) => !prev)}
               showWeekendShading={showWeekendShading}

@@ -222,6 +222,7 @@ interface GanttWorkspaceProps {
   showTable?: boolean;
   onToggleShowTable?: () => void;
   onCycleLayoutMode?: () => void;
+  layoutCycleDirection?: 'to-timeline' | 'to-table';
   onOpenSavedFilterInNewTab?: (filter: StoredSavedFilter) => void;
   showRowSeparators?: boolean;
   onToggleRowSeparators?: () => void;
@@ -728,6 +729,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   showTable: showTableProp,
   onToggleShowTable,
   onCycleLayoutMode,
+  layoutCycleDirection: layoutCycleDirectionProp,
   onOpenSavedFilterInNewTab,
   showRowSeparators: showRowSeparatorsProp,
   onToggleRowSeparators,
@@ -1957,23 +1959,39 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     setMultilineInTable((v) => !v);
   };
 
+  const [internalLayoutCycleDir, setInternalLayoutCycleDir] = useState<'to-timeline' | 'to-table'>(
+    'to-timeline'
+  );
+  const layoutCycleDirection = layoutCycleDirectionProp ?? internalLayoutCycleDir;
+
   const handleCycleLayoutMode = () => {
     if (onCycleLayoutMode) {
       onCycleLayoutMode();
       return;
     }
     captureRowHeightSnapshot();
-    if (layoutMode === 'timeline') {
-      if (onToggleShowTable) onToggleShowTable();
-      else setInternalShowTable(true);
-    } else if (layoutMode === 'split') {
-      if (onChangeViewFormat) onChangeViewFormat('table');
-      else setInternalViewFormat('table');
-    } else {
+    if (layoutMode === 'table') {
+      setInternalLayoutCycleDir('to-timeline');
       if (onChangeViewFormat) onChangeViewFormat('gantt');
       else setInternalViewFormat('gantt');
+      if (!showTable) {
+        if (onToggleShowTable) onToggleShowTable();
+        else setInternalShowTable(true);
+      }
+    } else if (layoutMode === 'split') {
+      if (layoutCycleDirection === 'to-timeline') {
+        setInternalLayoutCycleDir('to-table');
+        if (onToggleShowTable) onToggleShowTable();
+        else setInternalShowTable(false);
+      } else {
+        setInternalLayoutCycleDir('to-timeline');
+        if (onChangeViewFormat) onChangeViewFormat('table');
+        else setInternalViewFormat('table');
+      }
+    } else {
+      setInternalLayoutCycleDir('to-table');
       if (onToggleShowTable) onToggleShowTable();
-      else setInternalShowTable(false);
+      else setInternalShowTable(true);
     }
   };
 
@@ -6956,26 +6974,32 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         data-testid="cronograma-toolbar"
         className="h-[42px] px-3 bg-[#F4F4F1] dark:bg-zinc-900 border-b border-[#0C0C09] dark:border-zinc-800 flex items-center justify-between flex-nowrap shrink-0 select-none gap-2 z-40"
       >
-        {/* Left Side: 3-State Cyclic Layout Switcher (Solo Cronograma → Dividida → Tabla) & Unified Search / Filter Bar */}
+        {/* Left Side: Ping-Pong Layout Switcher (Tabla ↔ Dividida ↔ Cronograma) & Unified Search / Filter Bar */}
         <div className="flex items-center gap-2 min-w-0 flex-1 flex-nowrap">
           {(() => {
             const layoutMeta =
               layoutMode === 'timeline'
                 ? {
-                    ariaLabel: 'Vista 1/3: Solo Cronograma. Clic para cambiar a Lista + Cronograma',
-                    title: '1/3 · Solo Cronograma (clic o T → Lista + Cronograma)',
-                    tooltip: '1/3 Solo Cronograma · T → Dividida',
+                    ariaLabel: 'Vista Solo Cronograma. Clic para cambiar a Lista + Cronograma',
+                    title: 'Solo Cronograma (clic o T → Lista + Cronograma)',
+                    tooltip: 'Solo Cronograma · T → Dividida',
                   }
                 : layoutMode === 'split'
-                ? {
-                    ariaLabel: 'Vista 2/3: Lista + Cronograma. Clic para cambiar a Vista Tabla',
-                    title: '2/3 · Lista + Cronograma (clic o T → Vista Tabla)',
-                    tooltip: '2/3 Dividida · T → Vista Tabla',
-                  }
+                ? layoutCycleDirection === 'to-timeline'
+                  ? {
+                      ariaLabel: 'Vista Lista + Cronograma. Clic para cambiar a Solo Cronograma',
+                      title: 'Lista + Cronograma (clic o T → Solo Cronograma)',
+                      tooltip: 'Dividida · T → Cronograma',
+                    }
+                  : {
+                      ariaLabel: 'Vista Lista + Cronograma. Clic para cambiar a Vista Tabla',
+                      title: 'Lista + Cronograma (clic o T → Vista Tabla)',
+                      tooltip: 'Dividida · T → Vista Tabla',
+                    }
                 : {
-                    ariaLabel: 'Vista 3/3: Vista Tabla. Clic para cambiar a Solo Cronograma',
-                    title: '3/3 · Vista Tabla (clic o T → Solo Cronograma)',
-                    tooltip: '3/3 Vista Tabla · T → Cronograma',
+                    ariaLabel: 'Vista Tabla. Clic para cambiar a Lista + Cronograma',
+                    title: 'Vista Tabla (clic o T → Lista + Cronograma)',
+                    tooltip: 'Vista Tabla · T → Dividida',
                   };
             return (
               <div className="relative group inline-flex items-center shrink-0">

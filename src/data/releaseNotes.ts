@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.43.7',
+    date: '05 Dic 2026',
+    title: 'Conmutador de vistas en ciclo ida y vuelta (Tabla ↔ Dividida ↔ Cronograma)',
+    isLatest: true,
+    features: [
+      'Actualizado cycleLayoutMode y el conmutador de vistas para alternar en secuencia Tabla → Dividida → Cronograma → Dividida → Tabla con tooltips dinámicos según la dirección',
+    ],
+  },
+  {
     version: '1.43.6',
     date: '05 Dic 2026',
     title: 'Expandir calendario en zoom out horizontal y vertical',
-    isLatest: true,
     features: [
       'Medido el viewport del timeline con ResizeObserver para extender los días del calendario al hacer zoom out hasta cubrir todo el ancho y expandir el cuerpo del calendario verticalmente hasta el fondo del contenedor',
     ],
