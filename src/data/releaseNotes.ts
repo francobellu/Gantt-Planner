@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.47.1',
+    date: '06 Dic 2026',
+    title: 'Limpieza de archivo temporal de test',
+    isLatest: true,
+    features: [
+      'Eliminar archivo temporal residual de prueba en tests',
+    ],
+  },
+  {
     version: '1.47.0',
     date: '06 Dic 2026',
     title: 'Menús pop-up estilo Notion y gestión rápida de tablas',
-    isLatest: true,
     features: [
       'Pop-up flotante de selección tipo Notion con Convertir en, formato completo, limpiar formato y selector de color/fondo con Usados recientemente',
       'Menú de bloque mejorado desde ⋮⋮ con conversión y colores',
