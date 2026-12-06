@@ -10,10 +10,21 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.48.0',
+    date: '06 Dic 2026',
+    title: 'Side panel jerárquico estilo Notion en Notas Libres',
+    isLatest: true,
+    features: [
+      'Rediseño del panel lateral de Notas con estética Notion en modo claro y oscuro',
+      'Búsqueda rápida con ⌘K y pestañas Inicio/Fijadas/Carpetas',
+      'Árbol jerárquico de subpáginas con parentId, creación directa (+), arrastrar y soltar y menú contextual',
+      'Barra lateral colapsable (⌘\) y redimensionable',
+    ],
+  },
+  {
     version: '1.47.1',
     date: '06 Dic 2026',
     title: 'Limpieza de archivo temporal de test',
-    isLatest: true,
     features: [
       'Eliminar archivo temporal residual de prueba en tests',
     ],

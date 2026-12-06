@@ -9,6 +9,7 @@ import {
   mergeImportedFreeNotes,
   sanitizeFreeNotesList,
   sortFreeNotes,
+  wouldCreateNoteCycle,
 } from '../utils/notesEngine';
 
 function createNoteId(): string {
@@ -105,38 +106,58 @@ export function useFreeNotes() {
     }
   }, [notes, activeNoteId]);
 
-  const createNote = useCallback((template?: FreeNoteTemplate): FreeNote => {
-    const nowIso = new Date().toISOString();
-    const newNote: FreeNote = {
-      id: createNoteId(),
-      title: template ? template.title : '',
-      icon: template ? template.icon : '📝',
-      contentHtml: template ? template.contentHtml : '<p></p>',
-      folder: template ? template.folder : 'General',
-      tags: template ? [...template.tags] : [],
-      pinned: false,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    };
-    setNotes((prev) => sortFreeNotes([newNote, ...prev]));
-    setActiveNoteId(newNote.id);
-    return newNote;
-  }, []);
+  const createNote = useCallback(
+    (
+      template?: FreeNoteTemplate,
+      options?: { parentId?: string | null; folder?: string; icon?: string; title?: string }
+    ): FreeNote => {
+      const nowIso = new Date().toISOString();
+      const parentId = options?.parentId?.trim() ? options.parentId.trim() : null;
+      const newNote: FreeNote = {
+        id: createNoteId(),
+        title: options?.title ?? (template ? template.title : ''),
+        icon: options?.icon ?? (template ? template.icon : '📄'),
+        ...(parentId ? { parentId } : {}),
+        contentHtml: template ? template.contentHtml : '<p></p>',
+        folder: options?.folder ?? (template ? template.folder : 'General'),
+        tags: template ? [...template.tags] : [],
+        pinned: false,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      setNotes((prev) => sortFreeNotes([newNote, ...prev]));
+      setActiveNoteId(newNote.id);
+      return newNote;
+    },
+    []
+  );
 
   const updateNote = useCallback((id: string, patch: Partial<FreeNote>) => {
     const nowIso = new Date().toISOString();
     setNotes((prev) =>
       sortFreeNotes(
-        prev.map((note) =>
-          note.id === id
-            ? {
-                ...note,
-                ...patch,
-                id: note.id,
-                updatedAt: patch.updatedAt ?? nowIso,
-              }
-            : note
-        )
+        prev.map((note) => {
+          if (note.id !== id) return note;
+          const nextNote: FreeNote = {
+            ...note,
+            ...patch,
+            id: note.id,
+            updatedAt: patch.updatedAt ?? nowIso,
+          };
+          if (Object.prototype.hasOwnProperty.call(patch, 'parentId')) {
+            const requestedParent = patch.parentId?.trim() ? patch.parentId.trim() : null;
+            if (!requestedParent) {
+              delete nextNote.parentId;
+            } else if (wouldCreateNoteCycle(prev, id, requestedParent)) {
+              // Preserve existing valid parentId instead of forming a cycle
+              if (note.parentId) nextNote.parentId = note.parentId;
+              else delete nextNote.parentId;
+            } else {
+              nextNote.parentId = requestedParent;
+            }
+          }
+          return nextNote;
+        })
       )
     );
   }, []);
@@ -164,7 +185,21 @@ export function useFreeNotes() {
   }, []);
 
   const deleteNote = useCallback((id: string) => {
-    setNotes((prev) => prev.filter((n) => n.id !== id));
+    setNotes((prev) => {
+      const target = prev.find((n) => n.id === id);
+      const fallbackParentId = target?.parentId ?? null;
+      return prev
+        .filter((n) => n.id !== id)
+        .map((n) => {
+          if (n.parentId !== id) return n;
+          if (!fallbackParentId) {
+            const copy = { ...n };
+            delete copy.parentId;
+            return copy;
+          }
+          return { ...n, parentId: fallbackParentId };
+        });
+    });
   }, []);
 
   const restoreNote = useCallback((note: FreeNote) => {

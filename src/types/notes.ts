@@ -15,6 +15,7 @@ export interface FreeNote {
   id: string;
   title: string;
   icon?: string;
+  parentId?: string | null;
   contentHtml: string;
   folder: string;
   tags: string[];
@@ -39,4 +40,6 @@ export interface FreeNotesViewStateSnapshot {
   searchQuery: string;
   selectedFolder: string;
   focusMode: boolean;
+  sidebarCollapsed?: boolean;
+  sidebarWidth?: number;
 }

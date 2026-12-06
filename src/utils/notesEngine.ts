@@ -74,7 +74,16 @@ export function sanitizeFreeNote(raw: unknown): FreeNote | null {
 
   const nowIso = new Date().toISOString();
   const title = typeof obj.title === 'string' ? obj.title.slice(0, 240) : 'Nota sin título';
-  const icon = typeof obj.icon === 'string' && obj.icon.trim() ? obj.icon.trim().slice(0, 8) : '📝';
+  const icon =
+    typeof obj.icon === 'string'
+      ? obj.icon.trim()
+        ? obj.icon.trim().slice(0, 8)
+        : ''
+      : '📝';
+  const parentId =
+    typeof obj.parentId === 'string' && obj.parentId.trim() && obj.parentId.trim() !== id
+      ? obj.parentId.trim()
+      : null;
   const contentHtml =
     typeof obj.contentHtml === 'string'
       ? obj.contentHtml
@@ -100,6 +109,7 @@ export function sanitizeFreeNote(raw: unknown): FreeNote | null {
     id,
     title,
     icon,
+    ...(parentId ? { parentId } : {}),
     contentHtml,
     folder,
     tags,
@@ -115,6 +125,27 @@ export function sanitizeFreeNote(raw: unknown): FreeNote | null {
   };
 }
 
+export function wouldCreateNoteCycle(
+  notes: readonly Pick<FreeNote, 'id' | 'parentId'>[],
+  noteId: string,
+  nextParentId: string | null | undefined
+): boolean {
+  if (!nextParentId) return false;
+  if (nextParentId === noteId) return true;
+  const parentMap = new Map<string, string | null | undefined>();
+  for (const n of notes) {
+    parentMap.set(n.id, n.parentId);
+  }
+  const visited = new Set<string>([noteId]);
+  let cursor: string | null | undefined = nextParentId;
+  while (cursor) {
+    if (visited.has(cursor)) return true;
+    visited.add(cursor);
+    cursor = parentMap.get(cursor);
+  }
+  return false;
+}
+
 export function sanitizeFreeNotesList(raw: unknown): FreeNote[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
@@ -124,6 +155,18 @@ export function sanitizeFreeNotesList(raw: unknown): FreeNote[] {
     if (clean && !seen.has(clean.id)) {
       seen.add(clean.id);
       out.push(clean);
+    }
+  }
+  // Drop dangling or circular parentId links so every note stays reachable in the sidebar tree
+  const validIds = new Set(out.map((n) => n.id));
+  for (const note of out) {
+    if (note.parentId && !validIds.has(note.parentId)) {
+      delete note.parentId;
+    }
+  }
+  for (const note of out) {
+    if (note.parentId && wouldCreateNoteCycle(out, note.id, note.parentId)) {
+      delete note.parentId;
     }
   }
   return out;
@@ -170,6 +213,7 @@ export function mergeImportedFreeNotes(
         (imp.contentHtml !== current.contentHtml ||
           imp.title !== current.title ||
           imp.folder !== current.folder ||
+          (imp.parentId ?? null) !== (current.parentId ?? null) ||
           Boolean(imp.pinned) !== Boolean(current.pinned))
       ) {
         byId.set(imp.id, imp);
@@ -380,6 +424,43 @@ export function filterFreeNotes(
   });
 
   return sortFreeNotes(filtered);
+}
+
+export interface FreeNoteTreeNode {
+  note: FreeNote;
+  children: FreeNoteTreeNode[];
+  depth: number;
+}
+
+export function buildFreeNoteTree(visibleNotes: readonly FreeNote[]): FreeNoteTreeNode[] {
+  const nodeMap = new Map<string, FreeNoteTreeNode>();
+  for (const note of visibleNotes) {
+    nodeMap.set(note.id, { note, children: [], depth: 0 });
+  }
+
+  const roots: FreeNoteTreeNode[] = [];
+  for (const note of visibleNotes) {
+    const node = nodeMap.get(note.id);
+    if (!node) continue;
+    const parentNode = note.parentId ? nodeMap.get(note.parentId) : undefined;
+    if (parentNode && !wouldCreateNoteCycle(visibleNotes, note.id, note.parentId)) {
+      parentNode.children.push(node);
+    } else {
+      roots.push(node);
+    }
+  }
+
+  const assignDepth = (nodes: FreeNoteTreeNode[], depth: number) => {
+    for (const n of nodes) {
+      n.depth = depth;
+      if (n.children.length > 0) {
+        assignDepth(n.children, depth + 1);
+      }
+    }
+  };
+  assignDepth(roots, 0);
+
+  return roots;
 }
 
 export function buildMentionCandidates(
