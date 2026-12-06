@@ -3499,29 +3499,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     return Math.max(baseW, Math.min(fullNameColumnWidth, baseNameColumnWidth + extraSplitPx));
   }, [unifiedColWidths.name, viewFormat, baseNameColumnWidth, fullNameColumnWidth, splitWidth]);
 
-  // Dynamic truncation limit that progressively reveals full names as the divider expands the name column
-  const displayTruncateLimit = useMemo(() => {
-    if (viewFormat === 'table' && !isFixedRowHeight) {
-      return Number.POSITIVE_INFINITY;
-    }
-    if (splitWidth <= DEFAULT_SPLIT_WIDTH && splitExpandedPrevWidth === null) {
-      return effectiveTruncateLimit;
-    }
-    if (nameColumnWidth >= fullNameColumnWidth) {
-      return Number.POSITIVE_INFINITY;
-    }
-    const extraChars = Math.floor((nameColumnWidth - baseNameColumnWidth) / 6.2);
-    return effectiveTruncateLimit + Math.max(0, extraChars);
-  }, [
-    viewFormat,
-    isFixedRowHeight,
-    splitWidth,
-    splitExpandedPrevWidth,
-    effectiveTruncateLimit,
-    nameColumnWidth,
-    fullNameColumnWidth,
-    baseNameColumnWidth,
-  ]);
+  // Apply the user's configured character truncation limit consistently across Tabla and Dividida
+  const displayTruncateLimit = effectiveTruncateLimit;
 
   // Calculates exact minimum content width to guarantee columns NEVER overlap or clip
   const tableMinWidth = useMemo(() => {

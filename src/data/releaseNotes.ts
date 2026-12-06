@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.44.10',
+    date: '06 Dic 2026',
+    title: 'Aplicar límite de caracteres de truncado en Vista Tabla y Dividida',
+    isLatest: true,
+    features: [
+      'Eliminado el bypass de displayTruncateLimit en Vista Tabla y al ensanchar el divisor para respetar siempre el límite configurado en Ajustes (expandiéndose al pasar el cursor o editar)',
+    ],
+  },
+  {
     version: '1.44.9',
     date: '06 Dic 2026',
     title: 'Scroll animado vertical y horizontal al seleccionar desde el panel derecho',
-    isLatest: true,
     features: [
       'Añadido scroll suave en ambos ejes (splitPaneRef vertical evitando cabecera sticky y scrollContainerRef horizontal para barras/hitos del cronograma) con reintento tras expandir nodos colapsados',
     ],
