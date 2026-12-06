@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.44.6',
+    date: '06 Dic 2026',
+    title: 'Badges con código de ticket y patrón de IDs P11-T2',
+    isLatest: true,
+    features: [
+      'Mostrado el código de ticket (p. ej. DIGI-23360 o HDEV-747747) en EntityIdBadge cuando exista en el nombre con fallback al ID WBS',
+      'actualizado el patrón de IDs de tareas de P11T2 a P11-T2 en motor, tabla, panel lateral y exportación Excel',
+    ],
+  },
+  {
     version: '1.44.5',
     date: '06 Dic 2026',
     title: 'Aceptar code Slash en Ctrl + - para teclados ISO en macOS',
-    isLatest: true,
     features: [
       'Eliminada la exclusión e.key !== / al detectar code Slash con Ctrl en macOS, ya que Chromium reporta key / con layout ASCII al pulsar Ctrl + - en teclados españoles/italianos',
     ],

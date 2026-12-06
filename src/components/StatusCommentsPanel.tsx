@@ -26,6 +26,7 @@ import {
   StatusComment,
 } from '../types/gantt';
 import {
+  extractTicketCode,
   getUnifiedStatusNote,
   saveUnifiedStatusNoteForItem,
   saveUnifiedStatusNoteForProject,
@@ -778,7 +779,8 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
       if (it.projectId !== project.id) continue;
       if (it.type === 'milestone') milestoneCounter += 1;
       else taskCounter += 1;
-      const code = it.type === 'milestone' ? `${pPrefix}M${milestoneCounter}` : `${pPrefix}T${taskCounter}`;
+      const fallbackCode = it.type === 'milestone' ? `${pPrefix}-M${milestoneCounter}` : `${pPrefix}-T${taskCounter}`;
+      const code = extractTicketCode(it.name) || fallbackCode;
       const note = getUnifiedStatusNote(it.statusComments);
       if (note.text.trim()) {
         entries.push({ item: it, code, note });

@@ -98,6 +98,7 @@ import {
   createRoundedOrthogonalPath,
   DependencyPortSide,
   EXTERNAL_MILESTONES_GROUP_ID,
+  extractTicketCode,
   filterGroupsBySelectedProjects,
   formatDateDisplay,
   formatDateISO,
@@ -8280,14 +8281,14 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 label:
                                   group.project.id === EXTERNAL_MILESTONES_GROUP_ID
                                     ? '◆ EXT'
-                                    : `P${group.projectIndex}`,
+                                    : extractTicketCode(group.project.name) || `P${group.projectIndex}`,
                                 badgeBgClass: projTheme.badge,
                                 progress: group.progress,
                                 testId: `project-id-badge-${group.project.id}`,
                                 title:
                                   group.project.id === EXTERNAL_MILESTONES_GROUP_ID
                                     ? 'Hitos externos independientes de proyectos y releases'
-                                    : `Configuración de ${group.project.name} (Release, descripción, color · ${group.progress}% completado)`,
+                                    : `P${group.projectIndex} · Configuración de ${group.project.name} (Release, descripción, color · ${group.progress}% completado)`,
                                 onClick: () =>
                                   useRightSidebarInspector
                                     ? handleSelectProject(group.project)
@@ -8733,8 +8734,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                       const taskDisplayId =
                         item.displayId ||
                         (groupByProject && group.projectIndex
-                          ? `P${group.projectIndex}T${item.taskIndex || item.wbs}`
+                          ? `P${group.projectIndex}-T${item.taskIndex || item.wbs}`
                           : `T${item.taskIndex || item.wbs}`);
+                      const taskBadgeLabel = extractTicketCode(item.name) || taskDisplayId;
 
                       return (
                         <div
@@ -8926,14 +8928,14 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 onDragEnd={handleDragRowEnd}
                                 dragTitle="Arrastra para reordenar la posición de la tarea"
                                 idBadge={{
-                                  label: taskDisplayId,
+                                  label: taskBadgeLabel,
                                   badgeBgClass: badgeBg,
                                   progress: item.progress,
                                   isMilestone: item.type === 'milestone',
                                   isExternal: Boolean(item.isExternal),
                                   externalTestId: `milestone-external-badge-${item.id}`,
                                   testId: `task-id-badge-${item.id}`,
-                                  title: `ID ${taskDisplayId} · WBS ${item.wbsCode || item.wbs}${item.type === 'task' ? ` · Progreso ${item.progress || 0}%` : ' · Hito'}`,
+                                  title: `${taskBadgeLabel !== taskDisplayId ? `${taskBadgeLabel} · ` : ''}ID ${taskDisplayId} · WBS ${item.wbsCode || item.wbs}${item.type === 'task' ? ` · Progreso ${item.progress || 0}%` : ' · Hito'}`,
                                 }}
                                 nameSlot={
                                   <div

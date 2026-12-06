@@ -448,7 +448,7 @@ export function formatTaskDisplayId(
   if (isStandalone || !projectIndex) {
     return `T${safeTaskIdx}`;
   }
-  return `P${Math.round(projectIndex)}T${safeTaskIdx}`;
+  return `P${Math.round(projectIndex)}-T${safeTaskIdx}`;
 }
 
 export function normalizeAlertLevel(rawVal: unknown): ProjectAlertLevel | undefined {
@@ -808,8 +808,9 @@ export function collectProjectRollupComments(
   for (const it of projectItems) {
     if (!Array.isArray(it.statusComments) || it.statusComments.length === 0) continue;
     const code =
+      extractTicketCode(it.name) ||
       it.displayId ||
-      (projectIndex ? `P${projectIndex}T${it.taskIndex || it.wbs}` : `T${it.taskIndex || it.wbs}`);
+      (projectIndex ? `P${projectIndex}-T${it.taskIndex || it.wbs}` : `T${it.taskIndex || it.wbs}`);
     for (const c of it.statusComments) {
       children.push({
         ...c,
@@ -845,7 +846,7 @@ export function collectProjectSubtaskNotes(
     const code =
       ticketCode ||
       it.displayId ||
-      (projectIndex ? `P${projectIndex}T${it.taskIndex || it.wbs}` : `T${it.taskIndex || it.wbs}`);
+      (projectIndex ? `P${projectIndex}-T${it.taskIndex || it.wbs}` : `T${it.taskIndex || it.wbs}`);
     result.push({
       itemId: it.id,
       code,

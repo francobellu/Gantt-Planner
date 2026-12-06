@@ -674,9 +674,9 @@ test('App and GanttWorkspace render complete WBS table, project groups, summary 
     assert.ok(html.includes('border-l-2 border-dashed border-amber-500/60'), 'Milestone vertical guide must be dashed 2px amber line');
 
     // Verify hierarchical dependency badges appear in the unified Dependencies column (with FS type)
-    assert.ok(html.includes('P1T2') || html.includes('1.2'));
-    assert.ok(html.includes('P2T1') || html.includes('2.1'));
-    assert.ok(html.includes('P1T3') || html.includes('1.3'));
+    assert.ok(html.includes('P1-T2') || html.includes('1.2'));
+    assert.ok(html.includes('P2-T1') || html.includes('2.1'));
+    assert.ok(html.includes('P1-T3') || html.includes('1.3'));
     // Verify default dependency arrow rendering includes data-arrow-visibility="all" and rounded fillet curves (Q)
     assert.ok(html.includes('data-arrow-visibility="all"'));
     assert.ok(html.includes(' Q '));
@@ -4509,7 +4509,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.44.5', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.44.6', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5324,7 +5324,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.44.5', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.44.6', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5498,7 +5498,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.44.5', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.44.6', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6022,8 +6022,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.44.5
-  assert.equal(pkg.version, '1.44.5', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.44.6
+  assert.equal(pkg.version, '1.44.6', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6121,7 +6121,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.44.5', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.44.6', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6185,7 +6185,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.44.5') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.44.5');
+    assert.ok(settingsHtml.includes('v1.44.6') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.44.6');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6339,14 +6339,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.44.5');
+    assert.strictEqual(mod.APP_VERSION, '1.44.6');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.44.5', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.44.6', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.44.5 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.44.6 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -8171,7 +8171,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.44.5', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.44.6', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8372,7 +8372,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.44.5', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.44.6', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8453,8 +8453,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.44.5 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.44.5 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.44.6 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.44.6 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8465,7 +8465,7 @@ test('Test 75: v1.44.5 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.44.5', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.44.6', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8527,9 +8527,9 @@ test('Test 75: v1.44.5 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.44.5', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.44.5', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.44.5 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.44.6', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.44.6', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.44.6 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8726,7 +8726,7 @@ test('Test 75: v1.44.5 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.44.5 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.44.6 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -11742,7 +11742,7 @@ test('Test 102: Unique IDs (P1, T1, P1T1), colored task ID badge in GanttWorkspa
     const { renderToString } = await import('react-dom/server');
 
     // 1. formatTaskDisplayId & sanitizeGanttItem
-    assert.strictEqual(mod.formatTaskDisplayId(1, 2, false), 'P1T2');
+    assert.strictEqual(mod.formatTaskDisplayId(1, 2, false), 'P1-T2');
     assert.strictEqual(mod.formatTaskDisplayId(undefined, 3, false), 'T3');
     assert.strictEqual(mod.formatTaskDisplayId(1, 4, true), 'T4');
 
@@ -11800,8 +11800,8 @@ test('Test 102: Unique IDs (P1, T1, P1T1), colored task ID badge in GanttWorkspa
     ]);
 
     const grouped = mod.groupItemsByProject(items, projects);
-    assert.strictEqual(grouped[0].items[0].displayId, 'P1T1');
-    assert.strictEqual(grouped[0].items[1].displayId, 'P1T2');
+    assert.strictEqual(grouped[0].items[0].displayId, 'P1-T1');
+    assert.strictEqual(grouped[0].items[1].displayId, 'P1-T2');
 
     const standaloneGrouped = mod.groupItemsByProject(
       mod.computeGanttMetrics([
@@ -11847,9 +11847,9 @@ test('Test 102: Unique IDs (P1, T1, P1T1), colored task ID badge in GanttWorkspa
     );
     assert.ok(
       gwHtml.includes('data-testid="task-id-badge-t1"') &&
-        gwHtml.includes('>P1T1</span>') &&
+        gwHtml.includes('>P1-T1</span>') &&
         gwHtml.includes('text-white'),
-      'GanttWorkspace must render colored task ID pill badge (P1T1) matching project badge style'
+      'GanttWorkspace must render colored task ID pill badge (P1-T1) matching project badge style'
     );
 
     // 4. Unified table format also renders colored P1T1 badge inside Elemento and hides duplicate displayId column by default
@@ -11879,9 +11879,78 @@ test('Test 102: Unique IDs (P1, T1, P1T1), colored task ID badge in GanttWorkspa
     );
     assert.ok(
       tableHtml.includes('data-testid="task-id-badge-t1"') &&
-        tableHtml.includes('>P1T1</span>') &&
+        tableHtml.includes('>P1-T1</span>') &&
         !tableHtml.includes('data-unified-col-header="displayId"'),
-      'Unified table format renders P1T1 badge inline and keeps separate ID column hidden by default'
+      'Unified table format renders P1-T1 badge inline and keeps separate ID column hidden by default'
+    );
+
+    // 5. Tasks and projects with ticket codes display their ticket in EntityIdBadge with WBS ID as fallback
+    const ticketProjects = [
+      { id: 'p11', projectIndex: 11, name: 'HDEV-747747: Xcode 27', color: 'violet', releaseId: 'rel-1', collapsed: false },
+    ];
+    const ticketItems = mod.computeGanttMetrics([
+      {
+        id: 't-digi',
+        projectId: 'p11',
+        name: 'DIGI-23360: Actualización Arxan',
+        type: 'task',
+        startDate: '2026-12-02',
+        endDate: '2026-12-04',
+        duration: 3,
+        progress: 0,
+        color: 'indigo',
+        dependencies: [],
+        slack: 0,
+      },
+      {
+        id: 't-plain',
+        projectId: 'p11',
+        name: 'PT y Generación build',
+        type: 'task',
+        startDate: '2026-12-05',
+        endDate: '2026-12-07',
+        duration: 3,
+        progress: 0,
+        color: 'red',
+        dependencies: [],
+        slack: 0,
+      },
+    ]);
+    const ticketHtml = renderToString(
+      React.createElement(mod.GanttWorkspace, {
+        items: ticketItems,
+        projects: ticketProjects,
+        releases,
+        groupingMode: 'release',
+        groupByProject: true,
+        showTable: true,
+        scrollContainerRef: { current: null },
+        selectedProjectId: 'all',
+        selectedProjectIds: ['p11'],
+        zoom: 'day',
+        dayWidth: 32,
+        showCriticalPath: false,
+        showCpmFloat: true,
+        autoCascade: true,
+        initialViewFormat: 'table',
+        onUpdateItem: () => {},
+        onEditModal: () => {},
+        onDeleteItem: () => {},
+        onDuplicateItem: () => {},
+        onQuickAdd: () => {},
+      })
+    );
+    assert.ok(
+      ticketHtml.includes('data-testid="project-id-badge-p11"') && ticketHtml.includes('>HDEV-747747</button>'),
+      'Project EntityIdBadge must show ticket code HDEV-747747 when present in project name'
+    );
+    assert.ok(
+      ticketHtml.includes('data-testid="task-id-badge-t-digi"') && ticketHtml.includes('>DIGI-23360</span>'),
+      'Task EntityIdBadge must show ticket code DIGI-23360 when present in task name'
+    );
+    assert.ok(
+      ticketHtml.includes('data-testid="task-id-badge-t-plain"') && ticketHtml.includes('>P11-T2</span>'),
+      'Task EntityIdBadge without ticket must fall back to P11-T2 pattern'
     );
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
@@ -11932,7 +12001,7 @@ test('Test 103: Cronograma Completo consolidates multiple dependencies into 1 ro
         duration: 5,
         type: 'task',
         wbs: 1,
-        displayId: 'P11T1',
+        displayId: 'P11-T1',
         dependencies: [],
       },
       {
@@ -11945,7 +12014,7 @@ test('Test 103: Cronograma Completo consolidates multiple dependencies into 1 ro
         duration: 5,
         type: 'task',
         wbs: 2,
-        displayId: 'P11T2',
+        displayId: 'P11-T2',
         dependencies: [],
       },
       {
@@ -11958,15 +12027,15 @@ test('Test 103: Cronograma Completo consolidates multiple dependencies into 1 ro
         duration: 5,
         type: 'task',
         wbs: 3,
-        displayId: 'P11T3',
+        displayId: 'P11-T3',
         dependencies: ['p11-t1', 'p11-t2'],
         dependencyTypes: { 'p11-t1': 'FS', 'p11-t2': 'SS' },
       },
     ];
 
     const rows = mod.generateCronogramaCompletoRows(releases, projects, items);
-    const p11t3Rows = rows.filter((r) => r.displayId === 'P11T3');
-    assert.equal(p11t3Rows.length, 1, 'P11T3 must appear exactly once in Cronograma Completo rows');
+    const p11t3Rows = rows.filter((r) => r.displayId === 'P11-T3');
+    assert.equal(p11t3Rows.length, 1, 'P11-T3 must appear exactly once in Cronograma Completo rows');
     assert.equal(p11t3Rows[0].isDepRow, false, 'Row must not be a sub-row');
     assert.ok(
       p11t3Rows[0].dependency.includes('Release SDK ARQ (FS)'),
@@ -11999,7 +12068,7 @@ test('Test 103: Cronograma Completo consolidates multiple dependencies into 1 ro
     );
 
     const rowMatches = html.match(/data-task-row="p11-t3"/g);
-    assert.equal(rowMatches?.length, 1, 'P11T3 row should render exactly once');
+    assert.equal(rowMatches?.length, 1, 'P11-T3 row should render exactly once');
     assert.ok(html.includes('Release SDK ARQ (FS)'), 'Renders badge for predecessor 1');
     assert.ok(html.includes('Actualizar Lib (SS)'), 'Renders badge for predecessor 2');
     assert.ok(!html.includes('└─ Dependencia'), 'No sub-rows labeled └─ Dependencia exist');
@@ -14500,7 +14569,7 @@ test('Project rollup activates whenever subtasks are hidden (including collapsed
 
     const subNotes = mod.collectProjectSubtaskNotes(items, 11);
     assert.equal(subNotes[0].code, 'DIGI-23177', 'Subtask with ticket must use ticket code');
-    assert.equal(subNotes[1].code, 'P11T2', 'Subtask without ticket must fall back to task displayId');
+    assert.equal(subNotes[1].code, 'P11-T2', 'Subtask without ticket must fall back to task displayId');
 
     // Collapsed project in Unified Table activates Seguimiento rollup from subtasks
     const collapsedHtml = mod.renderToString(

@@ -1339,7 +1339,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                       >
                         {selectedTask.displayId ||
                           (itemProj?.projectIndex
-                            ? `P${itemProj.projectIndex}T${selectedTask.taskIndex || selectedTask.wbs}`
+                            ? `P${itemProj.projectIndex}-T${selectedTask.taskIndex || selectedTask.wbs}`
                             : `T${selectedTask.taskIndex || selectedTask.wbs}`)}
                       </span>
                       <span
@@ -2506,7 +2506,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                           className="w-full text-left px-2 py-1 rounded-[3px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-[11px] flex items-center justify-between gap-2 cursor-pointer transition"
                         >
                           <span className="truncate font-medium">
-                            {`${it.displayId || (projCode ? `P${projCode}T${it.taskIndex || it.wbs}` : `T${it.taskIndex || it.wbs}`)} ${it.name}`}
+                            {`${it.displayId || (projCode ? `P${projCode}-T${it.taskIndex || it.wbs}` : `T${it.taskIndex || it.wbs}`)} ${it.name}`}
                           </span>
                           <span className="font-mono text-[10px] text-[#6B6B66] dark:text-zinc-400 shrink-0">
                             {it.type === 'milestone' ? '◆' : `${it.duration}d · ${it.progress}%`}
