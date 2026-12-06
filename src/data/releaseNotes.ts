@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.44.11',
+    date: '06 Dic 2026',
+    title: 'Campo Seguimiento en búsqueda avanzada y fix SIN RELEASE en Tipo Release',
+    isLatest: true,
+    features: [
+      'Añadido el campo independiente Seguimiento (statusComments) al selector de campos de búsqueda avanzada y corregido el filtrado de Tipo: Release para no incluir SIN RELEASE al buscar texto',
+    ],
+  },
+  {
     version: '1.44.10',
     date: '06 Dic 2026',
     title: 'Aplicar límite de caracteres de truncado en Vista Tabla y Dividida',
-    isLatest: true,
     features: [
       'Eliminado el bypass de displayTruncateLimit en Vista Tabla y al ensanchar el divisor para respetar siempre el límite configurado en Ajustes (expandiéndose al pasar el cursor o editar)',
     ],

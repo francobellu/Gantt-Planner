@@ -92,9 +92,14 @@ export function matchesProjectTextQuery(
   if (!q) return false;
 
   if (searchFields.name && proj.name.toLowerCase().includes(q)) return true;
-  if (searchFields.description) {
-    if (proj.description && proj.description.toLowerCase().includes(q)) return true;
-    if (proj.statusComments?.some((c) => c.text.toLowerCase().includes(q))) return true;
+  if (searchFields.description && proj.description && proj.description.toLowerCase().includes(q)) {
+    return true;
+  }
+  if (
+    searchFields.statusComments &&
+    proj.statusComments?.some((c) => c.text.toLowerCase().includes(q))
+  ) {
+    return true;
   }
   if (searchFields.platform && proj.platform && proj.platform.toLowerCase().includes(q)) {
     return true;
@@ -123,9 +128,14 @@ export function matchesItemTextQuery(
   if (!q) return false;
 
   if (searchFields.name && item.name.toLowerCase().includes(q)) return true;
-  if (searchFields.description) {
-    if (item.notes && item.notes.toLowerCase().includes(q)) return true;
-    if (item.statusComments?.some((c) => c.text.toLowerCase().includes(q))) return true;
+  if (searchFields.description && item.notes && item.notes.toLowerCase().includes(q)) {
+    return true;
+  }
+  if (
+    searchFields.statusComments &&
+    item.statusComments?.some((c) => c.text.toLowerCase().includes(q))
+  ) {
+    return true;
   }
   if (searchFields.assignee && item.assignee && item.assignee.toLowerCase().includes(q)) {
     return true;
@@ -462,7 +472,7 @@ export function evaluateTableHierarchyFilter(
           if (!rel || rel.code !== criteria.releaseCode) continue;
         }
         if (hasSubEntityFilters && !releaseIdsWithMatchingSub.has(relId)) continue;
-        if (query && rel && !doesReleaseTextMatch(rel, query)) continue;
+        if (query && (!rel || !doesReleaseTextMatch(rel, query))) continue;
         if (excludeQ && rel && doesReleaseTextMatch(rel, excludeQ)) continue;
         matchedReleaseIds.add(relId);
       }

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.44.10';
+export const APP_VERSION = '1.44.11';
 
 export const DEFAULT_TRUNCATE_CHAR_LIMIT = 37;
 export const TRUNCATE_LIMIT_STORAGE_KEY = 'ganttflow_truncate_char_limit';
@@ -310,6 +310,7 @@ export const WORKSPACE_TABS_STORAGE_KEY = 'ganttflow_workspace_tabs_v1';
 export interface SearchFieldsSnapshot {
   name: boolean;
   description: boolean;
+  statusComments?: boolean;
   assignee: boolean;
   platform: boolean;
   predecessors: boolean;

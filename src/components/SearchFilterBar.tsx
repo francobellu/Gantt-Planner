@@ -22,6 +22,7 @@ import { SAVED_FILTERS_STORAGE_KEY, useSavedFilters } from '../hooks/useSavedFil
 export interface GanttSearchFieldsConfig {
   name: boolean;
   description: boolean;
+  statusComments: boolean;
   assignee: boolean;
   platform: boolean;
   predecessors: boolean;
@@ -31,6 +32,7 @@ export interface GanttSearchFieldsConfig {
 export const DEFAULT_GANTT_SEARCH_FIELDS: GanttSearchFieldsConfig = {
   name: true,
   description: false,
+  statusComments: false,
   assignee: false,
   platform: false,
   predecessors: false,
@@ -40,6 +42,7 @@ export const DEFAULT_GANTT_SEARCH_FIELDS: GanttSearchFieldsConfig = {
 export const SEARCH_FIELD_LABELS: Record<keyof GanttSearchFieldsConfig, string> = {
   name: 'Nombre',
   description: 'Descripción / Notas',
+  statusComments: 'Seguimiento',
   assignee: 'Equipo / Responsable',
   platform: 'Plataforma',
   predecessors: 'Predecesoras',
@@ -52,6 +55,7 @@ export function isDefaultSearchFields(fields: GanttSearchFieldsConfig): boolean 
   return (
     fields.name &&
     !fields.description &&
+    !fields.statusComments &&
     !fields.assignee &&
     !fields.platform &&
     !fields.predecessors &&
@@ -705,6 +709,7 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
                       onChangeSearchFields({
                         name: true,
                         description: true,
+                        statusComments: true,
                         assignee: true,
                         platform: true,
                         predecessors: true,
