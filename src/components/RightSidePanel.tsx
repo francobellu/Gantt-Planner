@@ -669,33 +669,35 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
           <button
             type="button"
             data-testid="sidebar-tab-details"
+            title="Detalles"
+            aria-label="Detalles"
             onClick={() => onChangeTab('details')}
-            className={`flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-[4px] text-xs font-semibold transition cursor-pointer ${
+            className={`flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-[4px] text-xs font-semibold transition cursor-pointer ${
               activeTab === 'details'
                 ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
                 : 'text-[#6B6B66] dark:text-zinc-400 hover:bg-black/5 dark:hover:bg-white/10'
             }`}
           >
-            <Info className="w-3.5 h-3.5 shrink-0" />
-            <span>Detalles</span>
+            <Info className="w-4 h-4 shrink-0" />
           </button>
 
           <button
             type="button"
             data-testid="sidebar-tab-changes"
+            title="Cambios"
+            aria-label="Cambios"
             onClick={() => {
               if (activeTab !== 'changes' && activeTab !== 'commits') {
                 onChangeTab('changes');
               }
             }}
-            className={`flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-[4px] text-xs font-semibold transition cursor-pointer ${
+            className={`flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-[4px] text-xs font-semibold transition cursor-pointer ${
               activeTab === 'changes' || activeTab === 'commits'
                 ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
                 : 'text-[#6B6B66] dark:text-zinc-400 hover:bg-black/5 dark:hover:bg-white/10'
             }`}
           >
-            <History className="w-3.5 h-3.5 shrink-0" />
-            <span>Cambios</span>
+            <History className="w-4 h-4 shrink-0" />
             {pendingChanges.length > 0 ? (
               <span className="px-1 py-0.2 rounded-full bg-amber-500 text-black font-mono text-[9px] font-bold">
                 {pendingChanges.length}
@@ -715,6 +717,8 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
               <button
                 type="button"
                 data-testid="sidebar-tab-warnings"
+                title="Warnings"
+                aria-label="Warnings"
                 onClick={() => onChangeTab('warnings')}
                 className={`flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-[4px] text-xs font-semibold transition cursor-pointer ${
                   activeTab === 'warnings'
@@ -723,7 +727,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                 }`}
               >
                 <AlertTriangle
-                  className={`w-3.5 h-3.5 shrink-0 ${
+                  className={`w-4 h-4 shrink-0 ${
                     activeTab !== 'warnings'
                       ? hasConflicts
                         ? 'text-rose-500'
@@ -733,7 +737,6 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                       : ''
                   }`}
                 />
-                <span>Warnings</span>
                 {totalWarnings > 0 && (
                   <span
                     className={`px-1 py-0.2 rounded-full text-white font-mono text-[9px] font-bold ${
