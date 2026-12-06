@@ -16,9 +16,11 @@ import {
   Bold,
   CheckSquare,
   ChevronDown,
+  ChevronRight,
   Code,
   Columns,
   Copy,
+  Ellipsis,
   FileCode2,
   GripVertical,
   Heading1,
@@ -37,6 +39,7 @@ import {
   Plus,
   Quote,
   Redo2,
+  RemoveFormatting,
   Rows,
   Slash,
   Strikethrough,
@@ -55,6 +58,15 @@ import {
   GanttMentionNode,
   GanttShortcutsExtension,
 } from './notes/tiptapExtensions';
+import {
+  BLOCK_CONVERT_OPTIONS,
+  NotionColorPickerPanel,
+  NotionColorSwatch,
+  NotionSelectionPopup,
+  RecentNotionColor,
+  loadRecentNotionColors,
+  pushRecentNotionColor,
+} from './notes/NotionPopupMenus';
 
 export interface NotionLiteEditorProps {
   contentHtml: string;
@@ -112,6 +124,24 @@ interface DropGapTarget {
   wrapsAsList: boolean;
 }
 
+interface HoveredTableInfo {
+  tableTop: number;
+  tableLeft: number;
+  tableWidth: number;
+  tableHeight: number;
+  rowTop: number;
+  rowHeight: number;
+  colLeft: number;
+  colWidth: number;
+  hoveredCellPos: number;
+  addColEndCellPos: number;
+  addRowEndCellPos: number;
+  rowIndex: number;
+  colIndex: number;
+  rowCount: number;
+  colCount: number;
+}
+
 const NON_BLOCK_DRAG_ANCESTORS = new Set([
   'listItem',
   'taskItem',
@@ -124,26 +154,64 @@ const NON_BLOCK_DRAG_ANCESTORS = new Set([
   'tableHeader',
 ]);
 
-const TEXT_COLOR_SWATCHES: { label: string; value: string | null; dot: string }[] = [
-  { label: 'Por defecto', value: null, dot: '#0C0C09' },
-  { label: 'Gris', value: '#6B7280', dot: '#6B7280' },
-  { label: 'Índigo', value: '#4F46E5', dot: '#4F46E5' },
-  { label: 'Azul', value: '#2563EB', dot: '#2563EB' },
-  { label: 'Verde', value: '#059669', dot: '#059669' },
-  { label: 'Ámbar', value: '#D97706', dot: '#D97706' },
-  { label: 'Rojo', value: '#DC2626', dot: '#DC2626' },
-  { label: 'Violeta', value: '#7C3AED', dot: '#7C3AED' },
-];
+function computeHoveredTableInfo(
+  editor: Editor,
+  tableEl: HTMLTableElement,
+  targetCellEl: HTMLTableCellElement | null,
+  canvasRect: DOMRect
+): HoveredTableInfo | null {
+  try {
+    const rowsArr = Array.from(tableEl.rows);
+    if (rowsArr.length === 0) return null;
+    const cellEl = targetCellEl || (rowsArr[0]?.cells?.[0] as HTMLTableCellElement | undefined);
+    if (!cellEl) return null;
 
-const HIGHLIGHT_SWATCHES: { label: string; value: string | null; dot: string }[] = [
-  { label: 'Sin resaltado', value: null, dot: 'transparent' },
-  { label: 'Amarillo', value: '#FEF08A', dot: '#FEF08A' },
-  { label: 'Verde', value: '#BBF7D0', dot: '#BBF7D0' },
-  { label: 'Azul', value: '#BFDBFE', dot: '#BFDBFE' },
-  { label: 'Índigo', value: '#E0E7FF', dot: '#E0E7FF' },
-  { label: 'Rosa', value: '#FBCFE8', dot: '#FBCFE8' },
-  { label: 'Naranja', value: '#FED7AA', dot: '#FED7AA' },
-];
+    const rowEl = (cellEl.closest('tr') as HTMLTableRowElement | null) || rowsArr[0];
+    const rowIndex = Math.max(0, rowsArr.indexOf(rowEl));
+    const colIndex = Math.max(0, cellEl.cellIndex ?? 0);
+    const colCount = rowsArr[0]?.cells?.length || rowEl.cells.length || 1;
+    const rowCount = rowsArr.length;
+
+    const resolveCellPos = (el: HTMLTableCellElement | undefined): number | null => {
+      if (!el) return null;
+      const anchor = (el.querySelector('p') as HTMLElement | null) || el;
+      const p = editor.view.posAtDOM(anchor, 0);
+      return typeof p === 'number' && p >= 0 && p <= editor.state.doc.content.size ? p : null;
+    };
+
+    const hoveredCellPos = resolveCellPos(cellEl);
+    if (hoveredCellPos === null) return null;
+
+    const lastHeaderCell = rowsArr[0]?.cells?.[colCount - 1] as HTMLTableCellElement | undefined;
+    const lastRowFirstCell = rowsArr[rowCount - 1]?.cells?.[0] as HTMLTableCellElement | undefined;
+    const addColEndCellPos = resolveCellPos(lastHeaderCell) ?? hoveredCellPos;
+    const addRowEndCellPos = resolveCellPos(lastRowFirstCell) ?? hoveredCellPos;
+
+    const tableRect = tableEl.getBoundingClientRect();
+    const rowRect = rowEl.getBoundingClientRect();
+    const cellRect = cellEl.getBoundingClientRect();
+
+    return {
+      tableTop: tableRect.top - canvasRect.top,
+      tableLeft: tableRect.left - canvasRect.left,
+      tableWidth: tableRect.width,
+      tableHeight: tableRect.height,
+      rowTop: rowRect.top - canvasRect.top,
+      rowHeight: rowRect.height,
+      colLeft: cellRect.left - canvasRect.left,
+      colWidth: cellRect.width,
+      hoveredCellPos,
+      addColEndCellPos,
+      addRowEndCellPos,
+      rowIndex,
+      colIndex,
+      rowCount,
+      colCount,
+    };
+  } catch {
+    return null;
+  }
+}
 
 const MENTION_BADGE_MAP: Record<
   FreeNoteMentionEntityType,
@@ -546,14 +614,27 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
   const [triggerState, setTriggerState] = useState<InlineTriggerState | null>(null);
   const [triggerActiveIdx, setTriggerActiveIdx] = useState<number>(0);
 
-  const [openColorMenu, setOpenColorMenu] = useState<'text' | 'highlight' | 'block' | null>(null);
+  const [openColorMenu, setOpenColorMenu] = useState<'color' | 'block' | null>(null);
+  const [recentColors, setRecentColors] = useState<RecentNotionColor[]>(() =>
+    loadRecentNotionColors()
+  );
   const [linkPopoverOpen, setLinkPopoverOpen] = useState(false);
   const [linkDraftUrl, setLinkDraftUrl] = useState('');
 
   const [bubbleCoords, setBubbleCoords] = useState<{ top: number; left: number } | null>(null);
+  const [popupSubMenu, setPopupSubMenu] = useState<'turnInto' | 'color' | 'link' | 'more' | null>(
+    null
+  );
+  const isMouseSelectingRef = useRef<boolean>(false);
 
   const [hoveredUnit, setHoveredUnit] = useState<DraggableRowUnit | null>(null);
   const [actionMenuUnit, setActionMenuUnit] = useState<DraggableRowUnit | null>(null);
+  const [blockMenuSub, setBlockMenuSub] = useState<'turnInto' | 'color' | null>(null);
+
+  const [hoveredTableInfo, setHoveredTableInfo] = useState<HoveredTableInfo | null>(null);
+  const [tableEdgeMenu, setTableEdgeMenu] = useState<'col' | 'row' | null>(null);
+  const hoveredTableElRef = useRef<HTMLTableElement | null>(null);
+
   const [dragState, setDragState] = useState<{
     fromUnit: DraggableRowUnit;
     lineTop: number;
@@ -769,17 +850,31 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
 
     if (!empty) {
       setTriggerState(null);
-      if (ed.isActive('ganttMention')) {
-        setBubbleCoords(null);
+      if (isMouseSelectingRef.current || ed.isActive('ganttMention')) {
+        if (isMouseSelectingRef.current) {
+          setBubbleCoords(null);
+          setPopupSubMenu(null);
+        } else {
+          setBubbleCoords(null);
+        }
         return;
       }
       try {
         const cFrom = ed.view.coordsAtPos(from);
         const cTo = ed.view.coordsAtPos(to);
         const canvasRect = canvas.getBoundingClientRect();
-        const midX = (cFrom.left + cTo.right) / 2 - canvasRect.left;
-        const clampedLeft = Math.max(12, Math.min(midX - 150, Math.max(12, canvasRect.width - 330)));
-        const top = Math.max(4, Math.min(cFrom.top, cTo.top) - canvasRect.top - 44);
+        const anchorLeft = Math.min(cFrom.left, cTo.left) - canvasRect.left;
+        const clampedLeft = Math.max(
+          16,
+          Math.min(anchorLeft, Math.max(16, canvasRect.width - 256))
+        );
+        const spaceBelow =
+          typeof window !== 'undefined' ? window.innerHeight - cTo.bottom : 400;
+        const spaceAbove = cFrom.top;
+        const top =
+          spaceBelow < 220 && spaceAbove > 210
+            ? Math.max(4, cFrom.top - canvasRect.top - 134)
+            : Math.max(4, cTo.bottom - canvasRect.top + 8);
         setBubbleCoords({ top, left: clampedLeft });
       } catch {
         setBubbleCoords(null);
@@ -788,6 +883,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     }
 
     setBubbleCoords(null);
+    setPopupSubMenu(null);
 
     if (!$from.parent.isTextblock || ed.isActive('codeBlock')) {
       setTriggerState(null);
@@ -1064,28 +1160,81 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
   };
 
   useEffect(() => {
-    if (!openColorMenu && !linkPopoverOpen && !actionMenuUnit) return;
+    if (!openColorMenu && !linkPopoverOpen && !actionMenuUnit && !tableEdgeMenu && !popupSubMenu) {
+      return;
+    }
     const onOutside = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
       if (target?.closest?.('[data-editor-popover="true"]')) return;
       setOpenColorMenu(null);
       setLinkPopoverOpen(false);
       setActionMenuUnit(null);
+      setBlockMenuSub(null);
+      setTableEdgeMenu(null);
+      setPopupSubMenu(null);
     };
     document.addEventListener('mousedown', onOutside);
     return () => document.removeEventListener('mousedown', onOutside);
-  }, [openColorMenu, linkPopoverOpen, actionMenuUnit]);
+  }, [openColorMenu, linkPopoverOpen, actionMenuUnit, tableEdgeMenu, popupSubMenu]);
+
+  useEffect(() => {
+    if (!editor || typeof window === 'undefined') return;
+    const onMouseUp = () => {
+      if (!isMouseSelectingRef.current) return;
+      isMouseSelectingRef.current = false;
+      requestAnimationFrame(() => {
+        if (editor && !editor.isDestroyed) {
+          syncInlineTriggerAndBubble(editor);
+        }
+      });
+    };
+    window.addEventListener('mouseup', onMouseUp);
+    return () => window.removeEventListener('mouseup', onMouseUp);
+  }, [editor, syncInlineTriggerAndBubble]);
+
+  const refreshTableOverlayFromDom = useCallback(
+    (fallbackRowIdx = 0, fallbackColIdx = 0) => {
+      if (!editor || !canvasRef.current) return;
+      const tableEl = hoveredTableElRef.current;
+      if (!tableEl || !tableEl.isConnected) {
+        hoveredTableElRef.current = null;
+        setHoveredTableInfo(null);
+        return;
+      }
+      const canvasRect = canvasRef.current.getBoundingClientRect();
+      const row = tableEl.rows[Math.min(fallbackRowIdx, Math.max(0, tableEl.rows.length - 1))];
+      const cell = row?.cells?.[Math.min(fallbackColIdx, Math.max(0, (row?.cells?.length || 1) - 1))] as
+        | HTMLTableCellElement
+        | undefined;
+      setHoveredTableInfo(computeHoveredTableInfo(editor, tableEl, cell || null, canvasRect));
+    },
+    [editor]
+  );
 
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (dragState || actionMenuUnit || !editor) return;
+    if (dragState || actionMenuUnit || tableEdgeMenu || !editor) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const target = e.target as HTMLElement | null;
-    if (target?.closest?.('[data-block-gutter="true"]')) return;
+    if (target?.closest?.('[data-block-gutter="true"]') || target?.closest?.('[data-table-overlay="true"]')) {
+      return;
+    }
     const pmEl = canvas.querySelector<HTMLElement>('.ProseMirror');
     if (!pmEl) return;
 
     const canvasRect = canvas.getBoundingClientRect();
+
+    // Track hovered table cell / row / column for direct Notion edge + and delete controls
+    const cellEl = target?.closest?.('td, th') as HTMLTableCellElement | null;
+    const tableEl = (cellEl?.closest?.('table') || target?.closest?.('table')) as HTMLTableElement | null;
+    if (tableEl && pmEl.contains(tableEl)) {
+      hoveredTableElRef.current = tableEl;
+      setHoveredTableInfo(computeHoveredTableInfo(editor, tableEl, cellEl, canvasRect));
+    } else if (hoveredTableInfo) {
+      hoveredTableElRef.current = null;
+      setHoveredTableInfo(null);
+    }
+
     const rows = collectInteractiveRows(editor, pmEl, canvasRect);
     if (rows.length === 0) {
       setHoveredUnit(null);
@@ -1259,6 +1408,62 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     setHoveredUnit(null);
   };
 
+  const applyNotionTextColor = useCallback(
+    (sw: NotionColorSwatch) => {
+      if (!editor) return;
+      if (sw.value) {
+        editor.chain().focus().setColor(sw.value).run();
+        setRecentColors((prev) =>
+          pushRecentNotionColor(prev, {
+            kind: 'text',
+            id: sw.id,
+            label: sw.label,
+            value: sw.value!,
+            preview: sw.preview,
+            darkPreview: sw.darkPreview,
+          })
+        );
+      } else {
+        editor.chain().focus().unsetColor().run();
+      }
+      setRenderTick((t) => t + 1);
+    },
+    [editor]
+  );
+
+  const applyNotionBgColor = useCallback(
+    (sw: NotionColorSwatch) => {
+      if (!editor) return;
+      if (sw.value) {
+        editor.chain().focus().setHighlight({ color: sw.value }).run();
+        setRecentColors((prev) =>
+          pushRecentNotionColor(prev, {
+            kind: 'bg',
+            id: sw.id,
+            label: sw.label,
+            value: sw.value!,
+            preview: sw.preview,
+            darkPreview: sw.darkPreview,
+          })
+        );
+      } else {
+        editor.chain().focus().unsetHighlight().unsetBackgroundColor().run();
+      }
+      setRenderTick((t) => t + 1);
+    },
+    [editor]
+  );
+
+  const selectUnitForStyling = useCallback(
+    (unit: DraggableRowUnit) => {
+      if (!editor) return;
+      const fromPos = Math.min(unit.from + 1, editor.state.doc.content.size);
+      const toPos = Math.max(fromPos, Math.min(unit.to - 1, editor.state.doc.content.size));
+      editor.chain().focus().setTextSelection({ from: fromPos, to: toPos }).run();
+    },
+    [editor]
+  );
+
   const applyOrClearLink = () => {
     if (!editor) return;
     const trimmed = linkDraftUrl.trim();
@@ -1272,8 +1477,32 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
       editor.chain().focus().extendMarkRange('link').setLink({ href: normalized }).run();
     }
     setLinkPopoverOpen(false);
+    setPopupSubMenu(null);
     setLinkDraftUrl('');
   };
+
+  const handleCopyCurrentSelection = useCallback(() => {
+    if (!editor || typeof navigator === 'undefined') return;
+    const { from, to } = editor.state.selection;
+    if (from === to) return;
+    const text = editor.state.doc.textBetween(from, to, '\n', ' ');
+    navigator.clipboard?.writeText(text).catch(() => {});
+  }, [editor]);
+
+  const runTableAction = useCallback(
+    (targetPos: number, actionFn: (ed: Editor) => void, closeMenu = true) => {
+      if (!editor) return;
+      const prevRowIdx = hoveredTableInfo?.rowIndex ?? 0;
+      const prevColIdx = hoveredTableInfo?.colIndex ?? 0;
+      editor.chain().focus().setTextSelection(targetPos).run();
+      actionFn(editor);
+      if (closeMenu) setTableEdgeMenu(null);
+      requestAnimationFrame(() => {
+        refreshTableOverlayFromDom(prevRowIdx, prevColIdx);
+      });
+    },
+    [editor, hoveredTableInfo, refreshTableOverlayFromDom]
+  );
 
   const activeBlockLabel = !editor
     ? 'Texto'
@@ -1354,6 +1583,16 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
           aria-label="Código en línea"
         >
           <Code className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => editor.chain().focus().unsetAllMarks().run()}
+          className={btnCls(false)}
+          title="Limpiar formato"
+          aria-label="Limpiar formato"
+        >
+          <RemoveFormatting className="w-3.5 h-3.5" />
         </button>
         {!compact && (
           <div className="relative" data-editor-popover="true">
@@ -1497,81 +1736,57 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
 
         {renderInlineFormatButtons(false)}
 
-        {/* Text Color */}
+        {/* Notion Color & Background Picker in Toolbar */}
         <div className="relative" data-editor-popover="true">
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setOpenColorMenu((m) => (m === 'text' ? null : 'text'))}
-            className="p-1.5 rounded-[4px] text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800 cursor-pointer flex items-center gap-0.5"
-            title="Color de texto"
-            aria-label="Color de texto"
-          >
-            <Palette className="w-3.5 h-3.5" />
-          </button>
-          {openColorMenu === 'text' && editor && (
-            <div className="absolute left-0 top-full mt-1.5 z-50 w-44 p-2 rounded-[6px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl grid grid-cols-4 gap-1.5">
-              {TEXT_COLOR_SWATCHES.map((sw) => (
-                <button
-                  key={sw.label}
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    if (sw.value) editor.chain().focus().setColor(sw.value).run();
-                    else editor.chain().focus().unsetColor().run();
-                    setOpenColorMenu(null);
-                  }}
-                  className="flex items-center justify-center w-8 h-7 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 hover:scale-105 transition cursor-pointer"
-                  title={sw.label}
-                >
-                  <span
-                    className="w-4 h-4 rounded-full border border-black/15"
-                    style={{ backgroundColor: sw.dot }}
-                  />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Highlight Color */}
-        <div className="relative" data-editor-popover="true">
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setOpenColorMenu((m) => (m === 'highlight' ? null : 'highlight'))}
-            className={`p-1.5 rounded-[4px] transition cursor-pointer ${
-              editor?.isActive('highlight')
-                ? 'bg-amber-200 text-zinc-900'
-                : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
-            }`}
-            title="Resaltar texto"
-            aria-label="Resaltar texto"
-          >
-            <Highlighter className="w-3.5 h-3.5" />
-          </button>
-          {openColorMenu === 'highlight' && editor && (
-            <div className="absolute left-0 top-full mt-1.5 z-50 w-44 p-2 rounded-[6px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl grid grid-cols-4 gap-1.5">
-              {HIGHLIGHT_SWATCHES.map((sw) => (
-                <button
-                  key={sw.label}
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    if (sw.value) editor.chain().focus().setHighlight({ color: sw.value }).run();
-                    else editor.chain().focus().unsetHighlight().run();
-                    setOpenColorMenu(null);
-                  }}
-                  className="flex items-center justify-center w-8 h-7 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 hover:scale-105 transition cursor-pointer"
-                  title={sw.label}
-                >
-                  {sw.value ? (
-                    <span className="w-4 h-4 rounded-[3px] border border-black/15" style={{ backgroundColor: sw.dot }} />
-                  ) : (
-                    <X className="w-3.5 h-3.5 text-zinc-400" />
-                  )}
-                </button>
-              ))}
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setOpenColorMenu((m) => (m === 'color' ? null : 'color'))}
+              className={`p-1.5 rounded-[4px] cursor-pointer flex items-center gap-0.5 ${
+                openColorMenu === 'color' || Boolean(editor?.getAttributes('textStyle')?.color)
+                  ? 'bg-[#EAEAE5] dark:bg-zinc-800 text-[#0C0C09] dark:text-white'
+                  : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
+              }`}
+              title="Color de texto y fondo"
+              aria-label="Color de texto"
+            >
+              <Palette className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setOpenColorMenu((m) => (m === 'color' ? null : 'color'))}
+              className={`p-1.5 rounded-[4px] transition cursor-pointer ${
+                editor?.isActive('highlight')
+                  ? 'bg-amber-200 text-zinc-900'
+                  : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
+              }`}
+              title="Color de fondo / Resaltado"
+              aria-label="Resaltar texto"
+            >
+              <Highlighter className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          {openColorMenu === 'color' && editor && (
+            <div className="absolute left-0 top-full mt-1.5 z-50">
+              <NotionColorPickerPanel
+                activeTextColor={(editor.getAttributes('textStyle')?.color as string | undefined) || null}
+                activeBgColor={
+                  (editor.getAttributes('highlight')?.color as string | undefined) ||
+                  (editor.getAttributes('textStyle')?.backgroundColor as string | undefined) ||
+                  null
+                }
+                recentColors={recentColors}
+                onPickTextColor={(sw) => {
+                  applyNotionTextColor(sw);
+                  setOpenColorMenu(null);
+                }}
+                onPickBgColor={(sw) => {
+                  applyNotionBgColor(sw);
+                  setOpenColorMenu(null);
+                }}
+              />
             </div>
           )}
         </div>
@@ -1776,28 +1991,50 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         </div>
       )}
 
-      {/* Editor Canvas with Left Row/List-Item Gutter + Floating Bubble + Slash/Mention Popovers */}
+      {/* Editor Canvas with Left Row/List-Item Gutter + On-Table Edge Controls + Notion Popups */}
       <div
         ref={canvasRef}
+        onMouseDown={(e) => {
+          const target = e.target as HTMLElement | null;
+          if (target?.closest?.('.ProseMirror')) {
+            isMouseSelectingRef.current = true;
+          }
+        }}
+        onContextMenu={(e) => {
+          if (!editor || e.shiftKey) return;
+          const { empty } = editor.state.selection;
+          if (!empty && canvasRef.current) {
+            e.preventDefault();
+            const rect = canvasRef.current.getBoundingClientRect();
+            setBubbleCoords({
+              top: Math.max(4, e.clientY - rect.top + 8),
+              left: Math.max(16, Math.min(e.clientX - rect.left, Math.max(16, rect.width - 256))),
+            });
+          }
+        }}
         onMouseMove={handleCanvasMouseMove}
         onMouseLeave={() => {
           if (!dragState && !actionMenuUnit) setHoveredUnit(null);
+          if (!tableEdgeMenu) {
+            hoveredTableElRef.current = null;
+            setHoveredTableInfo(null);
+          }
         }}
-        className="relative pl-12"
+        className="relative pl-14"
       >
         {/* Left-Gutter + Add & Drag Handle (blocks AND individual list/checklist items) */}
         {hoveredUnit && editor && (
           <div
             data-block-gutter="true"
             style={{ top: Math.max(0, hoveredUnit.top + 1) }}
-            className="absolute left-0 z-10 flex items-center gap-1 select-none"
+            className="absolute left-0 z-10 flex items-center gap-0.5 select-none"
           >
             <button
               type="button"
               data-testid="block-add-btn"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => handleAddBelowUnit(hoveredUnit)}
-              className="w-5 h-5 rounded-[4px] border border-transparent hover:border-[#D8D8D2] dark:hover:border-zinc-700 flex items-center justify-center text-[#787872] hover:text-[#0C0C09] dark:text-zinc-400 dark:hover:text-white hover:bg-[#EAEAE5] dark:hover:bg-zinc-800 transition cursor-pointer"
+              className="w-4 h-5 rounded-[4px] border border-transparent hover:border-[#D8D8D2] dark:hover:border-zinc-700 flex items-center justify-center text-[#787872] hover:text-[#0C0C09] dark:text-zinc-400 dark:hover:text-white hover:bg-[#EAEAE5] dark:hover:bg-zinc-800 transition cursor-pointer"
               title={
                 hoveredUnit.nodeType === 'listItem' || hoveredUnit.nodeType === 'taskItem'
                   ? 'Añadir elemento o bloque debajo (/)'
@@ -1811,8 +2048,8 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
               type="button"
               data-testid="block-drag-handle"
               onPointerDown={(e) => handleDragHandlePointerDown(e, hoveredUnit)}
-              className="w-5 h-5 rounded-[4px] border border-transparent hover:border-[#D8D8D2] dark:hover:border-zinc-700 flex items-center justify-center text-[#787872] hover:text-[#0C0C09] dark:text-zinc-400 dark:hover:text-white hover:bg-[#EAEAE5] dark:hover:bg-zinc-800 transition cursor-grab active:cursor-grabbing"
-              title="Arrastra para mover o clic para acciones"
+              className="w-4 h-5 rounded-[4px] border border-transparent hover:border-[#D8D8D2] dark:hover:border-zinc-700 flex items-center justify-center text-[#787872] hover:text-[#0C0C09] dark:text-zinc-400 dark:hover:text-white hover:bg-[#EAEAE5] dark:hover:bg-zinc-800 transition cursor-grab active:cursor-grabbing"
+              title="Arrastra para mover o clic para menú de bloque"
               aria-label="Mover elemento"
             >
               <GripVertical className="w-3.5 h-3.5" />
@@ -1820,57 +2057,387 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
 
             {actionMenuUnit?.uid === hoveredUnit.uid && (
               <div
+                data-testid="notion-block-action-menu"
                 data-editor-popover="true"
-                className="absolute left-0 top-6 z-40 w-44 p-1 rounded-[6px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl text-xs"
+                className="absolute left-0 top-6 z-40 flex items-start gap-1.5"
               >
-                <button
-                  type="button"
-                  disabled={hoveredUnit.indexInParent === 0}
-                  onClick={() => {
-                    swapWithSiblingUnit(editor, hoveredUnit, 'up');
-                    setActionMenuUnit(null);
-                  }}
-                  className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[4px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 disabled:opacity-35 cursor-pointer"
-                >
-                  <ArrowUp className="w-3.5 h-3.5" />
-                  <span>
-                    {hoveredUnit.nodeType === 'listItem' || hoveredUnit.nodeType === 'taskItem'
-                      ? 'Subir elemento'
-                      : 'Subir bloque'}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  disabled={hoveredUnit.indexInParent >= hoveredUnit.parentChildCount - 1}
-                  onClick={() => {
-                    swapWithSiblingUnit(editor, hoveredUnit, 'down');
-                    setActionMenuUnit(null);
-                  }}
-                  className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[4px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 disabled:opacity-35 cursor-pointer"
-                >
-                  <ArrowDown className="w-3.5 h-3.5" />
-                  <span>
-                    {hoveredUnit.nodeType === 'listItem' || hoveredUnit.nodeType === 'taskItem'
-                      ? 'Bajar elemento'
-                      : 'Bajar bloque'}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDuplicateUnit(hoveredUnit)}
-                  className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[4px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
-                >
-                  <Copy className="w-3.5 h-3.5" /> Duplicar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteUnit(hoveredUnit)}
-                  className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[4px] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" /> Eliminar
-                </button>
+                <div className="w-48 p-1.5 rounded-[10px] border border-[#DFDFDA] dark:border-zinc-700/90 bg-white dark:bg-[#202020] shadow-2xl text-xs space-y-0.5">
+                  <button
+                    type="button"
+                    data-testid="block-menu-turn-into-btn"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setBlockMenuSub((s) => (s === 'turnInto' ? null : 'turnInto'))}
+                    className={`w-full flex items-center justify-between px-2 py-1.5 rounded-[6px] transition cursor-pointer ${
+                      blockMenuSub === 'turnInto'
+                        ? 'bg-[#EFEFEA] dark:bg-zinc-800'
+                        : 'hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Pilcrow className="w-3.5 h-3.5" /> Convertir en
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="block-menu-color-btn"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setBlockMenuSub((s) => (s === 'color' ? null : 'color'))}
+                    className={`w-full flex items-center justify-between px-2 py-1.5 rounded-[6px] transition cursor-pointer ${
+                      blockMenuSub === 'color'
+                        ? 'bg-[#EFEFEA] dark:bg-zinc-800'
+                        : 'hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Palette className="w-3.5 h-3.5" /> Color y fondo
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+                  </button>
+                  <div className="my-1 border-t border-[#EAEAE5] dark:border-zinc-800" />
+                  <button
+                    type="button"
+                    disabled={hoveredUnit.indexInParent === 0}
+                    onClick={() => {
+                      swapWithSiblingUnit(editor, hoveredUnit, 'up');
+                      setActionMenuUnit(null);
+                      setBlockMenuSub(null);
+                    }}
+                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[6px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 disabled:opacity-35 cursor-pointer"
+                  >
+                    <ArrowUp className="w-3.5 h-3.5" />
+                    <span>
+                      {hoveredUnit.nodeType === 'listItem' || hoveredUnit.nodeType === 'taskItem'
+                        ? 'Subir elemento'
+                        : 'Subir bloque'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={hoveredUnit.indexInParent >= hoveredUnit.parentChildCount - 1}
+                    onClick={() => {
+                      swapWithSiblingUnit(editor, hoveredUnit, 'down');
+                      setActionMenuUnit(null);
+                      setBlockMenuSub(null);
+                    }}
+                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[6px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 disabled:opacity-35 cursor-pointer"
+                  >
+                    <ArrowDown className="w-3.5 h-3.5" />
+                    <span>
+                      {hoveredUnit.nodeType === 'listItem' || hoveredUnit.nodeType === 'taskItem'
+                        ? 'Bajar elemento'
+                        : 'Bajar bloque'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleDuplicateUnit(hoveredUnit);
+                      setBlockMenuSub(null);
+                    }}
+                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[6px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" /> Duplicar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleDeleteUnit(hoveredUnit);
+                      setBlockMenuSub(null);
+                    }}
+                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[6px] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Eliminar
+                  </button>
+                </div>
+
+                {blockMenuSub === 'turnInto' && (
+                  <div className="w-48 max-h-64 overflow-y-auto p-1.5 rounded-[10px] border border-[#DFDFDA] dark:border-zinc-700/90 bg-white dark:bg-[#202020] shadow-2xl text-xs space-y-0.5">
+                    {BLOCK_CONVERT_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          editor.chain().focus().setTextSelection(Math.min(hoveredUnit.from + 2, editor.state.doc.content.size)).run();
+                          opt.apply(editor, () => triggerToggleDetails(editor));
+                          setActionMenuUnit(null);
+                          setBlockMenuSub(null);
+                        }}
+                        className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[6px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-left cursor-pointer"
+                      >
+                        {opt.icon}
+                        <span>{opt.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {blockMenuSub === 'color' && (
+                  <NotionColorPickerPanel
+                    activeTextColor={(editor.getAttributes('textStyle')?.color as string | undefined) || null}
+                    activeBgColor={(editor.getAttributes('highlight')?.color as string | undefined) || null}
+                    recentColors={recentColors}
+                    onPickTextColor={(sw) => {
+                      selectUnitForStyling(hoveredUnit);
+                      applyNotionTextColor(sw);
+                      setActionMenuUnit(null);
+                      setBlockMenuSub(null);
+                    }}
+                    onPickBgColor={(sw) => {
+                      selectUnitForStyling(hoveredUnit);
+                      applyNotionBgColor(sw);
+                      setActionMenuUnit(null);
+                      setBlockMenuSub(null);
+                    }}
+                  />
+                )}
               </div>
             )}
+          </div>
+        )}
+
+        {/* Notion On-Table Edge Controls (+ Col Right, + Row Bottom, Column Pill & Row Pill) */}
+        {hoveredTableInfo && editor && !dragState && (
+          <div data-table-overlay="true" className="select-none">
+            {/* + Add Column right edge */}
+            <button
+              type="button"
+              data-testid="table-edge-add-col-btn"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() =>
+                runTableAction(hoveredTableInfo.addColEndCellPos, (ed) =>
+                  ed.chain().focus().addColumnAfter().run()
+                )
+              }
+              style={{
+                left: hoveredTableInfo.tableLeft + hoveredTableInfo.tableWidth + 5,
+                top: hoveredTableInfo.tableTop,
+                height: Math.max(24, hoveredTableInfo.tableHeight),
+              }}
+              title="Añadir columna a la derecha"
+              aria-label="Añadir columna"
+              className="absolute z-20 w-[18px] rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-[#F4F4F1] dark:bg-zinc-900 hover:bg-indigo-100 dark:hover:bg-indigo-950/70 hover:border-indigo-400 text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-700 dark:hover:text-indigo-300 flex items-center justify-center transition cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+
+            {/* + Add Row bottom edge */}
+            <button
+              type="button"
+              data-testid="table-edge-add-row-btn"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() =>
+                runTableAction(hoveredTableInfo.addRowEndCellPos, (ed) =>
+                  ed.chain().focus().addRowAfter().run()
+                )
+              }
+              style={{
+                left: hoveredTableInfo.tableLeft,
+                top: hoveredTableInfo.tableTop + hoveredTableInfo.tableHeight + 5,
+                width: Math.max(40, hoveredTableInfo.tableWidth),
+              }}
+              title="Añadir fila abajo"
+              aria-label="Añadir fila"
+              className="absolute z-20 h-[18px] rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-[#F4F4F1] dark:bg-zinc-900 hover:bg-indigo-100 dark:hover:bg-indigo-950/70 hover:border-indigo-400 text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-700 dark:hover:text-indigo-300 flex items-center justify-center gap-1 text-[10px] font-medium transition cursor-pointer"
+            >
+              <Plus className="w-3 h-3" />
+              {hoveredTableInfo.tableWidth > 160 && <span>Fila</span>}
+            </button>
+
+            {/* Column Menu Handle Pill above hovered column */}
+            <div
+              data-editor-popover="true"
+              style={{
+                left: hoveredTableInfo.colLeft + hoveredTableInfo.colWidth / 2 - 14,
+                top: Math.max(0, hoveredTableInfo.tableTop - 16),
+              }}
+              className="absolute z-30"
+            >
+              <button
+                type="button"
+                data-testid="table-col-handle-btn"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setTableEdgeMenu((m) => (m === 'col' ? null : 'col'))}
+                title={`Opciones de columna ${hoveredTableInfo.colIndex + 1}`}
+                aria-label="Opciones de columna"
+                className="w-7 h-3.5 rounded-[4px] border border-[#D4D4CD] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-indigo-50 dark:hover:bg-indigo-950/70 text-[#6B6B66] dark:text-zinc-300 hover:text-indigo-600 shadow-xs flex items-center justify-center cursor-pointer"
+              >
+                <Ellipsis className="w-3.5 h-3.5" />
+              </button>
+
+              {tableEdgeMenu === 'col' && (
+                <div
+                  data-testid="table-col-menu"
+                  data-editor-popover="true"
+                  className="mt-1 w-48 p-1.5 rounded-[10px] border border-[#DFDFDA] dark:border-zinc-700/90 bg-white dark:bg-[#202020] shadow-2xl text-xs space-y-0.5"
+                >
+                  <div className="px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider text-[#8A8A84] dark:text-zinc-400">
+                    Columna {hoveredTableInfo.colIndex + 1}
+                  </div>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() =>
+                      runTableAction(hoveredTableInfo.hoveredCellPos, (ed) =>
+                        ed.chain().focus().addColumnBefore().run()
+                      )
+                    }
+                    className="w-full text-left px-2 py-1.5 rounded-[6px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
+                  >
+                    + Insertar izquierda
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() =>
+                      runTableAction(hoveredTableInfo.hoveredCellPos, (ed) =>
+                        ed.chain().focus().addColumnAfter().run()
+                      )
+                    }
+                    className="w-full text-left px-2 py-1.5 rounded-[6px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
+                  >
+                    + Insertar derecha
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() =>
+                      runTableAction(hoveredTableInfo.hoveredCellPos, (ed) =>
+                        ed.chain().focus().toggleHeaderColumn().run()
+                      )
+                    }
+                    className="w-full text-left px-2 py-1.5 rounded-[6px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
+                  >
+                    Alternar col cabecera
+                  </button>
+                  <div className="my-1 border-t border-[#EAEAE5] dark:border-zinc-800" />
+                  <button
+                    type="button"
+                    data-testid="table-col-delete-btn"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() =>
+                      runTableAction(hoveredTableInfo.hoveredCellPos, (ed) => {
+                        if (hoveredTableInfo.colCount <= 1) ed.chain().focus().deleteTable().run();
+                        else ed.chain().focus().deleteColumn().run();
+                      })
+                    }
+                    className="w-full text-left px-2 py-1.5 rounded-[6px] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Eliminar columna
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() =>
+                      runTableAction(hoveredTableInfo.hoveredCellPos, (ed) =>
+                        ed.chain().focus().deleteTable().run()
+                      )
+                    }
+                    className="w-full text-left px-2 py-1.5 rounded-[6px] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Eliminar tabla
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Row Menu Handle Pill left of hovered row */}
+            <div
+              data-editor-popover="true"
+              style={{
+                left: Math.max(38, hoveredTableInfo.tableLeft - 16),
+                top: hoveredTableInfo.rowTop + hoveredTableInfo.rowHeight / 2 - 11,
+              }}
+              className="absolute z-30"
+            >
+              <button
+                type="button"
+                data-testid="table-row-handle-btn"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setTableEdgeMenu((m) => (m === 'row' ? null : 'row'))}
+                title={`Opciones de fila ${hoveredTableInfo.rowIndex + 1}`}
+                aria-label="Opciones de fila"
+                className="w-3.5 h-[22px] rounded-[4px] border border-[#D4D4CD] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-indigo-50 dark:hover:bg-indigo-950/70 text-[#6B6B66] dark:text-zinc-300 hover:text-indigo-600 shadow-xs flex items-center justify-center cursor-pointer"
+              >
+                <GripVertical className="w-3 h-3" />
+              </button>
+
+              {tableEdgeMenu === 'row' && (
+                <div
+                  data-testid="table-row-menu"
+                  data-editor-popover="true"
+                  className="absolute left-5 top-0 w-48 p-1.5 rounded-[10px] border border-[#DFDFDA] dark:border-zinc-700/90 bg-white dark:bg-[#202020] shadow-2xl text-xs space-y-0.5"
+                >
+                  <div className="px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider text-[#8A8A84] dark:text-zinc-400">
+                    Fila {hoveredTableInfo.rowIndex + 1}
+                  </div>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() =>
+                      runTableAction(hoveredTableInfo.hoveredCellPos, (ed) =>
+                        ed.chain().focus().addRowBefore().run()
+                      )
+                    }
+                    className="w-full text-left px-2 py-1.5 rounded-[6px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
+                  >
+                    + Insertar arriba
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() =>
+                      runTableAction(hoveredTableInfo.hoveredCellPos, (ed) =>
+                        ed.chain().focus().addRowAfter().run()
+                      )
+                    }
+                    className="w-full text-left px-2 py-1.5 rounded-[6px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
+                  >
+                    + Insertar abajo
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() =>
+                      runTableAction(hoveredTableInfo.hoveredCellPos, (ed) =>
+                        ed.chain().focus().toggleHeaderRow().run()
+                      )
+                    }
+                    className="w-full text-left px-2 py-1.5 rounded-[6px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
+                  >
+                    Alternar fila cabecera
+                  </button>
+                  <div className="my-1 border-t border-[#EAEAE5] dark:border-zinc-800" />
+                  <button
+                    type="button"
+                    data-testid="table-row-delete-btn"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() =>
+                      runTableAction(hoveredTableInfo.hoveredCellPos, (ed) => {
+                        if (hoveredTableInfo.rowCount <= 1) ed.chain().focus().deleteTable().run();
+                        else ed.chain().focus().deleteRow().run();
+                      })
+                    }
+                    className="w-full text-left px-2 py-1.5 rounded-[6px] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Eliminar fila
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() =>
+                      runTableAction(hoveredTableInfo.hoveredCellPos, (ed) =>
+                        ed.chain().focus().deleteTable().run()
+                      )
+                    }
+                    className="w-full text-left px-2 py-1.5 rounded-[6px] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Eliminar tabla
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -1884,15 +2451,48 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
           </div>
         )}
 
-        {/* Selection Bubble Toolbar */}
+        {/* Notion-Style Selection Pop-Up Menu */}
         {bubbleCoords && !triggerState && editor && (
-          <div
-            data-testid="notes-selection-bubble"
-            style={{ top: bubbleCoords.top, left: bubbleCoords.left }}
-            className="absolute z-30 flex items-center gap-0.5 px-1.5 py-1 rounded-[6px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg"
-          >
-            {renderInlineFormatButtons(true)}
-          </div>
+          <NotionSelectionPopup
+            editor={editor}
+            top={bubbleCoords.top}
+            left={bubbleCoords.left}
+            subMenu={popupSubMenu}
+            onChangeSubMenu={setPopupSubMenu}
+            recentColors={recentColors}
+            onPickTextColor={(sw) => {
+              applyNotionTextColor(sw);
+              setPopupSubMenu(null);
+            }}
+            onPickBgColor={(sw) => {
+              applyNotionBgColor(sw);
+              setPopupSubMenu(null);
+            }}
+            onInsertToggle={() => triggerToggleDetails(editor)}
+            onTriggerMention={() => {
+              const { to } = editor.state.selection;
+              setBubbleCoords(null);
+              setPopupSubMenu(null);
+              editor.chain().focus().setTextSelection(to).insertContent(' @').run();
+              setTimeout(() => syncInlineTriggerAndBubble(editor), 0);
+            }}
+            linkDraftUrl={linkDraftUrl}
+            onChangeLinkDraftUrl={setLinkDraftUrl}
+            onApplyLink={applyOrClearLink}
+            onCopySelection={handleCopyCurrentSelection}
+            blockActions={
+              hoveredUnit
+                ? {
+                    canMoveUp: hoveredUnit.indexInParent > 0,
+                    canMoveDown: hoveredUnit.indexInParent < hoveredUnit.parentChildCount - 1,
+                    onMoveUp: () => swapWithSiblingUnit(editor, hoveredUnit, 'up'),
+                    onMoveDown: () => swapWithSiblingUnit(editor, hoveredUnit, 'down'),
+                    onDuplicate: () => handleDuplicateUnit(hoveredUnit),
+                    onDelete: () => handleDeleteUnit(hoveredUnit),
+                  }
+                : undefined
+            }
+          />
         )}
 
         {/* / Slash Command Popover */}

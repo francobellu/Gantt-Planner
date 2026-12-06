@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.47.0',
+    date: '06 Dic 2026',
+    title: 'Menús pop-up estilo Notion y gestión rápida de tablas',
+    isLatest: true,
+    features: [
+      'Pop-up flotante de selección tipo Notion con Convertir en, formato completo, limpiar formato y selector de color/fondo con Usados recientemente',
+      'Menú de bloque mejorado desde ⋮⋮ con conversión y colores',
+      'Controles directos sobre tablas (+ derecha para columna, + abajo para fila y menús por columna/fila para insertar o eliminar)',
+    ],
+  },
+  {
     version: '1.46.0',
     date: '06 Dic 2026',
     title: 'Toggle Lists y reordenación individual de listas',
-    isLatest: true,
     features: [
       'Soporte de Listas desplegables (Toggle Lists) colapsables en Notas Libres mediante @tiptap/extension-details, atajo >> , menú / y botón de barra',
       'Reordenación drag & drop y botones + / ⋮⋮ individuales para cada viñeta y checkbox de lista',

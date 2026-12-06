@@ -677,7 +677,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
           ) : (
             <div className="mx-auto max-w-[820px] px-6 sm:px-12 py-8">
               {/* Document Header: Emoji + Notion Borderless Title */}
-              <div className="pl-12 mb-5">
+              <div className="pl-14 mb-5">
                 <div className="flex items-start gap-3">
                   <div className="relative">
                     <button

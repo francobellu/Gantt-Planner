@@ -648,6 +648,74 @@ thead .report-col-flip-moving {
   margin-top: 0.35rem;
 }
 
+/* Notion-style Adaptive Highlights & Background Swatches */
+.notion-lite-editor .notion-lite-prosemirror mark {
+  padding: 0.05rem 0.22rem;
+  border-radius: 3px;
+  color: inherit;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror mark[data-color="#EAEAE6"],
+.dark .notion-bg-swatch[data-bg-color="#EAEAE6"] {
+  background-color: rgba(155, 154, 151, 0.26) !important;
+}
+.dark .notion-lite-editor .notion-lite-prosemirror mark[data-color="#F4EEEE"],
+.dark .notion-bg-swatch[data-bg-color="#F4EEEE"] {
+  background-color: rgba(147, 114, 100, 0.30) !important;
+}
+.dark .notion-lite-editor .notion-lite-prosemirror mark[data-color="#FBECDD"],
+.dark .notion-bg-swatch[data-bg-color="#FBECDD"] {
+  background-color: rgba(217, 115, 13, 0.28) !important;
+}
+.dark .notion-lite-editor .notion-lite-prosemirror mark[data-color="#FBF3DB"],
+.dark .notion-bg-swatch[data-bg-color="#FBF3DB"] {
+  background-color: rgba(203, 145, 47, 0.28) !important;
+}
+.dark .notion-lite-editor .notion-lite-prosemirror mark[data-color="#EDF3EC"],
+.dark .notion-bg-swatch[data-bg-color="#EDF3EC"] {
+  background-color: rgba(68, 131, 97, 0.28) !important;
+}
+.dark .notion-lite-editor .notion-lite-prosemirror mark[data-color="#E7F3F8"],
+.dark .notion-bg-swatch[data-bg-color="#E7F3F8"] {
+  background-color: rgba(51, 126, 169, 0.34) !important;
+}
+.dark .notion-lite-editor .notion-lite-prosemirror mark[data-color="#F6F3F9"],
+.dark .notion-bg-swatch[data-bg-color="#F6F3F9"] {
+  background-color: rgba(144, 101, 176, 0.30) !important;
+}
+.dark .notion-lite-editor .notion-lite-prosemirror mark[data-color="#FAF1F5"],
+.dark .notion-bg-swatch[data-bg-color="#FAF1F5"] {
+  background-color: rgba(193, 76, 138, 0.28) !important;
+}
+.dark .notion-lite-editor .notion-lite-prosemirror mark[data-color="#FDEBEC"],
+.dark .notion-bg-swatch[data-bg-color="#FDEBEC"] {
+  background-color: rgba(212, 76, 71, 0.28) !important;
+}
+/* Fallback highlight legibility in dark mode for pasted/legacy light hexes */
+.dark .notion-lite-editor .notion-lite-prosemirror mark[data-color="#FEF08A"],
+.dark .notion-lite-editor .notion-lite-prosemirror mark[data-color="#BBF7D0"],
+.dark .notion-lite-editor .notion-lite-prosemirror mark[data-color="#BFDBFE"],
+.dark .notion-lite-editor .notion-lite-prosemirror mark[data-color="#E0E7FF"],
+.dark .notion-lite-editor .notion-lite-prosemirror mark[data-color="#FBCFE8"],
+.dark .notion-lite-editor .notion-lite-prosemirror mark[data-color="#FED7AA"] {
+  color: #18181b;
+}
+
+.dark .notion-text-swatch[data-text-color="#0C0C09"],
+.dark .notion-text-swatch[data-text-color="default"] {
+  color: #e4e4e7 !important;
+}
+.dark .notion-text-swatch[data-text-color="#787774"] { color: #9b9a97 !important; }
+.dark .notion-text-swatch[data-text-color="#9F6B53"] { color: #ba856f !important; }
+.dark .notion-text-swatch[data-text-color="#D9730D"] { color: #ffa344 !important; }
+.dark .notion-text-swatch[data-text-color="#CB912F"] { color: #ffdc49 !important; }
+.dark .notion-text-swatch[data-text-color="#448361"] { color: #4dab9a !important; }
+.dark .notion-text-swatch[data-text-color="#337EA9"] { color: #529cca !important; }
+.dark .notion-text-swatch[data-text-color="#9065B0"] { color: #9a6dd7 !important; }
+.dark .notion-text-swatch[data-text-color="#C14C8A"] { color: #e255a1 !important; }
+.dark .notion-text-swatch[data-text-color="#D44C47"] { color: #ff7369 !important; }
+
+
 
 
 
