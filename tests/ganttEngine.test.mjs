@@ -4509,7 +4509,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.45.0', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.46.0', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5324,7 +5324,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.45.0', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.46.0', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5498,7 +5498,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.45.0', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.46.0', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6022,8 +6022,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.45.0
-  assert.equal(pkg.version, '1.45.0', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.46.0
+  assert.equal(pkg.version, '1.46.0', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6113,7 +6113,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.45.0', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.46.0', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6177,7 +6177,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.45.0') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.45.0');
+    assert.ok(settingsHtml.includes('v1.46.0') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.46.0');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6313,14 +6313,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.45.0');
+    assert.strictEqual(mod.APP_VERSION, '1.46.0');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.45.0', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.46.0', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.45.0 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.46.0 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -8065,7 +8065,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.45.0', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.46.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8266,7 +8266,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.45.0', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.46.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8347,8 +8347,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.45.0 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.45.0 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.46.0 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.46.0 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8359,7 +8359,7 @@ test('Test 75: v1.45.0 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.45.0', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.46.0', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8421,9 +8421,9 @@ test('Test 75: v1.45.0 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.45.0', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.45.0', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.45.0 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.46.0', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.46.0', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.46.0 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8620,7 +8620,7 @@ test('Test 75: v1.45.0 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.45.0 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.46.0 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -17174,13 +17174,52 @@ test('Notas Libres tipo Notion (Tiptap): engine Markdown/Teams HTML, filtros, me
     assert.ok(notesPageHtml.includes('data-testid="notes-copy-formatted-btn"'));
     assert.ok(notesPageHtml.includes('data-testid="notes-export-md-btn"'));
     assert.ok(notesPageHtml.includes('data-testid="notes-focus-mode-btn"'));
+    assert.ok(notesPageHtml.includes('data-testid="notes-toggle-list-btn"'), 'Toolbar must expose Toggle List button');
+    assert.ok(notesPageHtml.includes('data-testid="notes-bottom-add-btn"'), 'Canvas must expose persistent + Añadir bloque button');
 
-    // 6. Static checks on App.tsx for JSON backup export/import and Undo/Redo view guard
+    // 5b. Toggle List (<details>) Markdown, Teams HTML & Plain Text support
+    const toggleSampleHtml = `
+      <details open="">
+        <summary>Detalles de Release T_26.12.1</summary>
+        <div data-type="detailsContent">
+          <p>Contenido interno del desplegable</p>
+          <ul><li><p>Sub-punto A</p></li><li><p>Sub-punto B</p></li></ul>
+        </div>
+      </details>
+    `;
+    const toggleMd = mod.noteHtmlToMarkdown('Release', toggleSampleHtml);
+    assert.ok(
+      toggleMd.includes('<details>\n<summary>Detalles de Release T_26.12.1</summary>\n\nContenido interno del desplegable\n\n- Sub-punto A\n- Sub-punto B\n\n</details>'),
+      'Markdown export must serialize Toggle Lists cleanly as <details>'
+    );
+    const toggleTeamsHtml = mod.noteHtmlToTeamsFriendlyHtml('Release', toggleSampleHtml);
+    assert.ok(
+      toggleTeamsHtml.includes('▾ Detalles de Release T_26.12.1') &&
+        toggleTeamsHtml.includes('Contenido interno del desplegable'),
+      'Teams/OneNote HTML must convert Toggle Lists into expanded inline-styled cards'
+    );
+    const togglePlain = mod.extractPlainTextFromNoteHtml(toggleSampleHtml);
+    assert.ok(
+      togglePlain.includes('Detalles de Release T_26.12.1') &&
+        togglePlain.includes('Sub-punto B'),
+      'Plain text extraction must index Toggle summary and content'
+    );
+
+    // 6. Static checks on App.tsx & NotionLiteEditor for JSON backup, Undo guard, Toggle shortcut & list-item DnD
     const appSrc = await fs.readFile(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
     assert.ok(appSrc.includes('freeNotes: freeNotes.notes'), 'handleExportJSON must include freeNotes');
     assert.ok(appSrc.includes('freeNotes.importNotes(parsedObj.freeNotes)'), 'handleImportFile must restore freeNotes');
     assert.ok(appSrc.includes("currentViewRef.current !== 'notes'"), 'App global Undo/Redo shortcuts must be guarded when in Notes view');
     assert.ok(appSrc.includes('.ProseMirror'), 'App text-input shortcut check must treat ProseMirror as rich text input');
+
+    const editorSrc = await fs.readFile(path.resolve(__dirname, '../src/components/NotionLiteEditor.tsx'), 'utf8');
+    assert.ok(
+      editorSrc.includes("name === 'listItem' || name === 'taskItem'") &&
+        editorSrc.includes('executeMoveUnitToGap') &&
+        editorSrc.includes('DetailsSummary') &&
+        editorSrc.includes('DetailsContent'),
+      'NotionLiteEditor must support Toggle Lists and per-item drag-and-drop on bullet/checklist items'
+    );
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }

@@ -3,9 +3,11 @@ import { Editor, EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Placeholder } from '@tiptap/extensions';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import { BackgroundColor, Color, TextStyle } from '@tiptap/extension-text-style';
 import Highlight from '@tiptap/extension-highlight';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 import {
   ArrowDown,
@@ -26,6 +28,7 @@ import {
   Italic,
   Link2,
   List,
+  ListCollapse,
   ListOrdered,
   MessageSquareQuote,
   Minus,
@@ -80,9 +83,46 @@ interface SlashCommandItem {
   label: string;
   description: string;
   keywords: string;
+  liftEmptyListItem?: boolean;
   icon: React.ReactNode;
   run: (editor: Editor, range: { from: number; to: number }, openMentionAfter: () => void) => void;
 }
+
+interface DraggableRowUnit {
+  uid: string;
+  from: number;
+  to: number;
+  depth: number;
+  nodeType: string;
+  parentFrom: number;
+  parentTo: number;
+  parentDepth: number;
+  parentChildCount: number;
+  indexInParent: number;
+  top: number;
+  bottom: number;
+  height: number;
+  rowLeft: number;
+}
+
+interface DropGapTarget {
+  pos: number;
+  lineTop: number;
+  lineLeft: number;
+  wrapsAsList: boolean;
+}
+
+const NON_BLOCK_DRAG_ANCESTORS = new Set([
+  'listItem',
+  'taskItem',
+  'bulletList',
+  'orderedList',
+  'taskList',
+  'detailsSummary',
+  'tableRow',
+  'tableCell',
+  'tableHeader',
+]);
 
 const TEXT_COLOR_SWATCHES: { label: string; value: string | null; dot: string }[] = [
   { label: 'Por defecto', value: null, dot: '#0C0C09' },
@@ -131,45 +171,360 @@ const MENTION_BADGE_MAP: Record<
   },
 };
 
-function moveTopLevelBlock(editor: Editor, fromIndex: number, targetGapIndex: number): boolean {
-  const { state, view } = editor;
-  const { doc } = state;
-  if (fromIndex < 0 || fromIndex >= doc.childCount) return false;
-  if (targetGapIndex < 0 || targetGapIndex > doc.childCount) return false;
-  if (targetGapIndex === fromIndex || targetGapIndex === fromIndex + 1) return false;
+function resolveUnitFromDom(
+  editor: Editor,
+  wrapperEl: HTMLElement,
+  anchorVisualEl: HTMLElement,
+  canvasRect: DOMRect,
+  kindHint: 'li' | 'details' | 'block'
+): DraggableRowUnit | null {
+  try {
+    const posTarget =
+      kindHint === 'li'
+        ? (wrapperEl.querySelector(':scope > p, :scope > div > p') as HTMLElement | null) || wrapperEl
+        : kindHint === 'details'
+        ? (wrapperEl.querySelector(':scope > div > summary, :scope > summary') as HTMLElement | null) || wrapperEl
+        : wrapperEl;
+    const rawPos = editor.view.posAtDOM(posTarget, 0);
+    if (typeof rawPos !== 'number' || rawPos < 0 || rawPos > editor.state.doc.content.size) {
+      return null;
+    }
+    const $pos = editor.state.doc.resolve(rawPos);
+    let targetDepth = -1;
 
-  let fromPos = 0;
-  for (let i = 0; i < fromIndex; i += 1) {
-    fromPos += doc.child(i).nodeSize;
+    for (let d = $pos.depth; d >= 1; d -= 1) {
+      const node = $pos.node(d);
+      const name = node.type.name;
+      if (kindHint === 'li') {
+        if (name === 'listItem' || name === 'taskItem') {
+          targetDepth = d;
+          break;
+        }
+      } else if (kindHint === 'details') {
+        if (name === 'details') {
+          targetDepth = d;
+          break;
+        }
+      } else if (node.isBlock && !NON_BLOCK_DRAG_ANCESTORS.has(name) && name !== 'detailsContent') {
+        targetDepth = d;
+        break;
+      }
+    }
+
+    if (targetDepth < 1) return null;
+    const node = $pos.node(targetDepth);
+    const parentDepth = targetDepth - 1;
+    const parentNode = parentDepth === 0 ? editor.state.doc : $pos.node(parentDepth);
+    const from = $pos.before(targetDepth);
+    const to = $pos.after(targetDepth);
+    const parentFrom = parentDepth === 0 ? 0 : $pos.before(parentDepth);
+    const parentTo = parentDepth === 0 ? editor.state.doc.content.size : $pos.after(parentDepth);
+    const indexInParent = $pos.index(parentDepth);
+
+    const visualRect = anchorVisualEl.getBoundingClientRect();
+    const wrapperRect = wrapperEl.getBoundingClientRect();
+    return {
+      uid: `${node.type.name}-${from}-${to}`,
+      from,
+      to,
+      depth: targetDepth,
+      nodeType: node.type.name,
+      parentFrom,
+      parentTo,
+      parentDepth,
+      parentChildCount: parentNode.childCount,
+      indexInParent,
+      top: visualRect.top - canvasRect.top,
+      bottom: wrapperRect.bottom - canvasRect.top,
+      height: Math.max(20, visualRect.height),
+      rowLeft: Math.max(0, wrapperRect.left - canvasRect.left),
+    };
+  } catch {
+    return null;
   }
-  const movingNode = doc.child(fromIndex);
+}
 
-  let targetPos = 0;
-  for (let i = 0; i < targetGapIndex; i += 1) {
-    targetPos += doc.child(i).nodeSize;
+function collectInteractiveRows(
+  editor: Editor,
+  pmEl: HTMLElement,
+  canvasRect: DOMRect
+): DraggableRowUnit[] {
+  const rows: DraggableRowUnit[] = [];
+
+  const walkListDom = (listEl: HTMLElement) => {
+    const items = Array.from(listEl.children) as HTMLElement[];
+    for (const li of items) {
+      if (li.tagName !== 'LI') continue;
+      const labelEl =
+        (li.querySelector(':scope > p, :scope > div > p') as HTMLElement | null) || li;
+      const unit = resolveUnitFromDom(editor, li, labelEl, canvasRect, 'li');
+      if (unit) rows.push(unit);
+      const subLists = Array.from(
+        li.querySelectorAll(':scope > ul, :scope > ol, :scope > div > ul, :scope > div > ol')
+      ) as HTMLElement[];
+      for (const sub of subLists) {
+        walkListDom(sub);
+      }
+    }
+  };
+
+  const walkDomContainer = (container: HTMLElement) => {
+    const kids = Array.from(container.children) as HTMLElement[];
+    for (const child of kids) {
+      const tag = child.tagName;
+      if (tag === 'UL' || tag === 'OL') {
+        walkListDom(child);
+      } else if (child.getAttribute('data-type') === 'details') {
+        const sumEl = child.querySelector(
+          ':scope > div > summary, :scope > summary'
+        ) as HTMLElement | null;
+        const unit = resolveUnitFromDom(editor, child, sumEl || child, canvasRect, 'details');
+        if (unit) rows.push(unit);
+        const contentEl = child.querySelector(
+          ':scope > div > [data-type="detailsContent"], :scope > [data-type="detailsContent"]'
+        ) as HTMLElement | null;
+        if (
+          child.classList.contains('is-open') &&
+          contentEl &&
+          !contentEl.hasAttribute('hidden')
+        ) {
+          walkDomContainer(contentEl);
+        }
+      } else if (child.getAttribute('data-type') === 'callout') {
+        const unit = resolveUnitFromDom(editor, child, child, canvasRect, 'block');
+        if (unit) rows.push(unit);
+        walkDomContainer(child);
+      } else {
+        const unit = resolveUnitFromDom(editor, child, child, canvasRect, 'block');
+        if (unit) rows.push(unit);
+      }
+    }
+  };
+
+  walkDomContainer(pmEl);
+  return rows;
+}
+
+function collectDropGapsForUnit(
+  editor: Editor,
+  fromUnit: DraggableRowUnit,
+  rows: DraggableRowUnit[],
+  canvasRect: DOMRect
+): DropGapTarget[] {
+  const gaps: DropGapTarget[] = [];
+  const seenKey = new Set<string>();
+  const addGap = (pos: number, lineTop: number, lineLeft: number, wrapsAsList: boolean) => {
+    const key = `${pos}-${wrapsAsList ? 1 : 0}`;
+    if (seenKey.has(key)) return;
+    seenKey.add(key);
+    gaps.push({ pos, lineTop, lineLeft, wrapsAsList });
+  };
+
+  const isDraggingListItem = fromUnit.nodeType === 'listItem' || fromUnit.nodeType === 'taskItem';
+
+  if (isDraggingListItem) {
+    for (const row of rows) {
+      if (row.nodeType !== fromUnit.nodeType) continue;
+      if (row.from >= fromUnit.from && row.to <= fromUnit.to) continue;
+      const lineLeft = Math.max(48, row.rowLeft);
+      addGap(row.from, row.top - 2, lineLeft, false);
+      if (row.indexInParent === row.parentChildCount - 1) {
+        addGap(row.to, row.bottom + 2, lineLeft, false);
+      }
+    }
+    const topBlocks = rows.filter((r) => r.depth === 1);
+    for (const block of topBlocks) {
+      const parentContainsBlock =
+        fromUnit.parentDepth === 1 &&
+        block.from === fromUnit.parentFrom &&
+        fromUnit.parentChildCount === 1;
+      if (parentContainsBlock) continue;
+      addGap(block.from, block.top - 2, 44, true);
+      if (block.indexInParent === block.parentChildCount - 1) {
+        addGap(block.to, block.bottom + 2, 44, true);
+      }
+    }
+  } else {
+    const pmEl = editor.view.dom as HTMLElement;
+    const topKids = Array.from(pmEl.children) as HTMLElement[];
+    const { doc } = editor.state;
+    let docPos = 0;
+    for (let i = 0; i < doc.childCount; i += 1) {
+      const childNode = doc.child(i);
+      const childEnd = docPos + childNode.nodeSize;
+      const domEl = topKids[i];
+      if (domEl) {
+        const rect = domEl.getBoundingClientRect();
+        if (!(docPos >= fromUnit.from && childEnd <= fromUnit.to)) {
+          addGap(docPos, rect.top - canvasRect.top - 2, 44, false);
+          if (i === doc.childCount - 1) {
+            addGap(childEnd, rect.bottom - canvasRect.top + 2, 44, false);
+          }
+        }
+      }
+      docPos = childEnd;
+    }
+
+    if (fromUnit.parentDepth > 0) {
+      const siblings = rows.filter(
+        (r) => r.parentFrom === fromUnit.parentFrom && r.depth === fromUnit.depth
+      );
+      for (const sib of siblings) {
+        const lineLeft = Math.max(48, sib.rowLeft);
+        addGap(sib.from, sib.top - 2, lineLeft, false);
+        if (sib.indexInParent === sib.parentChildCount - 1) {
+          addGap(sib.to, sib.bottom + 2, lineLeft, false);
+        }
+      }
+    }
+  }
+
+  gaps.sort((a, b) => a.lineTop - b.lineTop);
+  return gaps;
+}
+
+function executeMoveUnitToGap(
+  editor: Editor,
+  fromUnit: DraggableRowUnit,
+  gap: DropGapTarget
+): boolean {
+  const { state, view } = editor;
+  const movingNode = state.doc.nodeAt(fromUnit.from);
+  if (!movingNode) return false;
+  if (gap.pos >= fromUnit.from && gap.pos <= fromUnit.to) return false;
+
+  let deleteFrom = fromUnit.from;
+  let deleteTo = fromUnit.to;
+
+  const $parent = state.doc.resolve(fromUnit.parentFrom);
+  const parentNode =
+    fromUnit.parentDepth === 0 ? state.doc : state.doc.nodeAt(fromUnit.parentFrom) || $parent.nodeAfter;
+
+  const isCollapsibleWrapper =
+    parentNode &&
+    ['bulletList', 'orderedList', 'taskList', 'callout'].includes(parentNode.type.name);
+  if (isCollapsibleWrapper && parentNode.childCount <= 1) {
+    deleteFrom = fromUnit.parentFrom;
+    deleteTo = fromUnit.parentTo;
+  } else if (
+    parentNode &&
+    parentNode.type.name === 'detailsContent' &&
+    parentNode.childCount <= 1
+  ) {
+    return false;
+  }
+
+  let nodeToInsert: ProseMirrorNode = movingNode;
+  if (
+    (fromUnit.nodeType === 'listItem' || fromUnit.nodeType === 'taskItem') &&
+    gap.wrapsAsList &&
+    parentNode
+  ) {
+    nodeToInsert = parentNode.type.create(parentNode.attrs, movingNode);
   }
 
   const tr = state.tr;
-  tr.delete(fromPos, fromPos + movingNode.nodeSize);
-  const mappedPos = tr.mapping.map(targetPos);
-  tr.insert(mappedPos, movingNode);
+  tr.delete(deleteFrom, deleteTo);
+  const mappedPos = tr.mapping.map(gap.pos);
+  tr.insert(mappedPos, nodeToInsert);
   try {
     const safePos = Math.min(mappedPos + 1, tr.doc.content.size);
     tr.setSelection(TextSelection.near(tr.doc.resolve(safePos)));
   } catch {
-    // ignore selection recovery failure
+    // ignore selection fallback
   }
   view.dispatch(tr.scrollIntoView());
   return true;
 }
 
-function getBlockRangeAtIndex(doc: Editor['state']['doc'], blockIndex: number) {
-  let pos = 0;
-  for (let i = 0; i < blockIndex && i < doc.childCount; i += 1) {
-    pos += doc.child(i).nodeSize;
+function swapWithSiblingUnit(
+  editor: Editor,
+  unit: DraggableRowUnit,
+  direction: 'up' | 'down'
+): boolean {
+  const { state, view } = editor;
+  const parentNode =
+    unit.parentDepth === 0 ? state.doc : state.doc.nodeAt(unit.parentFrom);
+  if (!parentNode) return false;
+
+  const targetIndex = direction === 'up' ? unit.indexInParent - 1 : unit.indexInParent + 1;
+  if (targetIndex < 0 || targetIndex >= parentNode.childCount) return false;
+
+  const childBasePos = unit.parentDepth === 0 ? 0 : unit.parentFrom + 1;
+  let targetPos = childBasePos;
+  for (let i = 0; i < targetIndex; i += 1) {
+    targetPos += parentNode.child(i).nodeSize;
   }
-  const node = doc.child(blockIndex);
-  return { pos, end: pos + node.nodeSize, node };
+  const siblingNode = parentNode.child(targetIndex);
+  const insertPos = direction === 'up' ? targetPos : targetPos + siblingNode.nodeSize;
+
+  const movingNode = state.doc.nodeAt(unit.from);
+  if (!movingNode) return false;
+
+  const tr = state.tr;
+  tr.delete(unit.from, unit.to);
+  const mappedPos = tr.mapping.map(insertPos);
+  tr.insert(mappedPos, movingNode);
+  try {
+    const safePos = Math.min(mappedPos + 1, tr.doc.content.size);
+    tr.setSelection(TextSelection.near(tr.doc.resolve(safePos)));
+  } catch {
+    // ignore
+  }
+  view.dispatch(tr.scrollIntoView());
+  return true;
+}
+
+function insertOpenToggleList(
+  editor: Editor,
+  deleteRange?: { from: number; to: number }
+): boolean {
+  const { state, view } = editor;
+  const { schema } = state;
+  const detailsType = schema.nodes.details;
+  const summaryType = schema.nodes.detailsSummary;
+  const contentType = schema.nodes.detailsContent;
+  const paragraphType = schema.nodes.paragraph;
+  if (!detailsType || !summaryType || !contentType || !paragraphType) return false;
+
+  const tr = state.tr;
+  if (deleteRange) {
+    tr.delete(deleteRange.from, deleteRange.to);
+  }
+  const { $from, $to } = tr.selection;
+  const range = $from.blockRange($to);
+  if (!range) return false;
+
+  const slice = tr.doc.slice(range.start, range.end);
+  const canWrap = contentType.contentMatch.matchFragment(slice.content);
+  const bodyFragment =
+    canWrap && slice.content.size > 0 ? slice.content : paragraphType.create();
+  const detailsNode = detailsType.create(
+    { open: true },
+    [summaryType.create(), contentType.create(null, bodyFragment)]
+  );
+  tr.replaceRangeWith(range.start, range.end, detailsNode);
+  try {
+    tr.setSelection(TextSelection.create(tr.doc, range.start + 2));
+  } catch {
+    // ignore
+  }
+  view.dispatch(tr.scrollIntoView());
+  editor.commands.focus(undefined, { scrollIntoView: false });
+  return true;
+}
+
+function renderToggleDisclosureIcon({
+  element,
+  isOpen,
+}: {
+  element: HTMLButtonElement;
+  isOpen: boolean;
+}) {
+  element.setAttribute('aria-label', isOpen ? 'Contraer lista desplegable' : 'Expandir lista desplegable');
+  element.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  element.innerHTML =
+    '<svg viewBox="0 0 16 16" fill="currentColor" class="notion-toggle-chevron" aria-hidden="true"><path d="M5.5 3.5l5.5 4.5-5.5 4.5V3.5z"/></svg>';
 }
 
 export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
@@ -197,17 +552,21 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
 
   const [bubbleCoords, setBubbleCoords] = useState<{ top: number; left: number } | null>(null);
 
-  const [hoveredBlock, setHoveredBlock] = useState<{
-    index: number;
-    top: number;
-    height: number;
-  } | null>(null);
-  const [blockActionMenuIdx, setBlockActionMenuIdx] = useState<number | null>(null);
+  const [hoveredUnit, setHoveredUnit] = useState<DraggableRowUnit | null>(null);
+  const [actionMenuUnit, setActionMenuUnit] = useState<DraggableRowUnit | null>(null);
   const [dragState, setDragState] = useState<{
-    fromIndex: number;
-    targetGapIndex: number;
+    fromUnit: DraggableRowUnit;
     lineTop: number;
+    lineLeft: number;
   } | null>(null);
+
+  const triggerToggleDetails = useCallback((ed: Editor) => {
+    if (ed.isActive('details')) {
+      ed.chain().focus().unsetDetails().run();
+      return;
+    }
+    insertOpenToggleList(ed);
+  }, []);
 
   const slashItems: SlashCommandItem[] = useMemo(
     () => [
@@ -216,6 +575,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         label: 'Texto normal',
         description: 'Párrafo de texto estándar',
         keywords: 'texto parrafo p normal',
+        liftEmptyListItem: true,
         icon: <Pilcrow className="w-4 h-4" />,
         run: (ed, range) => ed.chain().focus().deleteRange(range).setParagraph().run(),
       },
@@ -224,6 +584,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         label: 'Título 1',
         description: 'Encabezado principal de sección',
         keywords: 'titulo 1 h1 heading grande',
+        liftEmptyListItem: true,
         icon: <Heading1 className="w-4 h-4" />,
         run: (ed, range) => ed.chain().focus().deleteRange(range).setHeading({ level: 1 }).run(),
       },
@@ -232,6 +593,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         label: 'Título 2',
         description: 'Subtítulo de sección',
         keywords: 'titulo 2 h2 heading subtitulo',
+        liftEmptyListItem: true,
         icon: <Heading2 className="w-4 h-4" />,
         run: (ed, range) => ed.chain().focus().deleteRange(range).setHeading({ level: 2 }).run(),
       },
@@ -240,6 +602,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         label: 'Título 3',
         description: 'Apartado o subsección',
         keywords: 'titulo 3 h3 heading',
+        liftEmptyListItem: true,
         icon: <Heading3 className="w-4 h-4" />,
         run: (ed, range) => ed.chain().focus().deleteRange(range).setHeading({ level: 3 }).run(),
       },
@@ -268,10 +631,22 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         run: (ed, range) => ed.chain().focus().deleteRange(range).toggleTaskList().run(),
       },
       {
+        id: 'toggle',
+        label: 'Lista desplegable (Toggle)',
+        description: 'Bloque colapsable tipo Notion (>> )',
+        keywords: 'toggle desplegable colapsable acordeon details lista',
+        liftEmptyListItem: true,
+        icon: <ListCollapse className="w-4 h-4 text-indigo-600" />,
+        run: (ed, range) => {
+          insertOpenToggleList(ed, range);
+        },
+      },
+      {
         id: 'table',
         label: 'Tabla (3×3)',
         description: 'Tabla editable con fila de cabecera',
         keywords: 'tabla table filas columnas matriz',
+        liftEmptyListItem: true,
         icon: <Table2 className="w-4 h-4" />,
         run: (ed, range) =>
           ed.chain().focus().deleteRange(range).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
@@ -281,6 +656,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         label: 'Callout (Info)',
         description: 'Bloque destacado para acuerdos o notas',
         keywords: 'callout destacado nota info aviso',
+        liftEmptyListItem: true,
         icon: <MessageSquareQuote className="w-4 h-4 text-indigo-500" />,
         run: (ed, range) =>
           ed.chain().focus().deleteRange(range).setCallout({ tone: 'info', emoji: '💡' }).run(),
@@ -290,6 +666,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         label: 'Callout (Alerta)',
         description: 'Bloque destacado para riesgos o bloqueos',
         keywords: 'callout alerta riesgo warning bloqueo',
+        liftEmptyListItem: true,
         icon: <MessageSquareQuote className="w-4 h-4 text-amber-500" />,
         run: (ed, range) =>
           ed.chain().focus().deleteRange(range).setCallout({ tone: 'warning', emoji: '⚠️' }).run(),
@@ -299,6 +676,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         label: 'Cita',
         description: 'Bloque de cita textual',
         keywords: 'cita blockquote quote',
+        liftEmptyListItem: true,
         icon: <Quote className="w-4 h-4" />,
         run: (ed, range) => ed.chain().focus().deleteRange(range).toggleBlockquote().run(),
       },
@@ -307,6 +685,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         label: 'Bloque de código',
         description: 'Fragmento técnico o comandos',
         keywords: 'codigo code pre snippet',
+        liftEmptyListItem: true,
         icon: <FileCode2 className="w-4 h-4" />,
         run: (ed, range) => ed.chain().focus().deleteRange(range).toggleCodeBlock().run(),
       },
@@ -315,6 +694,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         label: 'Separador horizontal',
         description: 'Línea divisoria de secciones',
         keywords: 'separador linea divisor hr',
+        liftEmptyListItem: true,
         icon: <Minus className="w-4 h-4" />,
         run: (ed, range) => ed.chain().focus().deleteRange(range).setHorizontalRule().run(),
       },
@@ -358,7 +738,6 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     return list.slice(0, 14);
   }, [triggerState, mentionCandidates]);
 
-  // Keep latest trigger handler state in a ref for ProseMirror handleKeyDown
   const keyboardNavRef = useRef<{
     triggerState: InlineTriggerState | null;
     triggerActiveIdx: number;
@@ -471,11 +850,25 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         dropcursor: { color: '#4F46E5', width: 2 },
       }),
       Placeholder.configure({
-        placeholder: ({ node }) =>
-          node.type.name === 'heading'
-            ? 'Título de sección...'
-            : "Escribe algo, '/' para bloques o '@' para enlazar al Gantt...",
+        includeChildren: true,
+        placeholder: ({ node }) => {
+          if (node.type.name === 'detailsSummary') return 'Título desplegable...';
+          if (node.type.name === 'heading') return 'Título de sección...';
+          if (node.type.name === 'paragraph') {
+            return "Escribe algo, '/' para bloques, '>> ' para desplegable o '@' para Gantt...";
+          }
+          return '';
+        },
       }),
+      Details.configure({
+        persist: true,
+        openWithoutDelay: true,
+        openClassName: 'is-open',
+        HTMLAttributes: { class: 'notion-toggle' },
+        renderToggleButton: renderToggleDisclosureIcon,
+      }),
+      DetailsSummary,
+      DetailsContent,
       TaskList,
       TaskItem.configure({ nested: true }),
       Table.configure({ resizable: false }),
@@ -492,7 +885,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     ],
     editorProps: {
       attributes: {
-        class: 'notion-lite-prosemirror focus:outline-none min-h-[420px] pb-24',
+        class: 'notion-lite-prosemirror focus:outline-none min-h-[340px] pb-8',
         'data-testid': 'notion-lite-prosemirror',
       },
       handleKeyDown: (_view, event) => {
@@ -576,18 +969,18 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     }
   }, [editor, editorRef]);
 
-  // Sync external updates (e.g. applying a 1-click template or cross-tab sync)
   useEffect(() => {
     if (!editor) return;
     if (contentHtml !== lastEmittedHtmlRef.current) {
       lastEmittedHtmlRef.current = contentHtml;
       editor.commands.setContent(contentHtml || '<p></p>', { emitUpdate: false });
       setTriggerState(null);
+      setHoveredUnit(null);
+      setActionMenuUnit(null);
       setRenderTick((t) => t + 1);
     }
   }, [contentHtml, editor]);
 
-  // Visually tag stale/deleted @mentions whose ID no longer exists in the live plan
   useEffect(() => {
     if (!editor || typeof document === 'undefined') return;
     const pmEl = editor.view.dom;
@@ -610,6 +1003,29 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
       if (!editor || !triggerState) return;
       const range = { from: triggerState.from, to: triggerState.to };
       setTriggerState(null);
+      if (item.liftEmptyListItem) {
+        const $from = editor.state.doc.resolve(range.from);
+        const paragraphTextLen = $from.parent.textContent.length;
+        const slashLen = range.to - range.from;
+        if (paragraphTextLen === slashLen) {
+          if (editor.isActive('taskItem')) {
+            editor.chain().focus().deleteRange(range).liftListItem('taskItem').run();
+            const cur = editor.state.selection.from;
+            item.run(editor, { from: cur, to: cur }, () => {
+              setTimeout(() => syncInlineTriggerAndBubble(editor), 0);
+            });
+            return;
+          }
+          if (editor.isActive('listItem')) {
+            editor.chain().focus().deleteRange(range).liftListItem('listItem').run();
+            const cur = editor.state.selection.from;
+            item.run(editor, { from: cur, to: cur }, () => {
+              setTimeout(() => syncInlineTriggerAndBubble(editor), 0);
+            });
+            return;
+          }
+        }
+      }
       item.run(editor, range, () => {
         setTimeout(() => syncInlineTriggerAndBubble(editor), 0);
       });
@@ -647,23 +1063,21 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     dismissTrigger: () => setTriggerState(null),
   };
 
-  // Close toolbars popovers on outside click
   useEffect(() => {
-    if (!openColorMenu && !linkPopoverOpen && blockActionMenuIdx === null) return;
+    if (!openColorMenu && !linkPopoverOpen && !actionMenuUnit) return;
     const onOutside = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
       if (target?.closest?.('[data-editor-popover="true"]')) return;
       setOpenColorMenu(null);
       setLinkPopoverOpen(false);
-      setBlockActionMenuIdx(null);
+      setActionMenuUnit(null);
     };
     document.addEventListener('mousedown', onOutside);
     return () => document.removeEventListener('mousedown', onOutside);
-  }, [openColorMenu, linkPopoverOpen, blockActionMenuIdx]);
+  }, [openColorMenu, linkPopoverOpen, actionMenuUnit]);
 
-  // Track hovered top-level block for left-gutter + and drag handle
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (dragState || blockActionMenuIdx !== null) return;
+    if (dragState || actionMenuUnit || !editor) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const target = e.target as HTMLElement | null;
@@ -672,55 +1086,67 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     if (!pmEl) return;
 
     const canvasRect = canvas.getBoundingClientRect();
-    const children = Array.from(pmEl.children) as HTMLElement[];
-    for (let i = 0; i < children.length; i += 1) {
-      const rect = children[i].getBoundingClientRect();
-      if (e.clientY >= rect.top - 4 && e.clientY <= rect.bottom + 4) {
-        setHoveredBlock({
-          index: i,
-          top: rect.top - canvasRect.top,
-          height: rect.height,
-        });
+    const rows = collectInteractiveRows(editor, pmEl, canvasRect);
+    if (rows.length === 0) {
+      setHoveredUnit(null);
+      return;
+    }
+
+    const relY = e.clientY - canvasRect.top;
+    // Match deepest / innermost row first so nested list items & toggle children win cleanly
+    for (let i = rows.length - 1; i >= 0; i -= 1) {
+      const row = rows[i];
+      if (relY >= row.top - 5 && relY <= row.top + row.height + 5) {
+        setHoveredUnit(row);
         return;
       }
     }
-    setHoveredBlock(null);
+
+    // Fallback: if cursor sits over expanded content container or trailing area, match closest container or last row
+    for (let i = rows.length - 1; i >= 0; i -= 1) {
+      const row = rows[i];
+      if (relY >= row.top - 5 && relY <= row.bottom + 5) {
+        setHoveredUnit(row);
+        return;
+      }
+    }
+    setHoveredUnit(rows[rows.length - 1]);
   };
 
-  // Pointer-based drag-and-drop reordering for top-level blocks
   const handleDragHandlePointerDown = (
     e: React.PointerEvent<HTMLButtonElement>,
-    blockIndex: number
+    unit: DraggableRowUnit
   ) => {
     if (!editor || e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
 
+    const canvas = canvasRef.current;
+    const pmEl = canvas?.querySelector<HTMLElement>('.ProseMirror');
+    if (!canvas || !pmEl) return;
+
+    const canvasRect = canvas.getBoundingClientRect();
+    const rowsSnapshot = collectInteractiveRows(editor, pmEl, canvasRect);
+    const dropGaps = collectDropGapsForUnit(editor, unit, rowsSnapshot, canvasRect);
+
     const startX = e.clientX;
     const startY = e.clientY;
     let moved = false;
-    let latestGap = blockIndex;
+    let latestGap: DropGapTarget | null = null;
 
-    const computeGapFromY = (clientY: number) => {
-      const canvas = canvasRef.current;
-      const pmEl = canvas?.querySelector<HTMLElement>('.ProseMirror');
-      if (!canvas || !pmEl) return null;
-      const canvasRect = canvas.getBoundingClientRect();
-      const children = Array.from(pmEl.children) as HTMLElement[];
-      if (children.length === 0) return null;
-
-      let gap = children.length;
-      let lineTop = children[children.length - 1].getBoundingClientRect().bottom - canvasRect.top + 2;
-      for (let i = 0; i < children.length; i += 1) {
-        const rect = children[i].getBoundingClientRect();
-        const mid = (rect.top + rect.bottom) / 2;
-        if (clientY < mid) {
-          gap = i;
-          lineTop = rect.top - canvasRect.top - 2;
-          break;
+    const pickClosestGap = (clientY: number): DropGapTarget | null => {
+      if (dropGaps.length === 0) return null;
+      const relY = clientY - canvasRect.top;
+      let best = dropGaps[0];
+      let bestDist = Math.abs(relY - best.lineTop);
+      for (let i = 1; i < dropGaps.length; i += 1) {
+        const dist = Math.abs(relY - dropGaps[i].lineTop);
+        if (dist < bestDist) {
+          best = dropGaps[i];
+          bestDist = dist;
         }
       }
-      return { gap, lineTop };
+      return best;
     };
 
     const onMove = (moveEvt: PointerEvent) => {
@@ -728,14 +1154,14 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         return;
       }
       moved = true;
-      setBlockActionMenuIdx(null);
-      const info = computeGapFromY(moveEvt.clientY);
-      if (info) {
-        latestGap = info.gap;
+      setActionMenuUnit(null);
+      const chosen = pickClosestGap(moveEvt.clientY);
+      if (chosen) {
+        latestGap = chosen;
         setDragState({
-          fromIndex: blockIndex,
-          targetGapIndex: info.gap,
-          lineTop: info.lineTop,
+          fromUnit: unit,
+          lineTop: chosen.lineTop,
+          lineLeft: chosen.lineLeft,
         });
       }
     };
@@ -747,10 +1173,12 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
       setDragState(null);
 
       if (!moved) {
-        setBlockActionMenuIdx((prev) => (prev === blockIndex ? null : blockIndex));
+        setActionMenuUnit((prev) => (prev?.uid === unit.uid ? null : unit));
         return;
       }
-      moveTopLevelBlock(editor, blockIndex, latestGap);
+      if (latestGap) {
+        executeMoveUnitToGap(editor, unit, latestGap);
+      }
     };
 
     window.addEventListener('pointermove', onMove);
@@ -758,38 +1186,77 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     window.addEventListener('pointercancel', onUp);
   };
 
-  const handleAddBlockBelow = (blockIndex: number) => {
+  const handleAddBelowUnit = (unit: DraggableRowUnit) => {
     if (!editor) return;
-    const { doc } = editor.state;
-    const { end } = getBlockRangeAtIndex(doc, blockIndex);
-    setHoveredBlock(null);
+    setHoveredUnit(null);
+    setActionMenuUnit(null);
+
+    if (unit.nodeType === 'listItem' || unit.nodeType === 'taskItem') {
+      const attrs = unit.nodeType === 'taskItem' ? { checked: false } : {};
+      editor
+        .chain()
+        .focus()
+        .insertContentAt(unit.to, {
+          type: unit.nodeType,
+          attrs,
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: '/' }] }],
+        })
+        .setTextSelection(unit.to + 3)
+        .run();
+      setTimeout(() => syncInlineTriggerAndBubble(editor), 0);
+      return;
+    }
+
     editor
       .chain()
       .focus()
-      .insertContentAt(end, { type: 'paragraph', content: [{ type: 'text', text: '/' }] })
-      .setTextSelection(end + 2)
+      .insertContentAt(unit.to, { type: 'paragraph', content: [{ type: 'text', text: '/' }] })
+      .setTextSelection(unit.to + 2)
       .run();
     setTimeout(() => syncInlineTriggerAndBubble(editor), 0);
   };
 
-  const handleDuplicateBlock = (blockIndex: number) => {
+  const handleAddBlockAtEnd = () => {
     if (!editor) return;
-    const { doc } = editor.state;
-    const { end, node } = getBlockRangeAtIndex(doc, blockIndex);
-    editor.chain().focus().insertContentAt(end, node.toJSON()).run();
-    setBlockActionMenuIdx(null);
+    const endPos = editor.state.doc.content.size;
+    editor
+      .chain()
+      .focus()
+      .insertContentAt(endPos, { type: 'paragraph', content: [{ type: 'text', text: '/' }] })
+      .setTextSelection(endPos + 2)
+      .run();
+    setTimeout(() => syncInlineTriggerAndBubble(editor), 0);
   };
 
-  const handleDeleteBlock = (blockIndex: number) => {
+  const handleDuplicateUnit = (unit: DraggableRowUnit) => {
+    if (!editor) return;
+    const node = editor.state.doc.nodeAt(unit.from);
+    if (!node) return;
+    editor.chain().focus().insertContentAt(unit.to, node.toJSON()).run();
+    setActionMenuUnit(null);
+  };
+
+  const handleDeleteUnit = (unit: DraggableRowUnit) => {
     if (!editor) return;
     const { doc } = editor.state;
-    const { pos, end } = getBlockRangeAtIndex(doc, blockIndex);
-    if (doc.childCount <= 1) {
+    const parentNode = unit.parentDepth === 0 ? doc : doc.nodeAt(unit.parentFrom);
+    if (unit.depth === 1 && doc.childCount <= 1) {
       editor.chain().focus().clearContent(true).run();
+    } else if (
+      parentNode &&
+      ['bulletList', 'orderedList', 'taskList', 'callout'].includes(parentNode.type.name) &&
+      parentNode.childCount <= 1
+    ) {
+      if (unit.parentDepth === 1 && doc.childCount <= 1) {
+        editor.chain().focus().clearContent(true).run();
+      } else {
+        editor.chain().focus().deleteRange({ from: unit.parentFrom, to: unit.parentTo }).run();
+      }
     } else {
-      editor.chain().focus().deleteRange({ from: pos, to: end }).run();
+      editor.chain().focus().deleteRange({ from: unit.from, to: unit.to }).run();
     }
-    setBlockActionMenuIdx(null);
+    setActionMenuUnit(null);
+    setHoveredUnit(null);
   };
 
   const applyOrClearLink = () => {
@@ -798,9 +1265,10 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     if (!trimmed) {
       editor.chain().focus().unsetLink().run();
     } else {
-      const normalized = /^https?:\/\//i.test(trimmed) || trimmed.startsWith('mailto:')
-        ? trimmed
-        : `https://${trimmed}`;
+      const normalized =
+        /^https?:\/\//i.test(trimmed) || trimmed.startsWith('mailto:')
+          ? trimmed
+          : `https://${trimmed}`;
       editor.chain().focus().extendMarkRange('link').setLink({ href: normalized }).run();
     }
     setLinkPopoverOpen(false);
@@ -809,6 +1277,8 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
 
   const activeBlockLabel = !editor
     ? 'Texto'
+    : editor.isActive('details')
+    ? 'Desplegable'
     : editor.isActive('heading', { level: 1 })
     ? 'H1'
     : editor.isActive('heading', { level: 2 })
@@ -952,9 +1422,8 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
       {/* Main Formatting Toolbar */}
       <div
         data-testid="notes-editor-toolbar"
-        className="sticky top-0 z-20 flex flex-wrap items-center gap-1 px-3 py-1.5 mb-4 rounded-[6px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#F9F9F7]/95 dark:bg-zinc-900/95 backdrop-blur-sm text-xs"
+        className="sticky top-0 z-20 flex flex-wrap items-center gap-1 px-3 py-1.5 mb-4 rounded-[6px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#F9F9F7] dark:bg-zinc-900 shadow-xs text-xs"
       >
-        {/* Undo / Redo */}
         <button
           type="button"
           data-testid="notes-undo-btn"
@@ -995,12 +1464,13 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
             <ChevronDown className="w-3 h-3 opacity-60" />
           </button>
           {openColorMenu === 'block' && editor && (
-            <div className="absolute left-0 top-full mt-1.5 z-50 w-44 p-1 rounded-[6px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl">
+            <div className="absolute left-0 top-full mt-1.5 z-50 w-52 p-1 rounded-[6px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl">
               {[
                 { label: 'Texto normal', icon: <Pilcrow className="w-3.5 h-3.5" />, fn: () => editor.chain().focus().setParagraph().run() },
                 { label: 'Título 1', icon: <Heading1 className="w-3.5 h-3.5" />, fn: () => editor.chain().focus().setHeading({ level: 1 }).run() },
                 { label: 'Título 2', icon: <Heading2 className="w-3.5 h-3.5" />, fn: () => editor.chain().focus().setHeading({ level: 2 }).run() },
                 { label: 'Título 3', icon: <Heading3 className="w-3.5 h-3.5" />, fn: () => editor.chain().focus().setHeading({ level: 3 }).run() },
+                { label: 'Lista desplegable (Toggle)', icon: <ListCollapse className="w-3.5 h-3.5 text-indigo-500" />, fn: () => triggerToggleDetails(editor) },
                 { label: 'Cita', icon: <Quote className="w-3.5 h-3.5" />, fn: () => editor.chain().focus().toggleBlockquote().run() },
                 { label: 'Callout', icon: <MessageSquareQuote className="w-3.5 h-3.5 text-indigo-500" />, fn: () => editor.chain().focus().toggleCallout({ tone: 'info', emoji: '💡' }).run() },
                 { label: 'Bloque código', icon: <FileCode2 className="w-3.5 h-3.5" />, fn: () => editor.chain().focus().toggleCodeBlock().run() },
@@ -1025,7 +1495,6 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
 
         <div className="w-px h-4 bg-[#E2E2DC] dark:bg-zinc-700 mx-0.5" />
 
-        {/* Inline Marks */}
         {renderInlineFormatButtons(false)}
 
         {/* Text Color */}
@@ -1109,7 +1578,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
 
         <div className="w-px h-4 bg-[#E2E2DC] dark:bg-zinc-700 mx-0.5" />
 
-        {/* Lists & Blocks */}
+        {/* Lists, Toggle List & Blocks */}
         <button
           type="button"
           onMouseDown={(e) => e.preventDefault()}
@@ -1154,6 +1623,21 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         </button>
         <button
           type="button"
+          data-testid="notes-toggle-list-btn"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => editor && triggerToggleDetails(editor)}
+          className={`p-1.5 rounded-[4px] cursor-pointer ${
+            editor?.isActive('details')
+              ? 'bg-indigo-600 text-white'
+              : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
+          }`}
+          title="Lista desplegable / Toggle (>> )"
+          aria-label="Lista desplegable"
+        >
+          <ListCollapse className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
           data-testid="notes-insert-table-btn"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() =>
@@ -1182,7 +1666,6 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
 
         <div className="w-px h-4 bg-[#E2E2DC] dark:bg-zinc-700 mx-0.5" />
 
-        {/* Quick / and @ Triggers */}
         <button
           type="button"
           data-testid="notes-trigger-mention-btn"
@@ -1293,93 +1776,109 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         </div>
       )}
 
-      {/* Editor Canvas with Left Block Gutter + Floating Bubble + Slash/Mention Popovers */}
+      {/* Editor Canvas with Left Row/List-Item Gutter + Floating Bubble + Slash/Mention Popovers */}
       <div
         ref={canvasRef}
         onMouseMove={handleCanvasMouseMove}
         onMouseLeave={() => {
-          if (!dragState && blockActionMenuIdx === null) setHoveredBlock(null);
+          if (!dragState && !actionMenuUnit) setHoveredUnit(null);
         }}
-        className="relative pl-9"
+        className="relative pl-12"
       >
-        {/* Left-Gutter Drag Handle & Quick Add Block */}
-        {hoveredBlock && editor && (
+        {/* Left-Gutter + Add & Drag Handle (blocks AND individual list/checklist items) */}
+        {hoveredUnit && editor && (
           <div
             data-block-gutter="true"
-            style={{ top: hoveredBlock.top + 2 }}
-            className="absolute left-0 z-10 flex items-center gap-0.5 select-none"
+            style={{ top: Math.max(0, hoveredUnit.top + 1) }}
+            className="absolute left-0 z-10 flex items-center gap-1 select-none"
           >
             <button
               type="button"
               data-testid="block-add-btn"
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => handleAddBlockBelow(hoveredBlock.index)}
-              className="w-4 h-5 rounded-[3px] flex items-center justify-center text-[#9E9E96] hover:text-[#0C0C09] dark:hover:text-white hover:bg-[#EAEAE5] dark:hover:bg-zinc-800 cursor-pointer"
-              title="Añadir bloque debajo (/)"
+              onClick={() => handleAddBelowUnit(hoveredUnit)}
+              className="w-5 h-5 rounded-[4px] border border-transparent hover:border-[#D8D8D2] dark:hover:border-zinc-700 flex items-center justify-center text-[#787872] hover:text-[#0C0C09] dark:text-zinc-400 dark:hover:text-white hover:bg-[#EAEAE5] dark:hover:bg-zinc-800 transition cursor-pointer"
+              title={
+                hoveredUnit.nodeType === 'listItem' || hoveredUnit.nodeType === 'taskItem'
+                  ? 'Añadir elemento o bloque debajo (/)'
+                  : 'Añadir bloque debajo (/)'
+              }
+              aria-label="Añadir debajo"
             >
-              <Plus className="w-3 h-3" />
+              <Plus className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
               data-testid="block-drag-handle"
-              onPointerDown={(e) => handleDragHandlePointerDown(e, hoveredBlock.index)}
-              className="w-4 h-5 rounded-[3px] flex items-center justify-center text-[#9E9E96] hover:text-[#0C0C09] dark:hover:text-white hover:bg-[#EAEAE5] dark:hover:bg-zinc-800 cursor-grab active:cursor-grabbing"
-              title="Arrastra para mover bloque o clic para acciones"
+              onPointerDown={(e) => handleDragHandlePointerDown(e, hoveredUnit)}
+              className="w-5 h-5 rounded-[4px] border border-transparent hover:border-[#D8D8D2] dark:hover:border-zinc-700 flex items-center justify-center text-[#787872] hover:text-[#0C0C09] dark:text-zinc-400 dark:hover:text-white hover:bg-[#EAEAE5] dark:hover:bg-zinc-800 transition cursor-grab active:cursor-grabbing"
+              title="Arrastra para mover o clic para acciones"
+              aria-label="Mover elemento"
             >
               <GripVertical className="w-3.5 h-3.5" />
             </button>
 
-            {blockActionMenuIdx === hoveredBlock.index && (
+            {actionMenuUnit?.uid === hoveredUnit.uid && (
               <div
                 data-editor-popover="true"
-                className="absolute left-0 top-6 z-40 w-40 p-1 rounded-[6px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl text-xs"
+                className="absolute left-0 top-6 z-40 w-44 p-1 rounded-[6px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl text-xs"
               >
                 <button
                   type="button"
-                  disabled={hoveredBlock.index === 0}
+                  disabled={hoveredUnit.indexInParent === 0}
                   onClick={() => {
-                    moveTopLevelBlock(editor, hoveredBlock.index, hoveredBlock.index - 1);
-                    setBlockActionMenuIdx(null);
+                    swapWithSiblingUnit(editor, hoveredUnit, 'up');
+                    setActionMenuUnit(null);
                   }}
                   className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[4px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 disabled:opacity-35 cursor-pointer"
                 >
-                  <ArrowUp className="w-3.5 h-3.5" /> Subir bloque
+                  <ArrowUp className="w-3.5 h-3.5" />
+                  <span>
+                    {hoveredUnit.nodeType === 'listItem' || hoveredUnit.nodeType === 'taskItem'
+                      ? 'Subir elemento'
+                      : 'Subir bloque'}
+                  </span>
                 </button>
                 <button
                   type="button"
-                  disabled={hoveredBlock.index >= editor.state.doc.childCount - 1}
+                  disabled={hoveredUnit.indexInParent >= hoveredUnit.parentChildCount - 1}
                   onClick={() => {
-                    moveTopLevelBlock(editor, hoveredBlock.index, hoveredBlock.index + 2);
-                    setBlockActionMenuIdx(null);
+                    swapWithSiblingUnit(editor, hoveredUnit, 'down');
+                    setActionMenuUnit(null);
                   }}
                   className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[4px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 disabled:opacity-35 cursor-pointer"
                 >
-                  <ArrowDown className="w-3.5 h-3.5" /> Bajar bloque
+                  <ArrowDown className="w-3.5 h-3.5" />
+                  <span>
+                    {hoveredUnit.nodeType === 'listItem' || hoveredUnit.nodeType === 'taskItem'
+                      ? 'Bajar elemento'
+                      : 'Bajar bloque'}
+                  </span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleDuplicateBlock(hoveredBlock.index)}
+                  onClick={() => handleDuplicateUnit(hoveredUnit)}
                   className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[4px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
                 >
-                  <Copy className="w-3.5 h-3.5" /> Duplicar bloque
+                  <Copy className="w-3.5 h-3.5" /> Duplicar
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleDeleteBlock(hoveredBlock.index)}
+                  onClick={() => handleDeleteUnit(hoveredUnit)}
                   className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[4px] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
                 >
-                  <Trash2 className="w-3.5 h-3.5" /> Eliminar bloque
+                  <Trash2 className="w-3.5 h-3.5" /> Eliminar
                 </button>
               </div>
             )}
           </div>
         )}
 
-        {/* Drop Indicator Line during Block Drag */}
+        {/* Drop Indicator Line during Block or List-Item Drag */}
         {dragState && (
           <div
-            style={{ top: dragState.lineTop }}
-            className="pointer-events-none absolute left-8 right-0 z-30 h-0.5 bg-indigo-600 rounded-full"
+            style={{ top: dragState.lineTop, left: dragState.lineLeft }}
+            className="pointer-events-none absolute right-0 z-30 h-0.5 bg-indigo-600 rounded-full"
           >
             <span className="absolute -left-1 -top-1 w-2.5 h-2.5 rounded-full bg-indigo-600" />
           </div>
@@ -1492,6 +1991,20 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
 
         <div className="notion-lite-editor">
           <EditorContent editor={editor} />
+        </div>
+
+        {/* Always-accessible + Añadir bloque button at the bottom of the canvas */}
+        <div className="mt-2 pb-16">
+          <button
+            type="button"
+            data-testid="notes-bottom-add-btn"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={handleAddBlockAtEnd}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-xs font-medium text-[#8A8A84] dark:text-zinc-500 hover:text-[#0C0C09] dark:hover:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-900 transition cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Añadir bloque</span>
+          </button>
         </div>
       </div>
     </div>

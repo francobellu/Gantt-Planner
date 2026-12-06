@@ -62,7 +62,7 @@ export function createDefaultWelcomeNote(nowIso = new Date().toISOString()): Fre
     pinned: true,
     createdAt: nowIso,
     updatedAt: nowIso,
-    contentHtml: `<h2>Tu espacio de texto libre integrado con el Gantt</h2><p>Usa esta vista para actas de reunión, checklists de release, borradores de seguimiento o decisiones transversales entre proyectos.</p><div data-type="callout" data-tone="info" data-emoji="💡"><p><strong>Atajos rápidos:</strong> Escribe <code>/</code> para insertar bloques (tablas, callouts, checklists), <code>@</code> para mencionar y enlazar elementos del Gantt, o arrastra desde <code>⋮⋮</code> en el margen izquierdo para reordenar bloques.</p></div><h2>Checklist de funciones incluidas</h2><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Formato completo: <strong>negrita</strong>, <em>cursiva</em>, <u>subrayado</u>, <s>tachado</s>, colores y resaltado</p></li><li data-type="taskItem" data-checked="true"><p>Historial robusto <code>Cmd/Ctrl + Z</code> (Deshacer) y <code>Cmd/Ctrl + Shift + Z</code> (Rehacer)</p></li><li data-type="taskItem" data-checked="true"><p>Tablas editables con añadir/eliminar filas y columnas</p></li><li data-type="taskItem" data-checked="true"><p>Copia con formato compatible con <strong>Microsoft Teams</strong> y <strong>OneNote</strong> + exportación a <code>.md</code></p></li></ul><table><thead><tr><th>Atajo Markdown / Teclado</th><th>Resultado</th></tr></thead><tbody><tr><td><p><code># </code> · <code>## </code> · <code>### </code></p></td><td><p>Títulos H1, H2, H3</p></td></tr><tr><td><p><code>* </code> · <code>1. </code> · <code>[ ] </code></p></td><td><p>Lista, numerada o checklist interactivo</p></td></tr><tr><td><p><code>&gt; </code> · <code>---</code> · <code>\`\`\`</code></p></td><td><p>Cita, separador o bloque de código</p></td></tr><tr><td><p><code>/</code> · <code>@</code></p></td><td><p>Menú de bloques y menciones clicables al Gantt</p></td></tr></tbody></table>`,
+    contentHtml: `<h2>Tu espacio de texto libre integrado con el Gantt</h2><p>Usa esta vista para actas de reunión, checklists de release, borradores de seguimiento o decisiones transversales entre proyectos.</p><div data-type="callout" data-tone="info" data-emoji="💡"><p><strong>Atajos rápidos:</strong> Escribe <code>/</code> para insertar bloques (tablas, desplegables, callouts, checklists), <code>@</code> para mencionar elementos del Gantt, o usa <code>+</code> / <code>⋮⋮</code> junto a cualquier bloque o ítem de lista para añadir y reordenar.</p></div><details open=""><summary>¿Cómo usar las listas desplegables (Toggle Lists)?</summary><div data-type="detailsContent"><p>Pulsa el triángulo izquierdo para expandir o contraer detalles largos sin ensuciar la vista.</p><ul><li><p>Créalas rápido escribiendo <code>&gt;&gt; </code> o desde el menú <code>/</code>.</p></li><li><p>Cada viñeta o checkbox individual se puede arrastrar desde su propio <code>⋮⋮</code>.</p></li></ul></div></details><h2>Checklist de funciones incluidas</h2><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Formato completo: <strong>negrita</strong>, <em>cursiva</em>, <u>subrayado</u>, <s>tachado</s>, colores y resaltado</p></li><li data-type="taskItem" data-checked="true"><p>Listas desplegables (Toggle) colapsables y reordenación individual de ítems de lista</p></li><li data-type="taskItem" data-checked="true"><p>Historial robusto <code>Cmd/Ctrl + Z</code> (Deshacer) y <code>Cmd/Ctrl + Shift + Z</code> (Rehacer)</p></li><li data-type="taskItem" data-checked="true"><p>Tablas editables y copia compatible con <strong>Microsoft Teams</strong> y <strong>OneNote</strong> + exportación <code>.md</code></p></li></ul><table><thead><tr><th>Atajo Markdown / Teclado</th><th>Resultado</th></tr></thead><tbody><tr><td><p><code># </code> · <code>## </code> · <code>### </code></p></td><td><p>Títulos H1, H2, H3</p></td></tr><tr><td><p><code>* </code> · <code>1. </code> · <code>[ ] </code></p></td><td><p>Lista, numerada o checklist interactivo</p></td></tr><tr><td><p><code>&gt;&gt; </code> · <code>&gt; </code> · <code>---</code></p></td><td><p>Desplegable (Toggle), cita o separador</p></td></tr><tr><td><p><code>/</code> · <code>@</code></p></td><td><p>Menú de bloques y menciones clicables al Gantt</p></td></tr></tbody></table>`,
   };
 }
 
@@ -325,6 +325,8 @@ function collectNodeText(node: HtmlAstNode, skipCheckLabels = true): string {
     node.tag === 'li' ||
     node.tag === 'tr' ||
     node.tag === 'div' ||
+    node.tag === 'details' ||
+    node.tag === 'summary' ||
     node.tag === 'blockquote' ||
     node.tag === 'pre'
   ) {
@@ -579,6 +581,26 @@ function renderTableToMarkdown(tableNode: HtmlAstNode): string {
   return lines.join('\n');
 }
 
+function extractDetailsParts(node: HtmlAstNode) {
+  const summaryNode = node.children.find(
+    (c) => c.kind === 'element' && c.tag === 'summary'
+  );
+  const bodyNodes = node.children.filter(
+    (c) => !(c.kind === 'element' && c.tag === 'summary')
+  );
+  return { summaryNode, bodyNodes };
+}
+
+function renderDetailsToMarkdown(node: HtmlAstNode): string {
+  const { summaryNode, bodyNodes } = extractDetailsParts(node);
+  const summaryText = summaryNode
+    ? summaryNode.children.map(renderInlineMarkdown).join('').trim()
+    : 'Desplegable';
+  const bodyMd = renderBlockNodesToMarkdown(bodyNodes).join('\n\n').trim();
+  const inner = bodyMd ? `\n\n${bodyMd}\n\n` : '\n\n';
+  return `<details>\n<summary>${summaryText || 'Desplegable'}</summary>${inner}</details>`;
+}
+
 function renderBlockNodesToMarkdown(nodes: HtmlAstNode[]): string[] {
   const blocks: string[] = [];
 
@@ -645,7 +667,15 @@ function renderBlockNodesToMarkdown(nodes: HtmlAstNode[]): string[] {
         if (tableMd) blocks.push(tableMd);
         break;
       }
+      case 'details': {
+        blocks.push(renderDetailsToMarkdown(node));
+        break;
+      }
       case 'div': {
+        if ((node.attrs['data-type'] || '').toLowerCase() === 'details') {
+          blocks.push(renderDetailsToMarkdown(node));
+          break;
+        }
         if (node.attrs['data-type'] === 'callout') {
           const emoji = (node.attrs['data-emoji'] || '💡').trim();
           const innerText = renderBlockNodesToMarkdown(node.children).join('\n');
@@ -675,6 +705,15 @@ export function noteHtmlToMarkdown(title: string, html: string): string {
   const cleanTitle = title.trim();
   const out = cleanTitle ? [`# ${cleanTitle}`, ...blocks] : blocks;
   return out.join('\n\n').trim() + '\n';
+}
+
+function renderDetailsToTeamsHtml(node: HtmlAstNode): string {
+  const { summaryNode, bodyNodes } = extractDetailsParts(node);
+  const summaryHtml = summaryNode
+    ? summaryNode.children.map(renderAstToTeamsHtmlNode).join('').trim() || 'Desplegable'
+    : 'Desplegable';
+  const bodyHtml = bodyNodes.map(renderAstToTeamsHtmlNode).join('');
+  return `<div style="margin:8px 0;padding:4px 0 4px 12px;border-left:2px solid #D1D5DB;"><div style="font-weight:600;color:#111827;margin-bottom:4px;">▾ ${summaryHtml}</div><div>${bodyHtml}</div></div>`;
 }
 
 function renderAstToTeamsHtmlNode(node: HtmlAstNode): string {
@@ -784,7 +823,14 @@ function renderAstToTeamsHtmlNode(node: HtmlAstNode): string {
       return `<th style="border:1px solid #D1D5DB;background-color:#F3F4F6;color:#111827;font-weight:600;padding:6px 10px;text-align:left;vertical-align:top;">${childrenHtml}</th>`;
     case 'td':
       return `<td style="border:1px solid #D1D5DB;color:#1F2937;padding:6px 10px;text-align:left;vertical-align:top;">${childrenHtml}</td>`;
+    case 'details':
+      return renderDetailsToTeamsHtml(node);
+    case 'summary':
+      return `<div style="font-weight:600;color:#111827;margin-bottom:4px;">▾ ${childrenHtml}</div>`;
     case 'div': {
+      if ((node.attrs['data-type'] || '').toLowerCase() === 'details') {
+        return renderDetailsToTeamsHtml(node);
+      }
       if (node.attrs['data-type'] === 'callout') {
         const tone = node.attrs['data-tone'] || 'info';
         const emoji = escapeHtml(node.attrs['data-emoji'] || '💡');

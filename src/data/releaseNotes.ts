@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.46.0',
+    date: '06 Dic 2026',
+    title: 'Toggle Lists y reordenación individual de listas',
+    isLatest: true,
+    features: [
+      'Soporte de Listas desplegables (Toggle Lists) colapsables en Notas Libres mediante @tiptap/extension-details, atajo >> , menú / y botón de barra',
+      'Reordenación drag & drop y botones + / ⋮⋮ individuales para cada viñeta y checkbox de lista',
+      'Exportación a Markdown (<details>) y copia con formato compatible con Teams y OneNote',
+    ],
+  },
+  {
     version: '1.45.0',
     date: '06 Dic 2026',
     title: 'Página de Notas Libres tipo Notion (Tiptap)',
-    isLatest: true,
     features: [
       'Nueva página de Notas Libres accesible desde el botón Notas en la barra superior con editor enriquecido Tiptap v3',
       'Soporte completo de Undo/Redo, tablas editables, drag & drop de bloques, checklists interactivos, callouts, código, colores y menú /',

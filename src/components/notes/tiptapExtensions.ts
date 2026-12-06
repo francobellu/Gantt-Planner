@@ -1,4 +1,5 @@
-import { Extension, Node, mergeAttributes } from '@tiptap/core';
+import { Extension, InputRule, Node, mergeAttributes } from '@tiptap/core';
+import { TextSelection } from '@tiptap/pm/state';
 import type { FreeNoteMentionEntityType } from '../../types/notes';
 
 export type CalloutTone = 'info' | 'warning' | 'success' | 'neutral';
@@ -174,6 +175,45 @@ export const GanttMentionNode = Node.create({
 
 export const GanttShortcutsExtension = Extension.create({
   name: 'ganttNotesShortcuts',
+
+  addInputRules() {
+    return [
+      new InputRule({
+        find: /^\s*>>\s$/,
+        handler: ({ state, range }) => {
+          const { schema } = state;
+          const detailsType = schema.nodes.details;
+          const summaryType = schema.nodes.detailsSummary;
+          const contentType = schema.nodes.detailsContent;
+          const paragraphType = schema.nodes.paragraph;
+          if (!detailsType || !summaryType || !contentType || !paragraphType) return null;
+
+          const $start = state.doc.resolve(range.from);
+          if ($start.parent.type !== paragraphType) return null;
+
+          const blockStart = $start.before();
+          const blockEnd = $start.after();
+          const remaining = state.doc.slice(range.to, blockEnd - 1);
+          const bodyParagraph =
+            remaining.content.size > 0
+              ? paragraphType.create(null, remaining.content)
+              : paragraphType.create();
+          const detailsNode = detailsType.create({ open: true }, [
+            summaryType.create(),
+            contentType.create(null, [bodyParagraph]),
+          ]);
+
+          const { tr } = state;
+          tr.replaceWith(blockStart, blockEnd, detailsNode);
+          try {
+            tr.setSelection(TextSelection.create(tr.doc, blockStart + 2));
+          } catch {
+            // fallback
+          }
+        },
+      }),
+    ];
+  },
 
   addKeyboardShortcuts() {
     return {

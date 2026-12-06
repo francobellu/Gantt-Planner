@@ -557,6 +557,98 @@ thead .report-col-flip-moving {
   color: #fcd34d;
 }
 
+/* Toggle List / Collapsible Details (@tiptap/extension-details) */
+.notion-lite-editor .notion-lite-prosemirror div[data-type="details"],
+.notion-lite-editor .notion-lite-prosemirror details.notion-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  margin: 0.45rem 0;
+  padding: 0.2rem 0;
+  border-radius: 5px;
+}
+
+.notion-lite-editor .notion-lite-prosemirror div[data-type="details"] > button {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 24px;
+  margin-top: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: #6b6b66;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.notion-lite-editor .notion-lite-prosemirror div[data-type="details"] > button:hover {
+  background-color: #eaeae5;
+  color: #0c0c09;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror div[data-type="details"] > button {
+  color: #a1a1aa;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror div[data-type="details"] > button:hover {
+  background-color: #27272a;
+  color: #ffffff;
+}
+
+.notion-lite-editor .notion-lite-prosemirror div[data-type="details"] > button .notion-toggle-chevron {
+  width: 12px;
+  height: 12px;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: rotate(0deg);
+}
+
+.notion-lite-editor .notion-lite-prosemirror div[data-type="details"].is-open > button .notion-toggle-chevron {
+  transform: rotate(90deg);
+}
+
+.notion-lite-editor .notion-lite-prosemirror div[data-type="details"] > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.notion-lite-editor .notion-lite-prosemirror div[data-type="details"] summary,
+.notion-lite-editor .notion-lite-prosemirror details.notion-toggle > summary {
+  list-style: none;
+  font-weight: 600;
+  color: #0c0c09;
+  line-height: 1.55;
+  padding: 2px 0;
+  outline: none;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror div[data-type="details"] summary,
+.dark .notion-lite-editor .notion-lite-prosemirror details.notion-toggle > summary {
+  color: #f4f4f5;
+}
+
+.notion-lite-editor .notion-lite-prosemirror div[data-type="detailsContent"] {
+  margin-top: 0.25rem;
+  padding-left: 0.85rem;
+  border-left: 1.5px solid #e2e2dc;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror div[data-type="detailsContent"] {
+  border-left-color: #27272a;
+}
+
+.notion-lite-editor .notion-lite-prosemirror div[data-type="detailsContent"][hidden] {
+  display: none !important;
+}
+
+.notion-lite-editor .notion-lite-prosemirror div[data-type="detailsContent"] > * + * {
+  margin-top: 0.35rem;
+}
+
+
 
 
 
