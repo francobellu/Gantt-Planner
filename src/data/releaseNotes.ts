@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.49.2',
+    date: '06 Dic 2026',
+    title: 'Mantener visibles los tiradores y botones de tabla al acercar el cursor',
+    isLatest: true,
+    features: [
+      'Añadir zona de tolerancia (halo) en handleCanvasMouseMove y margen derecho pr-7 en el lienzo para que los controles de columna, fila y + sobre tablas no desaparezcan al cruzar el borde',
+      'Mejorar el área clicable de los tiradores de columna y fila',
+    ],
+  },
+  {
     version: '1.49.1',
     date: '06 Dic 2026',
     title: 'Convertir texto dentro de desplegable en desplegable anidado',
-    isLatest: true,
     features: [
       'Corregir detección de bloque activo dentro de detailsContent usando detailsSummary',
       'Permitir convertir párrafos y bloques dentro de un desplegable en desplegables anidados sin desenvolver el desplegable padre',

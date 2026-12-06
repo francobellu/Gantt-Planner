@@ -1463,6 +1463,8 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     if (!pmEl) return;
 
     const canvasRect = canvas.getBoundingClientRect();
+    const relX = e.clientX - canvasRect.left;
+    const relY = e.clientY - canvasRect.top;
 
     // Track hovered table cell / row / column for direct Notion edge + and delete controls
     const cellEl = target?.closest?.('td, th') as HTMLTableCellElement | null;
@@ -1471,8 +1473,15 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
       hoveredTableElRef.current = tableEl;
       setHoveredTableInfo(computeHoveredTableInfo(editor, tableEl, cellEl, canvasRect));
     } else if (hoveredTableInfo) {
-      hoveredTableElRef.current = null;
-      setHoveredTableInfo(null);
+      const insideTableHalo =
+        relX >= hoveredTableInfo.tableLeft - 36 &&
+        relX <= hoveredTableInfo.tableLeft + hoveredTableInfo.tableWidth + 36 &&
+        relY >= hoveredTableInfo.tableTop - 30 &&
+        relY <= hoveredTableInfo.tableTop + hoveredTableInfo.tableHeight + 36;
+      if (!insideTableHalo) {
+        hoveredTableElRef.current = null;
+        setHoveredTableInfo(null);
+      }
     }
 
     const rows = collectInteractiveRows(editor, pmEl, canvasRect);
@@ -1481,7 +1490,6 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
       return;
     }
 
-    const relY = e.clientY - canvasRect.top;
     // Match deepest / innermost row first so nested list items & toggle children win cleanly
     for (let i = rows.length - 1; i >= 0; i -= 1) {
       const row = rows[i];
@@ -2283,14 +2291,18 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
           }
         }}
         onMouseMove={handleCanvasMouseMove}
-        onMouseLeave={() => {
+        onMouseLeave={(e) => {
+          const related = e.relatedTarget as HTMLElement | null;
+          if (related?.closest?.('[data-table-overlay="true"]')) {
+            return;
+          }
           if (!dragState && !actionMenuUnit) setHoveredUnit(null);
           if (!tableEdgeMenu) {
             hoveredTableElRef.current = null;
             setHoveredTableInfo(null);
           }
         }}
-        className="relative pl-14"
+        className="relative pl-14 pr-7"
       >
         {/* Left-Gutter + Add & Drag Handle (blocks AND individual list/checklist items) */}
         {hoveredUnit && editor && (
@@ -2481,7 +2493,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
                 )
               }
               style={{
-                left: hoveredTableInfo.tableLeft + hoveredTableInfo.tableWidth + 5,
+                left: hoveredTableInfo.tableLeft + hoveredTableInfo.tableWidth + 4,
                 top: hoveredTableInfo.tableTop,
                 height: Math.max(24, hoveredTableInfo.tableHeight),
               }}
@@ -2504,7 +2516,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
               }
               style={{
                 left: hoveredTableInfo.tableLeft,
-                top: hoveredTableInfo.tableTop + hoveredTableInfo.tableHeight + 5,
+                top: hoveredTableInfo.tableTop + hoveredTableInfo.tableHeight + 4,
                 width: Math.max(40, hoveredTableInfo.tableWidth),
               }}
               title="Añadir fila abajo"
@@ -2520,7 +2532,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
               data-editor-popover="true"
               style={{
                 left: hoveredTableInfo.colLeft + hoveredTableInfo.colWidth / 2 - 14,
-                top: Math.max(0, hoveredTableInfo.tableTop - 16),
+                top: Math.max(0, hoveredTableInfo.tableTop - 15),
               }}
               className="absolute z-30"
             >
@@ -2531,7 +2543,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
                 onClick={() => setTableEdgeMenu((m) => (m === 'col' ? null : 'col'))}
                 title={`Opciones de columna ${hoveredTableInfo.colIndex + 1}`}
                 aria-label="Opciones de columna"
-                className="w-7 h-3.5 rounded-[4px] border border-[#D4D4CD] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-indigo-50 dark:hover:bg-indigo-950/70 text-[#6B6B66] dark:text-zinc-300 hover:text-indigo-600 shadow-xs flex items-center justify-center cursor-pointer"
+                className="w-7 h-4 rounded-[4px] border border-[#D4D4CD] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-indigo-50 dark:hover:bg-indigo-950/70 text-[#6B6B66] dark:text-zinc-300 hover:text-indigo-600 shadow-xs flex items-center justify-center cursor-pointer"
               >
                 <Ellipsis className="w-3.5 h-3.5" />
               </button>
@@ -2616,8 +2628,8 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
             <div
               data-editor-popover="true"
               style={{
-                left: Math.max(38, hoveredTableInfo.tableLeft - 16),
-                top: hoveredTableInfo.rowTop + hoveredTableInfo.rowHeight / 2 - 11,
+                left: Math.max(38, hoveredTableInfo.tableLeft - 15),
+                top: hoveredTableInfo.rowTop + hoveredTableInfo.rowHeight / 2 - 12,
               }}
               className="absolute z-30"
             >
@@ -2628,7 +2640,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
                 onClick={() => setTableEdgeMenu((m) => (m === 'row' ? null : 'row'))}
                 title={`Opciones de fila ${hoveredTableInfo.rowIndex + 1}`}
                 aria-label="Opciones de fila"
-                className="w-3.5 h-[22px] rounded-[4px] border border-[#D4D4CD] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-indigo-50 dark:hover:bg-indigo-950/70 text-[#6B6B66] dark:text-zinc-300 hover:text-indigo-600 shadow-xs flex items-center justify-center cursor-pointer"
+                className="w-4 h-6 rounded-[4px] border border-[#D4D4CD] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-indigo-50 dark:hover:bg-indigo-950/70 text-[#6B6B66] dark:text-zinc-300 hover:text-indigo-600 shadow-xs flex items-center justify-center cursor-pointer"
               >
                 <GripVertical className="w-3 h-3" />
               </button>
