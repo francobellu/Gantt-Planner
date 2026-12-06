@@ -648,6 +648,18 @@ thead .report-col-flip-moving {
   margin-top: 0.35rem;
 }
 
+.notion-lite-editor .notion-lite-prosemirror div[data-type="detailsContent"] > p.is-empty:only-child::before {
+  content: "Desplegable vacío. Escribe o arrastra bloques aquí...";
+  color: #a8a8a0;
+  pointer-events: none;
+  float: left;
+  height: 0;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror div[data-type="detailsContent"] > p.is-empty:only-child::before {
+  color: #5c5c58;
+}
+
 /* Notion-style Adaptive Highlights & Background Swatches */
 .notion-lite-editor .notion-lite-prosemirror mark {
   padding: 0.05rem 0.22rem;

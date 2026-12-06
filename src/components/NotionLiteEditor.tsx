@@ -7,7 +7,7 @@ import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-detai
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import { BackgroundColor, Color, TextStyle } from '@tiptap/extension-text-style';
 import Highlight from '@tiptap/extension-highlight';
-import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 import {
   ArrowDown,
@@ -118,10 +118,17 @@ interface DraggableRowUnit {
 }
 
 interface DropGapTarget {
+  kind: 'line' | 'into-details';
   pos: number;
   lineTop: number;
   lineLeft: number;
   wrapsAsList: boolean;
+  detailsFrom?: number;
+  detailsOpen?: boolean;
+  boxTop?: number;
+  boxLeft?: number;
+  boxHeight?: number;
+  replaceEmptyChildRange?: { from: number; to: number } | null;
 }
 
 interface HoveredTableInfo {
@@ -381,23 +388,66 @@ function collectDropGapsForUnit(
 ): DropGapTarget[] {
   const gaps: DropGapTarget[] = [];
   const seenKey = new Set<string>();
-  const addGap = (pos: number, lineTop: number, lineLeft: number, wrapsAsList: boolean) => {
-    const key = `${pos}-${wrapsAsList ? 1 : 0}`;
+  const addLineGap = (pos: number, lineTop: number, lineLeft: number, wrapsAsList: boolean) => {
+    const key = `line-${pos}-${wrapsAsList ? 1 : 0}`;
     if (seenKey.has(key)) return;
     seenKey.add(key);
-    gaps.push({ pos, lineTop, lineLeft, wrapsAsList });
+    gaps.push({ kind: 'line', pos, lineTop, lineLeft, wrapsAsList });
   };
 
   const isDraggingListItem = fromUnit.nodeType === 'listItem' || fromUnit.nodeType === 'taskItem';
 
+  // 1. Always allow dropping ANY block or list item directly INTO any toggle (collapsed or open)
+  for (const row of rows) {
+    if (row.nodeType !== 'details') continue;
+    // Cannot drop a toggle inside itself or inside one of its own descendants
+    if (row.from >= fromUnit.from && row.to <= fromUnit.to) continue;
+    const detailsNode = editor.state.doc.nodeAt(row.from);
+    if (!detailsNode || detailsNode.type.name !== 'details' || detailsNode.childCount < 2) continue;
+
+    const summaryNode = detailsNode.child(0);
+    const contentNode = detailsNode.child(1);
+    if (contentNode.type.name !== 'detailsContent') continue;
+
+    const contentNodeFrom = row.from + 1 + summaryNode.nodeSize;
+    // If already a direct child of this exact detailsContent, sibling line gaps handle reordering
+    if (fromUnit.parentFrom === contentNodeFrom) continue;
+
+    const contentInnerStart = contentNodeFrom + 1;
+    const contentInnerEnd = contentNodeFrom + contentNode.nodeSize - 1;
+    const firstChild = contentNode.childCount === 1 ? contentNode.firstChild : null;
+    const isSingleEmptyParagraph =
+      Boolean(firstChild) &&
+      firstChild?.type.name === 'paragraph' &&
+      firstChild.content.size === 0;
+
+    gaps.push({
+      kind: 'into-details',
+      pos: contentInnerEnd,
+      lineTop: row.top + row.height / 2,
+      lineLeft: Math.max(44, row.rowLeft),
+      wrapsAsList: isDraggingListItem,
+      detailsFrom: row.from,
+      detailsOpen: Boolean(detailsNode.attrs?.open),
+      boxTop: row.top - 2,
+      boxLeft: Math.max(44, row.rowLeft - 4),
+      boxHeight: Math.max(26, row.height + 4),
+      replaceEmptyChildRange:
+        isSingleEmptyParagraph && firstChild
+          ? { from: contentInnerStart, to: contentInnerStart + firstChild.nodeSize }
+          : null,
+    });
+  }
+
+  // 2. Collect horizontal insertion lines between blocks / list items / open toggle children
   if (isDraggingListItem) {
     for (const row of rows) {
       if (row.nodeType !== fromUnit.nodeType) continue;
       if (row.from >= fromUnit.from && row.to <= fromUnit.to) continue;
       const lineLeft = Math.max(48, row.rowLeft);
-      addGap(row.from, row.top - 2, lineLeft, false);
+      addLineGap(row.from, row.top - 2, lineLeft, false);
       if (row.indexInParent === row.parentChildCount - 1) {
-        addGap(row.to, row.bottom + 2, lineLeft, false);
+        addLineGap(row.to, row.bottom + 2, lineLeft, false);
       }
     }
     const topBlocks = rows.filter((r) => r.depth === 1);
@@ -407,9 +457,21 @@ function collectDropGapsForUnit(
         block.from === fromUnit.parentFrom &&
         fromUnit.parentChildCount === 1;
       if (parentContainsBlock) continue;
-      addGap(block.from, block.top - 2, 44, true);
+      addLineGap(block.from, block.top - 2, 44, true);
       if (block.indexInParent === block.parentChildCount - 1) {
-        addGap(block.to, block.bottom + 2, 44, true);
+        addLineGap(block.to, block.bottom + 2, 44, true);
+      }
+    }
+    // Also allow dropping between children of any open toggle
+    for (const row of rows) {
+      if (row.parentDepth <= 0) continue;
+      if (row.from >= fromUnit.from && row.to <= fromUnit.to) continue;
+      const parentNode = editor.state.doc.nodeAt(row.parentFrom);
+      if (parentNode?.type.name !== 'detailsContent') continue;
+      const lineLeft = Math.max(48, row.rowLeft);
+      addLineGap(row.from, row.top - 2, lineLeft, true);
+      if (row.indexInParent === row.parentChildCount - 1) {
+        addLineGap(row.to, row.bottom + 2, lineLeft, true);
       }
     }
   } else {
@@ -424,25 +486,28 @@ function collectDropGapsForUnit(
       if (domEl) {
         const rect = domEl.getBoundingClientRect();
         if (!(docPos >= fromUnit.from && childEnd <= fromUnit.to)) {
-          addGap(docPos, rect.top - canvasRect.top - 2, 44, false);
+          addLineGap(docPos, rect.top - canvasRect.top - 2, 44, false);
           if (i === doc.childCount - 1) {
-            addGap(childEnd, rect.bottom - canvasRect.top + 2, 44, false);
+            addLineGap(childEnd, rect.bottom - canvasRect.top + 2, 44, false);
           }
         }
       }
       docPos = childEnd;
     }
 
-    if (fromUnit.parentDepth > 0) {
-      const siblings = rows.filter(
-        (r) => r.parentFrom === fromUnit.parentFrom && r.depth === fromUnit.depth
-      );
-      for (const sib of siblings) {
-        const lineLeft = Math.max(48, sib.rowLeft);
-        addGap(sib.from, sib.top - 2, lineLeft, false);
-        if (sib.indexInParent === sib.parentChildCount - 1) {
-          addGap(sib.to, sib.bottom + 2, lineLeft, false);
-        }
+    // Allow dropping between children inside ANY open detailsContent (or current parent container)
+    for (const row of rows) {
+      if (row.parentDepth <= 0) continue;
+      if (row.from >= fromUnit.from && row.to <= fromUnit.to) continue;
+      const parentNode = editor.state.doc.nodeAt(row.parentFrom);
+      const isSiblingInSameParent =
+        row.parentFrom === fromUnit.parentFrom && row.depth === fromUnit.depth;
+      const isInsideOpenDetails = parentNode?.type.name === 'detailsContent';
+      if (!isSiblingInSameParent && !isInsideOpenDetails) continue;
+      const lineLeft = Math.max(48, row.rowLeft);
+      addLineGap(row.from, row.top - 2, lineLeft, false);
+      if (row.indexInParent === row.parentChildCount - 1) {
+        addLineGap(row.to, row.bottom + 2, lineLeft, false);
       }
     }
   }
@@ -463,6 +528,7 @@ function executeMoveUnitToGap(
 
   let deleteFrom = fromUnit.from;
   let deleteTo = fromUnit.to;
+  let leaveEmptyParagraphInSource = false;
 
   const $parent = state.doc.resolve(fromUnit.parentFrom);
   const parentNode =
@@ -479,7 +545,8 @@ function executeMoveUnitToGap(
     parentNode.type.name === 'detailsContent' &&
     parentNode.childCount <= 1
   ) {
-    return false;
+    // Keep detailsContent schema-valid (block+) when dragging out its last remaining child
+    leaveEmptyParagraphInSource = true;
   }
 
   let nodeToInsert: ProseMirrorNode = movingNode;
@@ -492,11 +559,33 @@ function executeMoveUnitToGap(
   }
 
   const tr = state.tr;
-  tr.delete(deleteFrom, deleteTo);
-  const mappedPos = tr.mapping.map(gap.pos);
-  tr.insert(mappedPos, nodeToInsert);
+  const paragraphType = state.schema.nodes.paragraph;
+  if (leaveEmptyParagraphInSource && paragraphType) {
+    tr.replaceWith(deleteFrom, deleteTo, paragraphType.create());
+  } else {
+    tr.delete(deleteFrom, deleteTo);
+  }
+
+  let focusAnchorPos: number;
+  if (gap.kind === 'into-details' && gap.replaceEmptyChildRange) {
+    const rFrom = tr.mapping.map(gap.replaceEmptyChildRange.from);
+    const rTo = tr.mapping.map(gap.replaceEmptyChildRange.to);
+    tr.replaceWith(rFrom, rTo, nodeToInsert);
+    focusAnchorPos =
+      !gap.detailsOpen && typeof gap.detailsFrom === 'number'
+        ? tr.mapping.map(gap.detailsFrom) + 2
+        : rFrom + 1;
+  } else {
+    const mappedPos = tr.mapping.map(gap.pos);
+    tr.insert(mappedPos, nodeToInsert);
+    focusAnchorPos =
+      gap.kind === 'into-details' && !gap.detailsOpen && typeof gap.detailsFrom === 'number'
+        ? tr.mapping.map(gap.detailsFrom) + 2
+        : mappedPos + 1;
+  }
+
   try {
-    const safePos = Math.min(mappedPos + 1, tr.doc.content.size);
+    const safePos = Math.max(1, Math.min(focusAnchorPos, tr.doc.content.size));
     tr.setSelection(TextSelection.near(tr.doc.resolve(safePos)));
   } catch {
     // ignore selection fallback
@@ -555,25 +644,154 @@ function insertOpenToggleList(
   const paragraphType = schema.nodes.paragraph;
   if (!detailsType || !summaryType || !contentType || !paragraphType) return false;
 
-  const tr = state.tr;
+  // Slash command or `>> ` trigger: insert a clean empty open toggle
   if (deleteRange) {
+    const tr = state.tr;
     tr.delete(deleteRange.from, deleteRange.to);
+    const { $from, $to } = tr.selection;
+    const range = $from.blockRange($to);
+    if (!range) return false;
+    const detailsNode = detailsType.create({ open: true }, [
+      summaryType.create(),
+      contentType.create(null, [paragraphType.create()]),
+    ]);
+    tr.replaceRangeWith(range.start, range.end, detailsNode);
+    try {
+      tr.setSelection(TextSelection.create(tr.doc, range.start + 2));
+    } catch {
+      // ignore
+    }
+    view.dispatch(tr.scrollIntoView());
+    editor.commands.focus(undefined, { scrollIntoView: false });
+    return true;
   }
-  const { $from, $to } = tr.selection;
-  const range = $from.blockRange($to);
-  if (!range) return false;
 
-  const slice = tr.doc.slice(range.start, range.end);
-  const canWrap = contentType.contentMatch.matchFragment(slice.content);
-  const bodyFragment =
-    canWrap && slice.content.size > 0 ? slice.content : paragraphType.create();
-  const detailsNode = detailsType.create(
-    { open: true },
-    [summaryType.create(), contentType.create(null, bodyFragment)]
-  );
-  tr.replaceRangeWith(range.start, range.end, detailsNode);
+  // Notion-style conversion: transform each selected list item / paragraph / heading into its own Toggle
+  const { from, to } = state.selection;
+  const $from = state.doc.resolve(from);
+  const $to = state.doc.resolve(to);
+  const baseRange = $from.blockRange($to);
+  if (!baseRange) return false;
+
+  // Walk up out of list wrappers so details nodes are inserted into a schema-valid container (doc, detailsContent, etc.)
+  let containerDepth = baseRange.depth;
+  const listWrapperNames = new Set(['bulletList', 'orderedList', 'taskList', 'listItem', 'taskItem']);
+  while (containerDepth > 0 && listWrapperNames.has($from.node(containerDepth).type.name)) {
+    containerDepth -= 1;
+  }
+
+  const containerNode = containerDepth === 0 ? state.doc : $from.node(containerDepth);
+  const containerStartPos = containerDepth === 0 ? 0 : $from.start(containerDepth);
+  const startIndex = $from.index(containerDepth);
+  const endIndex = Math.max(startIndex + 1, $to.indexAfter(containerDepth));
+
+  const convertNodeToDetails = (
+    node: ProseMirrorNode,
+    nodeFrom: number
+  ): ProseMirrorNode[] => {
+    const name = node.type.name;
+    if (name === 'bulletList' || name === 'orderedList' || name === 'taskList') {
+      const beforeItems: ProseMirrorNode[] = [];
+      const selectedToggles: ProseMirrorNode[] = [];
+      const afterItems: ProseMirrorNode[] = [];
+      let itemPos = nodeFrom + 1;
+      for (let idx = 0; idx < node.childCount; idx += 1) {
+        const li = node.child(idx);
+        const itemEnd = itemPos + li.nodeSize;
+        const overlaps =
+          from === to
+            ? from >= itemPos && from <= itemEnd
+            : itemEnd > from && itemPos < to;
+
+        if (!overlaps) {
+          if (selectedToggles.length === 0) beforeItems.push(li);
+          else afterItems.push(li);
+        } else {
+          const firstChild = li.firstChild;
+          const summaryContent =
+            firstChild && firstChild.isTextblock ? firstChild.content : Fragment.empty;
+          const bodyChildren: ProseMirrorNode[] = [];
+          if (firstChild && !firstChild.isTextblock) {
+            bodyChildren.push(firstChild);
+          }
+          for (let c = 1; c < li.childCount; c += 1) {
+            bodyChildren.push(li.child(c));
+          }
+          if (bodyChildren.length === 0) {
+            bodyChildren.push(paragraphType.create());
+          }
+          selectedToggles.push(
+            detailsType.create({ open: true }, [
+              summaryType.create(null, summaryContent),
+              contentType.create(null, bodyChildren),
+            ])
+          );
+        }
+        itemPos = itemEnd;
+      }
+      if (selectedToggles.length === 0) return [node];
+      const result: ProseMirrorNode[] = [];
+      if (beforeItems.length > 0) result.push(node.type.create(node.attrs, beforeItems));
+      result.push(...selectedToggles);
+      if (afterItems.length > 0) result.push(node.type.create(node.attrs, afterItems));
+      return result;
+    }
+
+    if (name === 'details') {
+      return [node];
+    }
+
+    if (node.isTextblock) {
+      return [
+        detailsType.create({ open: true }, [
+          summaryType.create(null, node.content),
+          contentType.create(null, [paragraphType.create()]),
+        ]),
+      ];
+    }
+
+    const canWrap = contentType.contentMatch.matchFragment(Fragment.from(node));
+    if (canWrap) {
+      return [
+        detailsType.create({ open: true }, [
+          summaryType.create(),
+          contentType.create(null, [node]),
+        ]),
+      ];
+    }
+    return [node];
+  };
+
+  let childPos = containerStartPos;
+  let replaceFrom = -1;
+  let replaceTo = -1;
+  const convertedNodes: ProseMirrorNode[] = [];
+
+  for (let i = 0; i < containerNode.childCount; i += 1) {
+    const child = containerNode.child(i);
+    const childEnd = childPos + child.nodeSize;
+    if (i >= startIndex && i < endIndex) {
+      if (replaceFrom < 0) replaceFrom = childPos;
+      replaceTo = childEnd;
+      convertedNodes.push(...convertNodeToDetails(child, childPos));
+    }
+    childPos = childEnd;
+  }
+
+  if (replaceFrom < 0 || replaceTo < replaceFrom || convertedNodes.length === 0) {
+    return false;
+  }
+
+  const tr = state.tr;
+  tr.replaceWith(replaceFrom, replaceTo, Fragment.fromArray(convertedNodes));
   try {
-    tr.setSelection(TextSelection.create(tr.doc, range.start + 2));
+    const firstNode = convertedNodes[0];
+    const focusOffset =
+      firstNode && firstNode.type.name === 'details' && firstNode.firstChild
+        ? replaceFrom + 1 + firstNode.firstChild.nodeSize - 1
+        : replaceFrom + 2;
+    const safePos = Math.max(1, Math.min(focusOffset, tr.doc.content.size));
+    tr.setSelection(TextSelection.near(tr.doc.resolve(safePos)));
   } catch {
     // ignore
   }
@@ -637,12 +855,33 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
 
   const [dragState, setDragState] = useState<{
     fromUnit: DraggableRowUnit;
+    kind: 'line' | 'into-details';
     lineTop: number;
     lineLeft: number;
+    boxTop?: number;
+    boxLeft?: number;
+    boxHeight?: number;
   } | null>(null);
 
   const triggerToggleDetails = useCallback((ed: Editor) => {
-    if (ed.isActive('details')) {
+    const { $from, $to } = ed.state.selection;
+    // Toggle off ONLY when the entire selection stays inside one single details block
+    let fromDetailsPos: number | null = null;
+    for (let d = $from.depth; d >= 1; d -= 1) {
+      if ($from.node(d).type.name === 'details') {
+        fromDetailsPos = $from.before(d);
+        break;
+      }
+    }
+    let toDetailsPos: number | null = null;
+    for (let d = $to.depth; d >= 1; d -= 1) {
+      if ($to.node(d).type.name === 'details') {
+        toDetailsPos = $to.before(d);
+        break;
+      }
+    }
+    const isInsideList = ed.isActive('bulletList') || ed.isActive('orderedList') || ed.isActive('taskList');
+    if (fromDetailsPos !== null && fromDetailsPos === toDetailsPos && !isInsideList) {
       ed.chain().focus().unsetDetails().run();
       return;
     }
@@ -1286,12 +1525,38 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     const pickClosestGap = (clientY: number): DropGapTarget | null => {
       if (dropGaps.length === 0) return null;
       const relY = clientY - canvasRect.top;
-      let best = dropGaps[0];
+
+      // 1. Check if pointer hovers directly over the body of a Toggle summary to nest inside it
+      let bestInto: DropGapTarget | null = null;
+      let bestIntoCenterDist = Infinity;
+      for (const gap of dropGaps) {
+        if (
+          gap.kind === 'into-details' &&
+          typeof gap.boxTop === 'number' &&
+          typeof gap.boxHeight === 'number'
+        ) {
+          const innerTop = gap.boxTop + 6;
+          const innerBottom = gap.boxTop + gap.boxHeight - 4;
+          if (relY >= innerTop && relY <= innerBottom) {
+            const centerDist = Math.abs(relY - (gap.boxTop + gap.boxHeight / 2));
+            if (centerDist < bestIntoCenterDist) {
+              bestInto = gap;
+              bestIntoCenterDist = centerDist;
+            }
+          }
+        }
+      }
+      if (bestInto) return bestInto;
+
+      // 2. Otherwise pick closest horizontal drop line
+      const lineGaps = dropGaps.filter((g) => g.kind === 'line');
+      if (lineGaps.length === 0) return dropGaps[0];
+      let best = lineGaps[0];
       let bestDist = Math.abs(relY - best.lineTop);
-      for (let i = 1; i < dropGaps.length; i += 1) {
-        const dist = Math.abs(relY - dropGaps[i].lineTop);
+      for (let i = 1; i < lineGaps.length; i += 1) {
+        const dist = Math.abs(relY - lineGaps[i].lineTop);
         if (dist < bestDist) {
-          best = dropGaps[i];
+          best = lineGaps[i];
           bestDist = dist;
         }
       }
@@ -1309,8 +1574,12 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         latestGap = chosen;
         setDragState({
           fromUnit: unit,
+          kind: chosen.kind,
           lineTop: chosen.lineTop,
           lineLeft: chosen.lineLeft,
+          boxTop: chosen.boxTop,
+          boxLeft: chosen.boxLeft,
+          boxHeight: chosen.boxHeight,
         });
       }
     };
@@ -2441,15 +2710,30 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
           </div>
         )}
 
-        {/* Drop Indicator Line during Block or List-Item Drag */}
-        {dragState && (
+        {/* Drop Indicator Line or Drop-Into-Toggle Highlight Box during Drag */}
+        {dragState && dragState.kind === 'into-details' && typeof dragState.boxTop === 'number' ? (
           <div
+            data-testid="notes-drop-into-toggle-box"
+            style={{
+              top: dragState.boxTop,
+              left: dragState.boxLeft ?? 44,
+              height: dragState.boxHeight ?? 30,
+            }}
+            className="pointer-events-none absolute right-0 z-30 rounded-[6px] border-2 border-indigo-500 bg-indigo-500/12 dark:bg-indigo-400/15 flex items-center justify-end pr-2"
+          >
+            <span className="px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-semibold shadow-sm">
+              Soltar dentro
+            </span>
+          </div>
+        ) : dragState ? (
+          <div
+            data-testid="notes-drop-line"
             style={{ top: dragState.lineTop, left: dragState.lineLeft }}
             className="pointer-events-none absolute right-0 z-30 h-0.5 bg-indigo-600 rounded-full"
           >
             <span className="absolute -left-1 -top-1 w-2.5 h-2.5 rounded-full bg-indigo-600" />
           </div>
-        )}
+        ) : null}
 
         {/* Notion-Style Selection Pop-Up Menu */}
         {bubbleCoords && !triggerState && editor && (

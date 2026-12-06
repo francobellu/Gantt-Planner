@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.49.0',
+    date: '06 Dic 2026',
+    title: 'Mover bloques dentro de desplegables y convertir listas a desplegables',
+    isLatest: true,
+    features: [
+      'Conversión de selecciones de listas y múltiples bloques en desplegables individuales estilo Notion',
+      'Drag & drop de bloques, listas y desplegables dentro de desplegables (abiertos o cerrados) con zona visual Soltar dentro y extracción limpia',
+      'Placeholder visual para desplegables vacíos',
+    ],
+  },
+  {
     version: '1.48.0',
     date: '06 Dic 2026',
     title: 'Side panel jerárquico estilo Notion en Notas Libres',
-    isLatest: true,
     features: [
       'Rediseño del panel lateral de Notas con estética Notion en modo claro y oscuro',
       'Búsqueda rápida con ⌘K y pestañas Inicio/Fijadas/Carpetas',
