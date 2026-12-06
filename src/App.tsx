@@ -13,6 +13,7 @@ import {
   Download,
   Eye,
   FileSpreadsheet,
+  FileText,
   Flame,
   FolderKanban,
   FolderPlus,
@@ -35,6 +36,7 @@ import {
   ComputedGanttItem,
   DEFAULT_TRUNCATE_CHAR_LIMIT,
   FocusEntity,
+  FreeNotesViewStateSnapshot,
   GanttImportResult,
   GanttItem,
   GanttProject,
@@ -130,6 +132,10 @@ import { WorkspaceTabsBar } from './components/WorkspaceTabsBar';
 import { useWorkspaceTabs } from './hooks/useWorkspaceTabs';
 import { PlanHistoryPage } from './components/PlanHistoryPage';
 import { HelpPage } from './components/HelpPage';
+import { FreeNotesPage } from './components/FreeNotesPage';
+import { useFreeNotes } from './hooks/useFreeNotes';
+import type { FreeNoteMentionEntityType } from './types/notes';
+import { buildMentionCandidates } from './utils/notesEngine';
 import { ReleasesModal } from './components/ReleasesModal';
 import { SettingsCategory, SettingsModal } from './components/SettingsModal';
 import { ReleaseNotesModal } from './components/ReleaseNotesModal';
@@ -334,10 +340,11 @@ function loadInitialWorkspaceState(
 }
 
 interface PersistedPageViewStates {
-  lastView?: 'gantt' | 'history' | 'help' | 'reports' | 'projects';
+  lastView?: 'gantt' | 'history' | 'help' | 'reports' | 'projects' | 'notes';
   gantt?: GanttViewStateSnapshot;
   history?: PlanHistoryViewStateSnapshot;
   help?: HelpViewStateSnapshot;
+  notes?: FreeNotesViewStateSnapshot;
 }
 
 function loadPersistedPageViewStates(): PersistedPageViewStates {
@@ -382,7 +389,7 @@ export function App({
   initialRightSidebarTab = 'commits',
 }: {
   initialScenarioId?: string;
-  initialView?: 'gantt' | 'history' | 'projects' | 'reports' | 'help';
+  initialView?: 'gantt' | 'history' | 'projects' | 'reports' | 'help' | 'notes';
   initialSelectedProjectIds?: string[];
   initialShowTable?: boolean;
   initialProjectMenuOpen?: boolean;
@@ -451,11 +458,13 @@ export function App({
     workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, { showTable: resolved });
   };
 
-  const [currentView, setCurrentView] = useState<'gantt' | 'history' | 'help'>(() => {
+  const [currentView, setCurrentView] = useState<'gantt' | 'history' | 'help' | 'notes'>(() => {
     const raw = initialView || pageViewStateRef.current.lastView || 'gantt';
-    if (raw === 'history' || raw === 'help') return raw;
+    if (raw === 'history' || raw === 'help' || raw === 'notes') return raw;
     return 'gantt';
   });
+  const currentViewRef = useRef(currentView);
+  currentViewRef.current = currentView;
 
   const beforeViewFormatChangeRef = useRef<(() => void) | null>(null);
   const filteredExcelGetterRef = useRef<(() => FilteredExcelExportPayload) | null>(null);
@@ -481,7 +490,7 @@ export function App({
   }, [showExcelMenu]);
 
   const navigateToView = (
-    nextView: 'gantt' | 'history' | 'help' | 'reports' | 'projects'
+    nextView: 'gantt' | 'history' | 'help' | 'reports' | 'projects' | 'notes'
   ) => {
     if (nextView === 'reports') {
       beforeViewFormatChangeRef.current?.();
@@ -489,8 +498,10 @@ export function App({
       setCurrentView('gantt');
       return;
     }
-    const normalized: 'gantt' | 'history' | 'help' =
-      nextView === 'history' || nextView === 'help' ? nextView : 'gantt';
+    const normalized: 'gantt' | 'history' | 'help' | 'notes' =
+      nextView === 'history' || nextView === 'help' || nextView === 'notes'
+        ? nextView
+        : 'gantt';
     if (normalized === currentView) return;
     setCurrentView(normalized);
   };
@@ -586,6 +597,14 @@ export function App({
     pageViewStateRef.current = {
       ...pageViewStateRef.current,
       help: snapshot,
+    };
+    savePersistedPageViewStates(pageViewStateRef.current);
+  };
+
+  const handlePersistFreeNotesViewState = (snapshot: FreeNotesViewStateSnapshot) => {
+    pageViewStateRef.current = {
+      ...pageViewStateRef.current,
+      notes: snapshot,
     };
     savePersistedPageViewStates(pageViewStateRef.current);
   };
@@ -1681,7 +1700,8 @@ export function App({
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
-          target.isContentEditable);
+          target.isContentEditable ||
+          Boolean(target.closest?.('.ProseMirror, [contenteditable="true"]')));
 
       if (!isTextInput) {
         const isMac =
@@ -1690,19 +1710,21 @@ export function App({
         const isCmdOrCtrl = isMac ? e.metaKey : e.ctrlKey;
         const keyLower = e.key.toLowerCase();
 
-        if (isCmdOrCtrl && keyLower === 'z') {
-          if (e.shiftKey) {
+        if (currentViewRef.current !== 'notes') {
+          if (isCmdOrCtrl && keyLower === 'z') {
+            if (e.shiftKey) {
+              e.preventDefault();
+              handleRedo();
+            } else {
+              e.preventDefault();
+              handleUndo();
+            }
+            return;
+          } else if (isCmdOrCtrl && keyLower === 'y') {
             e.preventDefault();
             handleRedo();
-          } else {
-            e.preventDefault();
-            handleUndo();
+            return;
           }
-          return;
-        } else if (isCmdOrCtrl && keyLower === 'y') {
-          e.preventDefault();
-          handleRedo();
-          return;
         }
 
         const altDigitMatch =
@@ -1728,7 +1750,7 @@ export function App({
           !createProjectModalOpen &&
           !document.querySelector('[role="dialog"]:not([data-testid="settings-modal"])')
         ) {
-          if (keyLower === 't') {
+          if (keyLower === 't' && currentViewRef.current !== 'notes') {
             e.preventDefault();
             setShowSettingsModal(false);
             togglePrimaryViewRef.current();
@@ -1744,7 +1766,7 @@ export function App({
           } else if (keyLower === 'h') {
             e.preventDefault();
             openSettings('history');
-          } else if (e.key === '/') {
+          } else if (e.key === '/' && currentViewRef.current !== 'notes') {
             const searchEl = document.querySelector<HTMLInputElement>(
               'input[data-testid$="-search-input"]'
             );
@@ -1753,7 +1775,7 @@ export function App({
               searchEl.focus();
               searchEl.select();
             }
-          } else if (!panelShortcutsRef.current.showSettingsModal) {
+          } else if (!panelShortcutsRef.current.showSettingsModal && currentViewRef.current !== 'notes') {
             if (keyLower === 'd') {
               e.preventDefault();
               setShowCommitsSidebar(true);
@@ -1923,6 +1945,22 @@ export function App({
     }
     return baseComputedItems.map((it) => enrichedMap.get(it.id) || it);
   }, [baseComputedItems, projectGroups]);
+
+  // Free Notes state, @mention candidates & live entity existence set
+  const freeNotes = useFreeNotes();
+  const noteMentionCandidates = useMemo(
+    () => buildMentionCandidates(releases, effectiveProjects, computedItems),
+    [releases, effectiveProjects, computedItems]
+  );
+  const liveEntityIds = useMemo(
+    () =>
+      new Set<string>([
+        ...releases.map((r) => r.id),
+        ...effectiveProjects.map((p) => p.id),
+        ...computedItems.map((it) => it.id),
+      ]),
+    [releases, effectiveProjects, computedItems]
+  );
 
   // Project KPI metrics (scoped to currently selected projects when a subset is selected)
   const metrics = useMemo(() => {
@@ -3073,6 +3111,76 @@ export function App({
     }
   };
 
+  const handleNavigateFromNoteMention = (mention: {
+    id: string;
+    entityType: FreeNoteMentionEntityType;
+    label: string;
+  }) => {
+    const { id, entityType, label } = mention;
+
+    if (entityType === 'release') {
+      const rel = releases.find((r) => r.id === id);
+      if (!rel) {
+        showToast(`Error: La release «${label}» ya no existe en el plan actual.`);
+        return;
+      }
+      if (isFocusMode) {
+        setIsFocusMode(false);
+        setFocusEntity(null);
+      }
+      if (hiddenReleaseIds.includes(rel.id)) {
+        setHiddenReleaseIds((prev) => prev.filter((rid) => rid !== rel.id));
+      }
+      if (selectedPlatform !== 'all') setSelectedPlatform('all');
+      setCurrentView('gantt');
+      setSelectedEntity({ type: 'release', id: rel.id, name: rel.name });
+      return;
+    }
+
+    if (entityType === 'project') {
+      const proj = effectiveProjects.find((p) => p.id === id);
+      if (!proj) {
+        showToast(`Error: El proyecto «${label}» ya no existe en el plan actual.`);
+        return;
+      }
+      if (isFocusMode) {
+        setIsFocusMode(false);
+        setFocusEntity(null);
+      }
+      setSelectedProjectIds((prev) => (prev.includes(proj.id) ? prev : [...prev, proj.id]));
+      if (proj.releaseId && hiddenReleaseIds.includes(proj.releaseId)) {
+        setHiddenReleaseIds((prev) => prev.filter((rid) => rid !== proj.releaseId));
+      }
+      if (selectedPlatform !== 'all') setSelectedPlatform('all');
+      setCurrentView('gantt');
+      setSelectedEntity({ type: 'project', id: proj.id, name: proj.name });
+      return;
+    }
+
+    const item = computedItems.find((it) => it.id === id);
+    if (!item) {
+      showToast(`Error: El elemento «${label}» ya no existe en el plan actual.`);
+      return;
+    }
+    if (isFocusMode) {
+      setIsFocusMode(false);
+      setFocusEntity(null);
+    }
+    const pid = item.projectId;
+    if (pid) {
+      setProjects((prev) => prev.map((p) => (p.id === pid ? { ...p, collapsed: false } : p)));
+      setSelectedProjectIds((prev) => (prev.includes(pid) ? prev : [...prev, pid]));
+    }
+    const parentProj = effectiveProjects.find((p) => p.id === pid);
+    const targetReleaseId = item.releaseId || parentProj?.releaseId;
+    if (targetReleaseId && hiddenReleaseIds.includes(targetReleaseId)) {
+      setHiddenReleaseIds((prev) => prev.filter((rid) => rid !== targetReleaseId));
+    }
+    if (selectedPlatform !== 'all') setSelectedPlatform('all');
+    setCurrentView('gantt');
+    setSelectedEntity({ type: 'task', id: item.id, name: item.name });
+  };
+
   const handleNavigateToDuplicateEntity = (
     kind: 'project' | 'task',
     id: string,
@@ -3375,6 +3483,7 @@ export function App({
         projects: effectiveProjects,
         items,
         releases,
+        freeNotes: freeNotes.notes,
       },
       null,
       2
@@ -3498,15 +3607,31 @@ export function App({
         }
 
         let result: GanttImportResult;
+        let importedNotesStats = { addedCount: 0, updatedCount: 0 };
         if (isJson || (!isCsv && (text.startsWith('{') || text.startsWith('[')))) {
           try {
             const parsed = JSON.parse(text);
-            if (
-              parsed &&
-              typeof parsed === 'object' &&
-              Array.isArray((parsed as Record<string, unknown>).releases)
-            ) {
-              const rawRels = (parsed as Record<string, unknown>).releases as Release[];
+            const parsedObj =
+              parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+                ? (parsed as Record<string, unknown>)
+                : null;
+            if (parsedObj && Array.isArray(parsedObj.freeNotes)) {
+              importedNotesStats = freeNotes.importNotes(parsedObj.freeNotes);
+              const hasGanttData =
+                Array.isArray(parsedObj.items) ||
+                Array.isArray(parsedObj.tasks) ||
+                Array.isArray(parsedObj.projects) ||
+                Array.isArray(parsedObj.savedScenarios) ||
+                Array.isArray(parsedObj.scenarios);
+              if (!hasGanttData) {
+                showToast(
+                  `Notas importadas (+${importedNotesStats.addedCount} nuevas, ${importedNotesStats.updatedCount} actualizadas)`
+                );
+                return;
+              }
+            }
+            if (parsedObj && Array.isArray(parsedObj.releases)) {
+              const rawRels = parsedObj.releases as Release[];
               if (rawRels.length > 0 && rawRels[0]?.id && rawRels[0]?.code) {
                 setReleases(rawRels);
               }
@@ -3549,8 +3674,12 @@ export function App({
           setDayWidth(fit.dayWidth);
         }
 
+        const notesSuffix =
+          importedNotesStats.addedCount + importedNotesStats.updatedCount > 0
+            ? `, +${importedNotesStats.addedCount} notas`
+            : '';
         showToast(
-          `Datos fusionados (+${merged.addedProjectsCount} proy, +${merged.addedItemsCount} tareas nuevas, ${merged.updatedItemsCount} actualizadas)`
+          `Datos fusionados (+${merged.addedProjectsCount} proy, +${merged.addedItemsCount} tareas nuevas, ${merged.updatedItemsCount} actualizadas${notesSuffix})`
         );
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Error al procesar los datos.';
@@ -3614,7 +3743,7 @@ export function App({
   return (
     <div
       className={`${
-        currentView === 'gantt' ? 'h-screen overflow-hidden' : 'min-h-screen'
+        currentView === 'gantt' || currentView === 'notes' ? 'h-screen overflow-hidden' : 'min-h-screen'
       } flex flex-col bg-[#F4F4F1] dark:bg-[#0C0C09] text-[#0C0C09] dark:text-[#F4F4F1] selection:bg-indigo-500/20 selection:text-inherit dark:selection:bg-indigo-400/35 relative font-sans`}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
@@ -3645,6 +3774,24 @@ export function App({
             onCloseTab={workspaceTabs.closeTab}
             onCloseOtherTabs={workspaceTabs.closeOtherTabs}
           />
+
+          <div className="w-px h-5 bg-[#D1D1CB] dark:bg-zinc-700 shrink-0" />
+
+          {/* Acceso directo a Página de Notas Libres */}
+          <button
+            type="button"
+            data-testid="header-notes-btn"
+            onClick={() => setCurrentView((v) => (v === 'notes' ? 'gantt' : 'notes'))}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border text-xs font-semibold transition cursor-pointer shrink-0 ${
+              currentView === 'notes'
+                ? 'bg-[#0C0C09] border-[#0C0C09] text-white dark:bg-zinc-100 dark:border-white dark:text-[#0C0C09]'
+                : 'bg-white dark:bg-zinc-900 border-[#0C0C09]/35 dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
+            }`}
+            title={currentView === 'notes' ? 'Volver al Cronograma' : 'Abrir Notas Libres'}
+          >
+            <FileText className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+            <span>Notas</span>
+          </button>
 
           {/* Indicador discreto cuando hay proyectos ocultos (la gestión completa está en Ajustes → Proyectos) */}
           {selectedProjectIds.length < effectiveProjects.length && (
@@ -3961,18 +4108,37 @@ export function App({
       {/* Main Content Area + Right Commit History Sidebar */}
       <div
         className={`flex flex-1 min-h-0 w-full ${
-          currentView === 'gantt' ? 'overflow-hidden' : ''
+          currentView === 'gantt' || currentView === 'notes' ? 'overflow-hidden' : ''
         }`}
       >
         <main
           data-testid="app-main-shell"
           className={`flex-1 flex flex-col w-full min-h-0 min-w-0 ${
-            currentView === 'gantt'
+            currentView === 'gantt' || currentView === 'notes'
               ? 'p-0 gap-0 overflow-hidden'
               : 'px-2 sm:px-4 py-2 sm:py-3 gap-2'
           }`}
         >
-        {currentView === 'help' ? (
+        {currentView === 'notes' ? (
+          <FreeNotesPage
+            notes={freeNotes.notes}
+            activeNoteId={freeNotes.activeNoteId}
+            onSelectNote={freeNotes.setActiveNoteId}
+            onCreateNote={freeNotes.createNote}
+            onUpdateNote={freeNotes.updateNote}
+            onDuplicateNote={freeNotes.duplicateNote}
+            onDeleteNote={freeNotes.deleteNote}
+            onRestoreNote={freeNotes.restoreNote}
+            onTogglePinNote={freeNotes.togglePinNote}
+            mentionCandidates={noteMentionCandidates}
+            liveEntityIds={liveEntityIds}
+            onClickMention={handleNavigateFromNoteMention}
+            onBackToGantt={() => navigateToView('gantt')}
+            storageError={freeNotes.storageError}
+            persistedState={pageViewStateRef.current.notes}
+            onPersistState={handlePersistFreeNotesViewState}
+          />
+        ) : currentView === 'help' ? (
           <HelpPage
             onBackToGantt={() => navigateToView('gantt')}
             persistedState={pageViewStateRef.current.help}
@@ -4172,7 +4338,7 @@ export function App({
         )}
         </main>
 
-        {showCommitsSidebar && (
+        {showCommitsSidebar && currentView !== 'notes' && (
           <RightSidePanel
             activeTab={rightSidebarTab}
             onChangeTab={setRightSidebarTab}

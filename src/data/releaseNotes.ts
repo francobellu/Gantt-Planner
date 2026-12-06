@@ -10,10 +10,21 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.45.0',
+    date: '06 Dic 2026',
+    title: 'Página de Notas Libres tipo Notion (Tiptap)',
+    isLatest: true,
+    features: [
+      'Nueva página de Notas Libres accesible desde el botón Notas en la barra superior con editor enriquecido Tiptap v3',
+      'Soporte completo de Undo/Redo, tablas editables, drag & drop de bloques, checklists interactivos, callouts, código, colores y menú /',
+      'Menciones @ clicables hacia releases, proyectos, tareas e hitos con navegación automática al Gantt',
+      'Modo foco, plantillas rápidas de 1 clic, copia con formato para Teams y OneNote, exportación .md e integración en backup JSON',
+    ],
+  },
+  {
     version: '1.44.11',
     date: '06 Dic 2026',
     title: 'Campo Seguimiento en búsqueda avanzada y fix SIN RELEASE en Tipo Release',
-    isLatest: true,
     features: [
       'Añadido el campo independiente Seguimiento (statusComments) al selector de campos de búsqueda avanzada y corregido el filtrado de Tipo: Release para no incluir SIN RELEASE al buscar texto',
     ],

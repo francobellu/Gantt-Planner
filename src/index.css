@@ -213,5 +213,350 @@ thead .report-col-flip-moving {
   }
 }
 
+/* ============================================================================
+   Notion-Lite Rich Text Editor (Tiptap v3) — Free Notes Page
+   ============================================================================ */
+.notion-lite-editor .notion-lite-prosemirror {
+  font-family: 'Open Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: #1c1c19;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror {
+  color: #e4e4e7;
+}
+
+.notion-lite-editor .notion-lite-prosemirror > * + * {
+  margin-top: 0.45rem;
+}
+
+.notion-lite-editor .notion-lite-prosemirror h1 {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1.25;
+  margin-top: 1.4rem;
+  margin-bottom: 0.4rem;
+  letter-spacing: -0.025em;
+}
+
+.notion-lite-editor .notion-lite-prosemirror h2 {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-top: 1.15rem;
+  margin-bottom: 0.3rem;
+  letter-spacing: -0.02em;
+}
+
+.notion-lite-editor .notion-lite-prosemirror h3 {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.35;
+  margin-top: 0.9rem;
+  margin-bottom: 0.25rem;
+}
+
+.notion-lite-editor .notion-lite-prosemirror p.is-editor-empty:first-child::before,
+.notion-lite-editor .notion-lite-prosemirror .is-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: #a1a19a;
+  pointer-events: none;
+  height: 0;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror p.is-editor-empty:first-child::before,
+.dark .notion-lite-editor .notion-lite-prosemirror .is-empty::before {
+  color: #52525b;
+}
+
+.notion-lite-editor .notion-lite-prosemirror ul:not([data-type="taskList"]) {
+  list-style-type: disc;
+  padding-left: 1.4rem;
+}
+
+.notion-lite-editor .notion-lite-prosemirror ol {
+  list-style-type: decimal;
+  padding-left: 1.4rem;
+}
+
+.notion-lite-editor .notion-lite-prosemirror li > p {
+  margin: 0.15rem 0;
+}
+
+/* Interactive Task Checklist */
+.notion-lite-editor .notion-lite-prosemirror ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.1rem;
+}
+
+.notion-lite-editor .notion-lite-prosemirror ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.25rem 0;
+}
+
+.notion-lite-editor .notion-lite-prosemirror ul[data-type="taskList"] li > label {
+  flex: 0 0 auto;
+  margin-top: 0.25rem;
+  user-select: none;
+  cursor: pointer;
+}
+
+.notion-lite-editor .notion-lite-prosemirror ul[data-type="taskList"] li > label input[type="checkbox"] {
+  accent-color: #4f46e5;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.notion-lite-editor .notion-lite-prosemirror ul[data-type="taskList"] li > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.notion-lite-editor .notion-lite-prosemirror ul[data-type="taskList"] li[data-checked="true"] > div {
+  text-decoration: line-through;
+  color: #8a8a84;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror ul[data-type="taskList"] li[data-checked="true"] > div {
+  color: #71717a;
+}
+
+/* Blockquotes */
+.notion-lite-editor .notion-lite-prosemirror blockquote {
+  border-left: 3px solid #6366f1;
+  padding: 0.2rem 0 0.2rem 0.9rem;
+  margin: 0.7rem 0;
+  color: #555550;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror blockquote {
+  color: #a1a1aa;
+}
+
+/* Inline Code & Code Blocks */
+.notion-lite-editor .notion-lite-prosemirror code {
+  font-family: 'Inconsolata', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+  background-color: #f0f0eb;
+  color: #be123c;
+  padding: 0.1rem 0.32rem;
+  border-radius: 4px;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror code {
+  background-color: #27272a;
+  color: #fda4af;
+}
+
+.notion-lite-editor .notion-lite-prosemirror pre {
+  font-family: 'Inconsolata', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  background-color: #18181b;
+  color: #f4f4f5;
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  margin: 0.75rem 0;
+}
+
+.notion-lite-editor .notion-lite-prosemirror pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  font-size: inherit;
+}
+
+.notion-lite-editor .notion-lite-prosemirror hr {
+  border: none;
+  border-top: 1px solid #e2e2dc;
+  margin: 1rem 0;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror hr {
+  border-top-color: #27272a;
+}
+
+/* Callouts */
+.notion-lite-editor .notion-lite-prosemirror div[data-type="callout"] {
+  position: relative;
+  display: block;
+  padding: 0.7rem 0.95rem 0.7rem 2.45rem;
+  border-radius: 6px;
+  border-left: 4px solid #6366f1;
+  background-color: #eef2ff;
+  margin: 0.75rem 0;
+}
+
+.notion-lite-editor .notion-lite-prosemirror div[data-type="callout"]::before {
+  content: attr(data-emoji);
+  position: absolute;
+  left: 0.75rem;
+  top: 0.72rem;
+  font-size: 1.05rem;
+  line-height: 1.3;
+  user-select: none;
+}
+
+.notion-lite-editor .notion-lite-prosemirror div[data-type="callout"][data-tone="warning"] {
+  border-left-color: #d97706;
+  background-color: #fffbeb;
+}
+
+.notion-lite-editor .notion-lite-prosemirror div[data-type="callout"][data-tone="success"] {
+  border-left-color: #059669;
+  background-color: #ecfdf5;
+}
+
+.notion-lite-editor .notion-lite-prosemirror div[data-type="callout"][data-tone="neutral"] {
+  border-left-color: #6b7280;
+  background-color: #f4f4f1;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror div[data-type="callout"] {
+  background-color: rgba(49, 46, 129, 0.25);
+  color: #e4e4e7;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror div[data-type="callout"][data-tone="warning"] {
+  background-color: rgba(120, 53, 15, 0.28);
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror div[data-type="callout"][data-tone="success"] {
+  background-color: rgba(6, 78, 59, 0.28);
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror div[data-type="callout"][data-tone="neutral"] {
+  background-color: #18181b;
+}
+
+/* Editable Tables */
+.notion-lite-editor .notion-lite-prosemirror table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.85rem 0;
+  table-layout: fixed;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.notion-lite-editor .notion-lite-prosemirror th,
+.notion-lite-editor .notion-lite-prosemirror td {
+  border: 1px solid #d4d4cd;
+  padding: 0.45rem 0.65rem;
+  vertical-align: top;
+  min-width: 72px;
+  position: relative;
+  font-size: 13.5px;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror th,
+.dark .notion-lite-editor .notion-lite-prosemirror td {
+  border-color: #3f3f46;
+}
+
+.notion-lite-editor .notion-lite-prosemirror th {
+  background-color: #f4f4ef;
+  font-weight: 600;
+  text-align: left;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror th {
+  background-color: #1f1f23;
+}
+
+.notion-lite-editor .notion-lite-prosemirror .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(79, 70, 229, 0.12);
+  pointer-events: none;
+}
+
+.notion-lite-editor .notion-lite-prosemirror th p,
+.notion-lite-editor .notion-lite-prosemirror td p {
+  margin: 0;
+}
+
+/* Clickable @mentions to Gantt elements */
+.notion-lite-editor .notion-lite-prosemirror .gantt-mention-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.05rem 0.42rem;
+  margin: 0 0.08rem;
+  border-radius: 4px;
+  font-size: 0.88em;
+  font-weight: 600;
+  line-height: 1.45;
+  vertical-align: baseline;
+  cursor: pointer;
+  user-select: none;
+  border: 1px solid #c7d2fe;
+  background-color: #eef2ff;
+  color: #3730a3;
+  transition: background-color 120ms ease, transform 120ms ease;
+}
+
+.notion-lite-editor .notion-lite-prosemirror .gantt-mention-chip:hover {
+  background-color: #e0e7ff;
+  border-color: #818cf8;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror .gantt-mention-chip {
+  background-color: rgba(49, 46, 129, 0.45);
+  border-color: rgba(129, 140, 248, 0.45);
+  color: #c7d2fe;
+}
+
+.notion-lite-editor .notion-lite-prosemirror .gantt-mention-chip[data-entity-type="release"] {
+  background-color: #18181b;
+  border-color: #3f3f46;
+  color: #ffffff;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror .gantt-mention-chip[data-entity-type="release"] {
+  background-color: #f4f4f5;
+  border-color: #d4d4d8;
+  color: #09090b;
+}
+
+.notion-lite-editor .notion-lite-prosemirror .gantt-mention-chip[data-entity-type="milestone"] {
+  background-color: #fffbeb;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror .gantt-mention-chip[data-entity-type="milestone"] {
+  background-color: rgba(120, 53, 15, 0.45);
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+
+.notion-lite-editor .notion-lite-prosemirror .gantt-mention-chip[data-mention-missing="true"] {
+  background-color: #fef3c7;
+  border-style: dashed;
+  border-color: #d97706;
+  color: #92400e;
+  opacity: 0.85;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror .gantt-mention-chip[data-mention-missing="true"] {
+  background-color: rgba(120, 53, 15, 0.35);
+  border-style: dashed;
+  border-color: #f59e0b;
+  color: #fcd34d;
+}
+
+
 
 

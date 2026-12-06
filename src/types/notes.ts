@@ -1,0 +1,42 @@
+export const FREE_NOTES_STORAGE_KEY = 'ganttflow_free_notes_v1';
+
+export type FreeNoteMentionEntityType = 'release' | 'project' | 'task' | 'milestone';
+
+export interface FreeNoteMentionCandidate {
+  id: string;
+  entityType: FreeNoteMentionEntityType;
+  label: string;
+  code?: string;
+  subtitle?: string;
+  color?: string;
+}
+
+export interface FreeNote {
+  id: string;
+  title: string;
+  icon?: string;
+  contentHtml: string;
+  folder: string;
+  tags: string[];
+  pinned?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FreeNoteTemplate {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  folder: string;
+  tags: string[];
+  title: string;
+  contentHtml: string;
+}
+
+export interface FreeNotesViewStateSnapshot {
+  activeNoteId: string | null;
+  searchQuery: string;
+  selectedFolder: string;
+  focusMode: boolean;
+}

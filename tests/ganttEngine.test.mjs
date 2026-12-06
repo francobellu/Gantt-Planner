@@ -4509,7 +4509,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.44.11', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.45.0', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5324,7 +5324,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.44.11', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.45.0', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5498,7 +5498,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.44.11', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.45.0', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6022,8 +6022,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.44.11
-  assert.equal(pkg.version, '1.44.11', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.45.0
+  assert.equal(pkg.version, '1.45.0', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6104,24 +6104,16 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
       },
       bundle: true,
       format: 'esm',
+      platform: 'node',
+      packages: 'external',
       outfile: tmpFile,
-      external: [
-        'react',
-        'react-dom',
-        'react-dom/server',
-        'lucide-react',
-        'date-fns',
-        'xlsx',
-        'clsx',
-        'tailwind-merge',
-      ],
       jsx: 'automatic',
     });
 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.44.11', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.45.0', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6185,7 +6177,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.44.11') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.44.11');
+    assert.ok(settingsHtml.includes('v1.45.0') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.45.0');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6215,19 +6207,10 @@ test('Dedicated Cronograma Toolbar with space-saving icon-only buttons, hover hi
       bundle: true,
       format: 'esm',
       outfile: tmpFile,
-      platform: 'neutral',
+      platform: 'node',
       target: 'es2022',
       jsx: 'automatic',
-      external: [
-        'react',
-        'react-dom',
-        'react-dom/server',
-        'lucide-react',
-        'date-fns',
-        'date-fns/locale',
-        'xlsx',
-        'canvas-confetti'
-      ],
+      packages: 'external',
       define: {
         'process.env.NODE_ENV': '"production"'
       }
@@ -6318,19 +6301,10 @@ test('Test 61: Version button, compiled release notes modal and changelog across
       bundle: true,
       format: 'esm',
       outfile: tmpFile,
-      platform: 'neutral',
+      platform: 'node',
       target: 'es2022',
       jsx: 'automatic',
-      external: [
-        'react',
-        'react-dom',
-        'react-dom/server',
-        'lucide-react',
-        'date-fns',
-        'date-fns/locale',
-        'xlsx',
-        'canvas-confetti'
-      ],
+      packages: 'external',
       define: {
         'process.env.NODE_ENV': '"production"'
       }
@@ -6339,14 +6313,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.44.11');
+    assert.strictEqual(mod.APP_VERSION, '1.45.0');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.44.11', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.45.0', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.44.11 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.45.0 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -6415,19 +6389,10 @@ test('Test 62: Diagram project/release selection, contextual focus, moved import
       bundle: true,
       format: 'esm',
       outfile: tmpFile,
-      platform: 'neutral',
+      platform: 'node',
       target: 'es2022',
       jsx: 'automatic',
-      external: [
-        'react',
-        'react-dom',
-        'react-dom/server',
-        'lucide-react',
-        'date-fns',
-        'date-fns/locale',
-        'xlsx',
-        'canvas-confetti'
-      ],
+      packages: 'external',
       define: {
         'process.env.NODE_ENV': '"production"'
       }
@@ -6548,19 +6513,10 @@ test('Test 63: Projects with 0 tasks render informative empty state, timeline re
       bundle: true,
       format: 'esm',
       outfile: tmpFile,
-      platform: 'neutral',
+      platform: 'node',
       target: 'es2022',
       jsx: 'automatic',
-      external: [
-        'react',
-        'react-dom',
-        'react-dom/server',
-        'lucide-react',
-        'date-fns',
-        'date-fns/locale',
-        'xlsx',
-        'canvas-confetti'
-      ],
+      packages: 'external',
       define: {
         'process.env.NODE_ENV': '"production"'
       }
@@ -6656,19 +6612,10 @@ test('Test 64: v1.8.0 Table search & platform filters, collapsed cross-project d
       bundle: true,
       format: 'esm',
       outfile: tmpFile,
-      platform: 'neutral',
+      platform: 'node',
       target: 'es2022',
       jsx: 'automatic',
-      external: [
-        'react',
-        'react-dom',
-        'react-dom/server',
-        'lucide-react',
-        'date-fns',
-        'date-fns/locale',
-        'xlsx',
-        'canvas-confetti'
-      ],
+      packages: 'external',
       define: {
         'process.env.NODE_ENV': '"production"'
       }
@@ -6822,19 +6769,10 @@ test('Test 65: v1.8.1 Elimination of zoom buttons, undo/redo buttons, GanttFlow 
       bundle: true,
       format: 'esm',
       outfile: tmpFile,
-      platform: 'neutral',
+      platform: 'node',
       target: 'es2022',
       jsx: 'automatic',
-      external: [
-        'react',
-        'react-dom',
-        'react-dom/server',
-        'lucide-react',
-        'date-fns',
-        'date-fns/locale',
-        'xlsx',
-        'canvas-confetti'
-      ],
+      packages: 'external',
       define: {
         'process.env.NODE_ENV': '"production"'
       }
@@ -6898,19 +6836,10 @@ test('Test 66: v1.8.3 Search bar placement in cronograma-toolbar preventing rele
       bundle: true,
       format: 'esm',
       outfile: tmpFile,
-      platform: 'neutral',
+      platform: 'node',
       target: 'es2022',
       jsx: 'automatic',
-      external: [
-        'react',
-        'react-dom',
-        'react-dom/server',
-        'lucide-react',
-        'date-fns',
-        'date-fns/locale',
-        'xlsx',
-        'canvas-confetti'
-      ],
+      packages: 'external',
       define: {
         'process.env.NODE_ENV': '"production"'
       }
@@ -7045,19 +6974,10 @@ test('Test 67: Sticky calendar bar, tools dropdown z-50 elevation, invariant pro
       bundle: true,
       format: 'esm',
       outfile: tmpFile,
-      platform: 'neutral',
+      platform: 'node',
       target: 'es2022',
       jsx: 'automatic',
-      external: [
-        'react',
-        'react-dom',
-        'react-dom/server',
-        'lucide-react',
-        'date-fns',
-        'date-fns/locale',
-        'xlsx',
-        'canvas-confetti',
-      ],
+      packages: 'external',
       define: {
         'process.env.NODE_ENV': '"production"',
       },
@@ -7776,19 +7696,10 @@ test('Test 71: v1.8.8 table release bar shows only T_ code without icon/name, du
       bundle: true,
       format: 'esm',
       outfile: tmpFile,
-      platform: 'neutral',
+      platform: 'node',
       target: 'es2022',
       jsx: 'automatic',
-      external: [
-        'react',
-        'react-dom',
-        'react-dom/server',
-        'lucide-react',
-        'date-fns',
-        'date-fns/locale',
-        'xlsx',
-        'canvas-confetti',
-      ],
+      packages: 'external',
       define: {
         'process.env.NODE_ENV': '"production"',
       },
@@ -7967,19 +7878,10 @@ test('Test 72: v1.8.9 conflict warning banner displays conflicting elements and 
       bundle: true,
       format: 'esm',
       outfile: tmpFile,
-      platform: 'neutral',
+      platform: 'node',
       target: 'es2022',
       jsx: 'automatic',
-      external: [
-        'react',
-        'react-dom',
-        'react-dom/server',
-        'lucide-react',
-        'date-fns',
-        'date-fns/locale',
-        'xlsx',
-        'canvas-confetti',
-      ],
+      packages: 'external',
       define: {
         'process.env.NODE_ENV': '"production"',
       },
@@ -8154,24 +8056,16 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
       },
       bundle: true,
       format: 'esm',
+      platform: 'node',
+      packages: 'external',
       outfile: tmpFile,
-      external: [
-        'react',
-        'react-dom',
-        'react-dom/server',
-        'lucide-react',
-        'date-fns',
-        'xlsx',
-        'clsx',
-        'tailwind-merge',
-      ],
       jsx: 'automatic',
     });
 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.44.11', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.45.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8372,7 +8266,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.44.11', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.45.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8453,8 +8347,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.44.11 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.44.11 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.45.0 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.45.0 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8465,7 +8359,7 @@ test('Test 75: v1.44.11 project locking, cascade/dependency protection, plan his
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.44.11', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.45.0', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8527,9 +8421,9 @@ test('Test 75: v1.44.11 project locking, cascade/dependency protection, plan his
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.44.11', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.44.11', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.44.11 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.45.0', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.45.0', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.45.0 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8726,7 +8620,7 @@ test('Test 75: v1.44.11 project locking, cascade/dependency protection, plan his
   }
 });
 
-test('Test 76: v1.44.11 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.45.0 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -9313,16 +9207,9 @@ test('Test 79: Left-edge task resize handle (fixed endDate) & Commit History Sid
       },
       bundle: true,
       format: 'esm',
+      platform: 'node',
+      packages: 'external',
       outfile: tmpFile,
-      external: [
-        'react',
-        'react-dom',
-        'react-dom/server',
-        'clsx',
-        'tailwind-merge',
-        'lucide-react',
-        'date-fns',
-      ],
       jsx: 'automatic',
     });
 
@@ -9553,16 +9440,9 @@ test('Test 81: Visual Baseline from Commits, Workdays & Holidays Calendar, One-C
       },
       bundle: true,
       format: 'esm',
+      platform: 'node',
+      packages: 'external',
       outfile: tmpFile,
-      external: [
-        'react',
-        'react-dom',
-        'react-dom/server',
-        'clsx',
-        'tailwind-merge',
-        'lucide-react',
-        'date-fns',
-      ],
       jsx: 'automatic',
     });
 
@@ -13463,7 +13343,7 @@ test('Test 114: macOS-style SettingsModal (General / Releases / Historial / Vers
       format: 'esm',
       outfile: tmpFile,
       platform: 'node',
-      external: ['react', 'react-dom', 'lucide-react', 'xlsx'],
+      packages: 'external',
     });
 
     const mod = await import(pathToFileURL(tmpFile).href);
@@ -17125,6 +17005,182 @@ test('Drag-to-Merge de proyectos: zona merge visual sin desplazamiento, fusión 
     assert.ok(wsHtml.includes('data-project-merge-target="true"'));
     assert.ok(wsHtml.includes('data-testid="project-merge-target-badge-p-tgt"'));
     assert.ok(wsHtml.includes('Fusionar aquí'));
+  } finally {
+    await fs.unlink(tmpFile).catch(() => {});
+  }
+});
+
+test('Notas Libres tipo Notion (Tiptap): engine Markdown/Teams HTML, filtros, menciones, backup JSON y SSR', async () => {
+  const esbuild = await import('esbuild');
+  const fs = await import('node:fs/promises');
+  const path = await import('node:path');
+  const { pathToFileURL } = await import('node:url');
+  const ReactMod = await import('react');
+  const React = ReactMod.default || ReactMod;
+  const ReactDOMServer = await import('react-dom/server');
+  const { renderToString } = ReactDOMServer.default || ReactDOMServer;
+  const tmpFile = path.resolve(__dirname, `./tmp_free_notes_${Date.now()}.mjs`);
+
+  try {
+    await esbuild.build({
+      stdin: {
+        contents: `
+          export { App } from './src/App.tsx';
+          export { FreeNotesPage } from './src/components/FreeNotesPage.tsx';
+          export {
+            FREE_NOTE_TEMPLATES,
+            createDefaultWelcomeNote,
+            sanitizeFreeNote,
+            mergeImportedFreeNotes,
+            filterFreeNotes,
+            extractPlainTextFromNoteHtml,
+            countWordsAndChars,
+            buildMentionCandidates,
+            noteHtmlToMarkdown,
+            noteHtmlToTeamsFriendlyHtml,
+          } from './src/utils/notesEngine.ts';
+        `,
+        resolveDir: path.resolve(__dirname, '..'),
+        loader: 'tsx',
+      },
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      packages: 'external',
+      outfile: tmpFile,
+      jsx: 'automatic',
+    });
+
+    const mod = await import(pathToFileURL(tmpFile).href);
+
+    // 1. HTML -> Markdown covers headings, marks, task checklists, callouts, code blocks, tables & @mentions
+    const sampleHtml = `
+      <h2>Estado general</h2>
+      <p>Revisar <strong>bloqueo</strong> con <span data-type="gantt-mention" data-entity-id="p1" data-entity-type="project" data-label="Banca Móvil" data-code="P1" class="gantt-mention-chip">@P1 · Banca Móvil</span> y <s>descartado</s>.</p>
+      <div data-type="callout" data-tone="warning" data-emoji="⚠️"><p><strong>Alerta:</strong> Validar cutover.</p></div>
+      <ul data-type="taskList">
+        <li data-type="taskItem" data-checked="true"><label><input type="checkbox" checked="checked" /><span></span></label><div><p>QG4 aprobado</p></div></li>
+        <li data-type="taskItem" data-checked="false"><label><input type="checkbox" /><span></span></label><div><p>Firma de operaciones</p></div></li>
+      </ul>
+      <table>
+        <thead><tr><th>Frente</th><th>Estado</th></tr></thead>
+        <tbody><tr><td><p>iOS</p></td><td><p>En curso</p></td></tr></tbody>
+      </table>
+      <pre><code class="language-bash">npm run build</code></pre>
+      <hr />
+    `;
+    const md = mod.noteHtmlToMarkdown('Acta QG4', sampleHtml);
+    assert.ok(md.includes('# Acta QG4'), 'Markdown export must include document title as H1');
+    assert.ok(md.includes('## Estado general'), 'Markdown export must convert headings');
+    assert.ok(md.includes('**bloqueo**'), 'Markdown export must preserve bold');
+    assert.ok(md.includes('~~descartado~~'), 'Markdown export must preserve strikethrough');
+    assert.ok(md.includes('**[@P1 · Banca Móvil]**'), 'Markdown export must preserve Gantt @mentions');
+    assert.ok(md.includes('> ⚠️ **Alerta:** Validar cutover.'), 'Markdown export must convert callouts to blockquote');
+    assert.ok(md.includes('- [x] QG4 aprobado') && md.includes('- [ ] Firma de operaciones'), 'Markdown export must convert Tiptap task lists');
+    assert.ok(md.includes('| Frente | Estado |\n| --- | --- |\n| iOS | En curso |'), 'Markdown export must convert tables to GFM pipe syntax');
+    assert.ok(md.includes('```bash\nnpm run build\n```'), 'Markdown export must preserve fenced code blocks');
+    assert.ok(md.includes('---'), 'Markdown export must preserve horizontal dividers');
+
+    // 2. HTML -> Teams & OneNote rich HTML
+    const richHtml = mod.noteHtmlToTeamsFriendlyHtml('Acta QG4', sampleHtml);
+    assert.ok(richHtml.includes('<table style="border-collapse:collapse'), 'Teams/OneNote HTML must include inline table border styles');
+    assert.ok(richHtml.includes('background-color:#FFFBEB;border-left:4px solid #D97706'), 'Teams/OneNote HTML must inline-style warning callout');
+    assert.ok(richHtml.includes('☑ QG4 aprobado') && richHtml.includes('☐ Firma de operaciones'), 'Teams/OneNote HTML must render inline-safe checklist glyphs');
+    assert.ok(richHtml.includes('@P1 · Banca Móvil'), 'Teams/OneNote HTML must preserve @mention labels');
+
+    // 3. Filtering, pinned ordering, word stats & JSON merge
+    const n1 = mod.sanitizeFreeNote({
+      id: 'n1',
+      title: 'Nota Normal Reciente',
+      folder: 'Comités',
+      tags: ['alpha'],
+      pinned: false,
+      contentHtml: '<p>Contenido comité semanal</p>',
+      updatedAt: '2026-12-06T12:00:00Z',
+    });
+    const n2 = mod.sanitizeFreeNote({
+      id: 'n2',
+      title: 'Nota Fijada Antigua',
+      folder: 'Releases',
+      tags: ['cutover'],
+      pinned: true,
+      contentHtml: '<p>Checklist subida</p>',
+      updatedAt: '2026-12-01T10:00:00Z',
+    });
+    const ordered = mod.filterFreeNotes([n1, n2], '', 'all');
+    assert.deepEqual(ordered.map((n) => n.id), ['n2', 'n1'], 'Pinned notes must sort above unpinned notes');
+    assert.deepEqual(mod.filterFreeNotes([n1, n2], 'cutover', 'all').map((n) => n.id), ['n2'], 'Search must match tags');
+    assert.deepEqual(mod.filterFreeNotes([n1, n2], '', 'Comités').map((n) => n.id), ['n1'], 'Folder filter must isolate matching folder');
+
+    const merged = mod.mergeImportedFreeNotes([n1], [
+      { ...n1, title: 'Nota Editada Más Nueva', updatedAt: '2026-12-06T15:00:00Z' },
+      n2,
+    ]);
+    assert.equal(merged.addedCount, 1);
+    assert.equal(merged.updatedCount, 1);
+    assert.equal(merged.notes.find((n) => n.id === 'n1').title, 'Nota Editada Más Nueva');
+
+    assert.equal(mod.countWordsAndChars('<p>Uno dos tres</p>').words, 3);
+    assert.equal(mod.FREE_NOTE_TEMPLATES.length, 4);
+
+    // 4. Mention candidates across Releases, Projects, Tasks & Milestones
+    const candidates = mod.buildMentionCandidates(
+      [{ id: 'r1', code: 'T_26.12.1', name: 'DICIEMBRE 2026', color: 'zinc', milestones: [], projectIds: ['p1'] }],
+      [{ id: 'p1', name: 'Banca Móvil', projectIndex: 1, releaseId: 'r1', color: 'indigo' }],
+      [
+        { id: 't1', name: 'Login biométrico', type: 'task', projectId: 'p1', displayId: 'P1T1', wbs: 1, startDate: '2026-12-01', endDate: '2026-12-05', duration: 5, slack: 0, dependencies: [], progress: 0, color: 'indigo', slackEndDate: '2026-12-05', cpmTotalFloat: 0, freeSlack: 0, hasSuccessors: false, successorIds: [], isCritical: true, hasConflict: false },
+        { id: 'm1', name: 'Hito oculto', type: 'milestone', hidden: true, projectId: 'p1', displayId: 'P1T2', wbs: 2, startDate: '2026-12-06', endDate: '2026-12-06', duration: 0, slack: 0, dependencies: [], progress: 0, color: 'amber', slackEndDate: '2026-12-06', cpmTotalFloat: 0, freeSlack: 0, hasSuccessors: false, successorIds: [], isCritical: false, hasConflict: false },
+      ]
+    );
+    assert.deepEqual(
+      candidates.map((c) => `${c.entityType}:${c.code}:${c.label}`),
+      ['release:T_26.12.1:DICIEMBRE 2026', 'project:P1:Banca Móvil', 'task:P1T1:Login biométrico']
+    );
+
+    // 5. SSR rendering of App (default header + initialView="notes") & FreeNotesPage with empty note templates
+    const defaultAppHtml = renderToString(React.createElement(mod.App));
+    assert.ok(defaultAppHtml.includes('data-testid="header-notes-btn"'), 'Top header must render Notas access button');
+
+    const notesAppHtml = renderToString(React.createElement(mod.App, { initialView: 'notes' }));
+    assert.ok(notesAppHtml.includes('data-testid="free-notes-page"'), 'App initialView="notes" must SSR cleanly without Tiptap crash');
+    assert.ok(notesAppHtml.includes('data-testid="notes-sidebar"'), 'Notes sidebar must render on initial view');
+
+    const emptyNote = mod.sanitizeFreeNote({
+      id: 'n-empty',
+      title: '',
+      folder: 'General',
+      tags: [],
+      contentHtml: '<p></p>',
+    });
+    const notesPageHtml = renderToString(
+      React.createElement(mod.FreeNotesPage, {
+        notes: [emptyNote],
+        activeNoteId: 'n-empty',
+        onSelectNote: () => {},
+        onCreateNote: () => emptyNote,
+        onUpdateNote: () => {},
+        onDuplicateNote: () => {},
+        onDeleteNote: () => {},
+        onRestoreNote: () => {},
+        onTogglePinNote: () => {},
+        mentionCandidates: candidates,
+        liveEntityIds: new Set(['r1', 'p1', 't1']),
+        onClickMention: () => {},
+        onBackToGantt: () => {},
+      })
+    );
+    assert.ok(notesPageHtml.includes('data-testid="notes-empty-templates"'), 'Empty note must display 1-click template cards');
+    assert.ok(notesPageHtml.includes('data-testid="note-template-btn-acta-reunion"'));
+    assert.ok(notesPageHtml.includes('data-testid="notes-copy-formatted-btn"'));
+    assert.ok(notesPageHtml.includes('data-testid="notes-export-md-btn"'));
+    assert.ok(notesPageHtml.includes('data-testid="notes-focus-mode-btn"'));
+
+    // 6. Static checks on App.tsx for JSON backup export/import and Undo/Redo view guard
+    const appSrc = await fs.readFile(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
+    assert.ok(appSrc.includes('freeNotes: freeNotes.notes'), 'handleExportJSON must include freeNotes');
+    assert.ok(appSrc.includes('freeNotes.importNotes(parsedObj.freeNotes)'), 'handleImportFile must restore freeNotes');
+    assert.ok(appSrc.includes("currentViewRef.current !== 'notes'"), 'App global Undo/Redo shortcuts must be guarded when in Notes view');
+    assert.ok(appSrc.includes('.ProseMirror'), 'App text-input shortcut check must treat ProseMirror as rich text input');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
