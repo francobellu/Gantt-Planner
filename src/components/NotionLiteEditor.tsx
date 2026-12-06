@@ -865,23 +865,24 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
 
   const triggerToggleDetails = useCallback((ed: Editor) => {
     const { $from, $to } = ed.state.selection;
-    // Toggle off ONLY when the entire selection stays inside one single details block
-    let fromDetailsPos: number | null = null;
+    // Unwrap a toggle ONLY when both endpoints sit inside that exact toggle's summary header.
+    // Selections inside detailsContent must wrap into nested toggles instead of unwrapping the parent.
+    let fromSummaryPos: number | null = null;
     for (let d = $from.depth; d >= 1; d -= 1) {
-      if ($from.node(d).type.name === 'details') {
-        fromDetailsPos = $from.before(d);
+      if ($from.node(d).type.name === 'detailsSummary') {
+        fromSummaryPos = $from.before(d);
         break;
       }
     }
-    let toDetailsPos: number | null = null;
+    let toSummaryPos: number | null = null;
     for (let d = $to.depth; d >= 1; d -= 1) {
-      if ($to.node(d).type.name === 'details') {
-        toDetailsPos = $to.before(d);
+      if ($to.node(d).type.name === 'detailsSummary') {
+        toSummaryPos = $to.before(d);
         break;
       }
     }
     const isInsideList = ed.isActive('bulletList') || ed.isActive('orderedList') || ed.isActive('taskList');
-    if (fromDetailsPos !== null && fromDetailsPos === toDetailsPos && !isInsideList) {
+    if (fromSummaryPos !== null && fromSummaryPos === toSummaryPos && !isInsideList) {
       ed.chain().focus().unsetDetails().run();
       return;
     }
@@ -1775,7 +1776,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
 
   const activeBlockLabel = !editor
     ? 'Texto'
-    : editor.isActive('details')
+    : editor.isActive('detailsSummary')
     ? 'Desplegable'
     : editor.isActive('heading', { level: 1 })
     ? 'H1'
@@ -2111,7 +2112,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => editor && triggerToggleDetails(editor)}
           className={`p-1.5 rounded-[4px] cursor-pointer ${
-            editor?.isActive('details')
+            editor?.isActive('detailsSummary')
               ? 'bg-indigo-600 text-white'
               : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
           }`}

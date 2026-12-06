@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.49.1',
+    date: '06 Dic 2026',
+    title: 'Convertir texto dentro de desplegable en desplegable anidado',
+    isLatest: true,
+    features: [
+      'Corregir detección de bloque activo dentro de detailsContent usando detailsSummary',
+      'Permitir convertir párrafos y bloques dentro de un desplegable en desplegables anidados sin desenvolver el desplegable padre',
+    ],
+  },
+  {
     version: '1.49.0',
     date: '06 Dic 2026',
     title: 'Mover bloques dentro de desplegables y convertir listas a desplegables',
-    isLatest: true,
     features: [
       'Conversión de selecciones de listas y múltiples bloques en desplegables individuales estilo Notion',
       'Drag & drop de bloques, listas y desplegables dentro de desplegables (abiertos o cerrados) con zona visual Soltar dentro y extracción limpia',

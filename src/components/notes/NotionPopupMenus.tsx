@@ -136,7 +136,7 @@ export const BLOCK_CONVERT_OPTIONS: BlockConvertOption[] = [
       !ed.isActive('taskList') &&
       !ed.isActive('blockquote') &&
       !ed.isActive('callout') &&
-      !ed.isActive('details'),
+      !ed.isActive('detailsSummary'),
     apply: (ed) => ed.chain().focus().setParagraph().run(),
   },
   {
@@ -185,7 +185,7 @@ export const BLOCK_CONVERT_OPTIONS: BlockConvertOption[] = [
     id: 'details',
     label: 'Lista desplegable',
     icon: <ListCollapse className="w-3.5 h-3.5 text-indigo-500" />,
-    isActive: (ed) => ed.isActive('details'),
+    isActive: (ed) => ed.isActive('detailsSummary'),
     apply: (_ed, onInsertToggle) => onInsertToggle(),
   },
   {
