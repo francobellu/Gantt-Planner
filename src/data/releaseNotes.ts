@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.50.0',
+    date: '06 Dic 2026',
+    title: 'Indentación con Tab y Shift+Tab en Notas Libres',
+    isLatest: true,
+    features: [
+      'Soporte completo de Tab y Shift+Tab para indentar y desindentar párrafos y títulos (hasta 6 niveles con data-indent y margin-left)',
+      'Anidado y extracción rápida en desplegables con Tab/Shift+Tab',
+      'Indentación en listas, checklists y bloques de código manteniendo el foco dentro del editor',
+    ],
+  },
+  {
     version: '1.49.2',
     date: '06 Dic 2026',
     title: 'Mantener visibles los tiradores y botones de tabla al acercar el cursor',
-    isLatest: true,
     features: [
       'Añadir zona de tolerancia (halo) en handleCanvasMouseMove y margen derecho pr-7 en el lienzo para que los controles de columna, fila y + sobre tablas no desaparezcan al cruzar el borde',
       'Mejorar el área clicable de los tiradores de columna y fila',
