@@ -10,7 +10,7 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react';
-import { PlanCommit, Release } from '../types/gantt';
+import { FocusEntity, PlanCommit, Release } from '../types/gantt';
 import { compareTwoCommits, HistoryEntityChange } from '../utils/ganttEngine';
 
 interface CommitHistorySidebarProps {
@@ -25,6 +25,7 @@ interface CommitHistorySidebarProps {
   releases?: Release[];
   onCreateCommit: (message: string) => void;
   onRestoreCommit?: (commit: PlanCommit) => void;
+  onSelectEntity?: (entity: FocusEntity) => void;
   onClose: () => void;
 }
 
@@ -46,7 +47,10 @@ const CHANGE_BADGE_CLASSES: Record<HistoryEntityChange['changeType'], string> = 
     'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800',
 };
 
-const EntityChangeList: React.FC<{ changes: HistoryEntityChange[] }> = ({ changes }) => {
+const EntityChangeList: React.FC<{
+  changes: HistoryEntityChange[];
+  onSelectEntity?: (entity: FocusEntity) => void;
+}> = ({ changes, onSelectEntity }) => {
   if (!changes || changes.length === 0) {
     return (
       <div className="text-[11px] text-[#6B6B66] dark:text-zinc-400 italic py-1">
@@ -57,11 +61,28 @@ const EntityChangeList: React.FC<{ changes: HistoryEntityChange[] }> = ({ change
 
   return (
     <div className="space-y-1.5">
-      {changes.map((ec, i) => (
-        <div
-          key={`${ec.entityType}-${ec.id}-${i}`}
-          className="rounded-[4px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8] dark:bg-zinc-900/70 p-2 text-[11px]"
-        >
+      {changes.map((ec, i) => {
+        const canSelect = Boolean(onSelectEntity && ec.changeType !== 'deleted');
+        return (
+          <div
+            key={`${ec.entityType}-${ec.id}-${i}`}
+            onClick={
+              canSelect
+                ? () =>
+                    onSelectEntity?.({
+                      type: ec.entityType === 'project' ? 'project' : 'task',
+                      id: ec.id,
+                      name: ec.name,
+                    })
+                : undefined
+            }
+            title={canSelect ? 'Seleccionar en la tabla' : undefined}
+            className={`rounded-[4px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8] dark:bg-zinc-900/70 p-2 text-[11px] ${
+              canSelect
+                ? 'cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-700 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 transition'
+                : ''
+            }`}
+          >
           <div className="flex items-center justify-between gap-1.5">
             <span className="flex items-center gap-1.5 font-semibold text-[#0C0C09] dark:text-zinc-100 truncate">
               {ec.entityType === 'project' ? (
@@ -102,7 +123,8 @@ const EntityChangeList: React.FC<{ changes: HistoryEntityChange[] }> = ({ change
             </div>
           )}
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 };
@@ -119,6 +141,7 @@ export const CommitHistorySidebar: React.FC<CommitHistorySidebarProps> = ({
   releases,
   onCreateCommit,
   onRestoreCommit,
+  onSelectEntity,
   onClose,
 }) => {
   const [message, setMessage] = useState('');
@@ -241,7 +264,7 @@ export const CommitHistorySidebar: React.FC<CommitHistorySidebarProps> = ({
             data-testid="pending-changes-preview"
             className="max-h-44 overflow-y-auto pr-0.5"
           >
-            <EntityChangeList changes={pendingChanges} />
+            <EntityChangeList changes={pendingChanges} onSelectEntity={onSelectEntity} />
           </div>
         )}
 
@@ -323,7 +346,7 @@ export const CommitHistorySidebar: React.FC<CommitHistorySidebarProps> = ({
                 {twoWayComparison.changes.length}{' '}
                 {twoWayComparison.changes.length === 1 ? 'diferencia' : 'diferencias'} entre A y B
               </div>
-              <EntityChangeList changes={twoWayComparison.changes} />
+              <EntityChangeList changes={twoWayComparison.changes} onSelectEntity={onSelectEntity} />
             </div>
           </div>
         )}
@@ -457,7 +480,7 @@ export const CommitHistorySidebar: React.FC<CommitHistorySidebarProps> = ({
                     data-testid={`commit-details-${commit.id}`}
                     className="px-2.5 pb-2.5 pt-1 border-t border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8]/60 dark:bg-zinc-900/30"
                   >
-                    <EntityChangeList changes={commit.entityChanges} />
+                    <EntityChangeList changes={commit.entityChanges} onSelectEntity={onSelectEntity} />
                   </div>
                 )}
               </div>

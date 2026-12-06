@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.44.8',
+    date: '06 Dic 2026',
+    title: 'Seleccionar elemento en tabla desde cualquier pestaña del panel derecho',
+    isLatest: true,
+    features: [
+      'Habilitada la selección en tabla (con auto-expansión de release/proyecto y scroll) al hacer clic en elementos de Detalles, Cambios, Commits y Warnings en RightSidePanel sin cambiar de pestaña',
+    ],
+  },
+  {
     version: '1.44.7',
     date: '06 Dic 2026',
     title: 'Pestañas solo con iconos en el panel lateral derecho',
-    isLatest: true,
     features: [
       'Eliminadas las etiquetas de texto de las pestañas Detalles, Cambios y Warnings en RightSidePanel dejando iconos, contadores y tooltips accesibles para evitar solapamientos con el botón de cierre',
     ],

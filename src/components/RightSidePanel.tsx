@@ -499,7 +499,18 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
         className="rounded-[4px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8] dark:bg-zinc-950/60 p-2.5 space-y-2"
       >
         <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
+          <button
+            type="button"
+            onClick={() =>
+              onSelectEntity({
+                type: entity.entityType === 'project' ? 'project' : 'task',
+                id: entity.id,
+                name: entity.name,
+              })
+            }
+            title="Seleccionar en la tabla"
+            className="min-w-0 text-left group/sel cursor-pointer"
+          >
             <div className="flex items-center gap-1.5 flex-wrap">
               <span
                 className={`px-1.5 py-0.2 rounded-[2px] text-[9px] font-mono font-bold uppercase ${
@@ -520,7 +531,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                   ? 'Hito'
                   : 'Tarea'}
               </span>
-              <span className="text-[11px] font-bold text-[#0C0C09] dark:text-zinc-100 truncate">
+              <span className="text-[11px] font-bold text-[#0C0C09] dark:text-zinc-100 truncate group-hover/sel:text-indigo-600 dark:group-hover/sel:text-indigo-400 group-hover/sel:underline">
                 {entity.name}
               </span>
             </div>
@@ -528,7 +539,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
               {entity.events.length} {entity.events.length === 1 ? 'cambio' : 'cambios'} · Último:{' '}
               {entity.lastFormattedDate}
             </div>
-          </div>
+          </button>
 
           <button
             type="button"
@@ -1101,7 +1112,20 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                     data-testid={`sidebar-changes-all-release-${rNode.releaseId}`}
                     className="space-y-2"
                   >
-                    <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-[4px] bg-[#EFEFEB] dark:bg-zinc-900 border border-[#E2E2DC] dark:border-zinc-800">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (rNode.releaseId !== '__unassigned__') {
+                          onSelectEntity({ type: 'release', id: rNode.releaseId, name: rNode.releaseName });
+                        }
+                      }}
+                      title={rNode.releaseId !== '__unassigned__' ? 'Seleccionar release en la tabla' : undefined}
+                      className={`w-full flex items-center justify-between gap-2 px-2 py-1 rounded-[4px] bg-[#EFEFEB] dark:bg-zinc-900 border border-[#E2E2DC] dark:border-zinc-800 ${
+                        rNode.releaseId !== '__unassigned__'
+                          ? 'hover:border-indigo-300 dark:hover:border-indigo-700 cursor-pointer'
+                          : 'cursor-default'
+                      }`}
+                    >
                       <span className="flex items-center gap-1.5 text-[11px] font-bold text-[#0C0C09] dark:text-zinc-100 truncate">
                         <Rocket className="w-3 h-3 text-amber-500 shrink-0" />
                         <span className="truncate">
@@ -1113,7 +1137,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                       <span className="font-mono text-[10px] font-bold text-indigo-700 dark:text-indigo-300 shrink-0">
                         {rNode.totalEventsCount}
                       </span>
-                    </div>
+                    </button>
 
                     {rNode.projects.map((pNode) => (
                       <div
@@ -1121,14 +1145,21 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                         data-testid={`sidebar-changes-all-project-${pNode.projectId}`}
                         className="rounded-[4px] border border-[#E2E2DC] dark:border-zinc-800 overflow-hidden"
                       >
-                        <div className="px-2.5 py-1.5 bg-[#F4F4F1] dark:bg-zinc-800/70 border-b border-[#E2E2DC] dark:border-zinc-800 flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onSelectEntity({ type: 'project', id: pNode.projectId, name: pNode.projectName })
+                          }
+                          title="Seleccionar proyecto en la tabla"
+                          className="w-full px-2.5 py-1.5 bg-[#F4F4F1] dark:bg-zinc-800/70 hover:bg-indigo-50/70 dark:hover:bg-indigo-950/30 border-b border-[#E2E2DC] dark:border-zinc-800 flex items-center justify-between gap-2 cursor-pointer transition text-left"
+                        >
                           <span className="text-[11px] font-bold text-[#0C0C09] dark:text-zinc-100 truncate">
                             {pNode.projectName}
                           </span>
                           <span className="font-mono text-[10px] text-[#6B6B66] dark:text-zinc-400 shrink-0">
                             {pNode.totalEventsCount}
                           </span>
-                        </div>
+                        </button>
                         <div className="p-2 space-y-2">
                           {pNode.projectChanges &&
                             renderSidebarEntityChangesCard(
@@ -1249,14 +1280,21 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                   data-testid={`sidebar-changes-release-project-${pNode.projectId}`}
                   className="rounded-[4px] border border-[#E2E2DC] dark:border-zinc-800 overflow-hidden"
                 >
-                  <div className="px-2.5 py-1.5 bg-[#F4F4F1] dark:bg-zinc-800/70 border-b border-[#E2E2DC] dark:border-zinc-800 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onSelectEntity({ type: 'project', id: pNode.projectId, name: pNode.projectName })
+                    }
+                    title="Seleccionar proyecto en la tabla"
+                    className="w-full px-2.5 py-1.5 bg-[#F4F4F1] dark:bg-zinc-800/70 hover:bg-indigo-50/70 dark:hover:bg-indigo-950/30 border-b border-[#E2E2DC] dark:border-zinc-800 flex items-center justify-between gap-2 cursor-pointer transition text-left"
+                  >
                     <span className="text-[11px] font-bold text-[#0C0C09] dark:text-zinc-100 truncate">
                       {pNode.projectName}
                     </span>
                     <span className="font-mono text-[10px] text-[#6B6B66] dark:text-zinc-400 shrink-0">
                       {pNode.totalEventsCount}
                     </span>
-                  </div>
+                  </button>
                   <div className="p-2 space-y-2">
                     {pNode.projectChanges &&
                       renderSidebarEntityChangesCard(
@@ -1291,6 +1329,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
             releases={releases}
             onCreateCommit={onCreateCommit}
             onRestoreCommit={onRestoreCommit}
+            onSelectEntity={onSelectEntity}
             onClose={onClose}
           />
         </div>

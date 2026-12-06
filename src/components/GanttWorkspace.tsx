@@ -1395,13 +1395,19 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     : selectedDiagramReleaseId;
 
   useEffect(() => {
-    if (selectedEntity?.type === 'task') {
+    if (!selectedEntity) return;
+    let selector: string | null = null;
+    if (selectedEntity.type === 'task') {
       setSelectedItemId(selectedEntity.id);
       setSelectedDiagramProjectId(null);
       setSelectedDiagramReleaseId(null);
       const targetItem = items.find((it) => it.id === selectedEntity.id);
       if (targetItem) {
         const targetProj = projects.find((p) => p.id === targetItem.projectId);
+        if (targetProj?.collapsed) {
+          if (onToggleProjectCollapse) onToggleProjectCollapse(targetProj.id);
+          else if (onUpdateProject) onUpdateProject({ ...targetProj, collapsed: false });
+        }
         const relId = targetItem.releaseId || targetProj?.releaseId;
         if (relId && collapsedReleaseIds.has(relId)) {
           setCollapsedReleaseIds((prev) => {
@@ -1411,6 +1417,36 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           });
         }
       }
+      selector = `[data-task-row="${selectedEntity.id}"]`;
+    } else if (selectedEntity.type === 'project') {
+      setSelectedDiagramProjectId(selectedEntity.id);
+      setSelectedItemId(null);
+      setSelectedDiagramReleaseId(null);
+      const targetProj = projects.find((p) => p.id === selectedEntity.id);
+      if (targetProj?.releaseId && collapsedReleaseIds.has(targetProj.releaseId)) {
+        setCollapsedReleaseIds((prev) => {
+          const next = new Set(prev);
+          next.delete(targetProj.releaseId!);
+          return next;
+        });
+      }
+      selector = `[data-project-group="${selectedEntity.id}"]`;
+    } else if (selectedEntity.type === 'release') {
+      setSelectedDiagramReleaseId(selectedEntity.id);
+      setSelectedDiagramProjectId(null);
+      setSelectedItemId(null);
+      selector = `[data-release-group="${selectedEntity.id}"]`;
+    }
+
+    if (selector && typeof document !== 'undefined') {
+      const targetSelector = selector;
+      const timer = window.setTimeout(() => {
+        const el = document.querySelector<HTMLElement>(targetSelector);
+        if (el && typeof el.scrollIntoView === 'function') {
+          el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+      }, 40);
+      return () => window.clearTimeout(timer);
     }
   }, [selectedEntity]);
 

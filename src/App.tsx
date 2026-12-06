@@ -4180,7 +4180,6 @@ export function App({
             selectedEntity={selectedEntity}
             onSelectEntity={(entity) => {
               setSelectedEntity(entity);
-              if (entity) setRightSidebarTab('details');
             }}
             items={computedItems}
             projects={effectiveProjects}
