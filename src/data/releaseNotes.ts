@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.44.9',
+    date: '06 Dic 2026',
+    title: 'Scroll animado vertical y horizontal al seleccionar desde el panel derecho',
+    isLatest: true,
+    features: [
+      'Añadido scroll suave en ambos ejes (splitPaneRef vertical evitando cabecera sticky y scrollContainerRef horizontal para barras/hitos del cronograma) con reintento tras expandir nodos colapsados',
+    ],
+  },
+  {
     version: '1.44.8',
     date: '06 Dic 2026',
     title: 'Seleccionar elemento en tabla desde cualquier pestaña del panel derecho',
-    isLatest: true,
     features: [
       'Habilitada la selección en tabla (con auto-expansión de release/proyecto y scroll) al hacer clic en elementos de Detalles, Cambios, Commits y Warnings en RightSidePanel sin cambiar de pestaña',
     ],

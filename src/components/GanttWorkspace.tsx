@@ -1397,6 +1397,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   useEffect(() => {
     if (!selectedEntity) return;
     let selector: string | null = null;
+    let timelineSelectors: string[] = [];
     if (selectedEntity.type === 'task') {
       setSelectedItemId(selectedEntity.id);
       setSelectedDiagramProjectId(null);
@@ -1418,6 +1419,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         }
       }
       selector = `[data-task-row="${selectedEntity.id}"]`;
+      timelineSelectors = [
+        `[data-timeline-task="${selectedEntity.id}"]`,
+        `[data-timeline-milestone="${selectedEntity.id}"]`,
+      ];
     } else if (selectedEntity.type === 'project') {
       setSelectedDiagramProjectId(selectedEntity.id);
       setSelectedItemId(null);
@@ -1431,22 +1436,76 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         });
       }
       selector = `[data-project-group="${selectedEntity.id}"]`;
+      timelineSelectors = [`[data-project-summary-bar="${selectedEntity.id}"]`];
     } else if (selectedEntity.type === 'release') {
       setSelectedDiagramReleaseId(selectedEntity.id);
       setSelectedDiagramProjectId(null);
       setSelectedItemId(null);
       selector = `[data-release-group="${selectedEntity.id}"]`;
+      timelineSelectors = [`[data-release-summary-bar="${selectedEntity.id}"]`];
     }
 
     if (selector && typeof document !== 'undefined') {
       const targetSelector = selector;
-      const timer = window.setTimeout(() => {
-        const el = document.querySelector<HTMLElement>(targetSelector);
-        if (el && typeof el.scrollIntoView === 'function') {
-          el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      const runAnimatedScroll = (): boolean => {
+        const tableEl = document.querySelector<HTMLElement>(targetSelector);
+        let timelineEl: HTMLElement | null = null;
+        for (const ts of timelineSelectors) {
+          timelineEl = document.querySelector<HTMLElement>(ts);
+          if (timelineEl) break;
         }
-      }, 40);
-      return () => window.clearTimeout(timer);
+        const vEl = tableEl || timelineEl;
+        if (!vEl && !timelineEl) return false;
+
+        const vScroller = splitPaneRef.current;
+        if (vScroller && vEl) {
+          const scrollerRect = vScroller.getBoundingClientRect();
+          const elRect = vEl.getBoundingClientRect();
+          const visibleTop = scrollerRect.top + 56;
+          const visibleBottom = scrollerRect.bottom - 12;
+          if (elRect.top < visibleTop || elRect.bottom > visibleBottom) {
+            const elTopInScroller = elRect.top - scrollerRect.top + vScroller.scrollTop;
+            const targetTop = Math.max(
+              0,
+              elTopInScroller - Math.max(60, (vScroller.clientHeight - elRect.height) / 2)
+            );
+            vScroller.scrollTo({ top: targetTop, behavior: 'smooth' });
+          }
+        } else if (vEl && typeof vEl.scrollIntoView === 'function') {
+          vEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+
+        const hScroller = scrollContainerRef.current;
+        if (hScroller && timelineEl) {
+          const scrollerRect = hScroller.getBoundingClientRect();
+          const elRect = timelineEl.getBoundingClientRect();
+          const visibleLeft = scrollerRect.left + 24;
+          const visibleRight = scrollerRect.right - 24;
+          if (elRect.left < visibleLeft || elRect.right > visibleRight) {
+            const elLeftInScroller = elRect.left - scrollerRect.left + hScroller.scrollLeft;
+            const targetLeft = Math.max(
+              0,
+              elLeftInScroller - Math.max(40, (hScroller.clientWidth - elRect.width) / 2)
+            );
+            hScroller.scrollTo({ left: targetLeft, behavior: 'smooth' });
+          }
+        }
+        return true;
+      };
+
+      let retryTimer: number | null = null;
+      const timer = window.setTimeout(() => {
+        const found = runAnimatedScroll();
+        if (!found) {
+          retryTimer = window.setTimeout(() => {
+            runAnimatedScroll();
+          }, 140);
+        }
+      }, 45);
+      return () => {
+        window.clearTimeout(timer);
+        if (retryTimer !== null) window.clearTimeout(retryTimer);
+      };
     }
   }, [selectedEntity]);
 
