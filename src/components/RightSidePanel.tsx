@@ -17,6 +17,7 @@ import {
   Info,
   Lock,
   MessageSquare,
+  RefreshCw,
   Rocket,
   RotateCcw,
   Tag,
@@ -120,6 +121,7 @@ interface RightSidePanelProps {
   duplicateAlerts?: PotentialDuplicateAlert[];
   onDismissDuplicate?: (pairKey: string) => void;
   onDismissAllDuplicates?: () => void;
+  onRescanDuplicates?: () => void;
   onNavigateToDuplicateEntity?: (kind: 'project' | 'task', id: string, projectId?: string) => void;
   // Warnings sub-tab & focused target props
   activeWarningsSubTab?: WarningsSubTab;
@@ -199,6 +201,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
   duplicateAlerts = [],
   onDismissDuplicate,
   onDismissAllDuplicates,
+  onRescanDuplicates,
   onNavigateToDuplicateEntity,
   activeWarningsSubTab,
   onChangeWarningsSubTab,
@@ -952,9 +955,20 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
           ) : duplicateAlerts.length === 0 ? (
             <div
               data-testid="duplicates-empty-state"
-              className="rounded-[4px] border border-dashed border-[#D4D4CE] dark:border-zinc-700 bg-[#FAFAF8] dark:bg-zinc-900/40 p-5 text-center text-xs text-[#6B6B66] dark:text-zinc-400 my-auto"
+              className="rounded-[4px] border border-dashed border-[#D4D4CE] dark:border-zinc-700 bg-[#FAFAF8] dark:bg-zinc-900/40 p-5 text-center text-xs text-[#6B6B66] dark:text-zinc-400 my-auto space-y-3"
             >
-              Sin posibles duplicados pendientes.
+              <p>Sin posibles duplicados pendientes.</p>
+              {onRescanDuplicates && (
+                <button
+                  type="button"
+                  data-testid="rescan-duplicates-btn"
+                  onClick={onRescanDuplicates}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-950/70 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 cursor-pointer transition"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Re-escanear</span>
+                </button>
+              )}
             </div>
           ) : (
             <div data-testid="duplicates-panel" className="flex flex-col gap-3">
@@ -966,16 +980,30 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                     Puedes descartarlos para no volver a verlos.
                   </span>
                 </div>
-                {duplicateAlerts.length > 1 && onDismissAllDuplicates && (
-                  <button
-                    type="button"
-                    data-testid="dismiss-all-duplicates-btn"
-                    onClick={onDismissAllDuplicates}
-                    className="px-2 py-1 rounded-[3px] border border-[#D4D4CE] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-black/5 dark:hover:bg-white/10 text-[10px] font-semibold shrink-0 cursor-pointer transition"
-                  >
-                    Descartar todos
-                  </button>
-                )}
+                <div className="flex items-center gap-1 shrink-0">
+                  {onRescanDuplicates && (
+                    <button
+                      type="button"
+                      data-testid="rescan-duplicates-btn"
+                      onClick={onRescanDuplicates}
+                      title="Volver a escanear todo el plan y sustituir la lista actual"
+                      className="px-2 py-1 rounded-[3px] border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-950/70 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300 inline-flex items-center gap-1 cursor-pointer transition"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      <span>Re-escanear</span>
+                    </button>
+                  )}
+                  {duplicateAlerts.length > 1 && onDismissAllDuplicates && (
+                    <button
+                      type="button"
+                      data-testid="dismiss-all-duplicates-btn"
+                      onClick={onDismissAllDuplicates}
+                      className="px-2 py-1 rounded-[3px] border border-[#D4D4CE] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-black/5 dark:hover:bg-white/10 text-[10px] font-semibold shrink-0 cursor-pointer transition"
+                    >
+                      Descartar todos
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div data-testid="duplicate-alerts-list" className="flex flex-col gap-2">
@@ -984,6 +1012,30 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                     focusedWarningTarget?.subTab === 'duplicates' &&
                     (alert.sourceId === focusedWarningTarget.entityId ||
                       alert.targetId === focusedWarningTarget.entityId);
+                  const isEntityLocked = (entityId: string): boolean => {
+                    if (alert.kind === 'project') {
+                      return Boolean(projects.find((p) => p.id === entityId)?.locked);
+                    }
+                    const item = items.find((it) => it.id === entityId);
+                    return Boolean(
+                      item?.projectId && projects.find((p) => p.id === item.projectId)?.locked
+                    );
+                  };
+                  const canDeletePair = alert.kind === 'task' || Boolean(onDeleteProject);
+                  const pairSides = [
+                    {
+                      role: 'source' as const,
+                      id: alert.sourceId,
+                      name: alert.sourceName,
+                      locked: isEntityLocked(alert.sourceId),
+                    },
+                    {
+                      role: 'target' as const,
+                      id: alert.targetId,
+                      name: alert.targetName,
+                      locked: isEntityLocked(alert.targetId),
+                    },
+                  ];
                   return (
                     <div
                       key={alert.pairKey}
@@ -1066,6 +1118,33 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                           </button>
                         )}
                       </div>
+
+                      {canDeletePair && (
+                        <div className="grid grid-cols-2 gap-1.5 pt-1.5 border-t border-[#E2E2DC]/80 dark:border-zinc-700/70">
+                          {pairSides.map((side) => (
+                            <button
+                              key={side.role}
+                              type="button"
+                              data-testid={`delete-duplicate-${side.role}-${alert.pairKey}`}
+                              disabled={side.locked}
+                              onClick={() =>
+                                alert.kind === 'project'
+                                  ? onDeleteProject?.(side.id)
+                                  : onDeleteTask(side.id)
+                              }
+                              title={
+                                side.locked
+                                  ? `«${side.name}» está bloqueado`
+                                  : `Eliminar «${side.name}»`
+                              }
+                              className="px-2 py-1 rounded-[3px] border border-rose-200 dark:border-rose-900/80 bg-white dark:bg-zinc-900 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-[10px] font-medium text-rose-600 dark:text-rose-400 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 min-w-0 cursor-pointer transition"
+                            >
+                              <Trash2 className="w-3 h-3 shrink-0" />
+                              <span className="truncate">Borrar «{side.name}»</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   );
                 })}

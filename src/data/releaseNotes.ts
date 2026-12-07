@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.51.3',
+    date: '07 Dic 2026',
+    title: 'Re-escanear duplicados y borrar cualquiera de los 2 elementos duplicados',
+    isLatest: true,
+    features: [
+      'Añadir botón Re-escanear en la pestaña Duplicados (también en estado vacío) que reemplaza los descartes previos con un escaneo fresco integrado con Undo/Redo',
+      'Añadir botones directos en cada par duplicado para eliminar cualquiera de los 2 elementos respetando bloqueos e historial',
+    ],
+  },
+  {
     version: '1.51.2',
     date: '07 Dic 2026',
     title: 'Eliminar tareas, hitos y proyectos desde el panel lateral de detalle',
-    isLatest: true,
     features: [
       'Añadir botón Eliminar visible en la cabecera y pie del RightSidePanel tanto para tareas/hitos como para proyectos',
       'Conectar onDeleteProject con confirmación y protección de proyectos bloqueados',

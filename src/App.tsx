@@ -1974,6 +1974,8 @@ export function App({
     [projectGroups]
   );
 
+  const [duplicateScanVersion, setDuplicateScanVersion] = useState(0);
+
   const duplicateAlerts = useMemo(
     () =>
       detectAllPotentialDuplicates(
@@ -1983,8 +1985,47 @@ export function App({
         antiDuplicateConfig,
         dismissedDuplicateKeys
       ),
-    [effectiveProjects, items, releases, antiDuplicateConfig, dismissedDuplicateKeys]
+    [
+      effectiveProjects,
+      items,
+      releases,
+      antiDuplicateConfig,
+      dismissedDuplicateKeys,
+      duplicateScanVersion,
+    ]
   );
+
+  const handleRescanDuplicates = () => {
+    const prevDismissed = dismissedDuplicateKeys;
+    const freshAlerts = detectAllPotentialDuplicates(
+      effectiveProjects,
+      items,
+      releases,
+      antiDuplicateConfig,
+      []
+    );
+    setDismissedDuplicateKeys([]);
+    setDuplicateScanVersion((v) => v + 1);
+    if (prevDismissed.length > 0) {
+      recordPlanChange(
+        'dismiss_duplicate',
+        'Duplicados',
+        'Re-escanear posibles duplicados',
+        items,
+        effectiveProjects,
+        undefined,
+        {
+          dismissedDuplicateKeys: [],
+          prevDismissedDuplicateKeys: prevDismissed,
+        }
+      );
+    }
+    showToast(
+      freshAlerts.length > 0
+        ? `Escaneo completado: ${freshAlerts.length} posible(s) duplicado(s) detectado(s)`
+        : 'Escaneo completado: sin posibles duplicados'
+    );
+  };
 
   const handleDismissDuplicate = (pairKey: string) => {
     if (dismissedDuplicateKeys.includes(pairKey)) return;
@@ -4558,6 +4599,7 @@ export function App({
             duplicateAlerts={duplicateAlerts}
             onDismissDuplicate={handleDismissDuplicate}
             onDismissAllDuplicates={handleDismissAllDuplicates}
+            onRescanDuplicates={handleRescanDuplicates}
             onNavigateToDuplicateEntity={handleNavigateToDuplicateEntity}
             activeWarningsSubTab={warningsSubTab}
             onChangeWarningsSubTab={(sub) => {
