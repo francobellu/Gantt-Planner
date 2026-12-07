@@ -365,7 +365,11 @@ export function sanitizePastedHtml(rawHtml: string): string {
   return Array.from(doc.body.childNodes).map(cleanNode).join('');
 }
 
-function renderInlineFormattedText(line: string, keyPrefix: string): React.ReactNode[] {
+function renderInlineFormattedText(
+  line: string,
+  keyPrefix: string,
+  releaseId?: string
+): React.ReactNode[] {
   const tokenRe = /(\{c:#[0-9a-fA-F]{6}\}[\s\S]*?\{\/c\}|\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|~~[^~\n]+?~~|`[^`\n]+?`)/g;
   const nodes: React.ReactNode[] = [];
   let lastIdx = 0;
@@ -377,6 +381,7 @@ function renderInlineFormattedText(line: string, keyPrefix: string): React.React
         <TextWithDateChips
           key={`${keyPrefix}-txt-${tokenIdx++}`}
           text={line.slice(lastIdx, match.index)}
+          releaseId={releaseId}
         />
       );
     }
@@ -388,19 +393,19 @@ function renderInlineFormattedText(line: string, keyPrefix: string): React.React
       const inner = token.slice(closeBrace + 1, -4);
       nodes.push(
         <span key={key} data-status-color={hex} style={{ color: hex }}>
-          {renderInlineFormattedText(inner, `${key}-c`)}
+          {renderInlineFormattedText(inner, `${key}-c`, releaseId)}
         </span>
       );
     } else if (token.startsWith('**') && token.endsWith('**')) {
       nodes.push(
         <strong key={key} className="font-semibold">
-          {renderInlineFormattedText(token.slice(2, -2), `${key}-b`)}
+          {renderInlineFormattedText(token.slice(2, -2), `${key}-b`, releaseId)}
         </strong>
       );
     } else if (token.startsWith('~~') && token.endsWith('~~')) {
       nodes.push(
         <del key={key} className="line-through opacity-75">
-          {renderInlineFormattedText(token.slice(2, -2), `${key}-s`)}
+          {renderInlineFormattedText(token.slice(2, -2), `${key}-s`, releaseId)}
         </del>
       );
     } else if (token.startsWith('`') && token.endsWith('`')) {
@@ -415,11 +420,11 @@ function renderInlineFormattedText(line: string, keyPrefix: string): React.React
     } else if (token.startsWith('*') && token.endsWith('*')) {
       nodes.push(
         <em key={key} className="italic">
-          {renderInlineFormattedText(token.slice(1, -1), `${key}-i`)}
+          {renderInlineFormattedText(token.slice(1, -1), `${key}-i`, releaseId)}
         </em>
       );
     } else {
-      nodes.push(<TextWithDateChips key={key} text={token} />);
+      nodes.push(<TextWithDateChips key={key} text={token} releaseId={releaseId} />);
     }
     lastIdx = match.index + token.length;
   }
@@ -428,10 +433,13 @@ function renderInlineFormattedText(line: string, keyPrefix: string): React.React
       <TextWithDateChips
         key={`${keyPrefix}-tail-${tokenIdx++}`}
         text={line.slice(lastIdx)}
+        releaseId={releaseId}
       />
     );
   }
-  return nodes.length > 0 ? nodes : [<TextWithDateChips key={`${keyPrefix}-full`} text={line} />];
+  return nodes.length > 0
+    ? nodes
+    : [<TextWithDateChips key={`${keyPrefix}-full`} text={line} releaseId={releaseId} />];
 }
 
 /**
@@ -560,7 +568,8 @@ export const FormattedStatusText: React.FC<{
   text: string;
   compact?: boolean;
   className?: string;
-}> = ({ text, compact = false, className = '' }) => {
+  releaseId?: string;
+}> = ({ text, compact = false, className = '', releaseId }) => {
   const handleCopy = (e: React.ClipboardEvent<HTMLDivElement>) => {
     if (typeof window === 'undefined') return;
     const sel = window.getSelection();
@@ -578,7 +587,7 @@ export const FormattedStatusText: React.FC<{
         onCopy={handleCopy}
         className={`text-[11.5px] text-[#0C0C09] dark:text-zinc-200 leading-snug truncate select-text ${className}`}
       >
-        {renderInlineFormattedText(text.replace(/\r?\n+/g, ' · ').trim(), 'inline')}
+        {renderInlineFormattedText(text.replace(/\r?\n+/g, ' · ').trim(), 'inline', releaseId)}
       </div>
     );
   }
@@ -603,7 +612,7 @@ export const FormattedStatusText: React.FC<{
               className="flex items-start gap-1.5 pl-1"
             >
               <span data-status-marker="true" className="text-indigo-500 dark:text-indigo-400 font-bold select-none">•</span>
-              <span className="flex-1 break-words">{renderInlineFormattedText(ulMatch[1], `ul-${idx}`)}</span>
+              <span className="flex-1 break-words">{renderInlineFormattedText(ulMatch[1], `ul-${idx}`, releaseId)}</span>
             </div>
           );
         }
@@ -621,7 +630,7 @@ export const FormattedStatusText: React.FC<{
               <span data-status-marker="true" className="font-mono text-[11px] font-bold text-indigo-600 dark:text-indigo-400 select-none">
                 {`${olMatch[1]}.`}
               </span>
-              <span className="flex-1 break-words">{renderInlineFormattedText(olMatch[2], `ol-${idx}`)}</span>
+              <span className="flex-1 break-words">{renderInlineFormattedText(olMatch[2], `ol-${idx}`, releaseId)}</span>
             </div>
           );
         }
@@ -634,7 +643,7 @@ export const FormattedStatusText: React.FC<{
             style={indentStyle}
             className="whitespace-pre-wrap break-words min-h-[1em]"
           >
-            {body ? renderInlineFormattedText(body, `p-${idx}`) : '\u00A0'}
+            {body ? renderInlineFormattedText(body, `p-${idx}`, releaseId) : '\u00A0'}
           </div>
         );
       })}
@@ -1621,7 +1630,7 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
                       }}
                       title={onUpdateItem ? 'Doble clic para editar seguimiento de esta tarea' : undefined}
                     >
-                      <FormattedStatusText text={note.text} />
+                      <FormattedStatusText text={note.text} releaseId={subItem.releaseId || project?.releaseId} />
                     </div>
                   )}
                 </div>

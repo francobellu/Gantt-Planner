@@ -28,6 +28,7 @@ import {
   formatCommentShortDate,
   FormattedStatusText,
 } from './StatusCommentsPanel';
+import { TextWithDateChips } from './DateChipBadge';
 import { UnifiedColumnKey } from './UnifiedTableColumns';
 
 const TEAM_COLOR_BADGE_MAP: Record<string, { container: string; dot: string }> = {
@@ -214,9 +215,10 @@ export const InlineClickTextCell: React.FC<{
   placeholder?: string;
   className?: string;
   multiline?: boolean;
+  releaseId?: string;
   testId?: string;
   onCommit: (next: string) => void;
-}> = ({ value, placeholder = '—', className = '', multiline = false, testId, onCommit }) => {
+}> = ({ value, placeholder = '—', className = '', multiline = false, releaseId, testId, onCommit }) => {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
 
@@ -297,7 +299,11 @@ export const InlineClickTextCell: React.FC<{
         multiline ? 'whitespace-pre-wrap break-words leading-snug' : 'truncate'
       } ${className}`}
     >
-      {value || <span className="opacity-45 font-normal">{placeholder}</span>}
+      {value ? (
+        <TextWithDateChips text={value} releaseId={releaseId} />
+      ) : (
+        <span className="opacity-45 font-normal">{placeholder}</span>
+      )}
     </div>
   );
 };
@@ -318,11 +324,12 @@ export const StatusCommentsInlineCell: React.FC<{
   latest: StatusCommentsInlineEntry | undefined;
   count: number;
   compact: boolean;
+  releaseId?: string;
   openTestId?: string;
   countTestId?: string;
   rollupOriginTestId?: string;
   onOpen: () => void;
-}> = ({ latest, count, compact, openTestId, countTestId, rollupOriginTestId, onOpen }) => {
+}> = ({ latest, count, compact, releaseId, openTestId, countTestId, rollupOriginTestId, onOpen }) => {
   const [copiedCell, setCopiedCell] = useState(false);
 
       if (!latest) {
@@ -387,7 +394,7 @@ export const StatusCommentsInlineCell: React.FC<{
             {`↳ ${latest.sourceCode}${latest.sourceName ? ` · ${latest.sourceName}` : ''}`}
           </div>
         )}
-        <FormattedStatusText text={latest.text} compact={compact} />
+        <FormattedStatusText text={latest.text} compact={compact} releaseId={releaseId} />
         {!compact && (
           <div className="flex items-center gap-1.5 flex-wrap font-mono text-[9.5px] text-[#6B6B66] dark:text-zinc-400 select-none">
             <span>{`Editado ${formatCommentShortDate(latest.updatedAt || latest.createdAt)}`}</span>
@@ -869,6 +876,7 @@ export function renderUnifiedProjectCell(
             latest={latest}
             count={count}
             compact={isFixedRowHeight}
+            releaseId={project.releaseId}
             openTestId={`unified-open-comments-proj-${project.id}`}
             countTestId={`unified-comments-count-proj-${project.id}`}
             rollupOriginTestId={`unified-rollup-origin-proj-${project.id}`}
@@ -898,6 +906,7 @@ export function renderUnifiedProjectCell(
             placeholder="Sin notas"
             className="text-[11.5px] text-[#6B6B66] dark:text-zinc-300"
             multiline={!isFixedRowHeight}
+            releaseId={project.releaseId}
             onCommit={(next) => onUpdateProject?.({ ...project, description: next })}
           />
         </div>
@@ -1416,6 +1425,7 @@ export function renderUnifiedItemCell(
             latest={latest}
             count={count}
             compact={isFixedRowHeight}
+            releaseId={effRelId}
             openTestId={`unified-open-comments-item-${item.id}`}
             countTestId={`unified-comments-count-item-${item.id}`}
             onOpen={() =>
@@ -1443,6 +1453,7 @@ export function renderUnifiedItemCell(
             placeholder="Sin notas"
             className="text-[11.5px] text-[#6B6B66] dark:text-zinc-300"
             multiline={!isFixedRowHeight}
+            releaseId={effRelId}
             onCommit={(next) => onUpdateItem?.({ ...item, notes: next }, false)}
           />
         </div>

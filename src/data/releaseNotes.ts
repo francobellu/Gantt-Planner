@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.53.0',
+    date: '07 Dic 2026',
+    title: 'Detector de fechas, Quality Gates, #etiquetas y página Calendario',
+    isLatest: true,
+    features: [
+      'Detección automática de fechas (dd/mm/aaaa, d/m, 27.3, mierc 3 feb, 16 de Diciembre), Quality Gates del catálogo (QG1-QG9, RC, UAT, PREPRO, 1L, IOP) y #etiquetas como fichas clicables en Seguimiento y Notas',
+      'Nueva página Calendario con cuadrícula mensual, agenda vinculada por elemento y navegación bidireccional',
+    ],
+  },
+  {
     version: '1.52.4',
     date: '07 Dic 2026',
     title: 'Base de detector de fechas y etiquetas en texto',
-    isLatest: true,
     features: [
       'Añadido detector de fechas numéricas y en español con soporte de etiquetas # y renderizado en fichas dentro de Seguimiento',
     ],

@@ -1,5 +1,13 @@
-import { ComputedGanttItem, GanttItem, GanttProject, TaskColor } from '../types/gantt';
+import {
+  ComputedGanttItem,
+  GanttItem,
+  GanttProject,
+  Release,
+  ReleaseMilestone,
+  TaskColor,
+} from '../types/gantt';
 import { getUnifiedStatusNote } from './ganttEngine';
+import { RELEASE_MILESTONE_DEFINITIONS } from './releaseEngine';
 
 export interface DetectedDateMatch {
   rawText: string;
@@ -12,6 +20,16 @@ export interface DetectedDateMatch {
   endIndex: number;
 }
 
+export interface DetectedQualityGateMatch {
+  rawText: string;
+  canonicalCode: string;
+  definitionId: string;
+  label: string;
+  color: TaskColor;
+  startIndex: number;
+  endIndex: number;
+}
+
 export interface DetectedHashtagMatch {
   rawText: string; // includes '#'
   tag: string;     // without '#'
@@ -19,8 +37,14 @@ export interface DetectedHashtagMatch {
   endIndex: number;
 }
 
+export type InlineRichToken =
+  | { kind: 'date'; match: DetectedDateMatch }
+  | { kind: 'qg'; match: DetectedQualityGateMatch }
+  | { kind: 'hashtag'; match: DetectedHashtagMatch };
+
 export interface CalendarDateEntry {
   id: string;
+  kind: 'date' | 'qg';
   isoDate: string;
   rawText: string;
   entityType: 'project' | 'task' | 'milestone';
@@ -33,6 +57,10 @@ export interface CalendarDateEntry {
   source: 'Seguimiento' | 'Notas';
   contextText: string;
   hashtags?: string[];
+  qgCode?: string;
+  qgLabel?: string;
+  releaseCode?: string;
+  driftWarning?: string;
 }
 
 const WEEKDAY_PATTERN =
@@ -248,6 +276,137 @@ export function detectHashtagsInText(text: string): DetectedHashtagMatch[] {
   return out;
 }
 
+const DEFINITION_BY_ID = new Map(RELEASE_MILESTONE_DEFINITIONS.map((d) => [d.id, d]));
+
+function resolveQgDefinition(rawCode: string): {
+  definitionId: string;
+  canonicalCode: string;
+} | null {
+  const upper = rawCode.toUpperCase().replace(/\s+/g, ' ').trim();
+  const qgMatch = upper.match(/^QG[\s-]*(5\.1,6|5\.1|[1-9])$/);
+  if (qgMatch) {
+    const suffix = qgMatch[1];
+    if (suffix === '5.1,6' || suffix === '5.1' || suffix === '6') {
+      return { definitionId: 'qg5_1_6', canonicalCode: `QG${suffix}` };
+    }
+    return { definitionId: `qg${suffix}`, canonicalCode: `QG${suffix}` };
+  }
+  if (upper === 'RC INI') return { definitionId: 'rc_ini', canonicalCode: 'RC INI' };
+  if (upper === 'RC FIN') return { definitionId: 'rc_fin', canonicalCode: 'RC FIN' };
+  if (upper === 'UAT INI') return { definitionId: 'uat_ini', canonicalCode: 'UAT INI' };
+  if (upper === 'PREPRO INI') return { definitionId: 'pre_ini', canonicalCode: 'PREPRO INI' };
+  if (upper === 'PREPRO FIN') return { definitionId: 'pre_fin', canonicalCode: 'PREPRO FIN' };
+  if (upper === '1L') return { definitionId: 'prod_1l', canonicalCode: '1L' };
+  if (upper === 'IOP') return { definitionId: 'iop', canonicalCode: 'IOP' };
+  return null;
+}
+
+/**
+ * Detects Quality Gates (QG1..QG9, QG5.1, QG6, QG5.1,6) and Release milestone
+ * codes (RC INI, RC FIN, UAT INI, PREPRO INI, PREPRO FIN, 1L, IOP).
+ */
+export function detectQualityGatesInText(text: string): DetectedQualityGateMatch[] {
+  if (!text || typeof text !== 'string') return [];
+  const matches: DetectedQualityGateMatch[] = [];
+
+  const ciRe =
+    /(?<![A-Za-z0-9À-ÿ_])(QG[\s-]*(?:5\.1,6|5\.1|[1-9])|RC\s+(?:INI|FIN)|UAT\s+INI|PREPRO\s+(?:INI|FIN))(?![A-Za-z0-9À-ÿ_.])/gi;
+  let m: RegExpExecArray | null;
+  while ((m = ciRe.exec(text)) !== null) {
+    const resolved = resolveQgDefinition(m[1]);
+    if (!resolved) continue;
+    const def = DEFINITION_BY_ID.get(resolved.definitionId);
+    matches.push({
+      rawText: m[0],
+      canonicalCode: resolved.canonicalCode,
+      definitionId: resolved.definitionId,
+      label: def?.name || resolved.canonicalCode,
+      color: def?.color || 'amber',
+      startIndex: m.index,
+      endIndex: m.index + m[0].length,
+    });
+  }
+
+  // Case-sensitive uppercase-only milestones ("1L", "IOP")
+  const csRe = /(?<![A-Za-z0-9À-ÿ_])(1L|IOP)(?![A-Za-z0-9À-ÿ_])/g;
+  while ((m = csRe.exec(text)) !== null) {
+    const resolved = resolveQgDefinition(m[1]);
+    if (!resolved) continue;
+    const def = DEFINITION_BY_ID.get(resolved.definitionId);
+    matches.push({
+      rawText: m[0],
+      canonicalCode: resolved.canonicalCode,
+      definitionId: resolved.definitionId,
+      label: def?.name || resolved.canonicalCode,
+      color: def?.color || 'emerald',
+      startIndex: m.index,
+      endIndex: m.index + m[0].length,
+    });
+  }
+
+  matches.sort((a, b) => a.startIndex - b.startIndex || b.endIndex - a.endIndex);
+  const nonOverlapping: DetectedQualityGateMatch[] = [];
+  let cursor = 0;
+  for (const item of matches) {
+    if (item.startIndex < cursor) continue;
+    nonOverlapping.push(item);
+    cursor = item.endIndex;
+  }
+  return nonOverlapping;
+}
+
+export function resolveQualityGateMilestoneForRelease(
+  definitionId: string,
+  release?: Release
+): ReleaseMilestone | undefined {
+  if (!release || !Array.isArray(release.milestones)) return undefined;
+  return release.milestones.find(
+    (ms) =>
+      ms.key === definitionId ||
+      ms.id === definitionId ||
+      ms.code?.toUpperCase().replace(/\s+/g, ' ').trim() ===
+        DEFINITION_BY_ID.get(definitionId)?.code
+  );
+}
+
+/**
+ * Tokenizes plain text into non-overlapping date, Quality Gate, and hashtag tokens
+ * sorted by start index (longer spans win on ties).
+ */
+export function tokenizeRichInlineText(
+  text: string,
+  referenceDate: Date = new Date()
+): InlineRichToken[] {
+  if (!text || typeof text !== 'string') return [];
+
+  const all: InlineRichToken[] = [
+    ...detectDatesInText(text, referenceDate).map(
+      (match): InlineRichToken => ({ kind: 'date', match })
+    ),
+    ...detectQualityGatesInText(text).map(
+      (match): InlineRichToken => ({ kind: 'qg', match })
+    ),
+    ...detectHashtagsInText(text).map(
+      (match): InlineRichToken => ({ kind: 'hashtag', match })
+    ),
+  ];
+
+  all.sort(
+    (a, b) =>
+      a.match.startIndex - b.match.startIndex ||
+      b.match.endIndex - a.match.endIndex
+  );
+
+  const result: InlineRichToken[] = [];
+  let cursor = 0;
+  for (const tok of all) {
+    if (tok.match.startIndex < cursor) continue;
+    result.push(tok);
+    cursor = tok.match.endIndex;
+  }
+  return result;
+}
+
 export function stripStatusMarkdownTokens(raw: string): string {
   return raw
     .replace(/\{c:#[0-9a-fA-F]{6}\}/g, '')
@@ -256,14 +415,121 @@ export function stripStatusMarkdownTokens(raw: string): string {
     .replace(/(^|\s)\*([^*\n]+)\*(?=\s|$)/g, '$1$2');
 }
 
+function collectEntityEntries(params: {
+  entries: CalendarDateEntry[];
+  seen: Set<string>;
+  entityType: 'project' | 'task' | 'milestone';
+  entityId: string;
+  entityCode: string;
+  entityName: string;
+  projectId: string;
+  projectName: string;
+  projectColor: TaskColor;
+  release?: Release;
+  sources: Array<{ source: 'Seguimiento' | 'Notas'; text: string }>;
+  referenceDate: Date;
+}) {
+  const {
+    entries,
+    seen,
+    entityType,
+    entityId,
+    entityCode,
+    entityName,
+    projectId,
+    projectName,
+    projectColor,
+    release,
+    sources,
+    referenceDate,
+  } = params;
+
+  for (const src of sources) {
+    const dateMatches = detectDatesInText(src.text, referenceDate);
+    const qgMatches = detectQualityGatesInText(src.text);
+    const hashtags = Array.from(new Set(detectHashtagsInText(src.text).map((h) => h.tag)));
+
+    for (const match of dateMatches) {
+      const dedupKey = `date:${entityType}:${entityId}:${match.isoDate}:${stripAccentsLower(match.rawText)}`;
+      if (seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
+      const snippetStart = Math.max(0, match.startIndex - 40);
+      const snippetEnd = Math.min(src.text.length, match.endIndex + 45);
+      entries.push({
+        id: `cal-${dedupKey}`,
+        kind: 'date',
+        isoDate: match.isoDate,
+        rawText: match.rawText,
+        entityType,
+        entityId,
+        entityCode,
+        entityName,
+        projectId,
+        projectName,
+        projectColor,
+        source: src.source,
+        contextText: src.text.slice(snippetStart, snippetEnd).replace(/\s+/g, ' ').trim(),
+        ...(hashtags.length > 0 ? { hashtags } : {}),
+      });
+    }
+
+    for (const qg of qgMatches) {
+      const milestone = resolveQualityGateMilestoneForRelease(qg.definitionId, release);
+      if (!milestone?.date) continue;
+      const dedupKey = `qg:${entityType}:${entityId}:${qg.definitionId}:${milestone.date}`;
+      if (seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
+
+      // Option 2.1: Detect adjacent explicit date differing from official Release milestone date
+      const adjacentDate = dateMatches.find((dm) => {
+        const dist =
+          dm.startIndex >= qg.endIndex
+            ? dm.startIndex - qg.endIndex
+            : qg.startIndex - dm.endIndex;
+        return dist >= 0 && dist <= 25 && dm.isoDate !== milestone.date;
+      });
+
+      const snippetStart = Math.max(0, qg.startIndex - 40);
+      const snippetEnd = Math.min(src.text.length, qg.endIndex + 45);
+      entries.push({
+        id: `cal-${dedupKey}`,
+        kind: 'qg',
+        isoDate: milestone.date,
+        rawText: qg.canonicalCode,
+        qgCode: qg.canonicalCode,
+        qgLabel: milestone.name || qg.label,
+        releaseCode: release?.code,
+        ...(adjacentDate
+          ? {
+              driftWarning: `En texto dice "${adjacentDate.rawText}" (${adjacentDate.isoDate}), fecha oficial ${release?.code || 'Release'}: ${milestone.date}`,
+            }
+          : {}),
+        entityType,
+        entityId,
+        entityCode,
+        entityName,
+        projectId,
+        projectName,
+        projectColor,
+        source: src.source,
+        contextText: src.text.slice(snippetStart, snippetEnd).replace(/\s+/g, ' ').trim(),
+        ...(hashtags.length > 0 ? { hashtags } : {}),
+      });
+    }
+  }
+}
+
 export function extractCalendarEntriesFromPlan(
   projects: GanttProject[],
   items: Array<GanttItem | ComputedGanttItem>,
+  releases: Release[] = [],
   referenceDate: Date = new Date()
 ): CalendarDateEntry[] {
   const entries: CalendarDateEntry[] = [];
   const seen = new Set<string>();
   const projectMap = new Map<string, GanttProject>();
+  const releaseMap = new Map<string, Release>();
+  releases.forEach((r) => releaseMap.set(r.id, r));
 
   projects.forEach((p, idx) => {
     projectMap.set(p.id, p);
@@ -277,38 +543,29 @@ export function extractCalendarEntriesFromPlan(
       sources.push({ source: 'Notas', text: p.description });
     }
 
-    for (const src of sources) {
-      const matches = detectDatesInText(src.text, referenceDate);
-      const hashtags = Array.from(new Set(detectHashtagsInText(src.text).map((h) => h.tag)));
-      for (const match of matches) {
-        const dedupKey = `project:${p.id}:${match.isoDate}:${stripAccentsLower(match.rawText)}`;
-        if (seen.has(dedupKey)) continue;
-        seen.add(dedupKey);
-        const snippetStart = Math.max(0, match.startIndex - 40);
-        const snippetEnd = Math.min(src.text.length, match.endIndex + 45);
-        entries.push({
-          id: `cal-${dedupKey}`,
-          isoDate: match.isoDate,
-          rawText: match.rawText,
-          entityType: 'project',
-          entityId: p.id,
-          entityCode: pCode,
-          entityName: p.name,
-          projectId: p.id,
-          projectName: p.name,
-          projectColor: p.color || 'indigo',
-          source: src.source,
-          contextText: src.text.slice(snippetStart, snippetEnd).replace(/\s+/g, ' ').trim(),
-          ...(hashtags.length > 0 ? { hashtags } : {}),
-        });
-      }
-    }
+    collectEntityEntries({
+      entries,
+      seen,
+      entityType: 'project',
+      entityId: p.id,
+      entityCode: pCode,
+      entityName: p.name,
+      projectId: p.id,
+      projectName: p.name,
+      projectColor: p.color || 'indigo',
+      release: p.releaseId ? releaseMap.get(p.releaseId) : undefined,
+      sources,
+      referenceDate,
+    });
   });
 
   items.forEach((it, idx) => {
     const parentProj = it.projectId ? projectMap.get(it.projectId) : undefined;
     const computed = it as Partial<ComputedGanttItem>;
-    const entityCode = computed.displayId || computed.wbsCode || (computed.wbs ? `T${computed.wbs}` : `T${idx + 1}`);
+    const entityCode =
+      computed.displayId ||
+      computed.wbsCode ||
+      (computed.wbs ? `T${computed.wbs}` : `T${idx + 1}`);
     const unified = getUnifiedStatusNote(it.statusComments);
     const sources: Array<{ source: 'Seguimiento' | 'Notas'; text: string }> = [];
     if (unified.text) {
@@ -317,33 +574,22 @@ export function extractCalendarEntriesFromPlan(
     if (it.notes) {
       sources.push({ source: 'Notas', text: it.notes });
     }
+    const effRelId = it.releaseId || parentProj?.releaseId;
 
-    for (const src of sources) {
-      const matches = detectDatesInText(src.text, referenceDate);
-      const hashtags = Array.from(new Set(detectHashtagsInText(src.text).map((h) => h.tag)));
-      for (const match of matches) {
-        const dedupKey = `${it.type}:${it.id}:${match.isoDate}:${stripAccentsLower(match.rawText)}`;
-        if (seen.has(dedupKey)) continue;
-        seen.add(dedupKey);
-        const snippetStart = Math.max(0, match.startIndex - 40);
-        const snippetEnd = Math.min(src.text.length, match.endIndex + 45);
-        entries.push({
-          id: `cal-${dedupKey}`,
-          isoDate: match.isoDate,
-          rawText: match.rawText,
-          entityType: it.type === 'milestone' ? 'milestone' : 'task',
-          entityId: it.id,
-          entityCode,
-          entityName: it.name,
-          projectId: it.projectId || '',
-          projectName: parentProj?.name || 'Sin proyecto',
-          projectColor: it.color || parentProj?.color || 'indigo',
-          source: src.source,
-          contextText: src.text.slice(snippetStart, snippetEnd).replace(/\s+/g, ' ').trim(),
-          ...(hashtags.length > 0 ? { hashtags } : {}),
-        });
-      }
-    }
+    collectEntityEntries({
+      entries,
+      seen,
+      entityType: it.type === 'milestone' ? 'milestone' : 'task',
+      entityId: it.id,
+      entityCode,
+      entityName: it.name,
+      projectId: it.projectId || '',
+      projectName: parentProj?.name || 'Sin proyecto',
+      projectColor: it.color || parentProj?.color || 'indigo',
+      release: effRelId ? releaseMap.get(effRelId) : undefined,
+      sources,
+      referenceDate,
+    });
   });
 
   return entries.sort((a, b) => a.isoDate.localeCompare(b.isoDate));

@@ -133,6 +133,9 @@ import { useWorkspaceTabs } from './hooks/useWorkspaceTabs';
 import { PlanHistoryPage } from './components/PlanHistoryPage';
 import { HelpPage } from './components/HelpPage';
 import { FreeNotesPage } from './components/FreeNotesPage';
+import { CalendarPage } from './components/CalendarPage';
+import { RichChipNavigationContext } from './components/DateChipBadge';
+import { extractCalendarEntriesFromPlan } from './utils/dateDetector';
 import { useFreeNotes } from './hooks/useFreeNotes';
 import type { FreeNoteMentionEntityType } from './types/notes';
 import { buildMentionCandidates } from './utils/notesEngine';
@@ -349,7 +352,7 @@ function loadInitialWorkspaceState(
 }
 
 interface PersistedPageViewStates {
-  lastView?: 'gantt' | 'history' | 'help' | 'reports' | 'projects' | 'notes';
+  lastView?: 'gantt' | 'history' | 'help' | 'reports' | 'projects' | 'notes' | 'calendar';
   gantt?: GanttViewStateSnapshot;
   history?: PlanHistoryViewStateSnapshot;
   help?: HelpViewStateSnapshot;
@@ -398,7 +401,7 @@ export function App({
   initialRightSidebarTab = 'commits',
 }: {
   initialScenarioId?: string;
-  initialView?: 'gantt' | 'history' | 'projects' | 'reports' | 'help' | 'notes';
+  initialView?: 'gantt' | 'history' | 'projects' | 'reports' | 'help' | 'notes' | 'calendar';
   initialSelectedProjectIds?: string[];
   initialShowTable?: boolean;
   initialProjectMenuOpen?: boolean;
@@ -467,11 +470,13 @@ export function App({
     workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, { showTable: resolved });
   };
 
-  const [currentView, setCurrentView] = useState<'gantt' | 'history' | 'help' | 'notes'>(() => {
+  const [currentView, setCurrentView] = useState<'gantt' | 'history' | 'help' | 'notes' | 'calendar'>(() => {
     const raw = initialView || pageViewStateRef.current.lastView || 'gantt';
-    if (raw === 'history' || raw === 'help' || raw === 'notes') return raw;
+    if (raw === 'history' || raw === 'help' || raw === 'notes' || raw === 'calendar') return raw;
     return 'gantt';
   });
+  const [calendarFocusedDate, setCalendarFocusedDate] = useState<string | null>(null);
+  const [calendarTagFilter, setCalendarTagFilter] = useState<string | null>(null);
   const currentViewRef = useRef(currentView);
   currentViewRef.current = currentView;
 
@@ -499,7 +504,7 @@ export function App({
   }, [showExcelMenu]);
 
   const navigateToView = (
-    nextView: 'gantt' | 'history' | 'help' | 'reports' | 'projects' | 'notes'
+    nextView: 'gantt' | 'history' | 'help' | 'reports' | 'projects' | 'notes' | 'calendar'
   ) => {
     if (nextView === 'reports') {
       beforeViewFormatChangeRef.current?.();
@@ -507,8 +512,11 @@ export function App({
       setCurrentView('gantt');
       return;
     }
-    const normalized: 'gantt' | 'history' | 'help' | 'notes' =
-      nextView === 'history' || nextView === 'help' || nextView === 'notes'
+    const normalized: 'gantt' | 'history' | 'help' | 'notes' | 'calendar' =
+      nextView === 'history' ||
+      nextView === 'help' ||
+      nextView === 'notes' ||
+      nextView === 'calendar'
         ? nextView
         : 'gantt';
     if (normalized === currentView) return;
@@ -2014,7 +2022,11 @@ export function App({
               searchEl.focus();
               searchEl.select();
             }
-          } else if (!panelShortcutsRef.current.showSettingsModal && currentViewRef.current !== 'notes') {
+          } else if (
+            !panelShortcutsRef.current.showSettingsModal &&
+            currentViewRef.current !== 'notes' &&
+            currentViewRef.current !== 'calendar'
+          ) {
             if (keyLower === 'd') {
               e.preventDefault();
               setShowCommitsSidebar(true);
@@ -2293,6 +2305,23 @@ export function App({
       ]),
     [releases, effectiveProjects, computedItems]
   );
+
+  const calendarEntries = useMemo(
+    () => extractCalendarEntriesFromPlan(effectiveProjects, computedItems, releases),
+    [effectiveProjects, computedItems, releases]
+  );
+
+  const handleOpenDateInCalendar = (isoDate: string) => {
+    setCalendarFocusedDate(isoDate);
+    setCurrentView('calendar');
+  };
+
+  const handleSelectInlineHashtag = (tag: string) => {
+    setCalendarTagFilter((prev) =>
+      prev && prev.toLowerCase() === tag.toLowerCase() && currentView === 'calendar' ? null : tag
+    );
+    setCurrentView('calendar');
+  };
 
   // Project KPI metrics (scoped to currently selected projects when a subset is selected)
   const metrics = useMemo(() => {
@@ -4142,6 +4171,33 @@ export function App({
             <span>Notas</span>
           </button>
 
+          {/* Acceso directo a Página de Calendario (Fechas y Quality Gates detectados) */}
+          <button
+            type="button"
+            data-testid="header-calendar-btn"
+            onClick={() => setCurrentView((v) => (v === 'calendar' ? 'gantt' : 'calendar'))}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border text-xs font-semibold transition cursor-pointer shrink-0 ${
+              currentView === 'calendar'
+                ? 'bg-[#0C0C09] border-[#0C0C09] text-white dark:bg-zinc-100 dark:border-white dark:text-[#0C0C09]'
+                : 'bg-white dark:bg-zinc-900 border-[#0C0C09]/35 dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
+            }`}
+            title={currentView === 'calendar' ? 'Volver al Cronograma' : 'Abrir Calendario de fechas y QGs'}
+          >
+            <Calendar className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+            <span>Calendario</span>
+            {calendarEntries.length > 0 && (
+              <span
+                className={`px-1.5 py-0 rounded-full font-mono text-[10px] font-bold ${
+                  currentView === 'calendar'
+                    ? 'bg-white/20 text-white dark:bg-black/15 dark:text-[#0C0C09]'
+                    : 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                }`}
+              >
+                {calendarEntries.length}
+              </span>
+            )}
+          </button>
+
           {/* Indicador discreto cuando hay proyectos ocultos (la gestión completa está en Ajustes → Proyectos) */}
           {selectedProjectIds.length < effectiveProjects.length && (
             <button
@@ -4455,6 +4511,13 @@ export function App({
       )}
 
       {/* Main Content Area + Right Commit History Sidebar */}
+      <RichChipNavigationContext.Provider
+        value={{
+          onOpenDateInCalendar: handleOpenDateInCalendar,
+          onSelectHashtag: handleSelectInlineHashtag,
+          releases,
+        }}
+      >
       <div
         className={`flex flex-1 min-h-0 w-full ${
           currentView === 'gantt' || currentView === 'notes' ? 'overflow-hidden' : ''
@@ -4468,7 +4531,22 @@ export function App({
               : 'px-2 sm:px-4 py-2 sm:py-3 gap-2'
           }`}
         >
-        {currentView === 'notes' ? (
+        {currentView === 'calendar' ? (
+          <CalendarPage
+            entries={calendarEntries}
+            focusedDate={calendarFocusedDate}
+            activeTagFilter={calendarTagFilter}
+            onChangeTagFilter={setCalendarTagFilter}
+            onBackToGantt={() => navigateToView('gantt')}
+            onNavigateToEntity={(target) =>
+              handleNavigateFromNoteMention({
+                id: target.id,
+                entityType: target.entityType,
+                label: target.label,
+              })
+            }
+          />
+        ) : currentView === 'notes' ? (
           <FreeNotesPage
             notes={freeNotes.notes}
             activeNoteId={freeNotes.activeNoteId}
@@ -4687,7 +4765,7 @@ export function App({
         )}
         </main>
 
-        {showCommitsSidebar && currentView !== 'notes' && (
+        {showCommitsSidebar && currentView !== 'notes' && currentView !== 'calendar' && (
           <RightSidePanel
             activeTab={rightSidebarTab}
             onChangeTab={setRightSidebarTab}
@@ -4751,6 +4829,7 @@ export function App({
           />
         )}
       </div>
+      </RichChipNavigationContext.Provider>
 
       {/* Modal de Creación de Proyecto con Selección de Release */}
       {createProjectModalOpen && (
