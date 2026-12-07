@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.51.2',
+    date: '07 Dic 2026',
+    title: 'Eliminar tareas, hitos y proyectos desde el panel lateral de detalle',
+    isLatest: true,
+    features: [
+      'Añadir botón Eliminar visible en la cabecera y pie del RightSidePanel tanto para tareas/hitos como para proyectos',
+      'Conectar onDeleteProject con confirmación y protección de proyectos bloqueados',
+      'Limpiar la selección tras eliminar el elemento activo',
+    ],
+  },
+  {
     version: '1.51.1',
     date: '07 Dic 2026',
     title: 'Soporte de Undo/Redo para operaciones de Duplicados',
-    isLatest: true,
     features: [
       'Registrar descartar duplicado y descartar todos los duplicados en el historial Undo/Redo (Cmd+Z / Cmd+Shift+Z)',
       'Restaurar alertas de duplicados descartadas al deshacer, rehacer, restaurar snapshot o revertir cambio selectivo',

@@ -2321,6 +2321,12 @@ export function App({
 
   const handleDeleteItem = (id: string) => {
     const itemToDelete = items.find((it) => it.id === id);
+    if (
+      itemToDelete?.projectId &&
+      !guardAppProjectUnlocked(itemToDelete.projectId, 'eliminar la tarea')
+    ) {
+      return;
+    }
     const next = items
       .filter((it) => it.id !== id)
       .map((it) => ({
@@ -2328,6 +2334,9 @@ export function App({
         dependencies: it.dependencies.filter((depId) => depId !== id),
       }));
     setItems(next);
+    if (selectedEntity?.type === 'task' && selectedEntity.id === id) {
+      setSelectedEntity(null);
+    }
     const isM = itemToDelete?.type === 'milestone';
     const desc = itemToDelete
       ? `Eliminar ${isM ? 'hito' : 'tarea'} '${itemToDelete.name}'`
@@ -3108,6 +3117,14 @@ export function App({
     });
     if (selectedProjectId === projectId) {
       setSelectedProjectId('all');
+    }
+    if (
+      selectedEntity &&
+      ((selectedEntity.type === 'project' && selectedEntity.id === projectId) ||
+        (selectedEntity.type === 'task' &&
+          items.some((it) => it.id === selectedEntity.id && it.projectId === projectId)))
+    ) {
+      setSelectedEntity(null);
     }
     recordPlanChange(
       'delete_project',
@@ -4508,6 +4525,7 @@ export function App({
             onUpdateItem={handleUpdateInline}
             onDeleteTask={handleDeleteItem}
             onUpdateProject={handleUpdateProject}
+            onDeleteProject={handleDeleteProject}
             onToggleProjectLock={(proj) => {
               if (proj.locked) {
                 setAppLockedAlert({

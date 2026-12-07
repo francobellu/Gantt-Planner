@@ -93,6 +93,7 @@ interface RightSidePanelProps {
   onUpdateItem: (item: GanttItem, cascade: boolean) => void;
   onDeleteTask: (itemId: string) => void;
   onUpdateProject: (project: GanttProject) => void;
+  onDeleteProject?: (projectId: string) => void;
   onToggleProjectLock: (project: GanttProject) => void;
   isFocusMode: boolean;
   focusEntity: FocusEntity | null;
@@ -174,6 +175,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
   onUpdateItem,
   onDeleteTask,
   onUpdateProject,
+  onDeleteProject,
   onToggleProjectLock,
   isFocusMode,
   focusEntity,
@@ -1426,6 +1428,21 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                       )}
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    data-testid="sidebar-header-delete-task-btn"
+                    disabled={isLocked}
+                    onClick={() => onDeleteTask(selectedTask.id)}
+                    title={
+                      isLocked
+                        ? 'Proyecto bloqueado: desbloquéalo para eliminar'
+                        : `Eliminar ${taskType === 'milestone' ? 'hito' : 'tarea'}`
+                    }
+                    className="px-2 py-0.5 rounded-[3px] border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 disabled:opacity-40 disabled:cursor-not-allowed text-[11px] font-medium flex items-center gap-1 shrink-0 cursor-pointer transition"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Eliminar</span>
+                  </button>
                 </div>
 
                 {selectedTask.hasConflict && (
@@ -2140,9 +2157,15 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
 
                   <button
                     type="button"
+                    data-testid="sidebar-delete-task-btn"
+                    disabled={isLocked}
                     onClick={() => onDeleteTask(selectedTask.id)}
-                    className="p-1.5 rounded-[3px] border border-rose-200 dark:border-rose-900 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
-                    title="Eliminar"
+                    className="p-1.5 rounded-[3px] border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    title={
+                      isLocked
+                        ? 'Proyecto bloqueado: desbloquéalo para eliminar'
+                        : `Eliminar ${taskType === 'milestone' ? 'hito' : 'tarea'}`
+                    }
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -2219,6 +2242,23 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                       )}
                     </div>
                   </div>
+                  {onDeleteProject && (
+                    <button
+                      type="button"
+                      data-testid="sidebar-header-delete-project-btn"
+                      disabled={isProjLocked}
+                      onClick={() => onDeleteProject(selectedProject.id)}
+                      title={
+                        isProjLocked
+                          ? 'Proyecto bloqueado: desbloquéalo para eliminar'
+                          : 'Eliminar proyecto'
+                      }
+                      className="px-2 py-0.5 rounded-[3px] border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 disabled:opacity-40 disabled:cursor-not-allowed text-[11px] font-medium flex items-center gap-1 shrink-0 cursor-pointer transition"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Eliminar</span>
+                    </button>
+                  )}
                 </div>
 
                 {/* Editable Project Name */}
@@ -2573,24 +2613,42 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                     <span>{isProjLocked ? 'Desbloquear' : 'Bloquear'}</span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (isFocusMode && focusEntity?.type === 'project' && focusEntity.id === selectedProject.id) {
-                        onExitFocusMode();
-                      } else {
-                        onSetFocusEntity({ type: 'project', id: selectedProject.id, name: selectedProject.name });
-                      }
-                    }}
-                    className="px-2.5 py-1 rounded-[3px] bg-[#0C0C09] hover:bg-[#312C85] dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-[#0C0C09] font-semibold text-[11px] flex items-center gap-1 cursor-pointer"
-                  >
-                    <Crosshair className="w-3.5 h-3.5" />
-                    <span>
-                      {isFocusMode && focusEntity?.type === 'project' && focusEntity.id === selectedProject.id
-                        ? 'Salir Enfoque'
-                        : 'Enfocar Proyecto'}
-                    </span>
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isFocusMode && focusEntity?.type === 'project' && focusEntity.id === selectedProject.id) {
+                          onExitFocusMode();
+                        } else {
+                          onSetFocusEntity({ type: 'project', id: selectedProject.id, name: selectedProject.name });
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded-[3px] bg-[#0C0C09] hover:bg-[#312C85] dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-[#0C0C09] font-semibold text-[11px] flex items-center gap-1 cursor-pointer"
+                    >
+                      <Crosshair className="w-3.5 h-3.5" />
+                      <span>
+                        {isFocusMode && focusEntity?.type === 'project' && focusEntity.id === selectedProject.id
+                          ? 'Salir Enfoque'
+                          : 'Enfocar Proyecto'}
+                      </span>
+                    </button>
+                    {onDeleteProject && (
+                      <button
+                        type="button"
+                        data-testid="sidebar-delete-project-btn"
+                        disabled={isProjLocked}
+                        onClick={() => onDeleteProject(selectedProject.id)}
+                        className="p-1.5 rounded-[3px] border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                        title={
+                          isProjLocked
+                            ? 'Proyecto bloqueado: desbloquéalo para eliminar'
+                            : 'Eliminar proyecto'
+                        }
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             );
