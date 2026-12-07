@@ -31,6 +31,7 @@ import {
   saveUnifiedStatusNoteForItem,
   saveUnifiedStatusNoteForProject,
 } from '../utils/ganttEngine';
+import { TextWithDateChips } from './DateChipBadge';
 
 type StatusFormatAction = 'bold' | 'italic' | 'strike' | 'code' | 'ul' | 'ol' | 'indent' | 'outdent';
 
@@ -372,7 +373,12 @@ function renderInlineFormattedText(line: string, keyPrefix: string): React.React
   let tokenIdx = 0;
   while ((match = tokenRe.exec(line)) !== null) {
     if (match.index > lastIdx) {
-      nodes.push(line.slice(lastIdx, match.index));
+      nodes.push(
+        <TextWithDateChips
+          key={`${keyPrefix}-txt-${tokenIdx++}`}
+          text={line.slice(lastIdx, match.index)}
+        />
+      );
     }
     const token = match[0];
     const key = `${keyPrefix}-${tokenIdx++}`;
@@ -413,14 +419,19 @@ function renderInlineFormattedText(line: string, keyPrefix: string): React.React
         </em>
       );
     } else {
-      nodes.push(token);
+      nodes.push(<TextWithDateChips key={key} text={token} />);
     }
     lastIdx = match.index + token.length;
   }
   if (lastIdx < line.length) {
-    nodes.push(line.slice(lastIdx));
+    nodes.push(
+      <TextWithDateChips
+        key={`${keyPrefix}-tail-${tokenIdx++}`}
+        text={line.slice(lastIdx)}
+      />
+    );
   }
-  return nodes.length > 0 ? nodes : [line];
+  return nodes.length > 0 ? nodes : [<TextWithDateChips key={`${keyPrefix}-full`} text={line} />];
 }
 
 /**

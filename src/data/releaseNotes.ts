@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.52.4',
+    date: '07 Dic 2026',
+    title: 'Base de detector de fechas y etiquetas en texto',
+    isLatest: true,
+    features: [
+      'Añadido detector de fechas numéricas y en español con soporte de etiquetas # y renderizado en fichas dentro de Seguimiento',
+    ],
+  },
+  {
     version: '1.52.3',
     date: '07 Dic 2026',
     title: 'Preservar color de texto en negrita dentro de Seguimiento',
-    isLatest: true,
     features: [
       'Eliminado text-[#0C0C09] dark:text-white de <strong> en FormattedStatusText para que herede el color aplicado con {c:#HEX} tanto en la vista Tabla como en el panel de detalle',
     ],
