@@ -7,6 +7,8 @@ export const LOCAL_STORAGE_QUOTA_BYTES = 5 * 1024 * 1024;
 export const IDB_KEY_FREE_NOTES = 'ganttflow_free_notes_v1';
 export const IDB_KEY_HISTORY = 'ganttflow_pro_history_v1';
 export const IDB_KEY_SCENARIOS = 'ganttflow_pro_scenarios_v2';
+export const IDB_KEY_COMMITS = 'ganttflow_commits_v1';
+export const IDB_KEY_COMMIT_BASELINE = 'ganttflow_commit_baseline_v1';
 
 export interface StorageBreakdownEntry {
   key: string;
@@ -291,7 +293,7 @@ function classifyStorageKeyLabel(key: string): string {
     return 'Historial de cambios';
   }
   if (key === IDB_KEY_SCENARIOS) return 'Escenarios guardados';
-  if (key === 'ganttflow_commits_v1' || key === 'ganttflow_commit_baseline_v1') {
+  if (key === IDB_KEY_COMMITS || key === IDB_KEY_COMMIT_BASELINE) {
     return 'Commits / Baseline';
   }
   if (key === 'ganttflow_pro_releases_v1') return 'Releases';

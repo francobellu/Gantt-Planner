@@ -138,6 +138,8 @@ import type { FreeNoteMentionEntityType } from './types/notes';
 import { buildMentionCandidates } from './utils/notesEngine';
 import {
   compactLocalStorageHistoryFallback,
+  IDB_KEY_COMMIT_BASELINE,
+  IDB_KEY_COMMITS,
   idbSet,
   isIndexedDbAvailable,
   migrateKeyFromLocalStorageToIdb,
@@ -175,6 +177,7 @@ const RELEASES_STORAGE_KEY = 'ganttflow_pro_releases_v1';
 const RELEASE_GUIDE_VISIBILITY_KEY = 'ganttflow_release_guide_visibility';
 const GROUPING_MODE_KEY = 'ganttflow_grouping_mode';
 const HIDDEN_RELEASES_STORAGE_KEY = 'ganttflow_hidden_releases';
+const CLEAR_HISTORY_ON_COMMIT_STORAGE_KEY = 'ganttflow_clear_history_on_commit_v1';
 
 interface InitialWorkspaceState {
   activeScenarioId: string;
@@ -692,11 +695,32 @@ export function App({
       }
     } catch {}
   }, [workCalendar]);
+  const [clearHistoryOnCommit, setClearHistoryOnCommit] = useState<boolean>(() => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const raw = window.localStorage.getItem(CLEAR_HISTORY_ON_COMMIT_STORAGE_KEY);
+        if (raw === 'false') return false;
+      }
+    } catch {}
+    return true;
+  });
+
+  useEffect(() => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(
+          CLEAR_HISTORY_ON_COMMIT_STORAGE_KEY,
+          String(clearHistoryOnCommit)
+        );
+      }
+    } catch {}
+  }, [clearHistoryOnCommit]);
+
   const [commits, setCommits] = useState<PlanCommit[]>(() => {
     if (initialCommits) return initialCommits;
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
-        const raw = window.localStorage.getItem('ganttflow_commits_v1');
+        const raw = window.localStorage.getItem(IDB_KEY_COMMITS);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) return parsed;
@@ -711,7 +735,7 @@ export function App({
   }>(() => {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
-        const raw = window.localStorage.getItem('ganttflow_commit_baseline_v1');
+        const raw = window.localStorage.getItem(IDB_KEY_COMMIT_BASELINE);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.items) && Array.isArray(parsed.projects)) {
@@ -726,21 +750,101 @@ export function App({
     };
   });
 
+  const commitsIdbReadyRef = useRef(!isIndexedDbAvailable());
+  const commitsLenRef = useRef(commits.length);
+  commitsLenRef.current = commits.length;
+  const commitBaselineIdbReadyRef = useRef(!isIndexedDbAvailable());
+  const commitBaselineDirtyRef = useRef(false);
+
   useEffect(() => {
+    if (!isIndexedDbAvailable()) return;
+    let cancelled = false;
+    if (!initialCommits) {
+      void migrateKeyFromLocalStorageToIdb<PlanCommit[]>(IDB_KEY_COMMITS, (raw) =>
+        Array.isArray(raw) ? (raw as PlanCommit[]) : null
+      ).then((res) => {
+        if (cancelled) return;
+        commitsIdbReadyRef.current = true;
+        if (res.value && res.value.length > 0 && commitsLenRef.current === 0) {
+          setCommits(res.value);
+        }
+      });
+    } else {
+      commitsIdbReadyRef.current = true;
+    }
+
+    void migrateKeyFromLocalStorageToIdb<{
+      items: GanttItem[];
+      projects: GanttProject[];
+    }>(IDB_KEY_COMMIT_BASELINE, (raw) => {
+      if (!raw || typeof raw !== 'object') return null;
+      const obj = raw as { items?: unknown; projects?: unknown };
+      if (!Array.isArray(obj.items) || !Array.isArray(obj.projects)) return null;
+      return {
+        items: (obj.items as GanttItem[]).map(sanitizeGanttItem),
+        projects: (obj.projects as GanttProject[]).map((p) => ({ ...p })),
+      };
+    }).then((res) => {
+      if (cancelled) return;
+      commitBaselineIdbReadyRef.current = true;
+      if (res.value && !commitBaselineDirtyRef.current) {
+        setCommitBaseline(res.value);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isIndexedDbAvailable()) {
+      if (!commitsIdbReadyRef.current && commits.length === 0) return;
+      void idbSet(IDB_KEY_COMMITS, commits).then((ok) => {
+        if (ok) {
+          try {
+            if (
+              typeof window !== 'undefined' &&
+              window.localStorage &&
+              window.localStorage.getItem(IDB_KEY_COMMITS) !== null
+            ) {
+              window.localStorage.removeItem(IDB_KEY_COMMITS);
+            }
+          } catch {}
+        }
+      });
+      return;
+    }
+
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
-        window.localStorage.setItem('ganttflow_commits_v1', JSON.stringify(commits));
+        window.localStorage.setItem(IDB_KEY_COMMITS, JSON.stringify(commits));
       }
     } catch {}
   }, [commits]);
 
   useEffect(() => {
+    if (isIndexedDbAvailable()) {
+      if (!commitBaselineIdbReadyRef.current && !commitBaselineDirtyRef.current) return;
+      void idbSet(IDB_KEY_COMMIT_BASELINE, commitBaseline).then((ok) => {
+        if (ok) {
+          try {
+            if (
+              typeof window !== 'undefined' &&
+              window.localStorage &&
+              window.localStorage.getItem(IDB_KEY_COMMIT_BASELINE) !== null
+            ) {
+              window.localStorage.removeItem(IDB_KEY_COMMIT_BASELINE);
+            }
+          } catch {}
+        }
+      });
+      return;
+    }
+
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
-        window.localStorage.setItem(
-          'ganttflow_commit_baseline_v1',
-          JSON.stringify(commitBaseline)
-        );
+        window.localStorage.setItem(IDB_KEY_COMMIT_BASELINE, JSON.stringify(commitBaseline));
       }
     } catch {}
   }, [commitBaseline]);
@@ -1452,7 +1556,40 @@ export function App({
       snapshot,
     };
     setCommits((prev) => [newCommit, ...prev]);
+    commitBaselineDirtyRef.current = true;
     setCommitBaseline(snapshot);
+
+    if (clearHistoryOnCommit) {
+      const resetEntry: PlanHistoryEntry = {
+        id: `hist-commit-${Date.now()}`,
+        timestamp: nowDate.toISOString(),
+        formattedDate: nowDate.toLocaleString('es-ES', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        }),
+        actionType: 'initial_state',
+        actionLabel: 'Commit',
+        description: `Historial reiniciado tras commit: «${trimmed}»`,
+        itemsCount: snapshot.items.length,
+        projectsCount: snapshot.projects.length,
+        snapshot: {
+          items: snapshot.items,
+          projects: snapshot.projects,
+          releases: cloneReleases(releases),
+          reportsLayout: cloneReportsLayout(latestReportsLayoutRef.current),
+          dismissedDuplicateKeys: [...dismissedDuplicateKeys],
+        },
+      };
+      setHistory([resetEntry]);
+      setHistoryIndex(0);
+      showToast(`Commit «${trimmed}» guardado e historial de cambios reiniciado`);
+    } else {
+      showToast(`Commit «${trimmed}» guardado`);
+    }
   };
 
   const handleRestoreCommit = (commit: PlanCommit) => {
@@ -1460,6 +1597,7 @@ export function App({
     const restoredProjects = commit.snapshot.projects.map((p) => ({ ...p }));
     setItems(restoredItems);
     setProjects(restoredProjects);
+    commitBaselineDirtyRef.current = true;
     setCommitBaseline({
       items: restoredItems.map(sanitizeGanttItem),
       projects: restoredProjects.map((p) => ({ ...p })),
@@ -4850,6 +4988,8 @@ export function App({
         onRestoreSnapshot={handleRestoreSnapshot}
         onRevertEntry={handleRevertHistoryEntry}
         onClearHistory={handleClearHistory}
+        clearHistoryOnCommit={clearHistoryOnCommit}
+        onToggleClearHistoryOnCommit={() => setClearHistoryOnCommit((prev) => !prev)}
         onExportBackupJSON={handleExportJSON}
       />
 

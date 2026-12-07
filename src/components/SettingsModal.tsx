@@ -96,6 +96,8 @@ interface SettingsModalProps {
   onRestoreSnapshot?: (entry: PlanHistoryEntry, index: number) => void;
   onRevertEntry?: (entry: PlanHistoryEntry, index: number) => void;
   onClearHistory?: () => void;
+  clearHistoryOnCommit?: boolean;
+  onToggleClearHistoryOnCommit?: () => void;
   onExportBackupJSON?: () => void;
 }
 
@@ -139,6 +141,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onRestoreSnapshot,
   onRevertEntry,
   onClearHistory,
+  clearHistoryOnCommit = true,
+  onToggleClearHistoryOnCommit,
   onExportBackupJSON,
 }) => {
   const [activeCategory, setActiveCategory] = useState<SettingsCategory>(initialCategory);
@@ -212,7 +216,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       subtitle: 'Vista, tabla, calendario y visibilidad',
       icon: <Settings className="w-3.5 h-3.5 text-white" />,
       iconBg: 'bg-zinc-600 dark:bg-zinc-500',
-      keywords: 'general vista truncado separadores fin de semana festivos laborables visibilidad',
+      keywords: 'general vista truncado separadores fin de semana festivos laborables visibilidad commits historial almacenamiento',
     },
     {
       id: 'projects',
@@ -846,6 +850,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 )}
               </div>
 
+              {/* Card 3.5: Historial y Commits */}
+              <div className="flex flex-col gap-2 p-4 rounded-[8px] bg-[#F4F4F1]/80 dark:bg-zinc-900/70 border border-[#E2E2DC] dark:border-zinc-800">
+                <div className="flex items-center gap-1.5 font-bold text-[#0C0C09] dark:text-zinc-100 text-xs mb-0.5">
+                  <History className="w-3.5 h-3.5" />
+                  <span>Historial y Commits</span>
+                </div>
+
+                <label className="flex items-center justify-between gap-3 p-2.5 rounded-[6px] bg-white dark:bg-zinc-950 border border-[#E2E2DC] dark:border-zinc-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-zinc-900">
+                  <div>
+                    <div className="font-semibold text-[#0C0C09] dark:text-zinc-200">
+                      Limpiar historial de cambios al crear un commit
+                    </div>
+                    <div className="text-[10px] text-[#6B6B66] dark:text-zinc-400">
+                      Al guardar un commit, vacía el historial paso a paso (Undo/Redo) y conserva solo el historial de commits.
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={clearHistoryOnCommit}
+                    onChange={() => onToggleClearHistoryOnCommit?.()}
+                    data-testid="settings-clear-history-on-commit-checkbox"
+                    className="rounded-[2px] border-[#0C0C09] dark:border-zinc-700 text-[#007AFF] focus:ring-0 cursor-pointer shrink-0"
+                  />
+                </label>
+              </div>
+
               {/* Card 4: Almacenamiento local (Monitor LS + IndexedDB) */}
               <div
                 data-testid="settings-storage-monitor"
@@ -905,7 +935,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <div className="flex items-center gap-1.5 text-[#0C0C09] dark:text-zinc-200">
                     <Database className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                     <span>
-                      <strong>IndexedDB</strong> (Notas Libres, Historial y Escenarios):
+                      <strong>IndexedDB</strong> (Notas Libres, Historial, Commits y Escenarios):
                     </span>
                   </div>
                   <div className="font-mono font-bold text-[#0C0C09] dark:text-zinc-100">

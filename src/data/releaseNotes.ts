@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.52.0',
+    date: '07 Dic 2026',
+    title: 'Limpiar historial al hacer commit y migrar commits a IndexedDB',
+    isLatest: true,
+    features: [
+      'Opción configurable en Ajustes > General (activa por defecto) para reiniciar el historial de cambios al crear un commit',
+      'Migración automática de commits y baseline a IndexedDB con monitorización en Almacenamiento local',
+    ],
+  },
+  {
     version: '1.51.3',
     date: '07 Dic 2026',
     title: 'Re-escanear duplicados y borrar cualquiera de los 2 elementos duplicados',
-    isLatest: true,
     features: [
       'Añadir botón Re-escanear en la pestaña Duplicados (también en estado vacío) que reemplaza los descartes previos con un escaneo fresco integrado con Undo/Redo',
       'Añadir botones directos en cada par duplicado para eliminar cualquiera de los 2 elementos respetando bloqueos e historial',
