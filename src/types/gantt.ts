@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.51.0';
+export const APP_VERSION = '1.51.1';
 
 export const DEFAULT_TRUNCATE_CHAR_LIMIT = 37;
 export const TRUNCATE_LIMIT_STORAGE_KEY = 'ganttflow_truncate_char_limit';
@@ -207,6 +207,7 @@ export type PlanHistoryActionType =
   | 'delete_project'
   | 'dependency_change'
   | 'resolve_conflicts'
+  | 'dismiss_duplicate'
   | 'edit_release'
   | 'layout_columns'
   | 'restore_snapshot'
@@ -233,6 +234,7 @@ export interface PlanHistoryEntry {
     projects: GanttProject[];
     releases?: Release[];
     reportsLayout?: ReportsLayoutSnapshot;
+    dismissedDuplicateKeys?: string[];
   };
 }
 

@@ -942,6 +942,8 @@ export function App({
       prevReleases?: Release[];
       reportsLayout?: ReportsLayoutSnapshot;
       prevReportsLayout?: ReportsLayoutSnapshot;
+      dismissedDuplicateKeys?: string[];
+      prevDismissedDuplicateKeys?: string[];
     }
   ) => {
     const now = Date.now();
@@ -959,6 +961,9 @@ export function App({
     const snapshotLayout = cloneReportsLayout(
       options?.reportsLayout ?? latestReportsLayoutRef.current
     );
+    const snapshotDismissedDupes = [
+      ...(options?.dismissedDuplicateKeys ?? dismissedDuplicateKeys),
+    ];
     if (options?.reportsLayout) {
       latestReportsLayoutRef.current = cloneReportsLayout(options.reportsLayout);
     }
@@ -985,6 +990,7 @@ export function App({
               projects: nextProjects.map((p) => ({ ...p })),
               ...(snapshotReleases ? { releases: snapshotReleases } : {}),
               ...(snapshotLayout ? { reportsLayout: snapshotLayout } : {}),
+              dismissedDuplicateKeys: snapshotDismissedDupes,
             },
           };
         }
@@ -1013,6 +1019,7 @@ export function App({
         projects: nextProjects.map((p) => ({ ...p })),
         ...(snapshotReleases ? { releases: snapshotReleases } : {}),
         ...(snapshotLayout ? { reportsLayout: snapshotLayout } : {}),
+        dismissedDuplicateKeys: snapshotDismissedDupes,
       },
     };
 
@@ -1024,7 +1031,10 @@ export function App({
           options?.prevReportsLayout && !prevEntry.snapshot.reportsLayout;
         const needsReleasesBaseline =
           options?.prevReleases && !prevEntry.snapshot.releases;
-        if (needsLayoutBaseline || needsReleasesBaseline) {
+        const needsDupesBaseline =
+          options?.prevDismissedDuplicateKeys &&
+          !prevEntry.snapshot.dismissedDuplicateKeys;
+        if (needsLayoutBaseline || needsReleasesBaseline || needsDupesBaseline) {
           base[base.length - 1] = {
             ...prevEntry,
             snapshot: {
@@ -1034,6 +1044,9 @@ export function App({
                 : {}),
               ...(needsLayoutBaseline
                 ? { reportsLayout: cloneReportsLayout(options?.prevReportsLayout) }
+                : {}),
+              ...(needsDupesBaseline
+                ? { dismissedDuplicateKeys: [...(options?.prevDismissedDuplicateKeys || [])] }
                 : {}),
             },
           };
@@ -1086,6 +1099,9 @@ export function App({
     if (target.snapshot.reportsLayout) {
       persistAndSyncReportsLayout(target.snapshot.reportsLayout);
     }
+    if (Array.isArray(target.snapshot.dismissedDuplicateKeys)) {
+      setDismissedDuplicateKeys([...target.snapshot.dismissedDuplicateKeys]);
+    }
     setHistoryIndex(targetIndex);
     const currentDesc = history[historyIndex]?.description || 'Modificación';
     showToast(`Deshecho: ${currentDesc}`);
@@ -1105,6 +1121,9 @@ export function App({
     if (target.snapshot.reportsLayout) {
       persistAndSyncReportsLayout(target.snapshot.reportsLayout);
     }
+    if (Array.isArray(target.snapshot.dismissedDuplicateKeys)) {
+      setDismissedDuplicateKeys([...target.snapshot.dismissedDuplicateKeys]);
+    }
     setHistoryIndex(targetIndex);
     showToast(`Rehecho: ${target.description}`);
   };
@@ -1117,6 +1136,9 @@ export function App({
     }
     if (entry.snapshot.reportsLayout) {
       persistAndSyncReportsLayout(entry.snapshot.reportsLayout);
+    }
+    if (Array.isArray(entry.snapshot.dismissedDuplicateKeys)) {
+      setDismissedDuplicateKeys([...entry.snapshot.dismissedDuplicateKeys]);
     }
     setHistoryIndex(index);
     showToast(`Plan restaurado a la versión #${index + 1} (${entry.formattedDate})`);
@@ -1134,6 +1156,7 @@ export function App({
       currentItems: items,
       currentProjects: effectiveProjects,
       currentReleases: releases,
+      currentDismissedDuplicateKeys: dismissedDuplicateKeys,
       actionType: entry.actionType,
     });
     if (result.revertedCount === 0) {
@@ -1148,6 +1171,9 @@ export function App({
     if (result.reportsLayout) {
       persistAndSyncReportsLayout(result.reportsLayout);
     }
+    if (result.dismissedDuplicateKeys) {
+      setDismissedDuplicateKeys(result.dismissedDuplicateKeys);
+    }
     recordPlanChange(
       'restore_snapshot',
       'Deshacer cambio',
@@ -1161,6 +1187,12 @@ export function App({
           ? {
               reportsLayout: result.reportsLayout,
               prevReportsLayout: latestReportsLayoutRef.current,
+            }
+          : {}),
+        ...(result.dismissedDuplicateKeys
+          ? {
+              dismissedDuplicateKeys: result.dismissedDuplicateKeys,
+              prevDismissedDuplicateKeys: dismissedDuplicateKeys,
             }
           : {}),
       }
@@ -1955,15 +1987,46 @@ export function App({
   );
 
   const handleDismissDuplicate = (pairKey: string) => {
-    setDismissedDuplicateKeys((prev) => (prev.includes(pairKey) ? prev : [...prev, pairKey]));
+    if (dismissedDuplicateKeys.includes(pairKey)) return;
+    const nextKeys = [...dismissedDuplicateKeys, pairKey];
+    const alert = duplicateAlerts.find((a) => a.pairKey === pairKey);
+    const desc = alert
+      ? `Descartar duplicado: '${alert.sourceName}'`
+      : 'Descartar alerta de duplicado';
+    setDismissedDuplicateKeys(nextKeys);
+    recordPlanChange(
+      'dismiss_duplicate',
+      'Duplicados',
+      desc,
+      items,
+      effectiveProjects,
+      pairKey,
+      {
+        dismissedDuplicateKeys: nextKeys,
+        prevDismissedDuplicateKeys: dismissedDuplicateKeys,
+      }
+    );
   };
 
   const handleDismissAllDuplicates = () => {
-    setDismissedDuplicateKeys((prev) => {
-      const next = new Set(prev);
-      for (const a of duplicateAlerts) next.add(a.pairKey);
-      return Array.from(next);
-    });
+    if (duplicateAlerts.length === 0) return;
+    const nextSet = new Set(dismissedDuplicateKeys);
+    for (const a of duplicateAlerts) nextSet.add(a.pairKey);
+    const nextKeys = Array.from(nextSet);
+    if (nextKeys.length === dismissedDuplicateKeys.length) return;
+    setDismissedDuplicateKeys(nextKeys);
+    recordPlanChange(
+      'dismiss_duplicate',
+      'Duplicados',
+      `Descartar ${duplicateAlerts.length} alerta(s) de duplicados`,
+      items,
+      effectiveProjects,
+      undefined,
+      {
+        dismissedDuplicateKeys: nextKeys,
+        prevDismissedDuplicateKeys: dismissedDuplicateKeys,
+      }
+    );
   };
 
   // Keep active workspace synced in localStorage and heavy scenario backups in IndexedDB

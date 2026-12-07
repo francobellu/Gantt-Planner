@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.51.1',
+    date: '07 Dic 2026',
+    title: 'Soporte de Undo/Redo para operaciones de Duplicados',
+    isLatest: true,
+    features: [
+      'Registrar descartar duplicado y descartar todos los duplicados en el historial Undo/Redo (Cmd+Z / Cmd+Shift+Z)',
+      'Restaurar alertas de duplicados descartadas al deshacer, rehacer, restaurar snapshot o revertir cambio selectivo',
+      'Añadir insignia Duplicados en PlanHistoryPage',
+    ],
+  },
+  {
     version: '1.51.0',
     date: '07 Dic 2026',
     title: 'Migración a IndexedDB y monitor de almacenamiento en Ajustes',
-    isLatest: true,
     features: [
       'Migración automática y transparente de Notas Libres, Historial y Escenarios desde localStorage a IndexedDB (alta capacidad) con limpieza de cuota y sincronización entre pestañas',
       'Nuevo panel de Almacenamiento local en Ajustes con barras de uso, desglose por módulo y botones de limpieza/backup',

@@ -142,6 +142,12 @@ const ACTION_BADGE_CONFIG: Record<
     text: 'text-orange-700 dark:text-orange-300',
     border: 'border-orange-200 dark:border-orange-800',
   },
+  dismiss_duplicate: {
+    label: 'Duplicados',
+    bg: 'bg-amber-50 dark:bg-amber-950/60',
+    text: 'text-amber-700 dark:text-amber-300',
+    border: 'border-amber-200 dark:border-amber-800',
+  },
   edit_release: {
     label: 'Releases',
     bg: 'bg-sky-50 dark:bg-sky-950/60',

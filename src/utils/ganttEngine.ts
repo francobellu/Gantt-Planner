@@ -5690,6 +5690,7 @@ export interface RevertHistoryEntryResult {
   projects: GanttProject[];
   releases?: Release[];
   reportsLayout?: import('../types/gantt').ReportsLayoutSnapshot;
+  dismissedDuplicateKeys?: string[];
   revertedCount: number;
 }
 
@@ -5749,6 +5750,7 @@ export function revertHistoryEntry(params: {
   currentItems: GanttItem[];
   currentProjects: GanttProject[];
   currentReleases?: Release[];
+  currentDismissedDuplicateKeys?: string[];
   actionType?: PlanHistoryEntry['actionType'];
 }): RevertHistoryEntryResult {
   const {
@@ -5757,6 +5759,7 @@ export function revertHistoryEntry(params: {
     currentItems,
     currentProjects,
     currentReleases,
+    currentDismissedDuplicateKeys,
     actionType,
   } = params;
 
@@ -5941,11 +5944,35 @@ export function revertHistoryEntry(params: {
     revertedCount += 1;
   }
 
+  // 5. Revert dismissed duplicate alert keys if applicable
+  let nextDismissedDuplicateKeys: string[] | undefined;
+  if (
+    actionType === 'dismiss_duplicate' &&
+    Array.isArray(prevSnapshot.dismissedDuplicateKeys) &&
+    Array.isArray(entrySnapshot.dismissedDuplicateKeys)
+  ) {
+    const prevSet = new Set(prevSnapshot.dismissedDuplicateKeys);
+    const entrySet = new Set(entrySnapshot.dismissedDuplicateKeys);
+    const added = entrySnapshot.dismissedDuplicateKeys.filter((k) => !prevSet.has(k));
+    const removed = prevSnapshot.dismissedDuplicateKeys.filter((k) => !entrySet.has(k));
+    const addedSet = new Set(added);
+    const baseKeys = currentDismissedDuplicateKeys ?? entrySnapshot.dismissedDuplicateKeys;
+    const nextList = baseKeys.filter((k) => !addedSet.has(k));
+    for (const k of removed) {
+      if (!nextList.includes(k)) nextList.push(k);
+    }
+    if (!jsonEqual(baseKeys, nextList)) {
+      nextDismissedDuplicateKeys = nextList;
+      revertedCount += 1;
+    }
+  }
+
   return {
     items: nextItems,
     projects: nextProjects,
     ...(nextReleases ? { releases: nextReleases } : {}),
     ...(nextReportsLayout ? { reportsLayout: nextReportsLayout } : {}),
+    ...(nextDismissedDuplicateKeys ? { dismissedDuplicateKeys: nextDismissedDuplicateKeys } : {}),
     revertedCount,
   };
 }
