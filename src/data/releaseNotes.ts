@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.52.2',
+    date: '07 Dic 2026',
+    title: 'Barra de búsqueda adaptable sin recortes en pantallas estrechas',
+    isLatest: true,
+    features: [
+      'Convertida cronograma-toolbar a min-h-[42px] con flex-wrap y py-1 para expandirse limpiamente a 2 líneas sin cortar la barra de búsqueda ni los chips',
+      'Añadido max-w-full responsivo en SearchFilterBar',
+    ],
+  },
+  {
     version: '1.52.1',
     date: '07 Dic 2026',
     title: 'Nombre completo sin truncamientos en vista tabla',
-    isLatest: true,
     features: [
       'En la vista Tabla los nombres de releases, proyectos y tareas se muestran siempre completos sin truncado por límite de caracteres ni elipsis',
       'En modo multilínea se ajustan en varias líneas con edición inline y en modo 50px fijo la columna Elemento se ensancha al contenido completo',

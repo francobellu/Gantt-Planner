@@ -491,13 +491,13 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
       className="flex items-center gap-1.5 min-w-0 flex-wrap"
     >
       {/* Gmail-style Unified Search Pill + Advanced Filter Panel */}
-      <div ref={panelContainerRef} className="relative flex items-center shrink-0">
+      <div ref={panelContainerRef} className="relative flex items-center min-w-0 max-w-full shrink-0">
         <div
-          className={`flex items-center gap-1.5 pl-2.5 pr-2 rounded-full border bg-white dark:bg-zinc-800 h-7 transition ${
+          className={`flex items-center gap-1.5 pl-2.5 pr-2 rounded-full border bg-white dark:bg-zinc-800 h-7 max-w-full transition ${
             panelOpen || hasActiveFilters
               ? 'border-[#0C0C09] dark:border-indigo-400 shadow-xs'
               : 'border-zinc-300 dark:border-zinc-700 hover:border-zinc-400 dark:hover:border-zinc-500'
-          } ${searchInputClassName || (testIdPrefix === 'reports' ? 'w-60 sm:w-72' : 'w-48 sm:w-64')}`}
+          } ${searchInputClassName || (testIdPrefix === 'reports' ? 'w-52 sm:w-72' : 'w-44 sm:w-64')}`}
         >
           <Search className="w-3.5 h-3.5 text-zinc-400 shrink-0 pointer-events-none" />
           <input

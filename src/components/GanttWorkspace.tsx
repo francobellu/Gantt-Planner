@@ -7046,11 +7046,11 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       data-layout-mode={layoutMode}
       className="flex flex-col flex-1 w-full min-h-0 bg-white dark:bg-[#0C0C09] rounded-none border-0 shadow-none overflow-hidden"
     >
-      {/* Barra de Herramientas Unificada (altura fija 42px en una sola línea — 0 salto al cambiar formato) */}
+      {/* Barra de Herramientas Unificada (altura mínima 42px; se adapta sin recortar cuando hay poco ancho) */}
       <div
         ref={cronogramaToolbarRef}
         data-testid="cronograma-toolbar"
-        className="h-[42px] px-3 bg-[#F4F4F1] dark:bg-zinc-900 border-b border-[#0C0C09] dark:border-zinc-800 flex items-center justify-between flex-nowrap shrink-0 select-none gap-2 z-40"
+        className="min-h-[42px] py-1 px-3 bg-[#F4F4F1] dark:bg-zinc-900 border-b border-[#0C0C09] dark:border-zinc-800 flex items-center justify-between flex-wrap shrink-0 select-none gap-2 z-40"
       >
         {/* Left Side: Ping-Pong Layout Switcher (Tabla ↔ Dividida ↔ Cronograma) & Unified Search / Filter Bar */}
         <div className="flex items-center gap-2 min-w-0 flex-1 flex-nowrap">
