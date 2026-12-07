@@ -12,6 +12,7 @@ import {
   calculateDurationFromDates,
   calculateEndDateFromDuration,
   collectProjectRollupComments,
+  extractTicketCode,
   formatDateDisplay,
   getItemEffectiveColor,
   getLatestStatusComment,
@@ -608,6 +609,8 @@ export function renderUnifiedProjectCell(
   const alignCls = isFixedRowHeight ? 'items-center overflow-hidden' : 'items-start py-1.5';
   const borderCls = 'border-r border-[#E2E2DC] dark:border-zinc-800';
 
+  const projectDisplayCode = extractTicketCode(project.name) || `P${projectIndex}`;
+
   switch (colKey) {
     case 'displayId':
       return (
@@ -617,7 +620,7 @@ export function renderUnifiedProjectCell(
           style={{ width }}
           className={`shrink-0 px-2 flex items-center justify-center font-mono text-[10.5px] font-bold text-[#0C0C09] dark:text-zinc-200 ${borderCls}`}
         >
-          {`P${projectIndex}`}
+          {projectDisplayCode}
         </div>
       );
 
@@ -884,7 +887,7 @@ export function renderUnifiedProjectCell(
               onOpenCommentsDrawer({
                 entityType: 'project',
                 id: project.id,
-                code: `P${projectIndex}`,
+                code: projectDisplayCode,
                 defaultScope: isProjectRollupMode ? 'all' : 'own',
               })
             }
@@ -956,6 +959,8 @@ export function renderUnifiedItemCell(
   const effRel = effRelId ? releaseById.get(effRelId) : undefined;
   const violations = effRel ? checkTaskReleaseCompliance(item, project, effRel) : [];
 
+  const itemDisplayCode = extractTicketCode(item.name) || displayId;
+
   switch (colKey) {
     case 'displayId':
       return (
@@ -965,7 +970,7 @@ export function renderUnifiedItemCell(
           style={{ width }}
           className={`shrink-0 px-2 flex items-center justify-center font-mono text-[10.5px] font-bold text-[#0C0C09] dark:text-zinc-200 ${borderCls}`}
         >
-          {displayId}
+          {itemDisplayCode}
         </div>
       );
 
@@ -1432,7 +1437,7 @@ export function renderUnifiedItemCell(
               onOpenCommentsDrawer({
                 entityType: 'item',
                 id: item.id,
-                code: displayId,
+                code: itemDisplayCode,
               })
             }
           />

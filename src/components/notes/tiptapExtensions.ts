@@ -1,6 +1,9 @@
 import { type Editor, Extension, InputRule, Node, mergeAttributes } from '@tiptap/core';
-import { TextSelection } from '@tiptap/pm/state';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { FreeNoteMentionEntityType } from '../../types/notes';
+import { InlineRichToken, tokenizeRichInlineText } from '../../utils/dateDetector';
 
 export type CalloutTone = 'info' | 'warning' | 'success' | 'neutral';
 
@@ -483,5 +486,78 @@ export const GanttShortcutsExtension = Extension.create({
         return false;
       },
     };
+  },
+});
+
+const NOTE_INLINE_CHIP_SPECS: Record<
+  InlineRichToken['kind'],
+  { prefix: string; className: string }
+> = {
+  date: {
+    prefix: '📅',
+    className:
+      'status-inline-chip inline-flex items-center px-1.5 py-0 mx-0.5 rounded-[4px] border bg-sky-50 dark:bg-sky-950/50 border-sky-300/80 dark:border-sky-700/80 text-sky-800 dark:text-sky-200 font-medium text-[0.92em] leading-snug align-baseline',
+  },
+  release: {
+    prefix: '🚀',
+    className:
+      'status-inline-chip inline-flex items-center px-1.5 py-0 mx-0.5 rounded-[4px] border bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300/80 dark:border-emerald-700/80 text-emerald-800 dark:text-emerald-200 font-semibold text-[0.92em] leading-snug align-baseline',
+  },
+  qg: {
+    prefix: '◆',
+    className:
+      'status-inline-chip inline-flex items-center px-1.5 py-0 mx-0.5 rounded-[4px] border bg-amber-50 dark:bg-amber-950/50 border-amber-300/80 dark:border-amber-700/80 text-amber-800 dark:text-amber-200 font-semibold text-[0.92em] leading-snug align-baseline',
+  },
+  hashtag: {
+    prefix: '',
+    className:
+      'status-inline-chip inline-flex items-center px-1.5 py-0 mx-0.5 rounded-[4px] border bg-violet-50 dark:bg-violet-950/50 border-violet-300/80 dark:border-violet-700/80 text-violet-800 dark:text-violet-200 font-semibold text-[0.92em] leading-snug align-baseline',
+  },
+};
+
+function buildInlineChipDecorations(doc: ProseMirrorNode): DecorationSet {
+  const decorations: Decoration[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name === 'codeBlock') return false;
+    if (!node.isText || !node.text) return true;
+    if (node.marks.some((m) => m.type.name === 'code')) return true;
+
+    const tokens = tokenizeRichInlineText(node.text);
+    for (const tok of tokens) {
+      const from = pos + tok.match.startIndex;
+      const to = pos + tok.match.endIndex;
+      if (to <= from) continue;
+      const spec = NOTE_INLINE_CHIP_SPECS[tok.kind];
+      decorations.push(
+        Decoration.inline(from, to, {
+          class: spec.className,
+          'data-inline-chip': tok.kind,
+          'data-chip-prefix': spec.prefix,
+        })
+      );
+    }
+    return true;
+  });
+  return DecorationSet.create(doc, decorations);
+}
+
+const inlineRichChipsPluginKey = new PluginKey<DecorationSet>('inlineRichChips');
+
+export const InlineRichChipsExtension = Extension.create({
+  name: 'inlineRichChips',
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: inlineRichChipsPluginKey,
+        state: {
+          init: (_, state) => buildInlineChipDecorations(state.doc),
+          apply: (tr, prev) => (tr.docChanged ? buildInlineChipDecorations(tr.doc) : prev),
+        },
+        props: {
+          decorations: (state) => inlineRichChipsPluginKey.getState(state),
+        },
+      }),
+    ];
   },
 });

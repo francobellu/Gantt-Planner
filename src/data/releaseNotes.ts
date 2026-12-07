@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.54.1',
+    date: '07 Dic 2026',
+    title: 'Priorizar código de ticket sobre ID y soporte de #tags en Notas',
+    isLatest: true,
+    features: [
+      'Priorizado el número de ticket (extractTicketCode) frente al ID interno P#/displayId en Calendario, Tabla y menciones',
+      'Añadido reconocimiento en vivo de #etiquetas, fechas, Releases y QGs en el editor de Notas Libres con filtro por etiqueta',
+    ],
+  },
+  {
     version: '1.54.0',
     date: '07 Dic 2026',
     title: 'Chips de Release (aa/m, aa/mm) y reconocimiento en vivo en el editor',
-    isLatest: true,
     features: [
       'Reconocimiento automático de Releases en formato aa/m, aa/mm, aa/m/, aa.m y T_aa.m.1 renderizadas como chip de Release',
       'Decoración en vivo de fichas de Fechas, Releases, Quality Gates y #etiquetas directamente dentro de la caja editable de Seguimiento',

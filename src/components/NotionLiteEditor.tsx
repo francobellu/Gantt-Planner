@@ -57,6 +57,7 @@ import {
   CalloutNode,
   GanttMentionNode,
   GanttShortcutsExtension,
+  InlineRichChipsExtension,
 } from './notes/tiptapExtensions';
 import {
   BLOCK_CONVERT_OPTIONS,
@@ -1218,6 +1219,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
       CalloutNode,
       GanttMentionNode,
       GanttShortcutsExtension,
+      InlineRichChipsExtension,
     ],
     editorProps: {
       attributes: {

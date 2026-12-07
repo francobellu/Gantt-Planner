@@ -37,6 +37,7 @@ import {
 } from '../utils/notesEngine';
 import { NotionLiteEditor } from './NotionLiteEditor';
 import { NotionNotesSidebar } from './notes/NotionNotesSidebar';
+import { detectHashtagsInText } from '../utils/dateDetector';
 
 export interface FreeNotesPageProps {
   notes: FreeNote[];
@@ -171,6 +172,19 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     () => (activeNote ? extractPlainTextFromNoteHtml(activeNote.contentHtml) : ''),
     [activeNote]
   );
+  const inlineBodyTags = useMemo(() => {
+    if (!activeNote || !activePlainText) return [];
+    const manualLower = new Set(activeNote.tags.map((t) => t.toLowerCase()));
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const m of detectHashtagsInText(activePlainText)) {
+      const lower = m.tag.toLowerCase();
+      if (manualLower.has(lower) || seen.has(lower)) continue;
+      seen.add(lower);
+      out.push(m.tag);
+    }
+    return out;
+  }, [activeNote, activePlainText]);
   const stats = useMemo(
     () => (activeNote ? countWordsAndChars(activeNote.contentHtml) : { words: 0, chars: 0 }),
     [activeNote]
@@ -360,28 +374,72 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                   </select>
                 </div>
 
-                {/* Tags */}
+                {/* Tags (manual + auto-detected inline #tags) */}
                 <div className="hidden md:flex items-center gap-1 flex-wrap">
-                  {activeNote.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] bg-[#F4F4F1] dark:bg-zinc-800 text-[10px] font-mono text-[#555550] dark:text-zinc-300"
-                    >
-                      #{tag}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onUpdateNote(activeNote.id, {
-                            tags: activeNote.tags.filter((t) => t !== tag),
-                          })
-                        }
-                        className="hover:text-rose-500 cursor-pointer"
-                        aria-label={`Quitar etiqueta ${tag}`}
+                  {activeNote.tags.map((tag) => {
+                    const isActiveTagFilter = searchQuery.trim().toLowerCase() === `#${tag.toLowerCase()}`;
+                    return (
+                      <span
+                        key={tag}
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] text-[10px] font-mono transition ${
+                          isActiveTagFilter
+                            ? 'bg-violet-600 text-white'
+                            : 'bg-[#F4F4F1] dark:bg-zinc-800 text-[#555550] dark:text-zinc-300'
+                        }`}
                       >
-                        <X className="w-2.5 h-2.5" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSidebarCollapsed(false);
+                            setSearchQuery((prev) =>
+                              prev.trim().toLowerCase() === `#${tag.toLowerCase()}` ? '' : `#${tag}`
+                            );
+                          }}
+                          className="hover:underline cursor-pointer"
+                          title={`Filtrar notas por #${tag}`}
+                        >
+                          #{tag}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateNote(activeNote.id, {
+                              tags: activeNote.tags.filter((t) => t !== tag),
+                            })
+                          }
+                          className="hover:text-rose-500 cursor-pointer"
+                          aria-label={`Quitar etiqueta ${tag}`}
+                        >
+                          <X className="w-2.5 h-2.5" />
+                        </button>
+                      </span>
+                    );
+                  })}
+                  {inlineBodyTags.map((tag) => {
+                    const isActiveTagFilter = searchQuery.trim().toLowerCase() === `#${tag.toLowerCase()}`;
+                    return (
+                      <button
+                        key={`inline-${tag}`}
+                        type="button"
+                        data-testid="note-inline-tag-chip"
+                        data-note-inline-tag={tag}
+                        onClick={() => {
+                          setSidebarCollapsed(false);
+                          setSearchQuery((prev) =>
+                            prev.trim().toLowerCase() === `#${tag.toLowerCase()}` ? '' : `#${tag}`
+                          );
+                        }}
+                        title={`Etiqueta detectada en el texto · Clic para filtrar notas por #${tag}`}
+                        className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[3px] border text-[10px] font-mono font-semibold cursor-pointer transition ${
+                          isActiveTagFilter
+                            ? 'bg-violet-600 border-violet-600 text-white'
+                            : 'bg-violet-50 dark:bg-violet-950/50 border-violet-300/80 dark:border-violet-700/80 text-violet-800 dark:text-violet-200 hover:bg-violet-100 dark:hover:bg-violet-900/60'
+                        }`}
+                      >
+                        #{tag}
                       </button>
-                    </span>
-                  ))}
+                    );
+                  })}
                   {addingTag ? (
                     <input
                       type="text"

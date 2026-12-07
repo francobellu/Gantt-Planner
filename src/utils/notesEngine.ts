@@ -1,4 +1,5 @@
 import type { ComputedGanttItem, GanttProject, Release } from '../types/gantt';
+import { extractTicketCode } from './ganttEngine';
 import type {
   FreeNote,
   FreeNoteMentionCandidate,
@@ -417,7 +418,7 @@ export function filterFreeNotes(
     if (!q) return true;
     const inTitle = note.title.toLowerCase().includes(q);
     const inFolder = note.folder.toLowerCase().includes(q);
-    const inTags = note.tags.some((t) => t.toLowerCase().includes(q));
+    const inTags = note.tags.some((t) => `#${t}`.toLowerCase().includes(q));
     if (inTitle || inFolder || inTags) return true;
     const plain = extractPlainTextFromNoteHtml(note.contentHtml).toLowerCase();
     return plain.includes(q);
@@ -484,7 +485,8 @@ export function buildMentionCandidates(
   }
 
   for (const proj of projects) {
-    const code = proj.projectIndex ? `P${proj.projectIndex}` : undefined;
+    const code =
+      extractTicketCode(proj.name) || (proj.projectIndex ? `P${proj.projectIndex}` : undefined);
     const rel = proj.releaseId ? releaseById.get(proj.releaseId) : undefined;
     candidates.push({
       id: proj.id,
@@ -498,7 +500,7 @@ export function buildMentionCandidates(
 
   for (const it of items) {
     if (it.hidden) continue;
-    const code = it.displayId || it.wbsCode || String(it.wbs);
+    const code = extractTicketCode(it.name) || it.displayId || it.wbsCode || String(it.wbs);
     const proj = it.projectId ? projectById.get(it.projectId) : undefined;
     candidates.push({
       id: it.id,

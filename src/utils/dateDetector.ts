@@ -6,7 +6,7 @@ import {
   ReleaseMilestone,
   TaskColor,
 } from '../types/gantt';
-import { getUnifiedStatusNote } from './ganttEngine';
+import { extractTicketCode, getUnifiedStatusNote } from './ganttEngine';
 import { RELEASE_MILESTONE_DEFINITIONS } from './releaseEngine';
 
 export interface DetectedDateMatch {
@@ -636,7 +636,7 @@ export function extractCalendarEntriesFromPlan(
 
   projects.forEach((p, idx) => {
     projectMap.set(p.id, p);
-    const pCode = `P${idx + 1}`;
+    const pCode = extractTicketCode(p.name) || `P${idx + 1}`;
     const unified = getUnifiedStatusNote(p.statusComments);
     const sources: Array<{ source: 'Seguimiento' | 'Notas'; text: string }> = [];
     if (unified.text) {
@@ -666,6 +666,7 @@ export function extractCalendarEntriesFromPlan(
     const parentProj = it.projectId ? projectMap.get(it.projectId) : undefined;
     const computed = it as Partial<ComputedGanttItem>;
     const entityCode =
+      extractTicketCode(it.name) ||
       computed.displayId ||
       computed.wbsCode ||
       (computed.wbs ? `T${computed.wbs}` : `T${idx + 1}`);
