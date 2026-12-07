@@ -31,6 +31,7 @@ import {
   saveUnifiedStatusNoteForItem,
   saveUnifiedStatusNoteForProject,
 } from '../utils/ganttEngine';
+import { InlineRichToken, tokenizeRichInlineText } from '../utils/dateDetector';
 import { TextWithDateChips } from './DateChipBadge';
 
 type StatusFormatAction = 'bold' | 'italic' | 'strike' | 'code' | 'ul' | 'ol' | 'indent' | 'outdent';
@@ -98,6 +99,7 @@ export function serializeRichEditorDomToMarkdown(root: HTMLElement): string {
     if (tag === 'br') return '\n';
     let inner = Array.from(el.childNodes).map(serializeInline).join('');
     if (!inner) return '';
+    if (el.hasAttribute('data-inline-chip')) return inner;
     if (tag === 'strong' || tag === 'b') inner = `**${inner}**`;
     else if (tag === 'em' || tag === 'i') inner = `*${inner}*`;
     else if (
@@ -252,44 +254,230 @@ function escapeHtml(raw: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function statusInlineMarkdownToHtml(line: string): string {
+const INLINE_CHIP_SPECS: Record<
+  InlineRichToken['kind'],
+  { prefix: string; className: string }
+> = {
+  date: {
+    prefix: '📅',
+    className:
+      'status-inline-chip inline-flex items-center px-1.5 py-0 mx-0.5 rounded-[4px] border bg-sky-50 dark:bg-sky-950/50 border-sky-300/80 dark:border-sky-700/80 text-sky-800 dark:text-sky-200 font-medium text-[11px] leading-snug align-baseline',
+  },
+  release: {
+    prefix: '🚀',
+    className:
+      'status-inline-chip inline-flex items-center px-1.5 py-0 mx-0.5 rounded-[4px] border bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300/80 dark:border-emerald-700/80 text-emerald-800 dark:text-emerald-200 font-semibold text-[11px] leading-snug align-baseline',
+  },
+  qg: {
+    prefix: '◆',
+    className:
+      'status-inline-chip inline-flex items-center px-1.5 py-0 mx-0.5 rounded-[4px] border bg-amber-50 dark:bg-amber-950/50 border-amber-300/80 dark:border-amber-700/80 text-amber-800 dark:text-amber-200 font-semibold text-[11px] leading-snug align-baseline',
+  },
+  hashtag: {
+    prefix: '',
+    className:
+      'status-inline-chip inline-flex items-center px-1.5 py-0 mx-0.5 rounded-[4px] border bg-violet-50 dark:bg-violet-950/50 border-violet-300/80 dark:border-violet-700/80 text-violet-800 dark:text-violet-200 font-semibold text-[11px] leading-snug align-baseline',
+  },
+};
+
+function decorateInlineHtmlTokens(plainSegment: string): string {
+  const tokens = tokenizeRichInlineText(plainSegment);
+  if (tokens.length === 0) return escapeHtml(plainSegment);
+  let out = '';
+  let cursor = 0;
+  for (const tok of tokens) {
+    const start = tok.match.startIndex;
+    const end = tok.match.endIndex;
+    if (start > cursor) {
+      out += escapeHtml(plainSegment.slice(cursor, start));
+    }
+    const spec = INLINE_CHIP_SPECS[tok.kind];
+    out += `<span data-inline-chip="${tok.kind}" data-chip-prefix="${spec.prefix}" class="${spec.className}">${escapeHtml(tok.match.rawText)}</span>`;
+    cursor = end;
+  }
+  if (cursor < plainSegment.length) {
+    out += escapeHtml(plainSegment.slice(cursor));
+  }
+  return out;
+}
+
+function saveEditorCaretOffset(root: HTMLElement): {
+  charOffset: number | null;
+  emptyBlockEl: HTMLElement | null;
+} {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return { charOffset: null, emptyBlockEl: null };
+  }
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) {
+    return { charOffset: null, emptyBlockEl: null };
+  }
+  const range = sel.getRangeAt(0);
+  if (!root.contains(range.startContainer)) {
+    return { charOffset: null, emptyBlockEl: null };
+  }
+  if (
+    range.startContainer.nodeType === 1 &&
+    (range.startContainer as HTMLElement) !== root &&
+    !(range.startContainer as HTMLElement).textContent
+  ) {
+    return { charOffset: null, emptyBlockEl: range.startContainer as HTMLElement };
+  }
+  const pre = document.createRange();
+  pre.selectNodeContents(root);
+  pre.setEnd(range.startContainer, range.startOffset);
+  return { charOffset: pre.toString().length, emptyBlockEl: null };
+}
+
+function restoreEditorCaretOffset(
+  root: HTMLElement,
+  saved: { charOffset: number | null; emptyBlockEl: HTMLElement | null }
+) {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const sel = window.getSelection();
+  if (!sel) return;
+
+  if (saved.emptyBlockEl && root.contains(saved.emptyBlockEl)) {
+    const range = document.createRange();
+    range.setStart(saved.emptyBlockEl, 0);
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    return;
+  }
+
+  if (saved.charOffset === null) return;
+  let remaining = saved.charOffset;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node: Node | null;
+  while ((node = walker.nextNode())) {
+    const textNode = node as Text;
+    const len = textNode.length;
+    if (remaining <= len) {
+      const range = document.createRange();
+      range.setStart(textNode, Math.max(0, remaining));
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      return;
+    }
+    remaining -= len;
+  }
+
+  const endRange = document.createRange();
+  endRange.selectNodeContents(root);
+  endRange.collapse(false);
+  sel.removeAllRanges();
+  sel.addRange(endRange);
+}
+
+/**
+ * Decorates dates, releases, Quality Gates, and #hashtags inside a live contentEditable
+ * editor while preserving selection/caret position.
+ */
+export function decorateEditorElementChipsInPlace(root: HTMLElement): void {
+  if (typeof document === 'undefined') return;
+  const savedCaret = saveEditorCaretOffset(root);
+
+  // Unwrap existing inline chips so edited tokens (e.g. 27/3 -> 27/3/2027) re-tokenize cleanly
+  const existingChips = Array.from(root.querySelectorAll('span[data-inline-chip]'));
+  for (const chip of existingChips) {
+    const parent = chip.parentNode;
+    if (!parent) continue;
+    while (chip.firstChild) {
+      parent.insertBefore(chip.firstChild, chip);
+    }
+    parent.removeChild(chip);
+  }
+  root.normalize();
+
+  const textNodes: Text[] = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let current: Node | null;
+  while ((current = walker.nextNode())) {
+    const parentEl = current.parentElement;
+    if (parentEl?.closest('code, [data-status-marker="true"]')) continue;
+    if ((current.textContent || '').length > 0) {
+      textNodes.push(current as Text);
+    }
+  }
+
+  for (const textNode of textNodes) {
+    const raw = textNode.textContent || '';
+    const tokens = tokenizeRichInlineText(raw);
+    if (tokens.length === 0) continue;
+
+    const frag = document.createDocumentFragment();
+    let cursor = 0;
+    for (const tok of tokens) {
+      const start = tok.match.startIndex;
+      const end = tok.match.endIndex;
+      if (start > cursor) {
+        frag.appendChild(document.createTextNode(raw.slice(cursor, start)));
+      }
+      const spec = INLINE_CHIP_SPECS[tok.kind];
+      const span = document.createElement('span');
+      span.setAttribute('data-inline-chip', tok.kind);
+      span.setAttribute('data-chip-prefix', spec.prefix);
+      span.className = spec.className;
+      span.textContent = tok.match.rawText;
+      frag.appendChild(span);
+      cursor = end;
+    }
+    if (cursor < raw.length) {
+      frag.appendChild(document.createTextNode(raw.slice(cursor)));
+    }
+    textNode.parentNode?.replaceChild(frag, textNode);
+  }
+
+  restoreEditorCaretOffset(root, savedCaret);
+}
+
+function statusInlineMarkdownToHtml(line: string, decorateChips = false): string {
   const tokenRe = /(\{c:#[0-9a-fA-F]{6}\}[\s\S]*?\{\/c\}|\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|~~[^~\n]+?~~|`[^`\n]+?`)/g;
+  const renderPlain = (seg: string) =>
+    decorateChips ? decorateInlineHtmlTokens(seg) : escapeHtml(seg);
   let out = '';
   let lastIdx = 0;
   let match: RegExpExecArray | null;
   while ((match = tokenRe.exec(line)) !== null) {
     if (match.index > lastIdx) {
-      out += escapeHtml(line.slice(lastIdx, match.index));
+      out += renderPlain(line.slice(lastIdx, match.index));
     }
     const token = match[0];
     if (token.startsWith('{c:') && token.endsWith('{/c}')) {
       const closeBrace = token.indexOf('}');
       const hex = token.slice(3, closeBrace);
       const inner = token.slice(closeBrace + 1, -4);
-      out += `<span data-status-color="${escapeHtml(hex)}" style="color:${escapeHtml(hex)}">${statusInlineMarkdownToHtml(inner)}</span>`;
+      out += `<span data-status-color="${escapeHtml(hex)}" style="color:${escapeHtml(hex)}">${statusInlineMarkdownToHtml(inner, decorateChips)}</span>`;
     } else if (token.startsWith('**') && token.endsWith('**')) {
-      out += `<strong>${statusInlineMarkdownToHtml(token.slice(2, -2))}</strong>`;
+      out += `<strong>${statusInlineMarkdownToHtml(token.slice(2, -2), decorateChips)}</strong>`;
     } else if (token.startsWith('~~') && token.endsWith('~~')) {
-      out += `<del>${statusInlineMarkdownToHtml(token.slice(2, -2))}</del>`;
+      out += `<del>${statusInlineMarkdownToHtml(token.slice(2, -2), decorateChips)}</del>`;
     } else if (token.startsWith('`') && token.endsWith('`')) {
       out += `<code>${escapeHtml(token.slice(1, -1))}</code>`;
     } else if (token.startsWith('*') && token.endsWith('*')) {
-      out += `<em>${statusInlineMarkdownToHtml(token.slice(1, -1))}</em>`;
+      out += `<em>${statusInlineMarkdownToHtml(token.slice(1, -1), decorateChips)}</em>`;
     } else {
-      out += escapeHtml(token);
+      out += renderPlain(token);
     }
     lastIdx = match.index + token.length;
   }
   if (lastIdx < line.length) {
-    out += escapeHtml(line.slice(lastIdx));
+    out += renderPlain(line.slice(lastIdx));
   }
   return out;
 }
 
 /**
- * Converts our Markdown subset into clean semantic HTML for formatted clipboard copy/paste.
+ * Converts our Markdown subset into clean semantic HTML for formatted clipboard copy/paste
+ * or live editor hydration (when `options.decorateChips` is true).
  */
-export function statusMarkdownToHtml(markdown: string): string {
+export function statusMarkdownToHtml(
+  markdown: string,
+  options?: { decorateChips?: boolean }
+): string {
+  const decorateChips = Boolean(options?.decorateChips);
   const lines = markdown.split(/\r?\n/);
   const parts: string[] = [];
   let i = 0;
@@ -302,7 +490,7 @@ export function statusMarkdownToHtml(markdown: string): string {
       while (i < lines.length) {
         const m = lines[i].match(/^(\s*)[•*-]\s+(.*)$/);
         if (!m || Math.floor(m[1].length / 2) !== indent) break;
-        itemsHtml.push(`<li>${statusInlineMarkdownToHtml(m[2])}</li>`);
+        itemsHtml.push(`<li>${statusInlineMarkdownToHtml(m[2], decorateChips)}</li>`);
         i++;
       }
       const ulHtml = `<ul>${itemsHtml.join('')}</ul>`;
@@ -316,7 +504,7 @@ export function statusMarkdownToHtml(markdown: string): string {
       while (i < lines.length) {
         const m = lines[i].match(/^(\s*)\d+\.\s+(.*)$/);
         if (!m || Math.floor(m[1].length / 2) !== indent) break;
-        itemsHtml.push(`<li>${statusInlineMarkdownToHtml(m[2])}</li>`);
+        itemsHtml.push(`<li>${statusInlineMarkdownToHtml(m[2], decorateChips)}</li>`);
         i++;
       }
       const olHtml = `<ol>${itemsHtml.join('')}</ol>`;
@@ -326,7 +514,7 @@ export function statusMarkdownToHtml(markdown: string): string {
     const indentMatch = line.match(/^(\s*)(.*)$/);
     const indent = Math.floor((indentMatch?.[1].length ?? 0) / 2);
     const body = indentMatch?.[2] ?? line;
-    const pHtml = `<div>${body ? statusInlineMarkdownToHtml(body) : '<br>'}</div>`;
+    const pHtml = `<div>${body ? statusInlineMarkdownToHtml(body, decorateChips) : '<br>'}</div>`;
     parts.push(indent > 0 ? `${'<blockquote>'.repeat(indent)}${pHtml}${'</blockquote>'.repeat(indent)}` : pHtml);
     i++;
   }
@@ -354,6 +542,7 @@ export function sanitizePastedHtml(rawHtml: string): string {
     if (tag === 'script' || tag === 'style' || tag === 'meta' || tag === 'link') return '';
     const inner = Array.from(el.childNodes).map(cleanNode).join('');
     if (tag === 'br') return '<br>';
+    if (el.hasAttribute('data-inline-chip')) return inner;
     if (!allowedTags.has(tag)) return inner;
     const color = normalizeStatusColorToHex(
       el.getAttribute('data-status-color') || el.style?.color || (tag === 'font' ? el.getAttribute('color') : null)
@@ -761,6 +950,14 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
   const editorRef = useRef<HTMLDivElement | null>(null);
   const subtaskEditorRef = useRef<HTMLDivElement | null>(null);
   const lastLoadedKeyRef = useRef<string>('');
+  const isComposingRef = useRef<boolean>(false);
+  const decorateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (decorateTimerRef.current) clearTimeout(decorateTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     setDraftAlert(currentAlert);
@@ -774,7 +971,9 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
       lastLoadedKeyRef.current = loadKey;
       setText(unifiedNote.text);
       if (editorRef.current) {
-        editorRef.current.innerHTML = unifiedNote.text ? statusMarkdownToHtml(unifiedNote.text) : '';
+        editorRef.current.innerHTML = unifiedNote.text
+          ? statusMarkdownToHtml(unifiedNote.text, { decorateChips: true })
+          : '';
       }
     }
   }, [entityId, currentAlert, currentProgress, unifiedNote.text]);
@@ -862,6 +1061,60 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
     if (editorRef.current) editorRef.current.innerHTML = '';
     setText('');
     handleSave('');
+  };
+
+  const scheduleEditorChipDecoration = (el: HTMLDivElement | null, immediate = false) => {
+    if (!el || isComposingRef.current) return;
+    if (decorateTimerRef.current) {
+      clearTimeout(decorateTimerRef.current);
+      decorateTimerRef.current = null;
+    }
+    if (immediate) {
+      decorateEditorElementChipsInPlace(el);
+    } else {
+      decorateTimerRef.current = setTimeout(() => {
+        decorateTimerRef.current = null;
+        if (!isComposingRef.current) decorateEditorElementChipsInPlace(el);
+      }, 220);
+    }
+  };
+
+  const handleRichEditorInput = (
+    e: React.FormEvent<HTMLDivElement>,
+    el: HTMLDivElement | null,
+    syncFn: () => void
+  ) => {
+    const nativeEv = e.nativeEvent as InputEvent | undefined;
+    const isBoundary =
+      Boolean(nativeEv?.data && /[\s,.;:/]/.test(nativeEv.data)) ||
+      nativeEv?.inputType === 'insertParagraph';
+    scheduleEditorChipDecoration(el, isBoundary);
+    syncFn();
+  };
+
+  const handleRichEditorPaste = (
+    e: React.ClipboardEvent<HTMLDivElement>,
+    el: HTMLDivElement | null,
+    syncFn: () => void
+  ) => {
+    e.preventDefault();
+    const htmlData = e.clipboardData?.getData('text/html');
+    const plain = e.clipboardData?.getData('text/plain') || '';
+    if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
+      if (htmlData && htmlData.trim()) {
+        document.execCommand('insertHTML', false, sanitizePastedHtml(htmlData));
+      } else if (/(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|~~[^~\n]+?~~|`[^`\n]+?`|\{c:#[0-9a-fA-F]{6}\}|^\s*[-•*]\s+|^\s*\d+\.\s+)/m.test(plain)) {
+        document.execCommand(
+          'insertHTML',
+          false,
+          statusMarkdownToHtml(plain, { decorateChips: true })
+        );
+      } else {
+        document.execCommand('insertText', false, plain);
+      }
+    }
+    scheduleEditorChipDecoration(el, true);
+    syncFn();
   };
 
   const syncEditorToMarkdown = () => {
@@ -966,7 +1219,7 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
     requestAnimationFrame(() => {
       const el = subtaskEditorRef.current;
       if (!el) return;
-      el.innerHTML = initialText ? statusMarkdownToHtml(initialText) : '';
+      el.innerHTML = initialText ? statusMarkdownToHtml(initialText, { decorateChips: true }) : '';
       el.focus();
       if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         const range = document.createRange();
@@ -1313,30 +1566,26 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
             {...(typeof window === 'undefined'
               ? {
                   dangerouslySetInnerHTML: {
-                    __html: unifiedNote.text ? statusMarkdownToHtml(unifiedNote.text) : '',
+                    __html: unifiedNote.text
+                      ? statusMarkdownToHtml(unifiedNote.text, { decorateChips: true })
+                      : '',
                   },
                 }
               : {})}
-            onInput={syncEditorToMarkdown}
-            onBlur={() => {
-              if (textChanged) handleSave();
+            onCompositionStart={() => {
+              isComposingRef.current = true;
             }}
-            onPaste={(e) => {
-              e.preventDefault();
-              const htmlData = e.clipboardData?.getData('text/html');
-              const plain = e.clipboardData?.getData('text/plain') || '';
-              if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
-                if (htmlData && htmlData.trim()) {
-                  const cleanHtml = sanitizePastedHtml(htmlData);
-                  document.execCommand('insertHTML', false, cleanHtml);
-                } else if (/(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|~~[^~\n]+?~~|`[^`\n]+?`|\{c:#[0-9a-fA-F]{6}\}|^\s*[-•*]\s+|^\s*\d+\.\s+)/m.test(plain)) {
-                  document.execCommand('insertHTML', false, statusMarkdownToHtml(plain));
-                } else {
-                  document.execCommand('insertText', false, plain);
-                }
-              }
+            onCompositionEnd={() => {
+              isComposingRef.current = false;
+              scheduleEditorChipDecoration(editorRef.current, true);
               syncEditorToMarkdown();
             }}
+            onInput={(e) => handleRichEditorInput(e, editorRef.current, syncEditorToMarkdown)}
+            onBlur={() => {
+              scheduleEditorChipDecoration(editorRef.current, true);
+              if (textChanged) handleSave();
+            }}
+            onPaste={(e) => handleRichEditorPaste(e, editorRef.current, syncEditorToMarkdown)}
             onKeyDown={(e) =>
               handleRichEditorKeyDown(e, {
                 editorEl: editorRef.current,
@@ -1572,22 +1821,23 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
                         data-testid={`status-subtask-edit-input-${subItem.id}`}
                         contentEditable={true}
                         suppressContentEditableWarning={true}
-                        onInput={syncSubtaskEditorToMarkdown}
-                        onPaste={(e) => {
-                          e.preventDefault();
-                          const htmlData = e.clipboardData?.getData('text/html');
-                          const plain = e.clipboardData?.getData('text/plain') || '';
-                          if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
-                            if (htmlData && htmlData.trim()) {
-                              document.execCommand('insertHTML', false, sanitizePastedHtml(htmlData));
-                            } else if (/(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|~~[^~\n]+?~~|`[^`\n]+?`|\{c:#[0-9a-fA-F]{6}\}|^\s*[-•*]\s+|^\s*\d+\.\s+)/m.test(plain)) {
-                              document.execCommand('insertHTML', false, statusMarkdownToHtml(plain));
-                            } else {
-                              document.execCommand('insertText', false, plain);
-                            }
-                          }
+                        onCompositionStart={() => {
+                          isComposingRef.current = true;
+                        }}
+                        onCompositionEnd={() => {
+                          isComposingRef.current = false;
+                          scheduleEditorChipDecoration(subtaskEditorRef.current, true);
                           syncSubtaskEditorToMarkdown();
                         }}
+                        onInput={(e) =>
+                          handleRichEditorInput(e, subtaskEditorRef.current, syncSubtaskEditorToMarkdown)
+                        }
+                        onBlur={() => {
+                          scheduleEditorChipDecoration(subtaskEditorRef.current, true);
+                        }}
+                        onPaste={(e) =>
+                          handleRichEditorPaste(e, subtaskEditorRef.current, syncSubtaskEditorToMarkdown)
+                        }
                         onKeyDown={(e) =>
                           handleRichEditorKeyDown(e, {
                             editorEl: subtaskEditorRef.current,

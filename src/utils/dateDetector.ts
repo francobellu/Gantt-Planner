@@ -37,8 +37,18 @@ export interface DetectedHashtagMatch {
   endIndex: number;
 }
 
+export interface DetectedReleaseMatch {
+  rawText: string;
+  canonicalCode: string; // e.g. '27/3' or 'T_27.3.1'
+  year: number;          // e.g. 2027
+  month: number;         // 1..12
+  startIndex: number;
+  endIndex: number;
+}
+
 export type InlineRichToken =
   | { kind: 'date'; match: DetectedDateMatch }
+  | { kind: 'release'; match: DetectedReleaseMatch }
   | { kind: 'qg'; match: DetectedQualityGateMatch }
   | { kind: 'hashtag'; match: DetectedHashtagMatch };
 
@@ -248,16 +258,98 @@ export function detectDatesInText(
     });
   }
 
+  // Exclude spans that match Release format (aa/m, aa/mm, aa/m/, aa.m where aa is 24..39)
+  const releaseSpans = detectReleasesInText(text);
+  const overlapsRelease = (start: number, end: number) =>
+    releaseSpans.some((r) => start < r.endIndex && end > r.startIndex);
+
   // Sort by startIndex ascending (longer match wins on tie) and drop overlaps
   candidates.sort((a, b) => a.startIndex - b.startIndex || b.endIndex - a.endIndex);
   const nonOverlapping: DetectedDateMatch[] = [];
   let cursor = 0;
   for (const c of candidates) {
+    if (overlapsRelease(c.startIndex, c.endIndex)) continue;
     if (c.startIndex < cursor) continue;
     nonOverlapping.push(c);
     cursor = c.endIndex;
   }
   return nonOverlapping;
+}
+
+/**
+ * Detects Release shorthand expressions like `27/3`, `27/03`, `27/3/`, `26/12`, `27.3`,
+ * or catalog codes like `T_27.3.1` (year yy in 24..39, month 1..12, no 3rd year component).
+ */
+export function detectReleasesInText(text: string): DetectedReleaseMatch[] {
+  if (!text || typeof text !== 'string') return [];
+  const matches: DetectedReleaseMatch[] = [];
+
+  // 1. Explicit T_aa.m or T_aa.m.n catalog codes
+  const explicitRe = /(?<![A-Za-z0-9/.-])T_(\d{2})\.(\d{1,2})(?:\.(\d{1,2}))?(?![A-Za-z0-9.])/gi;
+  let m: RegExpExecArray | null;
+  while ((m = explicitRe.exec(text)) !== null) {
+    const yy = Number(m[1]);
+    const month = Number(m[2]);
+    if (month < 1 || month > 12) continue;
+    matches.push({
+      rawText: m[0],
+      canonicalCode: m[0].toUpperCase(),
+      year: resolveTwoDigitYear(yy),
+      month,
+      startIndex: m.index,
+      endIndex: m.index + m[0].length,
+    });
+  }
+
+  // 2. Shorthand aa/m, aa/mm, aa/m/, aa/mm/, aa.m, aa.mm (aa in 24..39)
+  //    Must not be followed by a 3rd numeric year segment (e.g. 27/03/2027 is a date, not release)
+  const shortRe =
+    /(?<![A-Za-z0-9/.-])(2[4-9]|3[0-9])([/.])(0?[1-9]|1[0-2])(\/)?(?![0-9/-]|\.\d)/g;
+  while ((m = shortRe.exec(text)) !== null) {
+    const yy = Number(m[1]);
+    const sep = m[2];
+    const month = Number(m[3]);
+    const trailingSlash = m[4];
+    if (sep === '.' && trailingSlash) continue;
+    matches.push({
+      rawText: m[0],
+      canonicalCode: `${yy}/${month}`,
+      year: resolveTwoDigitYear(yy),
+      month,
+      startIndex: m.index,
+      endIndex: m.index + m[0].length,
+    });
+  }
+
+  matches.sort((a, b) => a.startIndex - b.startIndex || b.endIndex - a.endIndex);
+  const nonOverlapping: DetectedReleaseMatch[] = [];
+  let cursor = 0;
+  for (const item of matches) {
+    if (item.startIndex < cursor) continue;
+    nonOverlapping.push(item);
+    cursor = item.endIndex;
+  }
+  return nonOverlapping;
+}
+
+export function resolveReleaseMatch(
+  match: DetectedReleaseMatch,
+  releases?: Release[]
+): Release | undefined {
+  if (!Array.isArray(releases) || releases.length === 0) return undefined;
+  const upperCode = match.canonicalCode.toUpperCase();
+  const exact = releases.find((r) => r.code.toUpperCase() === upperCode);
+  if (exact) return exact;
+
+  const yy = String(match.year).slice(-2);
+  const prefix = `T_${yy}.${match.month}.`;
+  return releases.find(
+    (r) =>
+      r.code.toUpperCase().startsWith(prefix) ||
+      (r.year === match.year &&
+        typeof r.code === 'string' &&
+        r.code.toUpperCase().includes(`.${match.month}.`))
+  );
 }
 
 export function detectHashtagsInText(text: string): DetectedHashtagMatch[] {
@@ -369,8 +461,15 @@ export function resolveQualityGateMilestoneForRelease(
   );
 }
 
+const TOKEN_KIND_PRIORITY: Record<InlineRichToken['kind'], number> = {
+  release: 0,
+  qg: 1,
+  date: 2,
+  hashtag: 3,
+};
+
 /**
- * Tokenizes plain text into non-overlapping date, Quality Gate, and hashtag tokens
+ * Tokenizes plain text into non-overlapping date, Release, Quality Gate, and hashtag tokens
  * sorted by start index (longer spans win on ties).
  */
 export function tokenizeRichInlineText(
@@ -380,6 +479,9 @@ export function tokenizeRichInlineText(
   if (!text || typeof text !== 'string') return [];
 
   const all: InlineRichToken[] = [
+    ...detectReleasesInText(text).map(
+      (match): InlineRichToken => ({ kind: 'release', match })
+    ),
     ...detectDatesInText(text, referenceDate).map(
       (match): InlineRichToken => ({ kind: 'date', match })
     ),
@@ -394,7 +496,8 @@ export function tokenizeRichInlineText(
   all.sort(
     (a, b) =>
       a.match.startIndex - b.match.startIndex ||
-      b.match.endIndex - a.match.endIndex
+      b.match.endIndex - a.match.endIndex ||
+      TOKEN_KIND_PRIORITY[a.kind] - TOKEN_KIND_PRIORITY[b.kind]
   );
 
   const result: InlineRichToken[] = [];

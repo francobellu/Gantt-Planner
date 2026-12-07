@@ -727,6 +727,17 @@ thead .report-col-flip-moving {
 .dark .notion-text-swatch[data-text-color="#C14C8A"] { color: #e255a1 !important; }
 .dark .notion-text-swatch[data-text-color="#D44C47"] { color: #ff7369 !important; }
 
+/* Live inline chips inside Seguimiento contentEditable editor (prefix via CSS keeps textContent pure) */
+.status-inline-chip::before {
+  content: attr(data-chip-prefix);
+  margin-right: 3px;
+  user-select: none;
+}
+
+.status-inline-chip[data-chip-prefix=""]::before {
+  display: none;
+}
+
 
 
 

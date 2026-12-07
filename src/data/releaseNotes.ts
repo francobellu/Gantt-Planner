@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.54.0',
+    date: '07 Dic 2026',
+    title: 'Chips de Release (aa/m, aa/mm) y reconocimiento en vivo en el editor',
+    isLatest: true,
+    features: [
+      'Reconocimiento automático de Releases en formato aa/m, aa/mm, aa/m/, aa.m y T_aa.m.1 renderizadas como chip de Release',
+      'Decoración en vivo de fichas de Fechas, Releases, Quality Gates y #etiquetas directamente dentro de la caja editable de Seguimiento',
+    ],
+  },
+  {
     version: '1.53.0',
     date: '07 Dic 2026',
     title: 'Detector de fechas, Quality Gates, #etiquetas y página Calendario',
-    isLatest: true,
     features: [
       'Detección automática de fechas (dd/mm/aaaa, d/m, 27.3, mierc 3 feb, 16 de Diciembre), Quality Gates del catálogo (QG1-QG9, RC, UAT, PREPRO, 1L, IOP) y #etiquetas como fichas clicables en Seguimiento y Notas',
       'Nueva página Calendario con cuadrícula mensual, agenda vinculada por elemento y navegación bidireccional',

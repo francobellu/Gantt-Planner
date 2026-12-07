@@ -1,8 +1,9 @@
 import React, { useContext } from 'react';
-import { Calendar, Diamond, Hash } from 'lucide-react';
+import { Calendar, Diamond, Hash, Rocket } from 'lucide-react';
 import { Release, TaskColor } from '../types/gantt';
 import {
   resolveQualityGateMilestoneForRelease,
+  resolveReleaseMatch,
   tokenizeRichInlineText,
 } from '../utils/dateDetector';
 
@@ -151,6 +152,44 @@ export const HashtagChipBadge: React.FC<{
   );
 };
 
+export const ReleaseChipBadge: React.FC<{
+  rawText: string;
+  canonicalCode: string;
+  resolvedRelease?: Release;
+  onOpenDate?: (isoDate: string) => void;
+}> = ({ rawText, canonicalCode, resolvedRelease, onOpenDate }) => {
+  const legacyCtxOpen = useContext(DateChipNavigationContext);
+  const richCtx = useContext(RichChipNavigationContext);
+  const handleOpen = onOpenDate ?? richCtx.onOpenDateInCalendar ?? legacyCtxOpen;
+  const targetDate =
+    resolvedRelease?.startDate || resolvedRelease?.milestones?.[0]?.date || undefined;
+
+  return (
+    <button
+      type="button"
+      data-testid="detected-release-chip"
+      data-release-token={canonicalCode}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        if (!handleOpen || !targetDate) return;
+        e.stopPropagation();
+        handleOpen(targetDate);
+      }}
+      title={
+        resolvedRelease
+          ? `Release ${resolvedRelease.code} · ${resolvedRelease.name}${targetDate ? ' · Clic para ver en Calendario' : ''}`
+          : `Release ${canonicalCode}`
+      }
+      className={`inline-flex items-center gap-1 px-1.5 py-0 rounded-[4px] bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300/80 dark:border-emerald-700/80 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-[11px] font-semibold leading-snug align-baseline transition mx-0.5 select-text ${
+        handleOpen && targetDate ? 'cursor-pointer' : 'cursor-default'
+      }`}
+    >
+      <Rocket className="w-2.5 h-2.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+      <span>{rawText}</span>
+    </button>
+  );
+};
+
 export const TextWithDateChips: React.FC<{
   text: string;
   releaseId?: string;
@@ -176,7 +215,18 @@ export const TextWithDateChips: React.FC<{
     if (start > cursor) {
       parts.push(text.slice(cursor, start));
     }
-    if (tok.kind === 'date') {
+    if (tok.kind === 'release') {
+      const resolvedRel = resolveReleaseMatch(tok.match, richCtx.releases);
+      parts.push(
+        <ReleaseChipBadge
+          key={`rel-${idx}-${start}`}
+          rawText={tok.match.rawText}
+          canonicalCode={tok.match.canonicalCode}
+          resolvedRelease={resolvedRel}
+          onOpenDate={onOpenDate}
+        />
+      );
+    } else if (tok.kind === 'date') {
       parts.push(
         <DateChipBadge
           key={`dt-${idx}-${start}`}
