@@ -136,6 +136,12 @@ import { FreeNotesPage } from './components/FreeNotesPage';
 import { useFreeNotes } from './hooks/useFreeNotes';
 import type { FreeNoteMentionEntityType } from './types/notes';
 import { buildMentionCandidates } from './utils/notesEngine';
+import {
+  compactLocalStorageHistoryFallback,
+  idbSet,
+  isIndexedDbAvailable,
+  migrateKeyFromLocalStorageToIdb,
+} from './utils/indexedDbStorage';
 import { ReleasesModal } from './components/ReleasesModal';
 import { SettingsCategory, SettingsModal } from './components/SettingsModal';
 import { ReleaseNotesModal } from './components/ReleaseNotesModal';
@@ -790,15 +796,78 @@ export function App({
     return 0;
   });
 
+  const historyIdbReadyRef = useRef(!isIndexedDbAvailable());
+  const historyLenRef = useRef(history.length);
+  historyLenRef.current = history.length;
+
   useEffect(() => {
+    if (!isIndexedDbAvailable()) return;
+    let cancelled = false;
+    void migrateKeyFromLocalStorageToIdb<PlanHistoryEntry[]>(HISTORY_STORAGE_KEY).then(
+      (res) => {
+        if (cancelled) return;
+        historyIdbReadyRef.current = true;
+        if (
+          res.value &&
+          Array.isArray(res.value) &&
+          res.value.length > 0 &&
+          historyLenRef.current <= 1
+        ) {
+          setHistory(res.value);
+          try {
+            const rawIdx = window.localStorage?.getItem(HISTORY_INDEX_STORAGE_KEY);
+            const parsedIdx = rawIdx !== null ? parseInt(rawIdx, 10) : NaN;
+            setHistoryIndex(
+              !Number.isNaN(parsedIdx) && parsedIdx >= 0
+                ? Math.min(parsedIdx, res.value.length - 1)
+                : res.value.length - 1
+            );
+          } catch {
+            setHistoryIndex(res.value.length - 1);
+          }
+        }
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const slice = history.slice(-80);
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
-        const slice = history.slice(-80);
-        window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(slice));
         window.localStorage.setItem(
           HISTORY_INDEX_STORAGE_KEY,
           String(Math.min(historyIndex, slice.length - 1))
         );
+      }
+    } catch {}
+
+    if (isIndexedDbAvailable()) {
+      if (!historyIdbReadyRef.current && history.length <= 1) return;
+      void idbSet(HISTORY_STORAGE_KEY, slice).then((ok) => {
+        if (ok) {
+          try {
+            if (
+              typeof window !== 'undefined' &&
+              window.localStorage &&
+              window.localStorage.getItem(HISTORY_STORAGE_KEY) !== null
+            ) {
+              window.localStorage.removeItem(HISTORY_STORAGE_KEY);
+            }
+          } catch {}
+        }
+      });
+      return;
+    }
+
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const compacted = compactLocalStorageHistoryFallback(slice, 512 * 1024);
+        if (compacted) {
+          window.localStorage.setItem(HISTORY_STORAGE_KEY, compacted);
+        }
       }
     } catch {}
   }, [history, historyIndex]);
@@ -1897,7 +1966,7 @@ export function App({
     });
   };
 
-  // Keep active workspace automatically synced in localStorage
+  // Keep active workspace synced in localStorage and heavy scenario backups in IndexedDB
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -1908,27 +1977,48 @@ export function App({
         SELECTED_PROJECTS_STORAGE_KEY,
         JSON.stringify(selectedProjectIds)
       );
-      localStorage.setItem(
-        SCENARIOS_STORAGE_KEY,
-        JSON.stringify({
-          activeScenarioId: 'scen-user',
-          projectName,
+    } catch {
+      // ignore quota errors
+    }
+
+    const scenariosPayload = {
+      activeScenarioId: 'scen-user',
+      projectName,
+      projects: effectiveProjects,
+      items,
+      releases,
+      savedScenarios: [
+        {
+          id: 'scen-user',
+          name: projectName,
           projects: effectiveProjects,
           items,
           releases,
-          savedScenarios: [
-            {
-              id: 'scen-user',
-              name: projectName,
-              projects: effectiveProjects,
-              items,
-              releases,
-              updatedAt: new Date().toISOString(),
-              isDemo: false,
-            },
-          ],
-        })
-      );
+          updatedAt: new Date().toISOString(),
+          isDemo: false,
+        },
+      ],
+    };
+
+    if (isIndexedDbAvailable()) {
+      void idbSet(SCENARIOS_STORAGE_KEY, scenariosPayload).then((ok) => {
+        if (ok) {
+          try {
+            if (
+              typeof window !== 'undefined' &&
+              window.localStorage &&
+              window.localStorage.getItem(SCENARIOS_STORAGE_KEY) !== null
+            ) {
+              window.localStorage.removeItem(SCENARIOS_STORAGE_KEY);
+            }
+          } catch {}
+        }
+      });
+      return;
+    }
+
+    try {
+      localStorage.setItem(SCENARIOS_STORAGE_KEY, JSON.stringify(scenariosPayload));
     } catch {
       // ignore quota errors
     }
@@ -4637,6 +4727,7 @@ export function App({
         onRestoreSnapshot={handleRestoreSnapshot}
         onRevertEntry={handleRevertHistoryEntry}
         onClearHistory={handleClearHistory}
+        onExportBackupJSON={handleExportJSON}
       />
 
       {/* Release Notes Modal (Changelog de versiones) */}

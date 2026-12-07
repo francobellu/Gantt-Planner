@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.51.0',
+    date: '07 Dic 2026',
+    title: 'Migración a IndexedDB y monitor de almacenamiento en Ajustes',
+    isLatest: true,
+    features: [
+      'Migración automática y transparente de Notas Libres, Historial y Escenarios desde localStorage a IndexedDB (alta capacidad) con limpieza de cuota y sincronización entre pestañas',
+      'Nuevo panel de Almacenamiento local en Ajustes con barras de uso, desglose por módulo y botones de limpieza/backup',
+      'Compactación automática de respaldo para entornos sin IndexedDB',
+    ],
+  },
+  {
     version: '1.50.0',
     date: '06 Dic 2026',
     title: 'Indentación con Tab y Shift+Tab en Notas Libres',
-    isLatest: true,
     features: [
       'Soporte completo de Tab y Shift+Tab para indentar y desindentar párrafos y títulos (hasta 6 niveles con data-indent y margin-left)',
       'Anidado y extracción rápida en desplegables con Tab/Shift+Tab',

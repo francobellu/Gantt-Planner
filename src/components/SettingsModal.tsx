@@ -20,7 +20,18 @@ import {
   FolderKanban,
   Lock,
   Trash2,
+  HardDrive,
+  Database,
+  RefreshCw,
+  Download,
 } from 'lucide-react';
+import {
+  collectStorageDiagnostics,
+  computeStorageDiagnosticsFromEntries,
+  formatBytesEs,
+  isIndexedDbAvailable,
+  StorageDiagnosticsSnapshot,
+} from '../utils/indexedDbStorage';
 import {
   APP_VERSION,
   AntiDuplicateConfig,
@@ -85,6 +96,7 @@ interface SettingsModalProps {
   onRestoreSnapshot?: (entry: PlanHistoryEntry, index: number) => void;
   onRevertEntry?: (entry: PlanHistoryEntry, index: number) => void;
   onClearHistory?: () => void;
+  onExportBackupJSON?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -127,17 +139,39 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onRestoreSnapshot,
   onRevertEntry,
   onClearHistory,
+  onExportBackupJSON,
 }) => {
   const [activeCategory, setActiveCategory] = useState<SettingsCategory>(initialCategory);
   const [categorySearch, setCategorySearch] = useState('');
   const [projectSearch, setProjectSearch] = useState('');
   const [holidayInput, setHolidayInput] = useState('');
+  const [storageStats, setStorageStats] = useState<StorageDiagnosticsSnapshot>(() =>
+    computeStorageDiagnosticsFromEntries([], [], {
+      indexedDbAvailable: isIndexedDbAvailable(),
+    })
+  );
+  const [isRefreshingStorage, setIsRefreshingStorage] = useState(false);
+
+  const refreshStorageStats = React.useCallback(async () => {
+    setIsRefreshingStorage(true);
+    try {
+      const next = await collectStorageDiagnostics();
+      setStorageStats(next);
+    } finally {
+      setIsRefreshingStorage(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
       setActiveCategory(initialCategory);
     }
   }, [isOpen, initialCategory]);
+
+  useEffect(() => {
+    if (!isOpen || activeCategory !== 'general') return;
+    void refreshStorageStats();
+  }, [isOpen, activeCategory, history.length, items.length, projects.length, refreshStorageStats]);
 
   useEffect(() => {
     if (!isOpen || typeof window === 'undefined') return;
@@ -810,6 +844,161 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <span>Restablecer Visibilidad (Mostrar todas las releases)</span>
                   </button>
                 )}
+              </div>
+
+              {/* Card 4: Almacenamiento local (Monitor LS + IndexedDB) */}
+              <div
+                data-testid="settings-storage-monitor"
+                className="flex flex-col gap-3 p-4 rounded-[8px] bg-[#F4F4F1]/80 dark:bg-zinc-900/70 border border-[#E2E2DC] dark:border-zinc-800"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 font-bold text-[#0C0C09] dark:text-zinc-100 text-xs">
+                    <HardDrive className="w-3.5 h-3.5" />
+                    <span>Almacenamiento local</span>
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                      storageStats.indexedDbAvailable
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                    }`}
+                  >
+                    <Database className="w-2.5 h-2.5" />
+                    <span>
+                      {storageStats.indexedDbAvailable ? 'IndexedDB activo' : 'Solo localStorage'}
+                    </span>
+                  </span>
+                </div>
+
+                {/* localStorage Progress Bar */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-semibold text-[#0C0C09] dark:text-zinc-200">
+                      localStorage (límite navegador ~5 MB)
+                    </span>
+                    <span className="font-mono font-bold text-[#0C0C09] dark:text-zinc-100">
+                      {formatBytesEs(storageStats.localStorageBytes)} /{' '}
+                      {formatBytesEs(storageStats.localStorageQuotaBytes)} (
+                      {storageStats.localStoragePercent}%)
+                    </span>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-[#E2E2DC] dark:bg-zinc-800 overflow-hidden">
+                    <div
+                      data-testid="settings-storage-ls-bar"
+                      style={{ width: `${Math.min(100, Math.max(2, storageStats.localStoragePercent))}%` }}
+                      className={`h-full transition-all duration-300 ${
+                        storageStats.localStoragePercent >= 80
+                          ? 'bg-rose-500'
+                          : storageStats.localStoragePercent >= 50
+                          ? 'bg-amber-500'
+                          : 'bg-emerald-500'
+                      }`}
+                    />
+                  </div>
+                </div>
+
+                {/* IndexedDB Summary */}
+                <div
+                  data-testid="settings-storage-idb-summary"
+                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[6px] bg-white dark:bg-zinc-950 border border-[#E2E2DC] dark:border-zinc-800 text-[11px]"
+                >
+                  <div className="flex items-center gap-1.5 text-[#0C0C09] dark:text-zinc-200">
+                    <Database className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                    <span>
+                      <strong>IndexedDB</strong> (Notas Libres, Historial y Escenarios):
+                    </span>
+                  </div>
+                  <div className="font-mono font-bold text-[#0C0C09] dark:text-zinc-100">
+                    {formatBytesEs(storageStats.indexedDbBytes)}
+                    {typeof storageStats.browserQuotaBytes === 'number' &&
+                      storageStats.browserQuotaBytes > 0 && (
+                        <span className="ml-1.5 text-[10px] font-normal text-[#6B6B66] dark:text-zinc-400">
+                          (cuota navegador: {formatBytesEs(storageStats.browserQuotaBytes)})
+                        </span>
+                      )}
+                  </div>
+                </div>
+
+                {/* Module Breakdown */}
+                <div
+                  data-testid="settings-storage-breakdown"
+                  className="rounded-[6px] bg-white dark:bg-zinc-950 border border-[#E2E2DC] dark:border-zinc-800 divide-y divide-[#EAEAE5] dark:divide-zinc-800/80"
+                >
+                  {storageStats.breakdown.length === 0 ? (
+                    <div className="px-3 py-2 text-[11px] text-[#8A8A84] dark:text-zinc-500">
+                      Calculando desglose de almacenamiento...
+                    </div>
+                  ) : (
+                    storageStats.breakdown.map((entry) => (
+                      <div
+                        key={`${entry.engine}-${entry.label}`}
+                        className="flex items-center justify-between px-3 py-1.5 text-[11px]"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`px-1.5 py-0.2 rounded text-[9px] font-mono font-bold uppercase ${
+                              entry.engine === 'indexedDB'
+                                ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
+                                : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
+                            }`}
+                          >
+                            {entry.engine === 'indexedDB' ? 'IDB' : 'LS'}
+                          </span>
+                          <span className="text-[#0C0C09] dark:text-zinc-200 truncate">
+                            {entry.label}
+                          </span>
+                        </div>
+                        <span className="font-mono font-semibold text-[#0C0C09] dark:text-zinc-100 shrink-0">
+                          {formatBytesEs(entry.bytes)}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {/* Action buttons */}
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => void refreshStorageStats()}
+                    disabled={isRefreshingStorage}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[5px] border border-[#D8D8D2] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-[11px] font-semibold text-[#0C0C09] dark:text-zinc-200 transition cursor-pointer"
+                  >
+                    <RefreshCw
+                      className={`w-3 h-3 ${isRefreshingStorage ? 'animate-spin' : ''}`}
+                    />
+                    <span>Actualizar</span>
+                  </button>
+
+                  {onExportBackupJSON && (
+                    <button
+                      type="button"
+                      data-testid="settings-storage-export-btn"
+                      onClick={onExportBackupJSON}
+                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[5px] border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-950/70 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 transition cursor-pointer"
+                    >
+                      <Download className="w-3 h-3" />
+                      <span>Exportar Backup JSON</span>
+                    </button>
+                  )}
+
+                  {onClearHistory && (
+                    <button
+                      type="button"
+                      data-testid="settings-storage-clear-history-btn"
+                      onClick={() => {
+                        onClearHistory();
+                        window.setTimeout(() => {
+                          void refreshStorageStats();
+                        }, 120);
+                      }}
+                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[5px] border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-[11px] font-semibold text-rose-700 dark:text-rose-300 transition cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Limpiar historial</span>
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           )}

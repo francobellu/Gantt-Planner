@@ -11,6 +11,14 @@ import {
   sortFreeNotes,
   wouldCreateNoteCycle,
 } from '../utils/notesEngine';
+import {
+  broadcastIdbUpdate,
+  idbGet,
+  idbSet,
+  isIndexedDbAvailable,
+  migrateKeyFromLocalStorageToIdb,
+  subscribeIdbUpdates,
+} from '../utils/indexedDbStorage';
 
 function createNoteId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -41,8 +49,11 @@ export function useFreeNotes() {
   const [storageError, setStorageError] = useState<string | null>(null);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const isFirstRenderRef = useRef(true);
+  const hasLocalEditRef = useRef(false);
+  const idbReadyRef = useRef(!isIndexedDbAvailable());
+  const skipNextPersistRef = useRef(false);
 
-  const persistNotes = useCallback((nextNotes: FreeNote[]) => {
+  const persistToLocalStorageFallback = useCallback((nextNotes: FreeNote[]) => {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         window.localStorage.setItem(FREE_NOTES_STORAGE_KEY, JSON.stringify(nextNotes));
@@ -58,41 +69,117 @@ export function useFreeNotes() {
     }
   }, []);
 
+  const persistNotes = useCallback(
+    (nextNotes: FreeNote[]) => {
+      if (isIndexedDbAvailable()) {
+        void idbSet(FREE_NOTES_STORAGE_KEY, nextNotes).then((ok) => {
+          if (ok) {
+            broadcastIdbUpdate(FREE_NOTES_STORAGE_KEY);
+            try {
+              if (
+                typeof window !== 'undefined' &&
+                window.localStorage &&
+                window.localStorage.getItem(FREE_NOTES_STORAGE_KEY) !== null
+              ) {
+                window.localStorage.removeItem(FREE_NOTES_STORAGE_KEY);
+              }
+            } catch {
+              // ignore cleanup errors
+            }
+            setStorageError(null);
+            setLastSavedAt(new Date().toISOString());
+          } else {
+            persistToLocalStorageFallback(nextNotes);
+          }
+        });
+        return;
+      }
+      persistToLocalStorageFallback(nextNotes);
+    },
+    [persistToLocalStorageFallback]
+  );
+
+  // Hydrate / migrate existing notes from localStorage into IndexedDB on mount
+  useEffect(() => {
+    if (!isIndexedDbAvailable()) return;
+    let cancelled = false;
+    void migrateKeyFromLocalStorageToIdb<FreeNote[]>(
+      FREE_NOTES_STORAGE_KEY,
+      sanitizeFreeNotesList
+    ).then((res) => {
+      if (cancelled) return;
+      idbReadyRef.current = true;
+      if (res.value && res.value.length > 0 && !hasLocalEditRef.current) {
+        skipNextPersistRef.current = true;
+        setNotes(sortFreeNotes(res.value));
+        setStorageError(null);
+      } else if (res.source === 'none') {
+        void idbSet(FREE_NOTES_STORAGE_KEY, notes);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+    // Run once on mount to avoid overwriting pre-existing IDB notes before migration resolves
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     if (isFirstRenderRef.current) {
       isFirstRenderRef.current = false;
-      try {
-        if (
-          typeof window !== 'undefined' &&
-          window.localStorage &&
-          window.localStorage.getItem(FREE_NOTES_STORAGE_KEY) === null
-        ) {
-          persistNotes(notes);
+      if (!isIndexedDbAvailable()) {
+        try {
+          if (
+            typeof window !== 'undefined' &&
+            window.localStorage &&
+            window.localStorage.getItem(FREE_NOTES_STORAGE_KEY) === null
+          ) {
+            persistToLocalStorageFallback(notes);
+          }
+        } catch {
+          // ignore
         }
-      } catch {
-        // ignore
       }
       return;
     }
+    if (skipNextPersistRef.current) {
+      skipNextPersistRef.current = false;
+      return;
+    }
+    if (!idbReadyRef.current && !hasLocalEditRef.current) {
+      return;
+    }
     persistNotes(notes);
-  }, [notes, persistNotes]);
+  }, [notes, persistNotes, persistToLocalStorageFallback]);
 
-  // Cross-tab synchronization
+  // Cross-tab synchronization (BroadcastChannel for IndexedDB + storage event fallback)
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    const unsubscribeIdb = subscribeIdbUpdates((changedKey) => {
+      if (changedKey !== FREE_NOTES_STORAGE_KEY) return;
+      void idbGet<FreeNote[]>(FREE_NOTES_STORAGE_KEY).then((remote) => {
+        if (!remote) return;
+        skipNextPersistRef.current = true;
+        setNotes(sortFreeNotes(sanitizeFreeNotesList(remote)));
+      });
+    });
     const handleStorage = (e: StorageEvent) => {
       if (e.key !== FREE_NOTES_STORAGE_KEY) return;
       try {
         if (e.newValue === null) return;
         const parsed = JSON.parse(e.newValue);
         const cleaned = sortFreeNotes(sanitizeFreeNotesList(parsed));
+        skipNextPersistRef.current = true;
         setNotes(cleaned);
       } catch {
         // ignore malformed cross-tab payloads
       }
     };
     window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
+    return () => {
+      unsubscribeIdb();
+      window.removeEventListener('storage', handleStorage);
+    };
   }, []);
 
   // Ensure activeNoteId always points to an existing note when available
@@ -111,6 +198,7 @@ export function useFreeNotes() {
       template?: FreeNoteTemplate,
       options?: { parentId?: string | null; folder?: string; icon?: string; title?: string }
     ): FreeNote => {
+      hasLocalEditRef.current = true;
       const nowIso = new Date().toISOString();
       const parentId = options?.parentId?.trim() ? options.parentId.trim() : null;
       const newNote: FreeNote = {
@@ -133,6 +221,7 @@ export function useFreeNotes() {
   );
 
   const updateNote = useCallback((id: string, patch: Partial<FreeNote>) => {
+    hasLocalEditRef.current = true;
     const nowIso = new Date().toISOString();
     setNotes((prev) =>
       sortFreeNotes(
@@ -163,6 +252,7 @@ export function useFreeNotes() {
   }, []);
 
   const duplicateNote = useCallback((id: string): FreeNote | null => {
+    hasLocalEditRef.current = true;
     let created: FreeNote | null = null;
     const nowIso = new Date().toISOString();
     setNotes((prev) => {
@@ -185,6 +275,7 @@ export function useFreeNotes() {
   }, []);
 
   const deleteNote = useCallback((id: string) => {
+    hasLocalEditRef.current = true;
     setNotes((prev) => {
       const target = prev.find((n) => n.id === id);
       const fallbackParentId = target?.parentId ?? null;
@@ -203,6 +294,7 @@ export function useFreeNotes() {
   }, []);
 
   const restoreNote = useCallback((note: FreeNote) => {
+    hasLocalEditRef.current = true;
     setNotes((prev) => {
       if (prev.some((n) => n.id === note.id)) return prev;
       return sortFreeNotes([note, ...prev]);
@@ -211,6 +303,7 @@ export function useFreeNotes() {
   }, []);
 
   const togglePinNote = useCallback((id: string) => {
+    hasLocalEditRef.current = true;
     setNotes((prev) =>
       sortFreeNotes(
         prev.map((n) => (n.id === id ? { ...n, pinned: !n.pinned } : n))
@@ -220,6 +313,7 @@ export function useFreeNotes() {
 
   const importNotes = useCallback(
     (incomingRaw: unknown): { addedCount: number; updatedCount: number } => {
+      hasLocalEditRef.current = true;
       let stats = { addedCount: 0, updatedCount: 0 };
       setNotes((prev) => {
         const merged = mergeImportedFreeNotes(prev, incomingRaw);
@@ -244,5 +338,6 @@ export function useFreeNotes() {
     importNotes,
     storageError,
     lastSavedAt,
+    storageBackend: isIndexedDbAvailable() ? ('indexedDB' as const) : ('localStorage' as const),
   };
 }
