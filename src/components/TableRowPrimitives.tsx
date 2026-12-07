@@ -450,6 +450,7 @@ export interface ReleaseRowHeaderProps {
   isFocused?: boolean;
   onToggleFocusRelease?: () => void;
   focusTestId?: string;
+  allowWrapName?: boolean;
   style?: React.CSSProperties;
   className?: string;
 }
@@ -485,6 +486,7 @@ export const ReleaseRowHeader: React.FC<ReleaseRowHeaderProps> = ({
   isFocused = false,
   onToggleFocusRelease,
   focusTestId,
+  allowWrapName = false,
   style,
   className = '',
 }) => {
@@ -493,7 +495,7 @@ export const ReleaseRowHeader: React.FC<ReleaseRowHeaderProps> = ({
   return (
     <div
       style={style}
-      className={`flex items-center gap-2 pl-1 min-w-0 overflow-hidden ${className}`}
+      className={`flex items-center gap-2 pl-1 min-w-0 ${allowWrapName ? 'py-1' : 'overflow-hidden'} ${className}`}
     >
       {showToggle && (
         <RowCollapseChevron
@@ -509,7 +511,9 @@ export const ReleaseRowHeader: React.FC<ReleaseRowHeaderProps> = ({
       {showName ? (
         <span
           data-testid={nameTestId}
-          className="flex-1 min-w-0 truncate font-bold text-xs select-none"
+          className={`flex-1 min-w-0 font-bold text-xs select-none ${
+            allowWrapName ? 'whitespace-normal break-words leading-snug' : 'truncate'
+          }`}
           title={releaseName}
         >
           {releaseName}

@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.52.1',
+    date: '07 Dic 2026',
+    title: 'Nombre completo sin truncamientos en vista tabla',
+    isLatest: true,
+    features: [
+      'En la vista Tabla los nombres de releases, proyectos y tareas se muestran siempre completos sin truncado por límite de caracteres ni elipsis',
+      'En modo multilínea se ajustan en varias líneas con edición inline y en modo 50px fijo la columna Elemento se ensancha al contenido completo',
+    ],
+  },
+  {
     version: '1.52.0',
     date: '07 Dic 2026',
     title: 'Limpiar historial al hacer commit y migrar commits a IndexedDB',
-    isLatest: true,
     features: [
       'Opción configurable en Ajustes > General (activa por defecto) para reiniciar el historial de cambios al crear un commit',
       'Migración automática de commits y baseline a IndexedDB con monitorización en Almacenamiento local',

@@ -3494,13 +3494,16 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   // Unified name column width (user-resizable, and expands smoothly in Cronograma when dragging the split handle)
   const nameColumnWidth = useMemo(() => {
     const baseW = unifiedColWidths.name ?? 340;
-    if (viewFormat === 'table') return baseW;
+    if (viewFormat === 'table') {
+      return multilineInTable ? baseW : Math.max(baseW, fullNameColumnWidth);
+    }
     const extraSplitPx = Math.max(0, splitWidth - DEFAULT_SPLIT_WIDTH);
     return Math.max(baseW, Math.min(fullNameColumnWidth, baseNameColumnWidth + extraSplitPx));
-  }, [unifiedColWidths.name, viewFormat, baseNameColumnWidth, fullNameColumnWidth, splitWidth]);
+  }, [unifiedColWidths.name, viewFormat, multilineInTable, baseNameColumnWidth, fullNameColumnWidth, splitWidth]);
 
-  // Apply the user's configured character truncation limit consistently across Tabla and Dividida
-  const displayTruncateLimit = effectiveTruncateLimit;
+  // Apply the user's configured character truncation limit in Cronograma, never in Tabla
+  const displayTruncateLimit =
+    viewFormat === 'table' ? Number.POSITIVE_INFINITY : effectiveTruncateLimit;
 
   // Calculates exact minimum content width to guarantee columns NEVER overlap or clip
   const tableMinWidth = useMemo(() => {
@@ -8024,7 +8027,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               });
                             }}
                             style={{
-                              height: ROW_HEIGHT,
+                              ...(isFixedRowHeight ? { height: ROW_HEIGHT } : { minHeight: ROW_HEIGHT }),
                               minWidth: tableMinWidth,
                               ...(isReleaseSelected
                                 ? { boxShadow: getSelectedFrameShadow(ROW_SELECTED_COLORS.release) }
@@ -8114,6 +8117,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                         : undefined
                                     }
                                     focusTestId={`focus-release-${rGroup.release.id}`}
+                                    allowWrapName={viewFormat === 'table' && !isFixedRowHeight}
                                     className="flex-1 min-w-0"
                                   />
                                 );
@@ -8168,6 +8172,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                         const isProjectNameExpanded =
                           focusedProjectInputId === group.project.id ||
                           hoveredNameId === group.project.id;
+                        const isTableWrapProjectName = viewFormat === 'table' && !isFixedRowHeight;
                         const displayProjectName =
                           isProjectNameExpanded || !group.project.name || group.project.name.length <= displayTruncateLimit
                             ? group.project.name || 'Proyecto'
@@ -8323,7 +8328,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               }`}
                             >
                               <ProjectRowHeader
-                                className={`flex-1 min-w-0 ${isProjectNameExpanded ? '' : 'overflow-hidden'}`}
+                                className={`flex-1 min-w-0 ${
+                                  isProjectNameExpanded || viewFormat === 'table' ? '' : 'overflow-hidden'
+                                }`}
                               multiSelectSlot={
                                 isProjectMultiSelected ? (
                                   <button
@@ -8370,10 +8377,14 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               }}
                               nameSlot={
                                 <div
-                                  className={`inline-grid items-center transition-all duration-150 ${
-                                    isProjectNameExpanded
-                                      ? 'relative z-50 shrink-0 bg-white dark:bg-zinc-900 shadow-md ring-1 ring-[#0C0C09]/15 dark:ring-zinc-700 rounded-[3px]'
-                                      : 'min-w-0 shrink max-w-full'
+                                  className={`${
+                                    isTableWrapProjectName
+                                      ? 'grid items-center flex-1 min-w-0'
+                                      : `inline-grid items-center transition-all duration-150 ${
+                                          isProjectNameExpanded
+                                            ? 'relative z-50 shrink-0 bg-white dark:bg-zinc-900 shadow-md ring-1 ring-[#0C0C09]/15 dark:ring-zinc-700 rounded-[3px]'
+                                            : 'min-w-0 shrink max-w-full'
+                                        }`
                                   }`}
                                   data-testid={`project-name-container-${group.project.id}`}
                                   data-name-truncated={group.project.name && group.project.name.length > displayTruncateLimit}
@@ -8384,52 +8395,71 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                   <span
                                     aria-hidden="true"
                                     className={`invisible col-start-1 row-start-1 font-bold text-xs px-1.5 py-0.5 pointer-events-none select-none ${
-                                      isProjectNameExpanded ? 'whitespace-pre' : 'truncate'
+                                      isTableWrapProjectName
+                                        ? 'whitespace-pre-wrap break-words leading-snug'
+                                        : isProjectNameExpanded
+                                        ? 'whitespace-pre'
+                                        : 'truncate'
                                     }`}
                                   >
-                                    {displayProjectName}
+                                    {isTableWrapProjectName ? `${displayProjectName}\u200B` : displayProjectName}
                                   </span>
-                                  <input
-                                    type="text"
-                                    value={displayProjectName}
-                                    onFocus={() => setFocusedProjectInputId(group.project.id)}
-                                    onChange={(e) =>
+                                  {(() => {
+                                    const handleProjChange = (raw: string) =>
                                       guardedUpdateProject(
-                                        {
-                                          ...group.project,
-                                          name: e.target.value,
-                                        },
+                                        { ...group.project, name: raw.replace(/[\r\n]+/g, ' ') },
                                         'renombrar proyecto bloqueado'
-                                      )
-                                    }
-                                    onBlur={(e) => {
+                                      );
+                                    const handleProjBlur = (raw: string) => {
                                       setFocusedProjectInputId(null);
                                       if (group.project.locked) return;
-                                      const trimmed = e.target.value.trim();
+                                      const trimmed = raw.replace(/[\r\n]+/g, ' ').trim();
                                       if (!trimmed) {
                                         guardedUpdateProject(
-                                          {
-                                            ...group.project,
-                                            name: `Proyecto ${group.projectIndex}`,
-                                          },
+                                          { ...group.project, name: `Proyecto ${group.projectIndex}` },
                                           'renombrar proyecto bloqueado'
                                         );
                                       } else if (trimmed !== group.project.name) {
                                         guardedUpdateProject(
-                                          {
-                                            ...group.project,
-                                            name: trimmed,
-                                          },
+                                          { ...group.project, name: trimmed },
                                           'renombrar proyecto bloqueado'
                                         );
                                       }
-                                    }}
-                                    className={`col-start-1 row-start-1 w-full min-w-[24px] bg-transparent font-bold text-[#0C0C09] dark:text-white focus:bg-white dark:focus:bg-zinc-800 px-1.5 py-0.5 rounded-[2px] outline-none focus:ring-1 focus:ring-indigo-500 transition-all ${
+                                    };
+                                    const commonClass = `col-start-1 row-start-1 w-full min-w-[24px] bg-transparent font-bold text-[#0C0C09] dark:text-white focus:bg-white dark:focus:bg-zinc-800 px-1.5 py-0.5 rounded-[2px] outline-none focus:ring-1 focus:ring-indigo-500 transition-all ${
                                       draggingRowId ? 'pointer-events-none' : ''
-                                    }`}
-                                    title="Haz clic para renombrar este proyecto"
-                                    data-project-name-input={group.project.id}
-                                  />
+                                    }`;
+                                    return isTableWrapProjectName ? (
+                                      <textarea
+                                        rows={1}
+                                        value={displayProjectName}
+                                        style={{ resize: 'none' }}
+                                        onFocus={() => setFocusedProjectInputId(group.project.id)}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            e.currentTarget.blur();
+                                          }
+                                        }}
+                                        onChange={(e) => handleProjChange(e.target.value)}
+                                        onBlur={(e) => handleProjBlur(e.target.value)}
+                                        className={`${commonClass} h-full overflow-hidden whitespace-pre-wrap break-words leading-snug`}
+                                        title="Haz clic para renombrar este proyecto"
+                                        data-project-name-input={group.project.id}
+                                      />
+                                    ) : (
+                                      <input
+                                        type="text"
+                                        value={displayProjectName}
+                                        onFocus={() => setFocusedProjectInputId(group.project.id)}
+                                        onChange={(e) => handleProjChange(e.target.value)}
+                                        onBlur={(e) => handleProjBlur(e.target.value)}
+                                        className={commonClass}
+                                        title="Haz clic para renombrar este proyecto"
+                                        data-project-name-input={group.project.id}
+                                      />
+                                    );
+                                  })()}
                                 </div>
                               }
                               trailingSlot={
@@ -8598,7 +8628,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                             data-empty-project-row={group.project.id}
                             data-project-child-band={group.project.id}
                             style={{
-                              height: ROW_HEIGHT,
+                              ...(isFixedRowHeight ? { height: ROW_HEIGHT } : { minHeight: ROW_HEIGHT }),
                               minWidth: tableMinWidth,
                               boxShadow: `inset 3px 0 0 rgba(${projAccent.rgb}, 0.65)`,
                               backgroundColor: `rgba(${projAccent.rgb}, 0.045)`,
@@ -8659,7 +8689,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                             data-add-task-row={group.project.id}
                             data-project-child-band={group.project.id}
                             style={{
-                              height: ROW_HEIGHT,
+                              ...(isFixedRowHeight ? { height: ROW_HEIGHT } : { minHeight: ROW_HEIGHT }),
                               minWidth: tableMinWidth,
                               boxShadow: `inset 3px 0 0 rgba(${projAccent.rgb}, 0.65)`,
                               backgroundColor: `rgba(${projAccent.rgb}, 0.045)`,
@@ -8957,6 +8987,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               const isTaskNameExpanded =
                                 focusedTaskInputId === item.id ||
                                 hoveredNameId === item.id;
+                              const isTableWrapTaskName = viewFormat === 'table' && !isFixedRowHeight;
                               const displayTaskName =
                                 isTaskNameExpanded || !item.name || item.name.length <= displayTruncateLimit
                                   ? item.name || 'Tarea'
@@ -8965,7 +8996,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               return (
                                 <TaskRowHeader
                                   className={`flex-1 min-w-0 ${
-                                    focusedTaskInputId === item.id || hoveredNameId === item.id
+                                    focusedTaskInputId === item.id ||
+                                    hoveredNameId === item.id ||
+                                    viewFormat === 'table'
                                       ? ''
                                       : 'overflow-hidden'
                                   }`}
@@ -9013,10 +9046,14 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 }}
                                 nameSlot={
                                   <div
-                                    className={`inline-grid items-center transition-all duration-150 ${
-                                      isTaskNameExpanded
-                                        ? 'relative z-50 bg-white dark:bg-zinc-900 shadow-md ring-1 ring-[#0C0C09]/15 dark:ring-zinc-700 rounded-[3px] shrink-0'
-                                        : 'min-w-0 shrink max-w-full'
+                                    className={`${
+                                      isTableWrapTaskName
+                                        ? 'grid items-center flex-1 min-w-0'
+                                        : `inline-grid items-center transition-all duration-150 ${
+                                            isTaskNameExpanded
+                                              ? 'relative z-50 bg-white dark:bg-zinc-900 shadow-md ring-1 ring-[#0C0C09]/15 dark:ring-zinc-700 rounded-[3px] shrink-0'
+                                              : 'min-w-0 shrink max-w-full'
+                                          }`
                                     }`}
                                     data-testid={`task-name-container-${item.id}`}
                                     data-name-truncated={item.name && item.name.length > displayTruncateLimit}
@@ -9027,22 +9064,25 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                     <span
                                       aria-hidden="true"
                                       className={`invisible col-start-1 row-start-1 font-medium text-xs px-1.5 py-0.5 pointer-events-none select-none ${
-                                        isTaskNameExpanded ? 'whitespace-pre' : 'truncate'
+                                        isTableWrapTaskName
+                                          ? 'whitespace-pre-wrap break-words leading-snug'
+                                          : isTaskNameExpanded
+                                          ? 'whitespace-pre'
+                                          : 'truncate'
                                       }`}
                                     >
-                                      {displayTaskName}
+                                      {isTableWrapTaskName ? `${displayTaskName}\u200B` : displayTaskName}
                                     </span>
-                                    <input
-                                      type="text"
-                                      value={displayTaskName}
-                                      onFocus={() => setFocusedTaskInputId(item.id)}
-                                      onChange={(e) =>
-                                        guardedUpdateItem({ ...item, name: e.target.value }, false)
-                                      }
-                                      onBlur={(e) => {
+                                    {(() => {
+                                      const handleTaskChange = (raw: string) =>
+                                        guardedUpdateItem(
+                                          { ...item, name: raw.replace(/[\r\n]+/g, ' ') },
+                                          false
+                                        );
+                                      const handleTaskBlur = (raw: string) => {
                                         setFocusedTaskInputId(null);
                                         if (group.project.locked) return;
-                                        const trimmed = e.target.value.trim();
+                                        const trimmed = raw.replace(/[\r\n]+/g, ' ').trim();
                                         if (!trimmed) {
                                           guardedUpdateItem(
                                             {
@@ -9054,11 +9094,24 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                             },
                                             false
                                           );
-                                        } else if (trimmed !== item.name || isReleaseAssociatedTask({ name: trimmed, assignee: item.assignee })) {
-                                          if (isReleaseAssociatedTask({ name: trimmed, assignee: item.assignee })) {
-                                            const targetRelId = item.releaseId || group.project.releaseId || releases?.[0]?.id;
-                                            const targetRelObj = targetRelId ? releases?.find((r) => r.id === targetRelId) : undefined;
-                                            const span = targetRelObj ? getReleaseDateSpan(targetRelObj) : null;
+                                        } else if (
+                                          trimmed !== item.name ||
+                                          isReleaseAssociatedTask({ name: trimmed, assignee: item.assignee })
+                                        ) {
+                                          if (
+                                            isReleaseAssociatedTask({
+                                              name: trimmed,
+                                              assignee: item.assignee,
+                                            })
+                                          ) {
+                                            const targetRelId =
+                                              item.releaseId || group.project.releaseId || releases?.[0]?.id;
+                                            const targetRelObj = targetRelId
+                                              ? releases?.find((r) => r.id === targetRelId)
+                                              : undefined;
+                                            const span = targetRelObj
+                                              ? getReleaseDateSpan(targetRelObj)
+                                              : null;
                                             guardedUpdateItem(
                                               {
                                                 ...item,
@@ -9078,13 +9131,41 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                             guardedUpdateItem({ ...item, name: trimmed }, false);
                                           }
                                         }
-                                      }}
-                                      className={`col-start-1 row-start-1 w-full min-w-[24px] bg-transparent text-xs font-medium text-[#0C0C09] dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-800 px-1.5 py-0.5 rounded-[2px] outline-none focus:ring-1 focus:ring-[#0C0C09] ${
+                                      };
+                                      const commonClass = `col-start-1 row-start-1 w-full min-w-[24px] bg-transparent text-xs font-medium text-[#0C0C09] dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-800 px-1.5 py-0.5 rounded-[2px] outline-none focus:ring-1 focus:ring-[#0C0C09] ${
                                         draggingRowId ? 'pointer-events-none' : ''
-                                      }`}
-                                      title={`${item.name} (${group.project.name})`}
-                                      data-task-name-input={item.id}
-                                    />
+                                      }`;
+                                      return isTableWrapTaskName ? (
+                                        <textarea
+                                          rows={1}
+                                          value={displayTaskName}
+                                          style={{ resize: 'none' }}
+                                          onFocus={() => setFocusedTaskInputId(item.id)}
+                                          onKeyDown={(e) => {
+                                            if (e.key === 'Enter') {
+                                              e.preventDefault();
+                                              e.currentTarget.blur();
+                                            }
+                                          }}
+                                          onChange={(e) => handleTaskChange(e.target.value)}
+                                          onBlur={(e) => handleTaskBlur(e.target.value)}
+                                          className={`${commonClass} h-full overflow-hidden whitespace-pre-wrap break-words leading-snug`}
+                                          title={`${item.name} (${group.project.name})`}
+                                          data-task-name-input={item.id}
+                                        />
+                                      ) : (
+                                        <input
+                                          type="text"
+                                          value={displayTaskName}
+                                          onFocus={() => setFocusedTaskInputId(item.id)}
+                                          onChange={(e) => handleTaskChange(e.target.value)}
+                                          onBlur={(e) => handleTaskBlur(e.target.value)}
+                                          className={commonClass}
+                                          title={`${item.name} (${group.project.name})`}
+                                          data-task-name-input={item.id}
+                                        />
+                                      );
+                                    })()}
                                   </div>
                                 }
                                 trailingSlot={
