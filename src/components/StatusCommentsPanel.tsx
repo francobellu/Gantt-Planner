@@ -387,7 +387,7 @@ function renderInlineFormattedText(line: string, keyPrefix: string): React.React
       );
     } else if (token.startsWith('**') && token.endsWith('**')) {
       nodes.push(
-        <strong key={key} className="font-semibold text-[#0C0C09] dark:text-white">
+        <strong key={key} className="font-semibold">
           {renderInlineFormattedText(token.slice(2, -2), `${key}-b`)}
         </strong>
       );

@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.52.3',
+    date: '07 Dic 2026',
+    title: 'Preservar color de texto en negrita dentro de Seguimiento',
+    isLatest: true,
+    features: [
+      'Eliminado text-[#0C0C09] dark:text-white de <strong> en FormattedStatusText para que herede el color aplicado con {c:#HEX} tanto en la vista Tabla como en el panel de detalle',
+    ],
+  },
+  {
     version: '1.52.2',
     date: '07 Dic 2026',
     title: 'Barra de búsqueda adaptable sin recortes en pantallas estrechas',
-    isLatest: true,
     features: [
       'Convertida cronograma-toolbar a min-h-[42px] con flex-wrap y py-1 para expandirse limpiamente a 2 líneas sin cortar la barra de búsqueda ni los chips',
       'Añadido max-w-full responsivo en SearchFilterBar',
