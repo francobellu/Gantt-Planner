@@ -1,7 +1,7 @@
 import { type Editor, Extension, InputRule, Node, mergeAttributes } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
-import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import type { FreeNoteMentionEntityType } from '../../types/notes';
 import { InlineRichToken, tokenizeRichInlineText } from '../../utils/dateDetector';
 
@@ -20,6 +20,10 @@ declare module '@tiptap/core' {
         label: string;
         code?: string;
       }) => ReturnType;
+    };
+    indentCollapsible: {
+      toggleCurrentIndentCollapse: () => ReturnType;
+      setAllIndentCollapsed: (collapsed: boolean) => ReturnType;
     };
   }
 }
@@ -178,6 +182,41 @@ export const GanttMentionNode = Node.create({
 
 const MAX_INDENT_LEVEL = 6;
 const INDENT_STEP_PX = 24;
+const BLOCK_INDENT_TYPES = new Set(['paragraph', 'heading', 'blockquote', 'callout']);
+const LIST_CONTAINER_TYPES = new Set(['bulletList', 'orderedList', 'taskList']);
+const COLLAPSIBLE_NODE_TYPES = new Set(['paragraph', 'heading', 'listItem', 'taskItem']);
+
+function parseCssMarginIndentLevel(element: HTMLElement): number {
+  const rawData = element.getAttribute('data-indent');
+  if (rawData) {
+    const parsed = parseInt(rawData, 10);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return Math.min(MAX_INDENT_LEVEL, parsed);
+    }
+  }
+  const tag = element.tagName?.toLowerCase() || '';
+  if ((tag === 'ul' || tag === 'ol') && element.parentElement?.tagName?.toLowerCase() === 'li') {
+    return 0;
+  }
+  const style = element.getAttribute('style') || '';
+  const match = style.match(/(?:^|;)\s*(?:margin-left|mso-margin-left-alt)\s*:\s*([^;]+)/i);
+  if (!match) return 0;
+  const valMatch = match[1].trim().match(/^(\d+(?:\.\d+)?|\.\d+)\s*(px|pt|in|rem|em)?$/i);
+  if (!valMatch) return 0;
+  const num = Number(valMatch[1]);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  const unit = (valMatch[2] || 'px').toLowerCase();
+  const px =
+    unit === 'pt'
+      ? num * (96 / 72)
+      : unit === 'in'
+      ? num * 96
+      : unit === 'rem' || unit === 'em'
+      ? num * 16
+      : num;
+  if (px < 16) return 0;
+  return Math.min(MAX_INDENT_LEVEL, Math.max(1, Math.round(px / 28)));
+}
 
 function adjustSelectionBlockIndent(editor: Editor, delta: 1 | -1): boolean {
   const { state, view } = editor;
@@ -186,13 +225,16 @@ function adjustSelectionBlockIndent(editor: Editor, delta: 1 | -1): boolean {
   let changed = false;
 
   state.doc.nodesBetween(from, to, (node, pos) => {
-    if (node.type.name !== 'paragraph' && node.type.name !== 'heading') {
+    if (!BLOCK_INDENT_TYPES.has(node.type.name)) {
       return;
     }
     const $pos = state.doc.resolve(pos);
     const parentName = $pos.parent.type.name;
     if (parentName === 'listItem' || parentName === 'taskItem') {
       return;
+    }
+    if ((node.type.name === 'blockquote' || node.type.name === 'callout') && $pos.depth > 0) {
+      return false;
     }
     const current = typeof node.attrs.indent === 'number' ? node.attrs.indent : 0;
     const next = Math.max(0, Math.min(MAX_INDENT_LEVEL, current + delta));
@@ -204,6 +246,45 @@ function adjustSelectionBlockIndent(editor: Editor, delta: 1 | -1): boolean {
 
   if (!changed) return false;
   view.dispatch(tr.scrollIntoView());
+  return true;
+}
+
+function findEnclosingTopLevelListPos(state: Editor['state']): {
+  pos: number;
+  node: ProseMirrorNode;
+  isNestedInsideListItem: boolean;
+} | null {
+  const { $from } = state.selection;
+  let listItemCount = 0;
+  let topListDepth = -1;
+  for (let d = $from.depth; d >= 1; d -= 1) {
+    const name = $from.node(d).type.name;
+    if (name === 'listItem' || name === 'taskItem') {
+      listItemCount += 1;
+    } else if (LIST_CONTAINER_TYPES.has(name)) {
+      topListDepth = d;
+    }
+  }
+  if (topListDepth < 1) return null;
+  return {
+    pos: $from.before(topListDepth),
+    node: $from.node(topListDepth),
+    isNestedInsideListItem: listItemCount > 1,
+  };
+}
+
+function adjustSelectionListIndent(editor: Editor, delta: 1 | -1): boolean {
+  const { state, view } = editor;
+  const enclosing = findEnclosingTopLevelListPos(state);
+  if (!enclosing) return false;
+  const current = typeof enclosing.node.attrs.indent === 'number' ? enclosing.node.attrs.indent : 0;
+  const next = Math.max(0, Math.min(MAX_INDENT_LEVEL, current + delta));
+  if (next === current) return false;
+  view.dispatch(
+    state.tr
+      .setNodeMarkup(enclosing.pos, undefined, { ...enclosing.node.attrs, indent: next })
+      .scrollIntoView()
+  );
   return true;
 }
 
@@ -352,16 +433,20 @@ export const GanttShortcutsExtension = Extension.create({
   addGlobalAttributes() {
     return [
       {
-        types: ['paragraph', 'heading'],
+        types: [
+          'paragraph',
+          'heading',
+          'bulletList',
+          'orderedList',
+          'taskList',
+          'blockquote',
+          'callout',
+          'codeBlock',
+        ],
         attributes: {
           indent: {
             default: 0,
-            parseHTML: (element) => {
-              const raw = element.getAttribute('data-indent');
-              const parsed = raw ? parseInt(raw, 10) : 0;
-              if (!Number.isFinite(parsed) || parsed <= 0) return 0;
-              return Math.min(MAX_INDENT_LEVEL, parsed);
-            },
+            parseHTML: (element) => parseCssMarginIndentLevel(element as HTMLElement),
             renderHTML: (attributes) => {
               const level = typeof attributes.indent === 'number' ? attributes.indent : 0;
               if (level <= 0) return {};
@@ -371,6 +456,18 @@ export const GanttShortcutsExtension = Extension.create({
                 style: `margin-left: ${clamped * INDENT_STEP_PX}px`,
               };
             },
+          },
+        },
+      },
+      {
+        types: ['paragraph', 'heading', 'listItem', 'taskItem'],
+        attributes: {
+          collapsed: {
+            default: false,
+            keepOnSplit: false,
+            parseHTML: (element) => element.getAttribute('data-collapsed') === 'true',
+            renderHTML: (attributes) =>
+              attributes.collapsed ? { 'data-collapsed': 'true' } : {},
           },
         },
       },
@@ -428,11 +525,15 @@ export const GanttShortcutsExtension = Extension.create({
           return true;
         }
         if (this.editor.isActive('taskItem')) {
-          this.editor.commands.sinkListItem('taskItem');
+          if (!this.editor.commands.sinkListItem('taskItem')) {
+            adjustSelectionListIndent(this.editor, 1);
+          }
           return true;
         }
         if (this.editor.isActive('listItem')) {
-          this.editor.commands.sinkListItem('listItem');
+          if (!this.editor.commands.sinkListItem('listItem')) {
+            adjustSelectionListIndent(this.editor, 1);
+          }
           return true;
         }
         if (tryNestBlockIntoPreviousDetails(this.editor)) {
@@ -462,10 +563,28 @@ export const GanttShortcutsExtension = Extension.create({
           return true;
         }
         if (this.editor.isActive('taskItem')) {
+          const enclosing = findEnclosingTopLevelListPos(this.editor.state);
+          if (
+            enclosing &&
+            !enclosing.isNestedInsideListItem &&
+            Number(enclosing.node.attrs.indent || 0) > 0
+          ) {
+            adjustSelectionListIndent(this.editor, -1);
+            return true;
+          }
           this.editor.commands.liftListItem('taskItem');
           return true;
         }
         if (this.editor.isActive('listItem')) {
+          const enclosing = findEnclosingTopLevelListPos(this.editor.state);
+          if (
+            enclosing &&
+            !enclosing.isNestedInsideListItem &&
+            Number(enclosing.node.attrs.indent || 0) > 0
+          ) {
+            adjustSelectionListIndent(this.editor, -1);
+            return true;
+          }
           this.editor.commands.liftListItem('listItem');
           return true;
         }
@@ -556,6 +675,430 @@ export const InlineRichChipsExtension = Extension.create({
         },
         props: {
           decorations: (state) => inlineRichChipsPluginKey.getState(state),
+        },
+      }),
+    ];
+  },
+});
+
+export interface CollapsibleIndentParentInfo {
+  pos: number;
+  nodeSize: number;
+  nodeType: string;
+  kind: 'block' | 'listItem' | 'taskItem';
+  collapsed: boolean;
+  hiddenCount: number;
+  widgetPos: number;
+  badgePos: number;
+  headerNodeFrom: number;
+  headerNodeTo: number;
+  childRanges: Array<{ from: number; to: number; nodeType: string }>;
+}
+
+export interface IndentCollapseLayout {
+  parents: CollapsibleIndentParentInfo[];
+  hiddenNodes: Array<{ from: number; to: number; nodeType: string }>;
+}
+
+function getBlockIndentLevel(node: ProseMirrorNode): number {
+  const raw = Number(node.attrs?.indent || 0);
+  return Number.isFinite(raw) && raw > 0 ? raw : 0;
+}
+
+function countListItemsRecursive(listNode: ProseMirrorNode): number {
+  let count = 0;
+  for (let i = 0; i < listNode.childCount; i += 1) {
+    const li = listNode.child(i);
+    if (li.type.name === 'listItem' || li.type.name === 'taskItem') {
+      count += 1;
+      for (let j = 1; j < li.childCount; j += 1) {
+        const sub = li.child(j);
+        if (LIST_CONTAINER_TYPES.has(sub.type.name)) {
+          count += countListItemsRecursive(sub);
+        }
+      }
+    }
+  }
+  return count;
+}
+
+/** Computes which blocks/list items have indented children and which ranges should collapse visually. */
+export function computeIndentCollapseLayout(doc: ProseMirrorNode): IndentCollapseLayout {
+  const parents: CollapsibleIndentParentInfo[] = [];
+  const hiddenNodes: Array<{ from: number; to: number; nodeType: string }> = [];
+
+  const walkListNode = (listNode: ProseMirrorNode, listPos: number) => {
+    let liOffset = listPos + 1;
+    for (let i = 0; i < listNode.childCount; i += 1) {
+      const li = listNode.child(i);
+      const liPos = liOffset;
+      liOffset += li.nodeSize;
+      if (li.type.name !== 'listItem' && li.type.name !== 'taskItem') continue;
+
+      const firstChild = li.firstChild;
+      if (!firstChild || firstChild.type.name !== 'paragraph') continue;
+
+      const firstPFrom = liPos + 1;
+      const firstPTo = firstPFrom + firstChild.nodeSize;
+      const childRanges: Array<{ from: number; to: number; nodeType: string }> = [];
+      let nestedCount = 0;
+      let childOffset = firstPTo;
+
+      for (let j = 1; j < li.childCount; j += 1) {
+        const sub = li.child(j);
+        const subFrom = childOffset;
+        const subTo = subFrom + sub.nodeSize;
+        childOffset = subTo;
+        childRanges.push({ from: subFrom, to: subTo, nodeType: sub.type.name });
+        if (LIST_CONTAINER_TYPES.has(sub.type.name)) {
+          nestedCount += countListItemsRecursive(sub);
+        } else {
+          nestedCount += 1;
+        }
+      }
+
+      if (nestedCount > 0) {
+        const isCollapsed = Boolean(li.attrs?.collapsed);
+        const kind = li.type.name === 'taskItem' ? 'taskItem' : 'listItem';
+        parents.push({
+          pos: liPos,
+          nodeSize: li.nodeSize,
+          nodeType: li.type.name,
+          kind,
+          collapsed: isCollapsed,
+          hiddenCount: nestedCount,
+          widgetPos: firstPFrom + 1,
+          badgePos: firstPTo - 1,
+          headerNodeFrom: firstPFrom,
+          headerNodeTo: firstPTo,
+          childRanges,
+        });
+        if (isCollapsed) {
+          hiddenNodes.push(...childRanges);
+          continue;
+        }
+      }
+
+      // Expanded item: recurse into nested lists/containers inside children[1..]
+      let innerOffset = firstPTo;
+      for (let j = 1; j < li.childCount; j += 1) {
+        const sub = li.child(j);
+        const subPos = innerOffset;
+        innerOffset += sub.nodeSize;
+        if (LIST_CONTAINER_TYPES.has(sub.type.name)) {
+          walkListNode(sub, subPos);
+        }
+      }
+    }
+  };
+
+  const walkBlockContainer = (container: ProseMirrorNode, contentStartPos: number) => {
+    const entries: Array<{ node: ProseMirrorNode; pos: number }> = [];
+    let offset = contentStartPos;
+    for (let i = 0; i < container.childCount; i += 1) {
+      const child = container.child(i);
+      entries.push({ node: child, pos: offset });
+      offset += child.nodeSize;
+    }
+
+    let hiddenUntilIdx = -1;
+    for (let i = 0; i < entries.length; i += 1) {
+      const { node, pos } = entries[i];
+      if (i <= hiddenUntilIdx) {
+        hiddenNodes.push({ from: pos, to: pos + node.nodeSize, nodeType: node.type.name });
+        continue;
+      }
+
+      const name = node.type.name;
+      if (name === 'paragraph' || name === 'heading') {
+        const parentIndent = getBlockIndentLevel(node);
+        let endIdx = i;
+        const childRanges: Array<{ from: number; to: number; nodeType: string }> = [];
+        for (let j = i + 1; j < entries.length; j += 1) {
+          const sibling = entries[j];
+          if (getBlockIndentLevel(sibling.node) > parentIndent) {
+            endIdx = j;
+            childRanges.push({
+              from: sibling.pos,
+              to: sibling.pos + sibling.node.nodeSize,
+              nodeType: sibling.node.type.name,
+            });
+          } else {
+            break;
+          }
+        }
+
+        if (endIdx > i) {
+          const isCollapsed = Boolean(node.attrs?.collapsed);
+          parents.push({
+            pos,
+            nodeSize: node.nodeSize,
+            nodeType: name,
+            kind: 'block',
+            collapsed: isCollapsed,
+            hiddenCount: endIdx - i,
+            widgetPos: pos + 1,
+            badgePos: pos + node.nodeSize - 1,
+            headerNodeFrom: pos,
+            headerNodeTo: pos + node.nodeSize,
+            childRanges,
+          });
+          if (isCollapsed) {
+            hiddenUntilIdx = Math.max(hiddenUntilIdx, endIdx);
+          }
+        }
+      } else if (LIST_CONTAINER_TYPES.has(name)) {
+        walkListNode(node, pos);
+      } else if (name === 'details' && node.childCount >= 2) {
+        const summary = node.child(0);
+        const content = node.child(1);
+        if (content.type.name === 'detailsContent' && Boolean(node.attrs?.open)) {
+          walkBlockContainer(content, pos + 1 + summary.nodeSize + 1);
+        }
+      } else if (name === 'callout' || name === 'blockquote') {
+        walkBlockContainer(node, pos + 1);
+      }
+    }
+  };
+
+  walkBlockContainer(doc, 0);
+  return { parents, hiddenNodes };
+}
+
+function buildIndentCollapsePluginState(doc: ProseMirrorNode): {
+  layout: IndentCollapseLayout;
+  decorations: DecorationSet;
+} {
+  const layout = computeIndentCollapseLayout(doc);
+  const decos: Decoration[] = [];
+
+  for (const parent of layout.parents) {
+    decos.push(
+      Decoration.node(parent.headerNodeFrom, parent.headerNodeTo, {
+        class: parent.collapsed
+          ? 'indent-collapsible-parent is-indent-collapsed'
+          : 'indent-collapsible-parent',
+        'data-collapsible-parent': 'true',
+      })
+    );
+
+    decos.push(
+      Decoration.widget(
+        parent.widgetPos,
+        () => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.tabIndex = -1;
+          btn.contentEditable = 'false';
+          btn.setAttribute('data-indent-collapse-toggle', 'true');
+          btn.setAttribute('data-block-pos', String(parent.pos));
+          btn.setAttribute('data-block-collapsed', parent.collapsed ? 'true' : 'false');
+          btn.setAttribute(
+            'aria-label',
+            parent.collapsed
+              ? `Expandir ${parent.hiddenCount} bloques indentados`
+              : `Colapsar ${parent.hiddenCount} bloques indentados`
+          );
+          btn.setAttribute('aria-expanded', parent.collapsed ? 'false' : 'true');
+          btn.title = parent.collapsed
+            ? `Expandir contenido indentado (${parent.hiddenCount})`
+            : `Colapsar contenido indentado (${parent.hiddenCount})`;
+          btn.className = [
+            'indent-collapse-btn',
+            parent.kind === 'listItem'
+              ? 'indent-collapse-btn--list'
+              : parent.kind === 'taskItem'
+              ? 'indent-collapse-btn--task'
+              : 'indent-collapse-btn--block',
+            parent.collapsed ? 'is-collapsed' : 'is-expanded',
+          ].join(' ');
+          btn.innerHTML =
+            '<svg viewBox="0 0 16 16" fill="currentColor" class="indent-collapse-chevron" aria-hidden="true"><path d="M5.5 3.5l5.5 4.5-5.5 4.5V3.5z"/></svg>';
+          return btn;
+        },
+        {
+          side: -1,
+          key: `indent-toggle-${parent.pos}-${parent.kind}-${parent.collapsed ? 'c' : 'e'}`,
+        }
+      )
+    );
+
+    if (parent.collapsed && parent.hiddenCount > 0) {
+      decos.push(
+        Decoration.widget(
+          parent.badgePos,
+          () => {
+            const badge = document.createElement('button');
+            badge.type = 'button';
+            badge.tabIndex = -1;
+            badge.contentEditable = 'false';
+            badge.setAttribute('data-indent-collapse-badge', 'true');
+            badge.setAttribute('data-block-pos', String(parent.pos));
+            badge.className = 'indent-collapse-badge';
+            badge.title = `Mostrar ${parent.hiddenCount} elementos ocultos`;
+            badge.textContent = `••• +${parent.hiddenCount}`;
+            return badge;
+          },
+          {
+            side: 1,
+            key: `indent-badge-${parent.pos}-${parent.hiddenCount}`,
+          }
+        )
+      );
+    }
+  }
+
+  for (const hidden of layout.hiddenNodes) {
+    decos.push(
+      Decoration.node(hidden.from, hidden.to, {
+        class: 'indent-collapsed-hidden',
+        'aria-hidden': 'true',
+      })
+    );
+  }
+
+  return {
+    layout,
+    decorations: DecorationSet.create(doc, decos),
+  };
+}
+
+const indentCollapsePluginKey = new PluginKey<ReturnType<typeof buildIndentCollapsePluginState>>(
+  'indentCollapsible'
+);
+
+export function toggleIndentCollapseAtPos(view: EditorView, blockPos: number): boolean {
+  const { state } = view;
+  const node = state.doc.nodeAt(blockPos);
+  if (!node || !COLLAPSIBLE_NODE_TYPES.has(node.type.name)) return false;
+
+  const nextCollapsed = !Boolean(node.attrs?.collapsed);
+  const tr = state.tr.setNodeMarkup(blockPos, undefined, {
+    ...node.attrs,
+    collapsed: nextCollapsed,
+  });
+
+  if (nextCollapsed) {
+    const pluginState = indentCollapsePluginKey.getState(state);
+    const parentInfo = pluginState?.layout.parents.find((p) => p.pos === blockPos);
+    if (parentInfo && parentInfo.childRanges.length > 0) {
+      const hiddenFrom = parentInfo.childRanges[0].from;
+      const hiddenTo = parentInfo.childRanges[parentInfo.childRanges.length - 1].to;
+      const selFrom = state.selection.from;
+      if (selFrom >= hiddenFrom && selFrom <= hiddenTo) {
+        try {
+          tr.setSelection(TextSelection.near(tr.doc.resolve(parentInfo.badgePos)));
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+
+  view.dispatch(tr);
+  return true;
+}
+
+export const IndentCollapsibleExtension = Extension.create({
+  name: 'indentCollapsible',
+
+  addCommands() {
+    return {
+      toggleCurrentIndentCollapse:
+        () =>
+        ({ editor, view }) => {
+          const layout =
+            indentCollapsePluginKey.getState(editor.state)?.layout ??
+            computeIndentCollapseLayout(editor.state.doc);
+          if (layout.parents.length === 0) return false;
+
+          const { $from } = editor.state.selection;
+          // 1. Direct match on enclosing listItem / taskItem / block parent
+          for (let d = $from.depth; d >= 1; d -= 1) {
+            const candidatePos = $from.before(d);
+            const match = layout.parents.find((p) => p.pos === candidatePos);
+            if (match) {
+              return toggleIndentCollapseAtPos(view, match.pos);
+            }
+          }
+          // 2. If cursor sits inside an indented child block, toggle its collapsible owner
+          const cursorPos = $from.pos;
+          const owner = layout.parents.find((p) =>
+            p.childRanges.some((r) => cursorPos >= r.from && cursorPos <= r.to)
+          );
+          if (owner) {
+            return toggleIndentCollapseAtPos(view, owner.pos);
+          }
+          return false;
+        },
+      setAllIndentCollapsed:
+        (collapsed: boolean) =>
+        ({ editor, view }) => {
+          const layout =
+            indentCollapsePluginKey.getState(editor.state)?.layout ??
+            computeIndentCollapseLayout(editor.state.doc);
+          if (layout.parents.length === 0) return false;
+          const tr = editor.state.tr;
+          let changed = false;
+          for (const parent of layout.parents) {
+            const node = editor.state.doc.nodeAt(parent.pos);
+            if (!node || Boolean(node.attrs?.collapsed) === collapsed) continue;
+            tr.setNodeMarkup(parent.pos, undefined, { ...node.attrs, collapsed });
+            changed = true;
+          }
+          if (!changed) return false;
+          if (collapsed) {
+            const topParent = layout.parents[0];
+            const firstHidden = topParent?.childRanges[0]?.from;
+            if (
+              typeof firstHidden === 'number' &&
+              editor.state.selection.from >= firstHidden
+            ) {
+              try {
+                tr.setSelection(TextSelection.near(tr.doc.resolve(topParent.badgePos)));
+              } catch {
+                // ignore
+              }
+            }
+          }
+          view.dispatch(tr);
+          return true;
+        },
+    };
+  },
+
+  addKeyboardShortcuts() {
+    return {
+      'Mod-Shift-.': () => this.editor.commands.toggleCurrentIndentCollapse(),
+    };
+  },
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: indentCollapsePluginKey,
+        state: {
+          init: (_, state) => buildIndentCollapsePluginState(state.doc),
+          apply: (tr, prev) =>
+            tr.docChanged ? buildIndentCollapsePluginState(tr.doc) : prev,
+        },
+        props: {
+          decorations: (state) => indentCollapsePluginKey.getState(state)?.decorations ?? DecorationSet.empty,
+          handleDOMEvents: {
+            mousedown: (view, event) => {
+              const target = event.target as HTMLElement | null;
+              const trigger = target?.closest?.(
+                '[data-indent-collapse-toggle],[data-indent-collapse-badge]'
+              ) as HTMLElement | null;
+              if (!trigger) return false;
+              event.preventDefault();
+              event.stopPropagation();
+              const rawPos = Number(trigger.getAttribute('data-block-pos'));
+              if (!Number.isFinite(rawPos)) return true;
+              toggleIndentCollapseAtPos(view, rawPos);
+              return true;
+            },
+          },
         },
       }),
     ];

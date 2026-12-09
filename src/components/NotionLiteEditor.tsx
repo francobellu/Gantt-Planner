@@ -17,6 +17,8 @@ import {
   CheckSquare,
   ChevronDown,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Code,
   Columns,
   Copy,
@@ -26,6 +28,7 @@ import {
   Heading1,
   Heading2,
   Heading3,
+  Heading4,
   Highlighter,
   Italic,
   Link2,
@@ -55,10 +58,14 @@ import type {
 } from '../types/notes';
 import {
   CalloutNode,
+  computeIndentCollapseLayout,
   GanttMentionNode,
   GanttShortcutsExtension,
+  IndentCollapsibleExtension,
   InlineRichChipsExtension,
+  toggleIndentCollapseAtPos,
 } from './notes/tiptapExtensions';
+import { normalizePastedClipboardHtml } from '../utils/notesEngine';
 import {
   BLOCK_CONVERT_OPTIONS,
   NotionColorPickerPanel,
@@ -330,15 +337,17 @@ function collectInteractiveRows(
   const walkListDom = (listEl: HTMLElement) => {
     const items = Array.from(listEl.children) as HTMLElement[];
     for (const li of items) {
-      if (li.tagName !== 'LI') continue;
+      if (li.tagName !== 'LI' || li.classList.contains('indent-collapsed-hidden')) continue;
       const labelEl =
         (li.querySelector(':scope > p, :scope > div > p') as HTMLElement | null) || li;
       const unit = resolveUnitFromDom(editor, li, labelEl, canvasRect, 'li');
       if (unit) rows.push(unit);
+      if (li.getAttribute('data-collapsed') === 'true') continue;
       const subLists = Array.from(
         li.querySelectorAll(':scope > ul, :scope > ol, :scope > div > ul, :scope > div > ol')
       ) as HTMLElement[];
       for (const sub of subLists) {
+        if (sub.classList.contains('indent-collapsed-hidden')) continue;
         walkListDom(sub);
       }
     }
@@ -347,6 +356,7 @@ function collectInteractiveRows(
   const walkDomContainer = (container: HTMLElement) => {
     const kids = Array.from(container.children) as HTMLElement[];
     for (const child of kids) {
+      if (child.classList.contains('indent-collapsed-hidden')) continue;
       const tag = child.tagName;
       if (tag === 'UL' || tag === 'OL') {
         walkListDom(child);
@@ -929,6 +939,15 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         run: (ed, range) => ed.chain().focus().deleteRange(range).setHeading({ level: 3 }).run(),
       },
       {
+        id: 'h4',
+        label: 'Título 4',
+        description: 'Subapartado o nivel inferior',
+        keywords: 'titulo 4 h4 heading',
+        liftEmptyListItem: true,
+        icon: <Heading4 className="w-4 h-4" />,
+        run: (ed, range) => ed.chain().focus().deleteRange(range).setHeading({ level: 4 }).run(),
+      },
+      {
         id: 'bullet',
         label: 'Lista con viñetas',
         description: 'Lista simple de elementos',
@@ -1176,7 +1195,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     content: contentHtml || '<p></p>',
     extensions: [
       StarterKit.configure({
-        heading: { levels: [1, 2, 3] },
+        heading: { levels: [1, 2, 3, 4] },
         link: {
           openOnClick: false,
           autolink: true,
@@ -1219,6 +1238,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
       CalloutNode,
       GanttMentionNode,
       GanttShortcutsExtension,
+      IndentCollapsibleExtension,
       InlineRichChipsExtension,
     ],
     editorProps: {
@@ -1226,6 +1246,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         class: 'notion-lite-prosemirror focus:outline-none min-h-[340px] pb-8',
         'data-testid': 'notion-lite-prosemirror',
       },
+      transformPastedHTML: (html) => normalizePastedClipboardHtml(html),
       handleKeyDown: (_view, event) => {
         const nav = keyboardNavRef.current;
         if (!nav.triggerState) return false;
@@ -1794,6 +1815,8 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     ? 'H2'
     : editor.isActive('heading', { level: 3 })
     ? 'H3'
+    : editor.isActive('heading', { level: 4 })
+    ? 'H4'
     : editor.isActive('callout')
     ? 'Callout'
     : editor.isActive('blockquote')
@@ -1989,6 +2012,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
                 { label: 'Título 1', icon: <Heading1 className="w-3.5 h-3.5" />, fn: () => editor.chain().focus().setHeading({ level: 1 }).run() },
                 { label: 'Título 2', icon: <Heading2 className="w-3.5 h-3.5" />, fn: () => editor.chain().focus().setHeading({ level: 2 }).run() },
                 { label: 'Título 3', icon: <Heading3 className="w-3.5 h-3.5" />, fn: () => editor.chain().focus().setHeading({ level: 3 }).run() },
+                { label: 'Título 4', icon: <Heading4 className="w-3.5 h-3.5" />, fn: () => editor.chain().focus().setHeading({ level: 4 }).run() },
                 { label: 'Lista desplegable (Toggle)', icon: <ListCollapse className="w-3.5 h-3.5 text-indigo-500" />, fn: () => triggerToggleDetails(editor) },
                 { label: 'Cita', icon: <Quote className="w-3.5 h-3.5" />, fn: () => editor.chain().focus().toggleBlockquote().run() },
                 { label: 'Callout', icon: <MessageSquareQuote className="w-3.5 h-3.5 text-indigo-500" />, fn: () => editor.chain().focus().toggleCallout({ tone: 'info', emoji: '💡' }).run() },
@@ -2131,6 +2155,43 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         >
           <ListCollapse className="w-3.5 h-3.5" />
         </button>
+        {(() => {
+          const indentLayout = editor ? computeIndentCollapseLayout(editor.state.doc) : null;
+          const hasCollapsible = Boolean(indentLayout && indentLayout.parents.length > 0);
+          const hasAnyCollapsed = Boolean(indentLayout?.parents.some((p) => p.collapsed));
+          const allCollapsed = Boolean(
+            hasCollapsible && indentLayout?.parents.every((p) => p.collapsed)
+          );
+          return (
+            <button
+              type="button"
+              data-testid="notes-toggle-all-collapse-btn"
+              disabled={!hasCollapsible}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                if (!editor) return;
+                editor.commands.setAllIndentCollapsed(!allCollapsed);
+              }}
+              className={`p-1.5 rounded-[4px] transition cursor-pointer disabled:opacity-30 disabled:pointer-events-none ${
+                hasAnyCollapsed
+                  ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300'
+                  : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
+              }`}
+              title={
+                allCollapsed
+                  ? 'Expandir todos los bloques indentados'
+                  : 'Colapsar todos los bloques indentados'
+              }
+              aria-label="Colapsar o expandir bloques indentados"
+            >
+              {allCollapsed ? (
+                <ChevronsUpDown className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronsDownUp className="w-3.5 h-3.5" />
+              )}
+            </button>
+          );
+        })()}
         <button
           type="button"
           data-testid="notes-insert-table-btn"
@@ -2378,6 +2439,36 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
                     </span>
                     <ChevronRight className="w-3.5 h-3.5 opacity-60" />
                   </button>
+                  {(() => {
+                    const layout = computeIndentCollapseLayout(editor.state.doc);
+                    const parentMatch = layout.parents.find((p) => p.pos === hoveredUnit.from);
+                    if (!parentMatch) return null;
+                    return (
+                      <button
+                        type="button"
+                        data-testid="block-menu-collapse-toggle-btn"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          toggleIndentCollapseAtPos(editor.view, parentMatch.pos);
+                          setActionMenuUnit(null);
+                          setBlockMenuSub(null);
+                        }}
+                        className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-[6px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2">
+                          {parentMatch.collapsed ? (
+                            <ChevronsUpDown className="w-3.5 h-3.5 text-indigo-600" />
+                          ) : (
+                            <ChevronsDownUp className="w-3.5 h-3.5 text-indigo-600" />
+                          )}
+                          <span>
+                            {parentMatch.collapsed ? 'Expandir hijos' : 'Colapsar hijos'}
+                          </span>
+                        </span>
+                        <span className="text-[10px] font-mono opacity-60">⌘⇧.</span>
+                      </button>
+                    );
+                  })()}
                   <div className="my-1 border-t border-[#EAEAE5] dark:border-zinc-800" />
                   <button
                     type="button"

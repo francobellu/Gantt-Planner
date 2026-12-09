@@ -3,8 +3,11 @@ import { extractTicketCode } from './ganttEngine';
 import type {
   FreeNote,
   FreeNoteMentionCandidate,
+  FreeNotePageWidthConfig,
+  FreeNotePageWidthMode,
   FreeNoteTemplate,
 } from '../types/notes';
+import { FREE_NOTES_PAGE_WIDTH_STORAGE_KEY } from '../types/notes';
 
 export const DEFAULT_NOTE_FOLDERS = ['General', 'Comités', 'Releases', 'Decisiones', 'Seguimiento'];
 
@@ -367,6 +370,9 @@ function collectNodeText(node: HtmlAstNode, skipCheckLabels = true): string {
     node.tag === 'h1' ||
     node.tag === 'h2' ||
     node.tag === 'h3' ||
+    node.tag === 'h4' ||
+    node.tag === 'h5' ||
+    node.tag === 'h6' ||
     node.tag === 'li' ||
     node.tag === 'tr' ||
     node.tag === 'div' ||
@@ -710,6 +716,13 @@ function renderBlockNodesToMarkdown(nodes: HtmlAstNode[]): string[] {
         if (text) blocks.push(`### ${text}`);
         break;
       }
+      case 'h4':
+      case 'h5':
+      case 'h6': {
+        const text = node.children.map(renderInlineMarkdown).join('').trim();
+        if (text) blocks.push(`#### ${text}`);
+        break;
+      }
       case 'p': {
         const text = node.children.map(renderInlineMarkdown).join('').trim();
         if (text) blocks.push(text);
@@ -816,6 +829,10 @@ function renderAstToTeamsHtmlNode(node: HtmlAstNode): string {
       return `<h2 style="font-size:16px;font-weight:700;margin:12px 0 4px;color:#111827;">${childrenHtml}</h2>`;
     case 'h3':
       return `<h3 style="font-size:14px;font-weight:700;margin:10px 0 4px;color:#1F2937;">${childrenHtml}</h3>`;
+    case 'h4':
+    case 'h5':
+    case 'h6':
+      return `<h4 style="font-size:13px;font-weight:600;margin:8px 0 4px;color:#374151;">${childrenHtml}</h4>`;
     case 'p':
       return `<p style="margin:4px 0 8px;line-height:1.5;color:#1F2937;">${childrenHtml || '<br />'}</p>`;
     case 'br':
@@ -940,4 +957,711 @@ export function noteHtmlToTeamsFriendlyHtml(title: string, html: string): string
     ? `<h1 style="font-size:22px;font-weight:700;margin:0 0 10px;color:#111827;">${escapeHtml(title.trim())}</h1>`
     : '';
   return `<div style="font-family:'Segoe UI',Inter,Arial,sans-serif;font-size:14px;color:#1F2937;line-height:1.5;">${titleHtml}${bodyHtml}</div>`;
+}
+
+export const FREE_NOTE_PAGE_WIDTH_MIN_PX = 560;
+export const FREE_NOTE_PAGE_WIDTH_MAX_PX = 2400;
+export const FREE_NOTE_PAGE_WIDTH_DEFAULT_PX = 820;
+
+export interface FreeNotePageWidthPreset {
+  mode: Exclude<FreeNotePageWidthMode, 'custom'>;
+  label: string;
+  shortLabel: string;
+  description: string;
+  widthPx: number | null;
+}
+
+export const FREE_NOTE_PAGE_WIDTH_PRESETS: FreeNotePageWidthPreset[] = [
+  {
+    mode: 'narrow',
+    label: 'Estrecho',
+    shortLabel: '680px',
+    description: 'Lectura enfocada',
+    widthPx: 680,
+  },
+  {
+    mode: 'standard',
+    label: 'Estándar',
+    shortLabel: '820px',
+    description: 'Ancho equilibrado',
+    widthPx: FREE_NOTE_PAGE_WIDTH_DEFAULT_PX,
+  },
+  {
+    mode: 'wide',
+    label: 'Ancho',
+    shortLabel: '1120px',
+    description: 'Tablas y contenido amplio',
+    widthPx: 1120,
+  },
+  {
+    mode: 'full',
+    label: 'Borde máximo',
+    shortLabel: '100%',
+    description: 'Hasta el borde de la pantalla',
+    widthPx: null,
+  },
+];
+
+const VALID_PAGE_WIDTH_MODES = new Set<FreeNotePageWidthMode>([
+  'narrow',
+  'standard',
+  'wide',
+  'full',
+  'custom',
+]);
+
+/** Clamps a custom note page width within safe readable bounds. */
+export function clampFreeNotePageWidthPx(value: number): number {
+  if (!Number.isFinite(value)) return FREE_NOTE_PAGE_WIDTH_DEFAULT_PX;
+  return Math.round(
+    Math.min(FREE_NOTE_PAGE_WIDTH_MAX_PX, Math.max(FREE_NOTE_PAGE_WIDTH_MIN_PX, value))
+  );
+}
+
+/** Normalizes any raw width configuration snapshot to valid bounds and mode. */
+export function normalizeFreeNotePageWidthConfig(
+  raw?: Partial<FreeNotePageWidthConfig> | null
+): FreeNotePageWidthConfig {
+  const mode: FreeNotePageWidthMode =
+    raw?.mode && VALID_PAGE_WIDTH_MODES.has(raw.mode) ? raw.mode : 'standard';
+  const presetMatch = FREE_NOTE_PAGE_WIDTH_PRESETS.find((p) => p.mode === mode);
+  const rawPx =
+    typeof raw?.customWidthPx === 'number'
+      ? raw.customWidthPx
+      : presetMatch?.widthPx ?? FREE_NOTE_PAGE_WIDTH_DEFAULT_PX;
+  return {
+    mode,
+    customWidthPx: clampFreeNotePageWidthPx(rawPx),
+  };
+}
+
+/** Returns fixed max-width in px, or null when set to full edge-to-edge screen width. */
+export function resolveFreeNotePageWidthPx(config: FreeNotePageWidthConfig): number | null {
+  switch (config.mode) {
+    case 'narrow':
+      return 680;
+    case 'standard':
+      return FREE_NOTE_PAGE_WIDTH_DEFAULT_PX;
+    case 'wide':
+      return 1120;
+    case 'full':
+      return null;
+    case 'custom':
+      return clampFreeNotePageWidthPx(config.customWidthPx);
+    default:
+      return FREE_NOTE_PAGE_WIDTH_DEFAULT_PX;
+  }
+}
+
+/** Reads persisted Free Notes page width preference from localStorage safely (SSR-safe). */
+export function loadFreeNotePageWidthConfig(): FreeNotePageWidthConfig {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(FREE_NOTES_PAGE_WIDTH_STORAGE_KEY);
+      if (raw) {
+        return normalizeFreeNotePageWidthConfig(JSON.parse(raw) as Partial<FreeNotePageWidthConfig>);
+      }
+    }
+  } catch {
+    // Ignore malformed localStorage payloads
+  }
+  return normalizeFreeNotePageWidthConfig();
+}
+
+/** Persists Free Notes page width preference into localStorage safely (SSR-safe). */
+export function saveFreeNotePageWidthConfig(config: FreeNotePageWidthConfig): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(
+        FREE_NOTES_PAGE_WIDTH_STORAGE_KEY,
+        JSON.stringify(normalizeFreeNotePageWidthConfig(config))
+      );
+    }
+  } catch {
+    // Ignore quota/private-mode storage errors
+  }
+}
+
+const SKIPPED_PASTE_TAGS = new Set([
+  'head',
+  'style',
+  'meta',
+  'title',
+  'link',
+  'script',
+  'noscript',
+  'xml',
+]);
+
+const PASTE_BLOCK_TAGS = new Set([
+  'p',
+  'div',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'ul',
+  'ol',
+  'li',
+  'table',
+  'blockquote',
+  'pre',
+  'hr',
+  'details',
+  'section',
+  'article',
+  'header',
+]);
+
+const ONENOTE_ACCENT_HEADING_COLORS = new Set([
+  '#1e4e79',
+  '#1f4e79',
+  '#2e75b5',
+  '#2f5496',
+  '#2f5597',
+  '#5b9bd5',
+  '#4472c4',
+  '#365f91',
+  '#4f81bd',
+  '#17365d',
+]);
+
+function parseInlineCssMap(styleStr: string): Record<string, string> {
+  const map: Record<string, string> = {};
+  if (!styleStr) return map;
+  for (const decl of styleStr.split(';')) {
+    const colon = decl.indexOf(':');
+    if (colon <= 0) continue;
+    const key = decl.slice(0, colon).trim().toLowerCase();
+    const val = decl.slice(colon + 1).trim();
+    if (key && val) map[key] = val;
+  }
+  return map;
+}
+
+function serializeInlineCssMap(map: Record<string, string>): string {
+  return Object.entries(map)
+    .filter(([, v]) => Boolean(v))
+    .map(([k, v]) => `${k}:${v}`)
+    .join(';');
+}
+
+function parseCssLengthToPx(raw: string | undefined): number | null {
+  if (!raw) return null;
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed || trimmed === '0' || trimmed === 'auto') return null;
+  const m = trimmed.match(/^(-?(?:\d+(?:\.\d+)?|\.\d+))\s*(px|pt|in|cm|mm|rem|em)?$/i);
+  if (!m) return null;
+  const num = Number(m[1]);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  const unit = (m[2] || 'px').toLowerCase();
+  switch (unit) {
+    case 'px':
+      return num;
+    case 'pt':
+      return num * (96 / 72);
+    case 'in':
+      return num * 96;
+    case 'cm':
+      return num * (96 / 2.54);
+    case 'mm':
+      return num * (96 / 25.4);
+    case 'em':
+    case 'rem':
+      return num * 16;
+    default:
+      return null;
+  }
+}
+
+function parseCssFontSizeToPt(raw: string | undefined): number | null {
+  if (!raw) return null;
+  const trimmed = raw.trim().toLowerCase();
+  const named: Record<string, number> = {
+    medium: 12,
+    large: 13.5,
+    'x-large': 18,
+    'xx-large': 24,
+  };
+  if (named[trimmed]) return named[trimmed];
+  const px = parseCssLengthToPx(trimmed);
+  if (px === null) return null;
+  return px * 0.75;
+}
+
+function parseShorthandFont(raw: string | undefined): {
+  fontSizePt?: number;
+  isBold?: boolean;
+  isItalic?: boolean;
+} {
+  if (!raw) return {};
+  const sizeMatch = raw.match(/(\d+(?:\.\d+)?|\.\d+)\s*(px|pt|rem|em)\b/i);
+  const fontSizePt = sizeMatch ? parseCssFontSizeToPt(`${sizeMatch[1]}${sizeMatch[2]}`) ?? undefined : undefined;
+  const isBold = /\b(?:bold|700|800|900|600)\b/i.test(raw);
+  const isItalic = /\bitalic\b/i.test(raw);
+  return { fontSizePt, isBold, isItalic };
+}
+
+function normalizeCssColorHex(raw: string | undefined): string {
+  if (!raw) return '';
+  const trimmed = raw.trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(trimmed)) return trimmed;
+  if (/^#[0-9a-f]{3}$/.test(trimmed)) {
+    return `#${trimmed[1]}${trimmed[1]}${trimmed[2]}${trimmed[2]}${trimmed[3]}${trimmed[3]}`;
+  }
+  const rgb = trimmed.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+  if (rgb) {
+    const toHex = (n: number) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
+    return `#${toHex(Number(rgb[1]))}${toHex(Number(rgb[2]))}${toHex(Number(rgb[3]))}`;
+  }
+  return trimmed;
+}
+
+function isNeutralBlackColor(raw: string | undefined): boolean {
+  const norm = normalizeCssColorHex(raw);
+  return (
+    norm === '#000000' ||
+    norm === '#0c0c09' ||
+    norm === '#111111' ||
+    norm === 'black' ||
+    norm === 'windowtext'
+  );
+}
+
+interface ParsedStyleSheetRules {
+  bySelector: Map<string, Record<string, string>>;
+}
+
+function extractCssStyleRulesFromAst(node: HtmlAstNode): ParsedStyleSheetRules {
+  const bySelector = new Map<string, Record<string, string>>();
+  const visit = (n: HtmlAstNode) => {
+    if (n.kind !== 'element') return;
+    if (n.tag === 'style') {
+      const cssText = n.children.map((c) => (c.kind === 'text' ? c.text : '')).join(' ');
+      const ruleRegex = /([^{}]+)\{([^}]*)\}/g;
+      let match: RegExpExecArray | null;
+      while ((match = ruleRegex.exec(cssText)) !== null) {
+        const selectors = match[1].split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+        const decls = parseInlineCssMap(match[2]);
+        for (const sel of selectors) {
+          bySelector.set(sel, { ...(bySelector.get(sel) || {}), ...decls });
+        }
+      }
+      return;
+    }
+    for (const c of n.children) visit(c);
+  };
+  visit(node);
+  return { bySelector };
+}
+
+function getEffectiveStyleMap(
+  node: HtmlAstNode,
+  sheet: ParsedStyleSheetRules
+): Record<string, string> {
+  const combined: Record<string, string> = {};
+  const tagRule = sheet.bySelector.get(node.tag);
+  if (tagRule) Object.assign(combined, tagRule);
+
+  const classes = (node.attrs.class || '')
+    .split(/\s+/)
+    .map((c) => c.trim().toLowerCase())
+    .filter(Boolean);
+  for (const cls of classes) {
+    const clsRule = sheet.bySelector.get(`.${cls}`);
+    if (clsRule) Object.assign(combined, clsRule);
+    const tagClsRule = sheet.bySelector.get(`${node.tag}.${cls}`);
+    if (tagClsRule) Object.assign(combined, tagClsRule);
+  }
+  if (node.attrs.style) {
+    Object.assign(combined, parseInlineCssMap(node.attrs.style));
+  }
+  return combined;
+}
+
+function headingLevelFromClassOrRole(node: HtmlAstNode): number | null {
+  if (node.attrs.role === 'heading') {
+    const rawLevel = parseInt(node.attrs['aria-level'] || '2', 10);
+    if (Number.isFinite(rawLevel) && rawLevel >= 1) {
+      return Math.min(4, Math.max(1, rawLevel));
+    }
+    return 2;
+  }
+
+  const cls = (node.attrs.class || '').toLowerCase();
+  if (!cls) return null;
+  if (/\b(?:mso)?title\b/.test(cls) && !/\bsubtitle\b/.test(cls)) return 1;
+  if (/\b(?:mso)?subtitle\b/.test(cls)) return 2;
+  const m = cls.match(/\b(?:mso)?heading[-_ ]?([1-6])\b/);
+  if (m) {
+    return Math.min(4, Math.max(1, Number(m[1])));
+  }
+  return null;
+}
+
+function inspectInlineFormatting(
+  node: HtmlAstNode,
+  sheet: ParsedStyleSheetRules
+): {
+  text: string;
+  maxFontSizePt: number | null;
+  isBold: boolean;
+  isItalic: boolean;
+  accentColor: string;
+  hasLegacyPtOrOfficeFont: boolean;
+} {
+  let maxPt: number | null = null;
+  let boldChars = 0;
+  let italicChars = 0;
+  let totalChars = 0;
+  let accentColor = '';
+  let hasLegacyPtOrOfficeFont = false;
+
+  const walk = (
+    cur: HtmlAstNode,
+    inheritedPt: number | null,
+    inheritedBold: boolean,
+    inheritedItalic: boolean,
+    inheritedColor: string
+  ) => {
+    if (cur.kind === 'text') {
+      const len = cur.text.trim().length;
+      if (len === 0) return;
+      totalChars += len;
+      if (inheritedPt !== null && (maxPt === null || inheritedPt > maxPt)) {
+        maxPt = inheritedPt;
+      }
+      if (inheritedBold) boldChars += len;
+      if (inheritedItalic) italicChars += len;
+      if (!accentColor && inheritedColor && !isNeutralBlackColor(inheritedColor)) {
+        accentColor = normalizeCssColorHex(inheritedColor);
+      }
+      return;
+    }
+
+    const css = getEffectiveStyleMap(cur, sheet);
+    if (/pt\b/i.test(css['font-size'] || '') || /calibri|aptos|cambria|segoe/i.test(css['font-family'] || css.font || '')) {
+      hasLegacyPtOrOfficeFont = true;
+    }
+
+    let nextPt = inheritedPt;
+    const explicitPt = parseCssFontSizeToPt(css['font-size']);
+    const shorthand = parseShorthandFont(css.font);
+    if (explicitPt !== null) nextPt = explicitPt;
+    else if (shorthand.fontSizePt !== undefined) nextPt = shorthand.fontSizePt;
+    else if (cur.tag === 'font' && cur.attrs.size) {
+      const sizeNum = parseInt(cur.attrs.size, 10);
+      const fontTagMap: Record<number, number> = { 3: 12, 4: 13.5, 5: 18, 6: 24, 7: 36 };
+      if (fontTagMap[sizeNum]) nextPt = fontTagMap[sizeNum];
+    }
+
+    const fw = (css['font-weight'] || '').toLowerCase();
+    const fs = (css['font-style'] || '').toLowerCase();
+    const nextBold =
+      inheritedBold ||
+      cur.tag === 'strong' ||
+      cur.tag === 'b' ||
+      fw === 'bold' ||
+      fw === 'bolder' ||
+      Number(fw) >= 600 ||
+      Boolean(shorthand.isBold);
+    const nextItalic =
+      inheritedItalic || cur.tag === 'em' || cur.tag === 'i' || fs === 'italic' || Boolean(shorthand.isItalic);
+    const nextColor = css.color || cur.attrs.color || inheritedColor;
+
+    for (const child of cur.children) {
+      walk(child, nextPt, nextBold, nextItalic, nextColor);
+    }
+  };
+
+  walk(node, null, false, false, '');
+  const text = collectNodeText(node, true).replace(/\u00a0/g, ' ').trim();
+  return {
+    text,
+    maxFontSizePt: maxPt,
+    isBold: totalChars > 0 && boldChars >= totalChars * 0.75,
+    isItalic: totalChars > 0 && italicChars >= totalChars * 0.75,
+    accentColor,
+    hasLegacyPtOrOfficeFont,
+  };
+}
+
+function serializeHtmlAstNode(node: HtmlAstNode): string {
+  if (node.kind === 'text') return escapeHtml(node.text);
+  if (node.tag === 'root') return node.children.map(serializeHtmlAstNode).join('');
+
+  const attrStr = Object.entries(node.attrs)
+    .map(([k, v]) => ` ${k}="${escapeHtml(v)}"`)
+    .join('');
+
+  if (VOID_HTML_TAGS.has(node.tag)) {
+    return `<${node.tag}${attrStr} />`;
+  }
+  const inner = node.children.map(serializeHtmlAstNode).join('');
+  return `<${node.tag}${attrStr}>${inner}</${node.tag}>`;
+}
+
+/**
+ * Normalizes clipboard HTML (especially from Microsoft OneNote Desktop/Web/Mac)
+ * so heading hierarchy levels (H1..H4), inline accents, and indentation are preserved on paste.
+ */
+export function normalizePastedClipboardHtml(rawHtml: string): string {
+  if (!rawHtml || !rawHtml.trim()) return rawHtml;
+
+  const ast = parseHtmlToAst(rawHtml);
+  const sheet = extractCssStyleRulesFromAst(ast);
+  const isMicrosoftSignature =
+    /onenote|urn:schemas-microsoft-com:office|calibri|aptos|mso-|heading[1-6]|border-width:\s*100%/i.test(
+      rawHtml
+    );
+
+  // Measure dominant body font size in the fragment so regular paragraphs never get falsely promoted
+  const sizeCharCounts = new Map<number, number>();
+  const headingSizesSeen = new Set<number>();
+
+  const scanSizes = (n: HtmlAstNode, insideSkipBlock: boolean) => {
+    if (n.kind !== 'element') return;
+    if (SKIPPED_PASTE_TAGS.has(n.tag)) return;
+    const nextSkip =
+      insideSkipBlock || ['li', 'td', 'th', 'blockquote', 'pre', 'code'].includes(n.tag);
+
+    if (!nextSkip && (n.tag === 'p' || n.tag === 'div')) {
+      const hasChildBlock = n.children.some(
+        (c) => c.kind === 'element' && PASTE_BLOCK_TAGS.has(c.tag)
+      );
+      if (!hasChildBlock) {
+        const info = inspectInlineFormatting(n, sheet);
+        if (info.text.length > 0 && info.maxFontSizePt !== null) {
+          const roundedPt = Math.round(info.maxFontSizePt * 2) / 2;
+          if (roundedPt >= 15.5) headingSizesSeen.add(roundedPt);
+          sizeCharCounts.set(roundedPt, (sizeCharCounts.get(roundedPt) || 0) + info.text.length);
+        }
+      }
+    }
+    for (const c of n.children) scanSizes(c, nextSkip);
+  };
+  scanSizes(ast, false);
+
+  let dominantBodyPt = 11;
+  let dominantChars = -1;
+  for (const [pt, count] of sizeCharCounts.entries()) {
+    if (pt <= 13 && count > dominantChars) {
+      dominantChars = count;
+      dominantBodyPt = pt;
+    }
+  }
+  const hasPageTitleAndSubHeadings =
+    Array.from(headingSizesSeen).some((pt) => pt >= 19) &&
+    Array.from(headingSizesSeen).some((pt) => pt >= 15.5 && pt < 19);
+
+  const mapFontPtToHeadingLevel = (
+    pt: number | null,
+    info: ReturnType<typeof inspectInlineFormatting>
+  ): number | null => {
+    if (info.text.length === 0 || info.text.length > 220) return null;
+
+    if (pt !== null) {
+      if (hasPageTitleAndSubHeadings) {
+        if (pt >= 19) return 1;
+        if (pt >= 15.2) return 2;
+        if (pt >= 13.2) return 3;
+        if (pt >= 11.6 && (info.isBold || ONENOTE_ACCENT_HEADING_COLORS.has(info.accentColor))) {
+          return 4;
+        }
+      } else {
+        if (pt >= 15.2) return 1;
+        if (pt >= 13.2) return 2;
+        if (
+          pt >= 11.6 &&
+          (pt > dominantBodyPt + 0.6 ||
+            info.isBold ||
+            ONENOTE_ACCENT_HEADING_COLORS.has(info.accentColor) ||
+            ((isMicrosoftSignature || info.hasLegacyPtOrOfficeFont) && info.accentColor !== ''))
+        ) {
+          return 3;
+        }
+      }
+    }
+
+    // OneNote Heading 4 signature: ~11pt with accent heading blue & italic/bold short line
+    if (
+      (isMicrosoftSignature || info.hasLegacyPtOrOfficeFont) &&
+      ONENOTE_ACCENT_HEADING_COLORS.has(info.accentColor) &&
+      (info.isItalic || info.isBold) &&
+      info.text.length <= 120 &&
+      !/[.!?]$/.test(info.text)
+    ) {
+      return 4;
+    }
+
+    return null;
+  };
+
+  const transformNode = (
+    node: HtmlAstNode,
+    inheritedDivIndent: number,
+    insideRestrictedBlock: boolean
+  ): HtmlAstNode[] => {
+    if (node.kind === 'text') return [node];
+    if (SKIPPED_PASTE_TAGS.has(node.tag) || node.tag === 'o:p') {
+      return [];
+    }
+
+    const css = getEffectiveStyleMap(node, sheet);
+      const marginLeftPx =
+      parseCssLengthToPx(css['margin-left']) ??
+      parseCssLengthToPx(css['mso-margin-left-alt']) ??
+      (!['li', 'td', 'th'].includes(node.tag) ? parseCssLengthToPx(css['padding-left']) : null);
+    const ownCssIndent =
+      marginLeftPx !== null && marginLeftPx >= 16
+        ? Math.min(6, Math.max(1, Math.round(marginLeftPx / 32)))
+        : 0;
+    const explicitAttrIndent = node.attrs['data-indent']
+      ? parseInt(node.attrs['data-indent'], 10) || 0
+      : 0;
+    const totalIndent = Math.min(6, Math.max(explicitAttrIndent, ownCssIndent + inheritedDivIndent));
+
+    // Unwrap structural OneNote container divs (preserve callouts / details / toggle divs)
+    const dataType = (node.attrs['data-type'] || '').toLowerCase();
+    if (
+      (node.tag === 'div' || node.tag === 'section' || node.tag === 'article' || node.tag === 'body' || node.tag === 'html') &&
+      dataType !== 'callout' &&
+      dataType !== 'details' &&
+      dataType !== 'detailscontent'
+    ) {
+      const roleHeading = headingLevelFromClassOrRole(node);
+      const hasChildBlocks = node.children.some(
+        (c) => c.kind === 'element' && PASTE_BLOCK_TAGS.has(c.tag)
+      );
+      if (roleHeading && !hasChildBlocks) {
+        const nextAttrs: Record<string, string> = {};
+        if (totalIndent > 0) nextAttrs['data-indent'] = String(totalIndent);
+        const children = node.children.flatMap((c) => transformNode(c, 0, true));
+        return [{ kind: 'element', tag: `h${roleHeading}`, attrs: nextAttrs, text: '', children }];
+      }
+
+      if (hasChildBlocks || node.tag === 'body' || node.tag === 'html') {
+        return node.children.flatMap((c) => transformNode(c, totalIndent, insideRestrictedBlock));
+      }
+    }
+
+    const nextRestricted =
+      insideRestrictedBlock || ['li', 'td', 'th', 'blockquote', 'pre', 'code'].includes(node.tag);
+
+    // Strip black color declarations so dark mode stays legible, and normalize span styles
+    if (node.tag === 'span' || node.tag === 'font') {
+      const nextAttrs: Record<string, string> = { ...node.attrs };
+      const cleanCss = { ...css };
+      if (isNeutralBlackColor(cleanCss.color)) delete cleanCss.color;
+      delete cleanCss['font-size'];
+      delete cleanCss['font-family'];
+      delete cleanCss.font;
+      if (node.tag === 'font') {
+        if (nextAttrs.color && !isNeutralBlackColor(nextAttrs.color)) {
+          cleanCss.color = nextAttrs.color;
+        }
+        delete nextAttrs.size;
+        delete nextAttrs.face;
+        delete nextAttrs.color;
+      }
+      const nextStyle = serializeInlineCssMap(cleanCss);
+      if (nextStyle) nextAttrs.style = nextStyle;
+      else delete nextAttrs.style;
+
+      const children = node.children.flatMap((c) => transformNode(c, 0, nextRestricted));
+      return [{ kind: 'element', tag: 'span', attrs: nextAttrs, text: '', children }];
+    }
+
+    // Explicit semantic heading H1..H6 (map H5/H6 -> H4 and unwrap nested single <p>/<div>)
+    if (/^h[1-6]$/.test(node.tag)) {
+      const level = Math.min(4, Math.max(1, Number(node.tag[1])));
+      const unwrappedChildren: HtmlAstNode[] = [];
+      for (const ch of node.children) {
+        if (ch.kind === 'element' && (ch.tag === 'p' || ch.tag === 'div')) {
+          unwrappedChildren.push(...ch.children.flatMap((gc) => transformNode(gc, 0, true)));
+        } else {
+          unwrappedChildren.push(...transformNode(ch, 0, true));
+        }
+      }
+      const nextAttrs: Record<string, string> = {};
+      if (totalIndent > 0) nextAttrs['data-indent'] = String(totalIndent);
+      if (node.attrs['data-collapsed'] === 'true') nextAttrs['data-collapsed'] = 'true';
+      return [
+        {
+          kind: 'element',
+          tag: `h${level}`,
+          attrs: nextAttrs,
+          text: '',
+          children: unwrappedChildren,
+        },
+      ];
+    }
+
+    // Paragraph or single-line leaf block div: detect heading level by class/role/font size
+    if (node.tag === 'p' || node.tag === 'div') {
+      const roleOrClassLevel = headingLevelFromClassOrRole(node);
+      let promotedLevel = roleOrClassLevel;
+      if (promotedLevel === null && !insideRestrictedBlock) {
+        const info = inspectInlineFormatting(node, sheet);
+        promotedLevel = mapFontPtToHeadingLevel(info.maxFontSizePt, info);
+      }
+
+      const nextAttrs: Record<string, string> = { ...node.attrs };
+      if (totalIndent > 0) nextAttrs['data-indent'] = String(totalIndent);
+      const children = node.children.flatMap((c) => transformNode(c, 0, nextRestricted));
+
+      if (promotedLevel !== null) {
+        const cleanHeadingAttrs: Record<string, string> = {};
+        if (totalIndent > 0) cleanHeadingAttrs['data-indent'] = String(totalIndent);
+        return [
+          {
+            kind: 'element',
+            tag: `h${promotedLevel}`,
+            attrs: cleanHeadingAttrs,
+            text: '',
+            children,
+          },
+        ];
+      }
+
+      return [
+        {
+          kind: 'element',
+          tag: node.tag,
+          attrs: nextAttrs,
+          text: '',
+          children,
+        },
+      ];
+    }
+
+    const nextAttrs = { ...node.attrs };
+    if (
+      totalIndent > 0 &&
+      ['ul', 'ol', 'blockquote', 'pre'].includes(node.tag) &&
+      !insideRestrictedBlock
+    ) {
+      nextAttrs['data-indent'] = String(totalIndent);
+    }
+
+    return [
+      {
+        ...node,
+        attrs: nextAttrs,
+        children: node.children.flatMap((c) => transformNode(c, 0, nextRestricted)),
+      },
+    ];
+  };
+
+  const normalizedRoot: HtmlAstNode = {
+    kind: 'element',
+    tag: 'root',
+    attrs: {},
+    text: '',
+    children: ast.children.flatMap((c) => transformNode(c, 0, false)),
+  };
+
+  return serializeHtmlAstNode(normalizedRoot);
 }

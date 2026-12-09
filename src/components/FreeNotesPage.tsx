@@ -9,10 +9,13 @@ import {
   Folder,
   Maximize2,
   Minimize2,
+  MoveHorizontal,
   PanelLeft,
   Pin,
   Plus,
+  RotateCcw,
   Sparkles,
+  StretchHorizontal,
   Tag,
   Trash2,
   Undo2,
@@ -22,18 +25,27 @@ import type {
   FreeNote,
   FreeNoteMentionCandidate,
   FreeNoteMentionEntityType,
+  FreeNotePageWidthConfig,
   FreeNotesViewStateSnapshot,
   FreeNoteTemplate,
 } from '../types/notes';
 import {
   countWordsAndChars,
+  clampFreeNotePageWidthPx,
   DEFAULT_NOTE_FOLDERS,
   extractPlainTextFromNoteHtml,
   filterFreeNotes,
   FREE_NOTE_EMOJI_OPTIONS,
+  FREE_NOTE_PAGE_WIDTH_DEFAULT_PX,
+  FREE_NOTE_PAGE_WIDTH_MIN_PX,
+  FREE_NOTE_PAGE_WIDTH_PRESETS,
   FREE_NOTE_TEMPLATES,
+  loadFreeNotePageWidthConfig,
+  normalizeFreeNotePageWidthConfig,
   noteHtmlToMarkdown,
   noteHtmlToTeamsFriendlyHtml,
+  resolveFreeNotePageWidthPx,
+  saveFreeNotePageWidthConfig,
 } from '../utils/notesEngine';
 import { NotionLiteEditor } from './NotionLiteEditor';
 import { NotionNotesSidebar } from './notes/NotionNotesSidebar';
@@ -90,6 +102,18 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     Boolean(persistedState?.sidebarCollapsed)
   );
   const [sidebarWidth, setSidebarWidth] = useState<number>(persistedState?.sidebarWidth ?? 252);
+  const [pageWidthConfig, setPageWidthConfig] = useState<FreeNotePageWidthConfig>(() => {
+    if (persistedState?.pageWidthMode) {
+      return normalizeFreeNotePageWidthConfig({
+        mode: persistedState.pageWidthMode,
+        customWidthPx: persistedState.pageWidthPx ?? FREE_NOTE_PAGE_WIDTH_DEFAULT_PX,
+      });
+    }
+    return loadFreeNotePageWidthConfig();
+  });
+  const [widthMenuOpen, setWidthMenuOpen] = useState(false);
+  const [isResizingPage, setIsResizingPage] = useState(false);
+  const [canvasViewportWidth, setCanvasViewportWidth] = useState<number>(1440);
   const [emojiMenuOpen, setEmojiMenuOpen] = useState(false);
   const [tagDraft, setTagDraft] = useState('');
   const [addingTag, setAddingTag] = useState(false);
@@ -98,6 +122,9 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
 
   const editorRef = useRef<Editor | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const widthMenuRef = useRef<HTMLDivElement | null>(null);
+  const scrollAreaRef = useRef<HTMLDivElement | null>(null);
+  const pageResizeCleanupRef = useRef<(() => void) | null>(null);
   const restoredNoteRef = useRef(false);
   const onPersistStateRef = useRef(onPersistState);
   onPersistStateRef.current = onPersistState;
@@ -112,6 +139,10 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   }, [persistedState?.activeNoteId, notes, onSelectNote]);
 
   useEffect(() => {
+    saveFreeNotePageWidthConfig(pageWidthConfig);
+  }, [pageWidthConfig]);
+
+  useEffect(() => {
     onPersistStateRef.current?.({
       activeNoteId,
       searchQuery,
@@ -119,8 +150,55 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
       focusMode,
       sidebarCollapsed,
       sidebarWidth,
+      pageWidthMode: pageWidthConfig.mode,
+      pageWidthPx: pageWidthConfig.customWidthPx,
     });
-  }, [activeNoteId, searchQuery, selectedFolder, focusMode, sidebarCollapsed, sidebarWidth]);
+  }, [
+    activeNoteId,
+    searchQuery,
+    selectedFolder,
+    focusMode,
+    sidebarCollapsed,
+    sidebarWidth,
+    pageWidthConfig,
+  ]);
+
+  useEffect(() => {
+    if (!widthMenuOpen) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (widthMenuRef.current && !widthMenuRef.current.contains(e.target as Node)) {
+        setWidthMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setWidthMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [widthMenuOpen]);
+
+  useEffect(() => {
+    const el = scrollAreaRef.current;
+    if (!el) return;
+    const measure = () => {
+      if (el.clientWidth > 0) setCanvasViewportWidth(el.clientWidth);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      pageResizeCleanupRef.current?.();
+    };
+  }, []);
 
   useEffect(() => {
     const handleShortcuts = (e: KeyboardEvent) => {
@@ -277,6 +355,91 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
       parentId,
       folder: parent?.folder || 'General',
     });
+  };
+
+  const resolvedPageWidthPx = resolveFreeNotePageWidthPx(pageWidthConfig);
+  const isFullPageWidth = resolvedPageWidthPx === null;
+  const sliderMaxPx = Math.max(
+    1600,
+    Math.min(2400, Math.round(canvasViewportWidth || 1600))
+  );
+  const sliderCurrentPx = isFullPageWidth
+    ? sliderMaxPx
+    : Math.min(sliderMaxPx, resolvedPageWidthPx);
+
+  const toggleFullPageWidth = () => {
+    setPageWidthConfig((prev) => {
+      if (prev.mode === 'full') {
+        const fallbackPx = clampFreeNotePageWidthPx(prev.customWidthPx);
+        return {
+          mode: fallbackPx === FREE_NOTE_PAGE_WIDTH_DEFAULT_PX ? 'standard' : 'custom',
+          customWidthPx: fallbackPx,
+        };
+      }
+      return {
+        mode: 'full',
+        customWidthPx:
+          resolveFreeNotePageWidthPx(prev) ??
+          prev.customWidthPx ??
+          FREE_NOTE_PAGE_WIDTH_DEFAULT_PX,
+      };
+    });
+  };
+
+  const handlePageResizePointerDown = (
+    side: 'left' | 'right',
+    e: React.PointerEvent<HTMLDivElement>
+  ) => {
+    if (e.button !== 0 || typeof window === 'undefined') return;
+    e.preventDefault();
+    pageResizeCleanupRef.current?.();
+
+    const availableW = Math.max(
+      FREE_NOTE_PAGE_WIDTH_MIN_PX,
+      scrollAreaRef.current?.clientWidth || window.innerWidth || 1200
+    );
+    const startWidth = isFullPageWidth
+      ? availableW
+      : Math.min(resolvedPageWidthPx ?? FREE_NOTE_PAGE_WIDTH_DEFAULT_PX, availableW);
+    const startX = e.clientX;
+    const prevCursor = document.body.style.cursor;
+    const prevUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    setIsResizingPage(true);
+
+    const handleMove = (ev: PointerEvent) => {
+      const delta = (ev.clientX - startX) * (side === 'right' ? 2 : -2);
+      const rawCandidate = startWidth + delta;
+      if (rawCandidate >= availableW - 24) {
+        setPageWidthConfig({
+          mode: 'full',
+          customWidthPx: clampFreeNotePageWidthPx(availableW),
+        });
+        return;
+      }
+      const snapped = Math.round(rawCandidate / 10) * 10;
+      const bounded = clampFreeNotePageWidthPx(Math.min(snapped, availableW));
+      setPageWidthConfig({
+        mode: 'custom',
+        customWidthPx: bounded,
+      });
+    };
+
+    const cleanup = () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', cleanup);
+      window.removeEventListener('pointercancel', cleanup);
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevUserSelect;
+      setIsResizingPage(false);
+      pageResizeCleanupRef.current = null;
+    };
+
+    pageResizeCleanupRef.current = cleanup;
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', cleanup);
+    window.addEventListener('pointercancel', cleanup);
   };
 
   return (
@@ -487,6 +650,234 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                 </span>
               )}
 
+              {/* Page Width Selector Popover */}
+              <div ref={widthMenuRef} className="relative">
+                <button
+                  type="button"
+                  data-testid="notes-page-width-btn"
+                  onClick={() => setWidthMenuOpen((o) => !o)}
+                  aria-expanded={widthMenuOpen}
+                  className={`flex items-center gap-1 px-2 py-1 rounded-[4px] border transition font-medium cursor-pointer ${
+                    widthMenuOpen || isFullPageWidth
+                      ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-400 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300'
+                      : 'border-[#D8D8D2] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-[#0C0C09] dark:text-zinc-200'
+                  }`}
+                  title="Configurar ancho de la página editable (hasta el borde máximo)"
+                >
+                  {isFullPageWidth ? (
+                    <StretchHorizontal className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                  ) : (
+                    <MoveHorizontal className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                  )}
+                  <span className="hidden sm:inline font-mono text-[11px]">
+                    {isFullPageWidth ? 'Borde máx.' : `${resolvedPageWidthPx}px`}
+                  </span>
+                </button>
+
+                {widthMenuOpen && (
+                  <div
+                    data-testid="notes-page-width-popover"
+                    className="absolute right-0 top-full mt-1.5 z-40 w-72 p-3 rounded-[8px] border border-[#D8D8D2] dark:border-zinc-700 bg-white dark:bg-[#222221] shadow-2xl space-y-3 text-xs"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-[#0C0C09] dark:text-zinc-100">
+                        Ancho de página
+                      </span>
+                      {pageWidthConfig.mode !== 'standard' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPageWidthConfig({
+                              mode: 'standard',
+                              customWidthPx: FREE_NOTE_PAGE_WIDTH_DEFAULT_PX,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 text-[10px] font-medium text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer"
+                          title="Restablecer al ancho estándar (820 px)"
+                        >
+                          <RotateCcw className="w-3 h-3" /> Restablecer
+                        </button>
+                      )}
+                    </div>
+
+                    {/* 1-click Full edge-to-edge button */}
+                    <button
+                      type="button"
+                      data-testid="notes-width-full-switch"
+                      onClick={toggleFullPageWidth}
+                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-[6px] border transition cursor-pointer ${
+                        isFullPageWidth
+                          ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                          : 'border-[#E2E2DC] dark:border-zinc-700 bg-[#F9F9F7] dark:bg-zinc-900 text-[#0C0C09] dark:text-zinc-200 hover:border-indigo-400'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 font-semibold">
+                        <StretchHorizontal className="w-3.5 h-3.5" />
+                        <span>Hasta el borde máximo (100%)</span>
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
+                          isFullPageWidth
+                            ? 'bg-white/20 text-white'
+                            : 'bg-[#EAEAE5] dark:bg-zinc-800 text-[#6B6B66] dark:text-zinc-400'
+                        }`}
+                      >
+                        {isFullPageWidth ? 'ON' : 'OFF'}
+                      </span>
+                    </button>
+
+                    {/* 2x2 Presets Grid */}
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {FREE_NOTE_PAGE_WIDTH_PRESETS.map((preset) => {
+                        const isActive = pageWidthConfig.mode === preset.mode;
+                        return (
+                          <button
+                            key={preset.mode}
+                            type="button"
+                            data-testid={`notes-width-preset-${preset.mode}`}
+                            onClick={() => {
+                              if (preset.mode === 'full') {
+                                setPageWidthConfig((prev) => ({
+                                  mode: 'full',
+                                  customWidthPx:
+                                    resolveFreeNotePageWidthPx(prev) ??
+                                    prev.customWidthPx ??
+                                    FREE_NOTE_PAGE_WIDTH_DEFAULT_PX,
+                                }));
+                              } else {
+                                setPageWidthConfig({
+                                  mode: preset.mode,
+                                  customWidthPx:
+                                    preset.widthPx ?? FREE_NOTE_PAGE_WIDTH_DEFAULT_PX,
+                                });
+                              }
+                            }}
+                            className={`px-2.5 py-1.5 rounded-[5px] border text-left transition cursor-pointer ${
+                              isActive
+                                ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-500 text-indigo-800 dark:text-indigo-200'
+                                : 'border-[#E2E2DC] dark:border-zinc-700 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-[#0C0C09] dark:text-zinc-200'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1 font-semibold text-[11px]">
+                              <span>{preset.label}</span>
+                              <span className="font-mono text-[10px] opacity-75">
+                                {preset.shortLabel}
+                              </span>
+                            </div>
+                            <div className="text-[10px] text-[#6B6B66] dark:text-zinc-400 truncate">
+                              {preset.description}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Fine-grained width slider */}
+                    <div className="space-y-1.5 pt-1 border-t border-[#EAEAE5] dark:border-zinc-800">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-[#6B6B66] dark:text-zinc-400">Ajuste preciso</span>
+                        <span
+                          data-testid="notes-width-value-label"
+                          className="font-mono font-semibold text-[#0C0C09] dark:text-zinc-100"
+                        >
+                          {isFullPageWidth ? '100% · Borde máximo' : `${resolvedPageWidthPx} px`}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const base = isFullPageWidth
+                              ? sliderMaxPx - 40
+                              : (resolvedPageWidthPx ?? FREE_NOTE_PAGE_WIDTH_DEFAULT_PX) - 40;
+                            setPageWidthConfig({
+                              mode: 'custom',
+                              customWidthPx: clampFreeNotePageWidthPx(base),
+                            });
+                          }}
+                          className="w-6 h-6 rounded-[4px] border border-[#D8D8D2] dark:border-zinc-700 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 flex items-center justify-center font-mono text-xs cursor-pointer"
+                          title="Reducir ancho (-40 px)"
+                          aria-label="Reducir ancho"
+                        >
+                          -
+                        </button>
+                        <input
+                          type="range"
+                          data-testid="notes-width-slider"
+                          min={FREE_NOTE_PAGE_WIDTH_MIN_PX}
+                          max={sliderMaxPx}
+                          step={10}
+                          value={sliderCurrentPx}
+                          onChange={(e) => {
+                            const nextVal = Number(e.target.value);
+                            if (nextVal >= sliderMaxPx - 10) {
+                              setPageWidthConfig({
+                                mode: 'full',
+                                customWidthPx: clampFreeNotePageWidthPx(sliderMaxPx),
+                              });
+                            } else {
+                              setPageWidthConfig({
+                                mode: 'custom',
+                                customWidthPx: clampFreeNotePageWidthPx(nextVal),
+                              });
+                            }
+                          }}
+                          className="flex-1 accent-indigo-600 cursor-pointer"
+                          aria-label="Deslizador de ancho de página"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const base =
+                              (resolvedPageWidthPx ?? sliderMaxPx) + 40;
+                            if (base >= sliderMaxPx) {
+                              setPageWidthConfig({
+                                mode: 'full',
+                                customWidthPx: clampFreeNotePageWidthPx(sliderMaxPx),
+                              });
+                            } else {
+                              setPageWidthConfig({
+                                mode: 'custom',
+                                customWidthPx: clampFreeNotePageWidthPx(base),
+                              });
+                            }
+                          }}
+                          className="w-6 h-6 rounded-[4px] border border-[#D8D8D2] dark:border-zinc-700 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 flex items-center justify-center font-mono text-xs cursor-pointer"
+                          title="Ampliar ancho (+40 px)"
+                          aria-label="Ampliar ancho"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Quick sidebar toggle so full width truly spans edge-to-edge on screen */}
+                    <div className="pt-1.5 border-t border-[#EAEAE5] dark:border-zinc-800 flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFocusMode(false);
+                          setSidebarCollapsed((prev) => !prev);
+                        }}
+                        className="flex-1 px-2 py-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-[11px] font-medium text-[#0C0C09] dark:text-zinc-200 flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <PanelLeft className="w-3.5 h-3.5 text-[#6B6B66] dark:text-zinc-400" />
+                        <span>
+                          {focusMode || sidebarCollapsed
+                            ? 'Mostrar barra lateral'
+                            : 'Ocultar barra lateral (pantalla completa)'}
+                        </span>
+                      </button>
+                    </div>
+
+                    <p className="text-[10px] text-[#8A8A84] dark:text-zinc-500 leading-snug">
+                      Arrastra los bordes laterales de la hoja o haz doble clic en ellos para
+                      alternar 100%.
+                    </p>
+                  </div>
+                )}
+              </div>
+
               <button
                 type="button"
                 data-testid="notes-copy-formatted-btn"
@@ -535,9 +926,32 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
         </div>
 
         {/* Scrollable Document Area */}
-        <div className="flex-1 overflow-y-auto">
+        <div
+          ref={scrollAreaRef}
+          className="relative flex-1 overflow-y-auto overflow-x-hidden"
+        >
+          {isResizingPage && (
+            <div
+              data-testid="notes-page-resize-hud"
+              className="sticky top-2 z-30 mx-auto w-fit px-2.5 py-1 rounded-full bg-[#0C0C09]/90 dark:bg-zinc-100/95 text-white dark:text-[#0C0C09] text-[11px] font-mono font-semibold shadow-lg pointer-events-none"
+            >
+              {isFullPageWidth
+                ? 'Ancho: 100% (Borde máximo)'
+                : `Ancho: ${resolvedPageWidthPx} px`}
+            </div>
+          )}
+
           {storageError && (
-            <div className="mx-auto max-w-[820px] mt-4 px-4 py-2 rounded-[6px] bg-amber-50 dark:bg-amber-950/40 border border-amber-400 text-amber-900 dark:text-amber-200 text-xs flex items-center gap-2">
+            <div
+              style={
+                isFullPageWidth
+                  ? { maxWidth: '100%' }
+                  : { maxWidth: `${resolvedPageWidthPx}px` }
+              }
+              className={`mt-4 py-2 rounded-[6px] bg-amber-50 dark:bg-amber-950/40 border border-amber-400 text-amber-900 dark:text-amber-200 text-xs flex items-center gap-2 ${
+                isFullPageWidth ? 'w-full max-w-none px-4' : 'mx-auto w-full px-4'
+              }`}
+            >
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{storageError}</span>
             </div>
@@ -584,7 +998,59 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
               </div>
             </div>
           ) : (
-            <div className="mx-auto max-w-[820px] px-6 sm:px-12 py-8">
+            <div
+              data-testid="notes-editable-page"
+              data-page-width-mode={pageWidthConfig.mode}
+              data-page-width-px={isFullPageWidth ? 'full' : String(resolvedPageWidthPx)}
+              style={
+                isFullPageWidth
+                  ? { maxWidth: '100%' }
+                  : { maxWidth: `${resolvedPageWidthPx}px` }
+              }
+              className={`relative w-full py-8 ${
+                isFullPageWidth
+                  ? 'max-w-none px-2 sm:px-3'
+                  : `mx-auto px-6 sm:px-10 ${isResizingPage ? '' : 'transition-[max-width] duration-150'}`
+              }`}
+            >
+              {/* Left & Right Interactive Edge Resize Handles */}
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Redimensionar ancho desde el borde izquierdo"
+                data-testid="notes-page-resize-handle-left"
+                onPointerDown={(e) => handlePageResizePointerDown('left', e)}
+                onDoubleClick={toggleFullPageWidth}
+                title="Arrastra para ajustar el ancho · Doble clic para alternar borde máximo (100%)"
+                className="hidden sm:flex absolute inset-y-4 left-0 w-3 z-20 cursor-col-resize items-center justify-center group select-none"
+              >
+                <div
+                  className={`w-[3px] h-14 rounded-full transition-all ${
+                    isResizingPage
+                      ? 'bg-indigo-500 h-28 opacity-100'
+                      : 'bg-[#D8D8D2]/80 dark:bg-zinc-700/80 opacity-0 group-hover:opacity-100 group-hover:bg-indigo-500 group-hover:h-24'
+                  }`}
+                />
+              </div>
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Redimensionar ancho desde el borde derecho"
+                data-testid="notes-page-resize-handle-right"
+                onPointerDown={(e) => handlePageResizePointerDown('right', e)}
+                onDoubleClick={toggleFullPageWidth}
+                title="Arrastra para ajustar el ancho · Doble clic para alternar borde máximo (100%)"
+                className="hidden sm:flex absolute inset-y-4 right-0 w-3 z-20 cursor-col-resize items-center justify-center group select-none"
+              >
+                <div
+                  className={`w-[3px] h-14 rounded-full transition-all ${
+                    isResizingPage
+                      ? 'bg-indigo-500 h-28 opacity-100'
+                      : 'bg-[#D8D8D2]/80 dark:bg-zinc-700/80 opacity-0 group-hover:opacity-100 group-hover:bg-indigo-500 group-hover:h-24'
+                  }`}
+                />
+              </div>
+
               {/* Document Header: Emoji + Notion Borderless Title */}
               <div className="pl-14 mb-5">
                 <div className="flex items-start gap-3">

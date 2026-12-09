@@ -1,4 +1,12 @@
 export const FREE_NOTES_STORAGE_KEY = 'ganttflow_free_notes_v1';
+export const FREE_NOTES_PAGE_WIDTH_STORAGE_KEY = 'ganttflow_free_notes_page_width_v1';
+
+export type FreeNotePageWidthMode = 'narrow' | 'standard' | 'wide' | 'full' | 'custom';
+
+export interface FreeNotePageWidthConfig {
+  mode: FreeNotePageWidthMode;
+  customWidthPx: number;
+}
 
 export type FreeNoteMentionEntityType = 'release' | 'project' | 'task' | 'milestone';
 
@@ -42,4 +50,6 @@ export interface FreeNotesViewStateSnapshot {
   focusMode: boolean;
   sidebarCollapsed?: boolean;
   sidebarWidth?: number;
+  pageWidthMode?: FreeNotePageWidthMode;
+  pageWidthPx?: number;
 }

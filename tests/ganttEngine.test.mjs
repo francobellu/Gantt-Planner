@@ -4509,7 +4509,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.54.1', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.55.0', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5324,7 +5324,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.54.1', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.55.0', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5498,7 +5498,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.54.1', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.55.0', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6022,8 +6022,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.54.1
-  assert.equal(pkg.version, '1.54.1', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.55.0
+  assert.equal(pkg.version, '1.55.0', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6113,7 +6113,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.54.1', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.55.0', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6177,7 +6177,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.54.1') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.54.1');
+    assert.ok(settingsHtml.includes('v1.55.0') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.55.0');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6313,14 +6313,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.54.1');
+    assert.strictEqual(mod.APP_VERSION, '1.55.0');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.54.1', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.55.0', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.54.1 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.55.0 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -8065,7 +8065,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.54.1', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.55.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8266,7 +8266,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.54.1', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.55.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8347,8 +8347,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.54.1 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.54.1 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.55.0 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.55.0 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8359,7 +8359,7 @@ test('Test 75: v1.54.1 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.54.1', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.55.0', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8421,9 +8421,9 @@ test('Test 75: v1.54.1 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.54.1', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.54.1', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.54.1 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.55.0', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.55.0', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.55.0 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8620,7 +8620,7 @@ test('Test 75: v1.54.1 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.54.1 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.55.0 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -18379,6 +18379,251 @@ test('Ticket code priority over internal IDs (Calendar, Mention candidates, Tabl
     assert.ok(notesHtml.includes('data-note-inline-tag="bloqueo"'));
     assert.ok(notesHtml.includes('data-note-inline-tag="qa_ios"'));
   } finally {
+    await fs.unlink(tmpFile).catch(() => {});
+  }
+});
+
+test('FreeNotesPage configurable width (presets, custom, edge-to-edge full), collapsible indent blocks/lists, and OneNote heading paste preservation', async () => {
+  const fs = await import('node:fs/promises');
+  const { pathToFileURL } = await import('node:url');
+  const esbuild = await import('esbuild');
+  const React = (await import('react')).default;
+  const { renderToString } = await import('react-dom/server');
+  const tmpEntry = path.resolve(__dirname, `.tmp-notes-width-collapse-${process.pid}-${Date.now()}.ts`);
+  const tmpFile = path.resolve(__dirname, `.tmp-notes-width-collapse-${process.pid}-${Date.now()}.mjs`);
+
+  try {
+    await fs.writeFile(
+      tmpEntry,
+      [
+        `export * from ${JSON.stringify(path.resolve(__dirname, '../src/utils/notesEngine.ts'))};`,
+        `export { FreeNotesPage } from ${JSON.stringify(path.resolve(__dirname, '../src/components/FreeNotesPage.tsx'))};`,
+        `export { computeIndentCollapseLayout, GanttShortcutsExtension, IndentCollapsibleExtension, CalloutNode, GanttMentionNode } from ${JSON.stringify(path.resolve(__dirname, '../src/components/notes/tiptapExtensions.ts'))};`,
+      ].join('\n'),
+      'utf8'
+    );
+    await esbuild.build({
+      entryPoints: [tmpEntry],
+      outfile: tmpFile,
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      packages: 'external',
+      jsx: 'automatic',
+    });
+    const mod = await import(`${pathToFileURL(tmpFile).href}?t=${Date.now()}`);
+
+    // 1. Page width bounds, normalization, and resolution helpers
+    assert.equal(mod.clampFreeNotePageWidthPx(300), mod.FREE_NOTE_PAGE_WIDTH_MIN_PX);
+    assert.equal(mod.clampFreeNotePageWidthPx(4000), mod.FREE_NOTE_PAGE_WIDTH_MAX_PX);
+    assert.equal(mod.clampFreeNotePageWidthPx(Number.NaN), mod.FREE_NOTE_PAGE_WIDTH_DEFAULT_PX);
+    assert.deepEqual(mod.normalizeFreeNotePageWidthConfig({ mode: 'invalid', customWidthPx: 1200 }), {
+      mode: 'standard',
+      customWidthPx: 1200,
+    });
+    assert.equal(mod.resolveFreeNotePageWidthPx({ mode: 'narrow', customWidthPx: 680 }), 680);
+    assert.equal(mod.resolveFreeNotePageWidthPx({ mode: 'standard', customWidthPx: 820 }), 820);
+    assert.equal(mod.resolveFreeNotePageWidthPx({ mode: 'wide', customWidthPx: 1120 }), 1120);
+    assert.equal(mod.resolveFreeNotePageWidthPx({ mode: 'full', customWidthPx: 1400 }), null);
+    assert.equal(mod.resolveFreeNotePageWidthPx({ mode: 'custom', customWidthPx: 1460 }), 1460);
+
+    // 2. FreeNotesPage SSR renders width toolbar control, resize handles, and full/custom width styles
+    const sampleNotes = [
+      {
+        id: 'n-width',
+        title: 'Ancho y estructura',
+        icon: '📐',
+        folder: 'General',
+        tags: [],
+        pinned: false,
+        contentHtml: '<h2>Sección</h2><p data-indent="1">Hijo indentado</p>',
+        createdAt: '2026-12-08T10:00:00Z',
+        updatedAt: '2026-12-08T10:00:00Z',
+      },
+    ];
+    const renderNotesWithState = (persistedState) =>
+      renderToString(
+        React.createElement(mod.FreeNotesPage, {
+          notes: sampleNotes,
+          activeNoteId: 'n-width',
+          onSelectNote: () => {},
+          onCreateNote: () => sampleNotes[0],
+          onUpdateNote: () => {},
+          onDuplicateNote: () => {},
+          onDeleteNote: () => {},
+          onRestoreNote: () => {},
+          onTogglePinNote: () => {},
+          mentionCandidates: [],
+          liveEntityIds: new Set(),
+          onClickMention: () => {},
+          onBackToGantt: () => {},
+          persistedState,
+        })
+      );
+
+    const standardHtml = renderNotesWithState(undefined);
+    assert.ok(standardHtml.includes('data-testid="notes-page-width-btn"'));
+    assert.ok(standardHtml.includes('data-testid="notes-editable-page"'));
+    assert.ok(standardHtml.includes('data-page-width-mode="standard"'));
+    assert.ok(standardHtml.includes('data-page-width-px="820"'));
+    assert.ok(standardHtml.includes('max-width:820px'));
+    assert.ok(standardHtml.includes('data-testid="notes-page-resize-handle-left"'));
+    assert.ok(standardHtml.includes('data-testid="notes-page-resize-handle-right"'));
+
+    const fullHtml = renderNotesWithState({ pageWidthMode: 'full', pageWidthPx: 820 });
+    assert.ok(fullHtml.includes('data-page-width-mode="full"'));
+    assert.ok(fullHtml.includes('data-page-width-px="full"'));
+    assert.ok(fullHtml.includes('max-w-none'));
+    assert.ok(fullHtml.includes('max-width:100%'));
+
+    const customHtml = renderNotesWithState({ pageWidthMode: 'custom', pageWidthPx: 1460 });
+    assert.ok(customHtml.includes('data-page-width-mode="custom"'));
+    assert.ok(customHtml.includes('data-page-width-px="1460"'));
+    assert.ok(customHtml.includes('max-width:1460px'));
+
+    // 3. computeIndentCollapseLayout detects indented sibling blocks, indented lists, and nested list items
+    const { getSchema } = await import('@tiptap/core');
+    const StarterKit = (await import('@tiptap/starter-kit')).default;
+    const { TaskItem, TaskList } = await import('@tiptap/extension-list');
+    const { Details, DetailsContent, DetailsSummary } = await import('@tiptap/extension-details');
+    const { DOMParser: PmDOMParser } = await import('@tiptap/pm/model');
+    const { EditorState } = await import('@tiptap/pm/state');
+    const { parseHTML } = await (async () => {
+      // Lightweight HTML-to-ProseMirror helper using StarterKit + our schema
+      return {
+        parseHTML: null,
+      };
+    })();
+    void parseHTML;
+    void PmDOMParser;
+
+    const schema = getSchema([
+      StarterKit.configure({ heading: { levels: [1, 2, 3, 4] } }),
+      Details,
+      DetailsSummary,
+      DetailsContent,
+      TaskList,
+      TaskItem.configure({ nested: true }),
+      mod.CalloutNode,
+      mod.GanttMentionNode,
+      mod.GanttShortcutsExtension,
+      mod.IndentCollapsibleExtension,
+    ]);
+
+    const { heading, paragraph, bulletList, listItem, taskList, taskItem } = schema.nodes;
+    const txt = (s) => schema.text(s);
+
+    // 3a. Collapsed heading owning indented paragraph + doubly-indented paragraph + indented list, stopping at next indent=0 block
+    const docWithIndentedBlocks = schema.nodes.doc.create(null, [
+      heading.create({ level: 2, indent: 0, collapsed: true }, txt('Bloque padre')),
+      paragraph.create({ indent: 1 }, txt('Hijo nivel 1')),
+      paragraph.create({ indent: 2 }, txt('Nieto nivel 2')),
+      bulletList.create({ indent: 1 }, [
+        listItem.create(null, [
+          paragraph.create(null, txt('Bullet padre')),
+          bulletList.create(null, [listItem.create(null, paragraph.create(null, txt('Sub-bullet')))]),
+        ]),
+      ]),
+      paragraph.create({ indent: 0 }, txt('Siguiente sección visible')),
+    ]);
+    const layoutBlocks = mod.computeIndentCollapseLayout(docWithIndentedBlocks);
+    assert.equal(layoutBlocks.parents.length, 1, 'Collapsed block parent should count direct/nested indented siblings');
+    assert.equal(layoutBlocks.parents[0].collapsed, true);
+    assert.equal(layoutBlocks.parents[0].hiddenCount, 3);
+    assert.equal(layoutBlocks.hiddenNodes.length, 3);
+    assert.deepEqual(
+      layoutBlocks.hiddenNodes.map((h) => h.nodeType),
+      ['paragraph', 'paragraph', 'bulletList']
+    );
+
+    // 3b. Expanded parent exposes nested listItem & taskItem collapsible parents
+    const docWithNestedLists = schema.nodes.doc.create(null, [
+      paragraph.create({ indent: 0, collapsed: false }, txt('Padre expandido')),
+      paragraph.create({ indent: 1, collapsed: true }, txt('Sub-bloque colapsado')),
+      paragraph.create({ indent: 2 }, txt('Detalle oculto')),
+      bulletList.create(null, [
+        listItem.create({ collapsed: true }, [
+          paragraph.create(null, txt('Item con sublista')),
+          bulletList.create(null, [
+            listItem.create(null, paragraph.create(null, txt('Subitem 1'))),
+            listItem.create(null, paragraph.create(null, txt('Subitem 2'))),
+          ]),
+        ]),
+      ]),
+      taskList.create(null, [
+        taskItem.create({ checked: false, collapsed: true }, [
+          paragraph.create(null, txt('Checklist padre')),
+          taskList.create(null, [
+            taskItem.create({ checked: false }, paragraph.create(null, txt('Subtarea'))),
+          ]),
+        ]),
+      ]),
+    ]);
+    const stateNested = EditorState.create({ schema, doc: docWithNestedLists });
+    const layoutNested = mod.computeIndentCollapseLayout(stateNested.doc);
+    assert.equal(layoutNested.parents.length, 4);
+    assert.equal(layoutNested.hiddenNodes.length, 3, 'One collapsed indent paragraph + one collapsed ul + one collapsed taskList');
+
+    // 4. OneNote clipboard HTML paste normalization preserves all heading levels (H1..H4) + indentation + dark mode legibility
+    const oneNoteMultiTierHtml = `
+      <html><head><style>
+        p.Title { font-size: 20pt; color: #1E4E79; }
+        p.p1 { font: 18.7px 'Calibri Light'; color: #2e75b5; }
+      </style></head>
+      <body>
+        <div style="direction:ltr;border-width:100%">
+          <p style="margin:0in;font-family:'Calibri Light';font-size:20.0pt;color:#1E4E79">Página OneNote</p>
+          <p style="margin:0in;font-family:'Calibri Light';font-size:16.0pt;color:#1E4E79"><span style="color:#000000">Título Nivel 1</span></p>
+          <p class="p1">Título Nivel 2 vía CSS</p>
+          <p style="margin:0in;margin-left:.375in"><span style="font-size:12.0pt;color:#5B9BD5">Título Nivel 3 indentado</span></p>
+          <p style="margin:0in;margin-left:.75in;font-family:Calibri;font-size:11.0pt;color:#5B9BD5;font-style:italic">Subtítulo Nivel 4<o:p>&nbsp;</o:p></p>
+          <p style="margin:0in;font-family:Calibri;font-size:11.0pt"><span style="color:#000000">Párrafo normal de cuerpo</span></p>
+          <div role="heading" aria-level="2">Heading por ARIA</div>
+          <h6>Heading 6 a H4</h6>
+        </div>
+      </body></html>
+    `;
+    const normalizedOneNote = mod.normalizePastedClipboardHtml(oneNoteMultiTierHtml);
+    assert.ok(normalizedOneNote.includes('<h1>Página OneNote</h1>'), 'OneNote Title must normalize to <h1>');
+    assert.ok(normalizedOneNote.includes('<h2><span>Título Nivel 1</span></h2>'), 'OneNote 16pt below 20pt Title shifts cleanly to <h2>');
+    assert.ok(normalizedOneNote.includes('<h3>Título Nivel 2 vía CSS</h3>'), 'OneNote macOS CSS .p1 18.7px shifts cleanly to <h3>');
+    assert.ok(normalizedOneNote.includes('<h4 data-indent="1">'), 'OneNote 12pt with .375in margin-left must preserve <h4> tier and data-indent="1"');
+    assert.ok(normalizedOneNote.includes('<h4 data-indent="2">Subtítulo Nivel 4'), 'OneNote Heading 4 signature with .75in must map to <h4 data-indent="2">');
+    assert.ok(normalizedOneNote.includes('<h2>Heading por ARIA</h2>'), 'role=heading aria-level=2 must map to <h2>');
+    assert.ok(normalizedOneNote.includes('<h4>Heading 6 a H4</h4>'), 'h5/h6 must map cleanly to <h4>');
+    assert.ok(!normalizedOneNote.includes('#000000'), 'Pure black inline colors must be stripped so dark mode stays readable');
+    assert.ok(normalizedOneNote.includes('<p ') || normalizedOneNote.includes('<p>'), 'Body 11pt text must remain paragraph');
+
+    // Without Page Title (20pt): 16pt->h1, 14pt->h2, 12pt->h3 (+ .375in indent)
+    const oneNoteStandardHtml = `
+      <p style="font-family:'Calibri Light';font-size:16pt;color:#1E4E79">Sección H1</p>
+      <p style="font-family:'Calibri Light';font-size:14pt;color:#2E75B5">Subsección H2</p>
+      <p style="font-family:Calibri;margin-left:.375in;font-size:12pt;color:#5B9BD5">Apartado H3</p>
+      <p style="font-family:Calibri;font-size:11pt">Texto normal</p>
+    `;
+    const normStd = mod.normalizePastedClipboardHtml(oneNoteStandardHtml);
+    assert.ok(normStd.includes('<h1>Sección H1</h1>'));
+    assert.ok(normStd.includes('<h2>Subsección H2</h2>'));
+    assert.ok(normStd.includes('<h3 data-indent="1">Apartado H3</h3>'));
+    assert.ok(mod.noteHtmlToMarkdown('', normStd).includes('### Apartado H3'));
+    assert.ok(mod.noteHtmlToTeamsFriendlyHtml('', '<h4>Nivel 4</h4>').includes('<h4'));
+
+    // Regular web prose at 16px (12pt) dominant font stays paragraph (no false heading promotion)
+    const normalWebHtml = '<p style="font-size:16px">Primer párrafo largo de artículo web.</p><p style="font-size:16px">Segundo párrafo normal.</p>';
+    const normWeb = mod.normalizePastedClipboardHtml(normalWebHtml);
+    assert.ok(!normWeb.includes('<h'), 'Normal web prose must not be falsely promoted to headings');
+
+    // 5. Static checks confirming NotionLiteEditor and CSS wiring
+    const editorSrc = await fs.readFile(path.resolve(__dirname, '../src/components/NotionLiteEditor.tsx'), 'utf8');
+    const cssSrc = await fs.readFile(path.resolve(__dirname, '../src/index.css'), 'utf8');
+    assert.ok(editorSrc.includes('IndentCollapsibleExtension'));
+    assert.ok(editorSrc.includes('transformPastedHTML: (html) => normalizePastedClipboardHtml(html)'));
+    assert.ok(editorSrc.includes('heading: { levels: [1, 2, 3, 4] }'));
+    assert.ok(editorSrc.includes('notes-toggle-all-collapse-btn'));
+    assert.ok(editorSrc.includes("classList.contains('indent-collapsed-hidden')"));
+    assert.ok(cssSrc.includes('.indent-collapse-btn') && cssSrc.includes('.indent-collapsed-hidden'));
+  } finally {
+    await fs.unlink(tmpEntry).catch(() => {});
     await fs.unlink(tmpFile).catch(() => {});
   }
 });

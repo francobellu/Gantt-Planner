@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.55.0',
+    date: '09 Dic 2026',
+    title: 'Ancho completo, colapsado por indentación y pegado OneNote en Notas',
+    isLatest: true,
+    features: [
+      'Selector de ancho configurable (Estrecho, Estándar, Ancho y Borde máximo 100%) con slider y bordes arrastrables persistentes en Notas Libres',
+      'Bloques y listas anidados colapsables/expandibles según indentación con indicador de elementos ocultos y atajo ⌘⇧.',
+      'Preservación de niveles de título (H1–H4) e indentación al copiar y pegar HTML desde Microsoft OneNote',
+    ],
+  },
+  {
     version: '1.54.1',
     date: '07 Dic 2026',
     title: 'Priorizar código de ticket sobre ID y soporte de #tags en Notas',
-    isLatest: true,
     features: [
       'Priorizado el número de ticket (extractTicketCode) frente al ID interno P#/displayId en Calendario, Tabla y menciones',
       'Añadido reconocimiento en vivo de #etiquetas, fechas, Releases y QGs en el editor de Notas Libres con filtro por etiqueta',

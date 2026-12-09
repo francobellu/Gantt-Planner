@@ -11,6 +11,7 @@ import {
   Heading1,
   Heading2,
   Heading3,
+  Heading4,
   Italic,
   Link2,
   List,
@@ -159,6 +160,13 @@ export const BLOCK_CONVERT_OPTIONS: BlockConvertOption[] = [
     icon: <Heading3 className="w-3.5 h-3.5" />,
     isActive: (ed) => ed.isActive('heading', { level: 3 }),
     apply: (ed) => ed.chain().focus().setHeading({ level: 3 }).run(),
+  },
+  {
+    id: 'h4',
+    label: 'Título 4',
+    icon: <Heading4 className="w-3.5 h-3.5" />,
+    isActive: (ed) => ed.isActive('heading', { level: 4 }),
+    apply: (ed) => ed.chain().focus().setHeading({ level: 4 }).run(),
   },
   {
     id: 'bullet',
