@@ -736,7 +736,12 @@ export function computeIndentCollapseLayout(doc: ProseMirrorNode): IndentCollaps
       if (li.type.name !== 'listItem' && li.type.name !== 'taskItem') continue;
 
       const firstChild = li.firstChild;
-      if (!firstChild || firstChild.type.name !== 'paragraph') continue;
+      if (
+        !firstChild ||
+        (firstChild.type.name !== 'paragraph' && firstChild.type.name !== 'heading')
+      ) {
+        continue;
+      }
 
       const firstPFrom = liPos + 1;
       const firstPTo = firstPFrom + firstChild.nodeSize;

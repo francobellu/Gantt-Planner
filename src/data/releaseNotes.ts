@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.55.2',
+    date: '09 Dic 2026',
+    title: 'Soporte de cabeceras H1-H4 dentro de listas OneNote',
+    isLatest: true,
+    features: [
+      'Extiende ListItem y TaskItem para admitir cabeceras H1-H4 como primer hijo de viñetas',
+      'Detecta y preserva cabeceras dentro de listas anidadas copiadas desde OneNote en Windows y Edge',
+    ],
+  },
+  {
     version: '1.55.1',
     date: '09 Dic 2026',
     title: 'Pegado de cabeceras OneNote Mac y tablas de diseño',
-    isLatest: true,
     features: [
       'Detección de escala Cocoa 1pt=1px (16px/14px/12px/11px) al copiar desde OneNote Mac',
       'Desenvuelto automático de tablas de diseño de una columna sin borde y bloques role=heading anidados',

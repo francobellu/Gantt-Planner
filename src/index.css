@@ -302,6 +302,18 @@ thead .report-col-flip-moving {
   margin: 0.15rem 0;
 }
 
+.notion-lite-editor .notion-lite-prosemirror li > h1,
+.notion-lite-editor .notion-lite-prosemirror li > h2,
+.notion-lite-editor .notion-lite-prosemirror li > h3,
+.notion-lite-editor .notion-lite-prosemirror li > h4,
+.notion-lite-editor .notion-lite-prosemirror li > div > h1,
+.notion-lite-editor .notion-lite-prosemirror li > div > h2,
+.notion-lite-editor .notion-lite-prosemirror li > div > h3,
+.notion-lite-editor .notion-lite-prosemirror li > div > h4 {
+  margin-top: 0.2rem;
+  margin-bottom: 0.15rem;
+}
+
 /* Interactive Task Checklist */
 .notion-lite-editor .notion-lite-prosemirror ul[data-type="taskList"] {
   list-style: none;

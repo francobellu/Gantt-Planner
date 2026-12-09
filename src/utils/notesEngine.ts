@@ -601,7 +601,10 @@ function renderListToMarkdown(listNode: HtmlAstNode, depth: number, ordered: boo
         }
         return;
       }
-      if (itemChild.kind === 'element' && itemChild.tag === 'p') {
+      if (
+        itemChild.kind === 'element' &&
+        (itemChild.tag === 'p' || /^h[1-6]$/.test(itemChild.tag))
+      ) {
         const line = itemChild.children.map(renderInlineMarkdown).join('').trim();
         if (line) inlineParts.push(line);
         return;
@@ -887,6 +890,11 @@ function renderAstToTeamsHtmlNode(node: HtmlAstNode): string {
       const renderListChildInline = (child: HtmlAstNode): string => {
         if (child.kind === 'element' && child.tag === 'p') {
           return child.children.map(renderAstToTeamsHtmlNode).join('');
+        }
+        if (child.kind === 'element' && /^h[1-6]$/.test(child.tag)) {
+          const level = Number(child.tag[1]);
+          const px = level === 1 ? 18 : level === 2 ? 15 : 14;
+          return `<span style="font-size:${px}px;font-weight:700;">${child.children.map(renderAstToTeamsHtmlNode).join('')}</span>`;
         }
         if (child.kind === 'element' && child.tag === 'div') {
           const nonListParts: string[] = [];
@@ -1450,7 +1458,7 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
     if (n.kind !== 'element') return;
     if (SKIPPED_PASTE_TAGS.has(n.tag)) return;
     const nextSkip =
-      insideSkipBlock || ['li', 'blockquote', 'pre', 'code'].includes(n.tag);
+      insideSkipBlock || ['blockquote', 'pre', 'code'].includes(n.tag);
 
     if (!nextSkip && (n.tag === 'p' || n.tag === 'div')) {
       const hasChildBlock = n.children.some(
@@ -1458,6 +1466,27 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
       );
       if (!hasChildBlock) {
         const info = inspectInlineFormatting(n, sheet);
+        if (info.text.length > 0 && info.maxFontSizePt !== null) {
+          const roundedPt = Math.round(info.maxFontSizePt * 2) / 2;
+          if (roundedPt >= 15.5) headingSizesSeen.add(roundedPt);
+          sizeCharCounts.set(roundedPt, (sizeCharCounts.get(roundedPt) || 0) + info.text.length);
+        }
+      }
+    } else if (!nextSkip && n.tag === 'li') {
+      const leadingInline: HtmlAstNode[] = [];
+      for (const ch of n.children) {
+        if (ch.kind === 'element' && PASTE_BLOCK_TAGS.has(ch.tag)) break;
+        leadingInline.push(ch);
+      }
+      if (leadingInline.length > 0) {
+        const syntheticLi: HtmlAstNode = {
+          kind: 'element',
+          tag: 'p',
+          attrs: n.attrs,
+          text: '',
+          children: leadingInline,
+        };
+        const info = inspectInlineFormatting(syntheticLi, sheet);
         if (info.text.length > 0 && info.maxFontSizePt !== null) {
           const roundedPt = Math.round(info.maxFontSizePt * 2) / 2;
           if (roundedPt >= 15.5) headingSizesSeen.add(roundedPt);
@@ -1651,7 +1680,76 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
     }
 
     const nextRestricted =
-      insideRestrictedBlock || ['li', 'blockquote', 'pre', 'code'].includes(node.tag);
+      insideRestrictedBlock || ['blockquote', 'pre', 'code'].includes(node.tag);
+
+    // Handle <li> with direct inline heading text (e.g. OneNote Windows/Edge `<li><span style="font-size:16pt">...</span><ul>...</ul></li>`)
+    if (node.tag === 'li') {
+      const leadingInline: HtmlAstNode[] = [];
+      let splitIdx = 0;
+      while (splitIdx < node.children.length) {
+        const ch = node.children[splitIdx];
+        if (ch.kind === 'element' && PASTE_BLOCK_TAGS.has(ch.tag)) break;
+        leadingInline.push(ch);
+        splitIdx += 1;
+      }
+      const trailingBlocks = node.children
+        .slice(splitIdx)
+        .flatMap((c) => transformNode(c, 0, nextRestricted, false));
+
+      let leadingBlock: HtmlAstNode[] = [];
+      if (leadingInline.length > 0) {
+        const syntheticInlineHolder: HtmlAstNode = {
+          kind: 'element',
+          tag: 'p',
+          attrs: node.attrs,
+          text: '',
+          children: leadingInline,
+        };
+        const roleOrClassLevel = headingLevelFromClassOrRole(node);
+        const info = inspectInlineFormatting(syntheticInlineHolder, sheet);
+        const promotedLevel =
+          roleOrClassLevel ??
+          (!insideRestrictedBlock ? mapFontPtToHeadingLevel(info.maxFontSizePt, info) : null);
+        const transformedInlines = leadingInline.flatMap((c) =>
+          transformNode(c, 0, nextRestricted, promotedLevel !== null)
+        );
+        if (promotedLevel !== null) {
+          leadingBlock = [
+            {
+              kind: 'element',
+              tag: `h${promotedLevel}`,
+              attrs: {},
+              text: '',
+              children: transformedInlines,
+            },
+          ];
+        } else if (info.text.length > 0 || trailingBlocks.length === 0) {
+          leadingBlock = [
+            {
+              kind: 'element',
+              tag: 'p',
+              attrs: {},
+              text: '',
+              children: transformedInlines,
+            },
+          ];
+        }
+      }
+
+      const liAttrs: Record<string, string> = {};
+      if (node.attrs['data-type']) liAttrs['data-type'] = node.attrs['data-type'];
+      if (node.attrs['data-checked']) liAttrs['data-checked'] = node.attrs['data-checked'];
+      if (node.attrs['data-collapsed'] === 'true') liAttrs['data-collapsed'] = 'true';
+      return [
+        {
+          kind: 'element',
+          tag: 'li',
+          attrs: liAttrs,
+          text: '',
+          children: [...leadingBlock, ...trailingBlocks],
+        },
+      ];
+    }
 
     // Strip black color declarations so dark mode stays legible, and normalize span styles
     if (node.tag === 'span' || node.tag === 'font') {

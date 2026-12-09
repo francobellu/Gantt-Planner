@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Editor, EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Placeholder } from '@tiptap/extensions';
-import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { ListItem, TaskItem, TaskList } from '@tiptap/extension-list';
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import { BackgroundColor, Color, TextStyle } from '@tiptap/extension-text-style';
@@ -264,7 +264,9 @@ function resolveUnitFromDom(
   try {
     const posTarget =
       kindHint === 'li'
-        ? (wrapperEl.querySelector(':scope > p, :scope > div > p') as HTMLElement | null) || wrapperEl
+        ? (wrapperEl.querySelector(
+            ':scope > p, :scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > div > p, :scope > div > h1, :scope > div > h2, :scope > div > h3, :scope > div > h4'
+          ) as HTMLElement | null) || wrapperEl
         : kindHint === 'details'
         ? (wrapperEl.querySelector(':scope > div > summary, :scope > summary') as HTMLElement | null) || wrapperEl
         : wrapperEl;
@@ -339,7 +341,9 @@ function collectInteractiveRows(
     for (const li of items) {
       if (li.tagName !== 'LI' || li.classList.contains('indent-collapsed-hidden')) continue;
       const labelEl =
-        (li.querySelector(':scope > p, :scope > div > p') as HTMLElement | null) || li;
+        (li.querySelector(
+          ':scope > p, :scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > div > p, :scope > div > h1, :scope > div > h2, :scope > div > h3, :scope > div > h4'
+        ) as HTMLElement | null) || li;
       const unit = resolveUnitFromDom(editor, li, labelEl, canvasRect, 'li');
       if (unit) rows.push(unit);
       if (li.getAttribute('data-collapsed') === 'true') continue;
@@ -1190,11 +1194,21 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     }
   }, []);
 
+  const CustomListItem = useMemo(
+    () => ListItem.extend({ content: '(paragraph|heading) block*' }),
+    []
+  );
+  const CustomTaskItem = useMemo(
+    () => TaskItem.extend({ content: '(paragraph|heading) block*' }),
+    []
+  );
+
   const editor = useEditor({
     immediatelyRender: false,
     content: contentHtml || '<p></p>',
     extensions: [
       StarterKit.configure({
+        listItem: false,
         heading: { levels: [1, 2, 3, 4] },
         link: {
           openOnClick: false,
@@ -1205,6 +1219,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         },
         dropcursor: { color: '#4F46E5', width: 2 },
       }),
+      CustomListItem,
       Placeholder.configure({
         includeChildren: true,
         placeholder: ({ node }) => {
@@ -1226,7 +1241,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
       DetailsSummary,
       DetailsContent,
       TaskList,
-      TaskItem.configure({ nested: true }),
+      CustomTaskItem.configure({ nested: true }),
       Table.configure({ resizable: false }),
       TableRow,
       TableHeader,
