@@ -1410,22 +1410,47 @@ function serializeHtmlAstNode(node: HtmlAstNode): string {
 export function normalizePastedClipboardHtml(rawHtml: string): string {
   if (!rawHtml || !rawHtml.trim()) return rawHtml;
 
-  const ast = parseHtmlToAst(rawHtml);
+  const strippedMetaHtml = rawHtml
+    .replace(/<!DOCTYPE[^>]*>/gi, '')
+    .replace(/<\?[\s\S]*?\?>/gi, '');
+
+  const ast = parseHtmlToAst(strippedMetaHtml);
   const sheet = extractCssStyleRulesFromAst(ast);
   const isMicrosoftSignature =
     /onenote|urn:schemas-microsoft-com:office|calibri|aptos|mso-|heading[1-6]|border-width:\s*100%/i.test(
-      rawHtml
+      strippedMetaHtml
     );
 
-  // Measure dominant body font size in the fragment so regular paragraphs never get falsely promoted
+  // Detect whether fragment uses macOS Cocoa 1pt=1px px sizing (e.g. 11px body, 12/14/16/20px headings)
   const sizeCharCounts = new Map<number, number>();
   const headingSizesSeen = new Set<number>();
+  let sawPxSizes = false;
+  let minRawPx = Infinity;
+  let maxRawPx = 0;
+
+  const inspectRawPx = (n: HtmlAstNode) => {
+    if (n.kind !== 'element') return;
+    const css = getEffectiveStyleMap(n, sheet);
+    const fsVal = css['font-size'] || '';
+    const fontVal = css.font || '';
+    const pxMatch = (fsVal || fontVal).match(/(\d+(?:\.\d+)?|\.\d+)\s*px\b/i);
+    if (pxMatch) {
+      const px = Number(pxMatch[1]);
+      if (Number.isFinite(px) && px > 0) {
+        sawPxSizes = true;
+        if (px < minRawPx) minRawPx = px;
+        if (px > maxRawPx) maxRawPx = px;
+      }
+    }
+    for (const c of n.children) inspectRawPx(c);
+  };
+  inspectRawPx(ast);
 
   const scanSizes = (n: HtmlAstNode, insideSkipBlock: boolean) => {
     if (n.kind !== 'element') return;
     if (SKIPPED_PASTE_TAGS.has(n.tag)) return;
     const nextSkip =
-      insideSkipBlock || ['li', 'td', 'th', 'blockquote', 'pre', 'code'].includes(n.tag);
+      insideSkipBlock || ['li', 'blockquote', 'pre', 'code'].includes(n.tag);
 
     if (!nextSkip && (n.tag === 'p' || n.tag === 'div')) {
       const hasChildBlock = n.children.some(
@@ -1444,23 +1469,39 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
   };
   scanSizes(ast, false);
 
-  let dominantBodyPt = 11;
+  let rawDominantBodyPt = 11;
   let dominantChars = -1;
   for (const [pt, count] of sizeCharCounts.entries()) {
     if (pt <= 13 && count > dominantChars) {
       dominantChars = count;
-      dominantBodyPt = pt;
+      rawDominantBodyPt = pt;
+    }
+  }
+
+  const useCocoaPxAsPtScale =
+    sawPxSizes &&
+    (rawDominantBodyPt <= 9.5 ||
+      (isMicrosoftSignature && minRawPx <= 12.5 && maxRawPx <= 22));
+  const ptScale = useCocoaPxAsPtScale ? 4 / 3 : 1;
+  const dominantBodyPt = rawDominantBodyPt * ptScale;
+
+  const effectiveHeadingSizes = Array.from(headingSizesSeen).map((pt) => pt * ptScale);
+  if (useCocoaPxAsPtScale) {
+    for (const pt of sizeCharCounts.keys()) {
+      const scaled = pt * ptScale;
+      if (scaled >= 15.5) effectiveHeadingSizes.push(scaled);
     }
   }
   const hasPageTitleAndSubHeadings =
-    Array.from(headingSizesSeen).some((pt) => pt >= 19) &&
-    Array.from(headingSizesSeen).some((pt) => pt >= 15.5 && pt < 19);
+    effectiveHeadingSizes.some((pt) => pt >= 19) &&
+    effectiveHeadingSizes.some((pt) => pt >= 15.5 && pt < 19);
 
   const mapFontPtToHeadingLevel = (
-    pt: number | null,
+    rawPt: number | null,
     info: ReturnType<typeof inspectInlineFormatting>
   ): number | null => {
     if (info.text.length === 0 || info.text.length > 220) return null;
+    const pt = rawPt !== null ? rawPt * ptScale : null;
 
     if (pt !== null) {
       if (hasPageTitleAndSubHeadings) {
@@ -1499,10 +1540,52 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
     return null;
   };
 
+  const isSingleColumnBorderlessLayoutTable = (tableNode: HtmlAstNode): boolean => {
+    if (tableNode.tag !== 'table') return false;
+    const borderAttr = (tableNode.attrs.border || '').trim();
+    const css = getEffectiveStyleMap(tableNode, sheet);
+    const hasVisibleBorder =
+      (borderAttr !== '' && borderAttr !== '0') ||
+      Boolean(css.border && !/none|0px/i.test(css.border));
+    if (hasVisibleBorder) return false;
+
+    const rows: HtmlAstNode[] = [];
+    const collectRows = (n: HtmlAstNode) => {
+      for (const ch of n.children) {
+        if (ch.kind !== 'element') continue;
+        if (ch.tag === 'tr') rows.push(ch);
+        else if (ch.tag === 'tbody' || ch.tag === 'thead' || ch.tag === 'tfoot') collectRows(ch);
+      }
+    };
+    collectRows(tableNode);
+    if (rows.length === 0) return false;
+    return rows.every((tr) => {
+      const cells = tr.children.filter(
+        (c) => c.kind === 'element' && (c.tag === 'td' || c.tag === 'th')
+      );
+      const hasTh = cells.some((c) => c.tag === 'th');
+      return !hasTh && cells.length <= 1;
+    });
+  };
+
+  const extractTableLayoutChildren = (tableNode: HtmlAstNode): HtmlAstNode[] => {
+    const out: HtmlAstNode[] = [];
+    const walk = (n: HtmlAstNode) => {
+      for (const ch of n.children) {
+        if (ch.kind !== 'element') continue;
+        if (ch.tag === 'td') out.push(...ch.children);
+        else if (['tr', 'tbody', 'thead', 'tfoot'].includes(ch.tag)) walk(ch);
+      }
+    };
+    walk(tableNode);
+    return out;
+  };
+
   const transformNode = (
     node: HtmlAstNode,
     inheritedDivIndent: number,
-    insideRestrictedBlock: boolean
+    insideRestrictedBlock: boolean,
+    insideHeading: boolean
   ): HtmlAstNode[] => {
     if (node.kind === 'text') return [node];
     if (SKIPPED_PASTE_TAGS.has(node.tag) || node.tag === 'o:p') {
@@ -1510,7 +1593,7 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
     }
 
     const css = getEffectiveStyleMap(node, sheet);
-      const marginLeftPx =
+    const marginLeftPx =
       parseCssLengthToPx(css['margin-left']) ??
       parseCssLengthToPx(css['mso-margin-left-alt']) ??
       (!['li', 'td', 'th'].includes(node.tag) ? parseCssLengthToPx(css['padding-left']) : null);
@@ -1523,32 +1606,52 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
       : 0;
     const totalIndent = Math.min(6, Math.max(explicitAttrIndent, ownCssIndent + inheritedDivIndent));
 
+    // Unwrap single-column borderless OneNote layout tables
+    if (isSingleColumnBorderlessLayoutTable(node)) {
+      return extractTableLayoutChildren(node).flatMap((c) =>
+        transformNode(c, totalIndent, insideRestrictedBlock, false)
+      );
+    }
+
     // Unwrap structural OneNote container divs (preserve callouts / details / toggle divs)
     const dataType = (node.attrs['data-type'] || '').toLowerCase();
     if (
-      (node.tag === 'div' || node.tag === 'section' || node.tag === 'article' || node.tag === 'body' || node.tag === 'html') &&
+      (node.tag === 'div' ||
+        node.tag === 'section' ||
+        node.tag === 'article' ||
+        node.tag === 'body' ||
+        node.tag === 'html') &&
       dataType !== 'callout' &&
       dataType !== 'details' &&
       dataType !== 'detailscontent'
     ) {
       const roleHeading = headingLevelFromClassOrRole(node);
+      if (roleHeading) {
+        const nextAttrs: Record<string, string> = {};
+        if (totalIndent > 0) nextAttrs['data-indent'] = String(totalIndent);
+        const unwrapped: HtmlAstNode[] = [];
+        for (const ch of node.children) {
+          if (ch.kind === 'element' && (ch.tag === 'p' || ch.tag === 'div')) {
+            unwrapped.push(...ch.children.flatMap((gc) => transformNode(gc, 0, true, true)));
+          } else {
+            unwrapped.push(...transformNode(ch, 0, true, true));
+          }
+        }
+        return [{ kind: 'element', tag: `h${roleHeading}`, attrs: nextAttrs, text: '', children: unwrapped }];
+      }
+
       const hasChildBlocks = node.children.some(
         (c) => c.kind === 'element' && PASTE_BLOCK_TAGS.has(c.tag)
       );
-      if (roleHeading && !hasChildBlocks) {
-        const nextAttrs: Record<string, string> = {};
-        if (totalIndent > 0) nextAttrs['data-indent'] = String(totalIndent);
-        const children = node.children.flatMap((c) => transformNode(c, 0, true));
-        return [{ kind: 'element', tag: `h${roleHeading}`, attrs: nextAttrs, text: '', children }];
-      }
-
       if (hasChildBlocks || node.tag === 'body' || node.tag === 'html') {
-        return node.children.flatMap((c) => transformNode(c, totalIndent, insideRestrictedBlock));
+        return node.children.flatMap((c) =>
+          transformNode(c, totalIndent, insideRestrictedBlock, false)
+        );
       }
     }
 
     const nextRestricted =
-      insideRestrictedBlock || ['li', 'td', 'th', 'blockquote', 'pre', 'code'].includes(node.tag);
+      insideRestrictedBlock || ['li', 'blockquote', 'pre', 'code'].includes(node.tag);
 
     // Strip black color declarations so dark mode stays legible, and normalize span styles
     if (node.tag === 'span' || node.tag === 'font') {
@@ -1558,6 +1661,9 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
       delete cleanCss['font-size'];
       delete cleanCss['font-family'];
       delete cleanCss.font;
+      if (insideHeading && cleanCss['font-weight'] && /^(normal|400|lighter)$/i.test(cleanCss['font-weight'])) {
+        delete cleanCss['font-weight'];
+      }
       if (node.tag === 'font') {
         if (nextAttrs.color && !isNeutralBlackColor(nextAttrs.color)) {
           cleanCss.color = nextAttrs.color;
@@ -1570,7 +1676,9 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
       if (nextStyle) nextAttrs.style = nextStyle;
       else delete nextAttrs.style;
 
-      const children = node.children.flatMap((c) => transformNode(c, 0, nextRestricted));
+      const children = node.children.flatMap((c) =>
+        transformNode(c, 0, nextRestricted, insideHeading)
+      );
       return [{ kind: 'element', tag: 'span', attrs: nextAttrs, text: '', children }];
     }
 
@@ -1580,9 +1688,9 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
       const unwrappedChildren: HtmlAstNode[] = [];
       for (const ch of node.children) {
         if (ch.kind === 'element' && (ch.tag === 'p' || ch.tag === 'div')) {
-          unwrappedChildren.push(...ch.children.flatMap((gc) => transformNode(gc, 0, true)));
+          unwrappedChildren.push(...ch.children.flatMap((gc) => transformNode(gc, 0, true, true)));
         } else {
-          unwrappedChildren.push(...transformNode(ch, 0, true));
+          unwrappedChildren.push(...transformNode(ch, 0, true, true));
         }
       }
       const nextAttrs: Record<string, string> = {};
@@ -1610,7 +1718,10 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
 
       const nextAttrs: Record<string, string> = { ...node.attrs };
       if (totalIndent > 0) nextAttrs['data-indent'] = String(totalIndent);
-      const children = node.children.flatMap((c) => transformNode(c, 0, nextRestricted));
+      const isHeading = promotedLevel !== null;
+      const children = node.children.flatMap((c) =>
+        transformNode(c, 0, nextRestricted, isHeading)
+      );
 
       if (promotedLevel !== null) {
         const cleanHeadingAttrs: Record<string, string> = {};
@@ -1650,17 +1761,49 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
       {
         ...node,
         attrs: nextAttrs,
-        children: node.children.flatMap((c) => transformNode(c, 0, nextRestricted)),
+        children: node.children.flatMap((c) =>
+          transformNode(c, 0, nextRestricted, insideHeading)
+        ),
       },
     ];
   };
+
+  let normalizedChildren = ast.children.flatMap((c) => transformNode(c, 0, false, false));
+
+  // If clipboard fragment was an inline-only selection (e.g. a bare <span> heading without <p> wrapper),
+  // wrap it in <h1..h4> if its inline formatting matches a heading tier.
+  const hasAnyBlockElement = normalizedChildren.some(
+    (c) => c.kind === 'element' && PASTE_BLOCK_TAGS.has(c.tag)
+  );
+  if (!hasAnyBlockElement && normalizedChildren.length > 0) {
+    const syntheticWrap: HtmlAstNode = {
+      kind: 'element',
+      tag: 'p',
+      attrs: {},
+      text: '',
+      children: ast.children,
+    };
+    const info = inspectInlineFormatting(syntheticWrap, sheet);
+    const promoted = mapFontPtToHeadingLevel(info.maxFontSizePt, info);
+    if (promoted !== null) {
+      normalizedChildren = [
+        {
+          kind: 'element',
+          tag: `h${promoted}`,
+          attrs: {},
+          text: '',
+          children: normalizedChildren,
+        },
+      ];
+    }
+  }
 
   const normalizedRoot: HtmlAstNode = {
     kind: 'element',
     tag: 'root',
     attrs: {},
     text: '',
-    children: ast.children.flatMap((c) => transformNode(c, 0, false)),
+    children: normalizedChildren,
   };
 
   return serializeHtmlAstNode(normalizedRoot);

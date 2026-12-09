@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.55.1',
+    date: '09 Dic 2026',
+    title: 'Pegado de cabeceras OneNote Mac y tablas de diseño',
+    isLatest: true,
+    features: [
+      'Detección de escala Cocoa 1pt=1px (16px/14px/12px/11px) al copiar desde OneNote Mac',
+      'Desenvuelto automático de tablas de diseño de una columna sin borde y bloques role=heading anidados',
+      'Preservación de selecciones de cabecera en línea sin salto de párrafo y limpieza de font-weight normal',
+    ],
+  },
+  {
     version: '1.55.0',
     date: '09 Dic 2026',
     title: 'Ancho completo, colapsado por indentación y pegado OneNote en Notas',
-    isLatest: true,
     features: [
       'Selector de ancho configurable (Estrecho, Estándar, Ancho y Borde máximo 100%) con slider y bordes arrastrables persistentes en Notas Libres',
       'Bloques y listas anidados colapsables/expandibles según indentación con indicador de elementos ocultos y atajo ⌘⇧.',
