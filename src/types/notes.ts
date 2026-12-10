@@ -10,6 +10,14 @@ export interface FreeNotePageWidthConfig {
 
 export type FreeNoteMentionEntityType = 'release' | 'project' | 'task' | 'milestone';
 
+export type FreeNoteLinkedEntityType = 'release' | 'project' | 'task';
+
+export interface FreeNoteLinkedEntity {
+  entityType: FreeNoteLinkedEntityType;
+  entityId: string;
+  code?: string;
+}
+
 export interface FreeNoteMentionCandidate {
   id: string;
   entityType: FreeNoteMentionEntityType;
@@ -28,6 +36,7 @@ export interface FreeNote {
   folder: string;
   tags: string[];
   pinned?: boolean;
+  linkedEntity?: FreeNoteLinkedEntity;
   createdAt: string;
   updatedAt: string;
 }

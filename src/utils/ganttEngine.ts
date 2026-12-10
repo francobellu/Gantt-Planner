@@ -961,6 +961,10 @@ export function sanitizeProject(
   const alertLevel = normalizeAlertLevel(raw.alertLevel);
   const tags = sanitizeTags(raw.tags);
   const statusComments = sanitizeStatusComments(raw.statusComments);
+  const linkedNoteId =
+    typeof raw.linkedNoteId === 'string' && raw.linkedNoteId.trim()
+      ? raw.linkedNoteId.trim()
+      : undefined;
 
   let projectIndex: number | undefined;
   if (
@@ -992,6 +996,7 @@ export function sanitizeProject(
     ...(raw.updated ? { updated: true } : {}),
     ...(tags ? { tags } : {}),
     ...(statusComments ? { statusComments } : {}),
+    ...(linkedNoteId ? { linkedNoteId } : {}),
     collapsed: Boolean(raw.collapsed),
     isDemo: isDemoProject({ ...raw, id }),
   };
@@ -1325,6 +1330,10 @@ export function sanitizeGanttItem(
   const isExternalMilestone = type === 'milestone' && Boolean(raw.isExternal);
   const tags = sanitizeTags(raw.tags);
   const statusComments = sanitizeStatusComments(raw.statusComments);
+  const linkedNoteId =
+    typeof raw.linkedNoteId === 'string' && raw.linkedNoteId.trim()
+      ? raw.linkedNoteId.trim()
+      : undefined;
   const result: GanttItem = {
     id,
     name: resolvedName,
@@ -1360,6 +1369,7 @@ export function sanitizeGanttItem(
     ...(resolvedUrl ? { url: resolvedUrl } : {}),
     ...(tags ? { tags } : {}),
     ...(statusComments ? { statusComments } : {}),
+    ...(linkedNoteId ? { linkedNoteId } : {}),
     ...(raw.updated ? { updated: true } : {}),
   };
 

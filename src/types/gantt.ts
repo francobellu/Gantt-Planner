@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.55.2';
+export const APP_VERSION = '1.56.0';
 
 export const DEFAULT_TRUNCATE_CHAR_LIMIT = 37;
 export const TRUNCATE_LIMIT_STORAGE_KEY = 'ganttflow_truncate_char_limit';
@@ -99,7 +99,8 @@ export interface GanttProject {
   locked?: boolean; // When true, project items and structure are locked in the schedule against accidental moves/edits
   url?: string; // Auto-generated or linked Jira URL when name starts with DIGI-..., HDEV-..., or HUAT-...
   tags?: string[]; // Optional temporary / cross-cutting tags (e.g. urgente, requerimientoXX)
-  statusComments?: StatusComment[]; // Chronological status update log for this project
+  statusComments?: StatusComment[]; // Legacy chronological status update log (migrated to linkedNoteId)
+  linkedNoteId?: string; // ID of the linked FreeNote serving as this project's Seguimiento
   updated?: boolean; // Flag indicating whether this project has been marked as updated
 }
 
@@ -127,7 +128,8 @@ export interface GanttItem {
   taskIndex?: number; // Unique, fixed task identifier number within its project or standalone (e.g. 1 -> P1T1 or T1)
   url?: string; // Auto-generated or linked Jira URL when name starts with DIGI-..., HDEV-..., or HUAT-...
   tags?: string[]; // Optional temporary / cross-cutting tags (e.g. urgente, requerimientoXX)
-  statusComments?: StatusComment[]; // Chronological status update log for this task/milestone
+  statusComments?: StatusComment[]; // Legacy chronological status update log (migrated to linkedNoteId)
+  linkedNoteId?: string; // ID of the linked FreeNote serving as this task/milestone's Seguimiento
   updated?: boolean; // Flag indicating whether this task/milestone has been marked as updated
 }
 
@@ -268,6 +270,7 @@ export interface Release {
   milestones: ReleaseMilestone[];
   projectIds?: string[];
   notes?: string;
+  linkedNoteId?: string; // ID of the linked FreeNote serving as this release's Seguimiento
 }
 
 export type ReleaseGuideVisibility = 'all' | 'assigned' | 'selected' | 'none';

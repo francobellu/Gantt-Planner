@@ -43,6 +43,7 @@ import {
   calculateDurationFromDates,
   calculateEndDateFromDuration,
   collectAllTags,
+  extractTicketCode,
   formatDateDisplay,
   getTeamColor,
   GroupedEntityHistorySummary,
@@ -58,6 +59,11 @@ import {
 import { getReleaseDateSpan } from '../utils/releaseEngine';
 import { CommitHistorySidebar } from './CommitHistorySidebar';
 import { StatusCommentsSection } from './StatusCommentsPanel';
+import {
+  LinkedNoteBridge,
+  LinkedNoteSeguimientoEditor,
+} from './notes/LinkedNoteSeguimientoEditor';
+import { extractPlainTextFromNoteHtml, resolveLinkedNoteForEntity, statusCommentsToNoteHtml } from '../utils/notesEngine';
 import { TagInput } from './TagInput';
 
 export type RightSidebarTab = 'details' | 'changes' | 'commits' | 'warnings';
@@ -131,6 +137,7 @@ interface RightSidePanelProps {
   history?: PlanHistoryEntry[];
   currentHistoryIndex?: number;
   onRestoreHistorySnapshot?: (entry: PlanHistoryEntry, index: number) => void;
+  linkedNoteBridge?: LinkedNoteBridge;
 }
 
 export const RIGHT_PANEL_DEFAULT_WIDTH = 384;
@@ -209,6 +216,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
   history,
   currentHistoryIndex,
   onRestoreHistorySnapshot,
+  linkedNoteBridge,
 }) => {
   const [panelWidth, setPanelWidth] = useState<number>(() => {
     if (typeof window === 'undefined') return RIGHT_PANEL_DEFAULT_WIDTH;
@@ -2182,15 +2190,55 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400">
                       <MessageSquare className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
-                      <span>{`Seguimiento (${selectedTask.statusComments?.length ?? 0})`}</span>
+                      <span>
+                        {(() => {
+                          const linked = linkedNoteBridge
+                            ? resolveLinkedNoteForEntity(
+                                linkedNoteBridge.notesMap,
+                                'task',
+                                selectedTask.id,
+                                selectedTask.linkedNoteId
+                              )
+                            : undefined;
+                          const hasNote = Boolean(
+                            linked && extractPlainTextFromNoteHtml(linked.contentHtml)
+                          );
+                          const count = hasNote ? 1 : selectedTask.statusComments?.length ?? 0;
+                          return `Seguimiento (${count})`;
+                        })()}
+                      </span>
                     </span>
                   </div>
-                  <StatusCommentsSection
-                    entityType="item"
-                    item={selectedTask}
-                    onUpdateItem={onUpdateItem}
-                    compact
-                  />
+                  {linkedNoteBridge ? (
+                    <LinkedNoteSeguimientoEditor
+                      entityType="task"
+                      entityId={selectedTask.id}
+                      entityTitle={selectedTask.name}
+                      entityCode={extractTicketCode(selectedTask.name) || selectedTask.displayId}
+                      entityIcon={selectedTask.type === 'milestone' ? '◆' : '✅'}
+                      linkedNoteId={selectedTask.linkedNoteId}
+                      legacyInitialHtml={
+                        selectedTask.statusComments?.length
+                          ? statusCommentsToNoteHtml(selectedTask.statusComments)
+                          : undefined
+                      }
+                      bridge={linkedNoteBridge}
+                      onAttachLinkedNoteId={(noteId) => {
+                        onUpdateItem(
+                          { ...selectedTask, linkedNoteId: noteId, statusComments: undefined },
+                          false
+                        );
+                      }}
+                      compact={true}
+                    />
+                  ) : (
+                    <StatusCommentsSection
+                      entityType="item"
+                      item={selectedTask}
+                      onUpdateItem={onUpdateItem}
+                      compact
+                    />
+                  )}
                 </div>
 
                 <label className="flex items-center gap-1.5 text-[11px] text-[#6B6B66] dark:text-zinc-400 cursor-pointer">
@@ -2633,19 +2681,60 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400">
                       <MessageSquare className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
-                      <span>{`Seguimiento (${selectedProject.statusComments?.length ?? 0})`}</span>
+                      <span>
+                        {(() => {
+                          const linked = linkedNoteBridge
+                            ? resolveLinkedNoteForEntity(
+                                linkedNoteBridge.notesMap,
+                                'project',
+                                selectedProject.id,
+                                selectedProject.linkedNoteId
+                              )
+                            : undefined;
+                          const hasNote = Boolean(
+                            linked && extractPlainTextFromNoteHtml(linked.contentHtml)
+                          );
+                          const count = hasNote ? 1 : selectedProject.statusComments?.length ?? 0;
+                          return `Seguimiento (${count})`;
+                        })()}
+                      </span>
                     </span>
                   </div>
-                  <StatusCommentsSection
-                    entityType="project"
-                    project={selectedProject}
-                    projectItems={projItems}
-                    projectIndex={projCode}
-                    defaultScope="all"
-                    onUpdateProject={onUpdateProject}
-                    onUpdateItem={onUpdateItem}
-                    compact
-                  />
+                  {linkedNoteBridge ? (
+                    <LinkedNoteSeguimientoEditor
+                      entityType="project"
+                      entityId={selectedProject.id}
+                      entityTitle={selectedProject.name}
+                      entityCode={extractTicketCode(selectedProject.name) || (projCode ? `P${projCode}` : undefined)}
+                      entityIcon="📁"
+                      linkedNoteId={selectedProject.linkedNoteId}
+                      legacyInitialHtml={
+                        selectedProject.statusComments?.length
+                          ? statusCommentsToNoteHtml(selectedProject.statusComments)
+                          : undefined
+                      }
+                      bridge={linkedNoteBridge}
+                      onAttachLinkedNoteId={(noteId) => {
+                        onUpdateProject({
+                          ...selectedProject,
+                          linkedNoteId: noteId,
+                          statusComments: undefined,
+                        });
+                      }}
+                      compact={true}
+                    />
+                  ) : (
+                    <StatusCommentsSection
+                      entityType="project"
+                      project={selectedProject}
+                      projectItems={projItems}
+                      projectIndex={projCode}
+                      defaultScope="all"
+                      onUpdateProject={onUpdateProject}
+                      onUpdateItem={onUpdateItem}
+                      compact
+                    />
+                  )}
                 </div>
 
                 {/* Project Tasks & Milestones List */}

@@ -22,7 +22,7 @@ export interface CalendarPageProps {
   onBackToGantt: () => void;
   onNavigateToEntity: (target: {
     id: string;
-    entityType: 'project' | 'task' | 'milestone';
+    entityType: 'release' | 'project' | 'task' | 'milestone';
     label: string;
   }) => void;
 }
@@ -467,7 +467,9 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                       {ev.entityName}
                     </span>
                     <span className="text-[10px] font-mono uppercase text-[#6B6B66] dark:text-zinc-400">
-                      {ev.entityType === 'project'
+                      {ev.entityType === 'release'
+                        ? 'Release'
+                        : ev.entityType === 'project'
                         ? 'Proyecto'
                         : ev.entityType === 'milestone'
                         ? 'Hito'

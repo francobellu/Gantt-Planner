@@ -31,6 +31,14 @@ import {
 } from './StatusCommentsPanel';
 import { TextWithDateChips } from './DateChipBadge';
 import { UnifiedColumnKey } from './UnifiedTableColumns';
+import type { FreeNote } from '../types/notes';
+import {
+  extractPlainTextFromNoteHtml,
+  noteHtmlToMarkdown,
+  noteHtmlToTeamsFriendlyHtml,
+  resolveLinkedNoteForEntity,
+} from '../utils/notesEngine';
+import { NoteHtmlPreview } from './notes/LinkedNoteSeguimientoEditor';
 
 const TEAM_COLOR_BADGE_MAP: Record<string, { container: string; dot: string }> = {
   cyan: { container: 'bg-cyan-50 dark:bg-cyan-950/60 border-cyan-400/80 dark:border-cyan-700 text-cyan-800 dark:text-cyan-200', dot: 'bg-[#0891B2] dark:bg-[#06B6D4]' },
@@ -323,6 +331,8 @@ export interface StatusCommentsInlineEntry {
 
 export const StatusCommentsInlineCell: React.FC<{
   latest: StatusCommentsInlineEntry | undefined;
+  noteHtml?: string;
+  invertOnDark?: boolean;
   count: number;
   compact: boolean;
   releaseId?: string;
@@ -330,10 +340,21 @@ export const StatusCommentsInlineCell: React.FC<{
   countTestId?: string;
   rollupOriginTestId?: string;
   onOpen: () => void;
-}> = ({ latest, count, compact, releaseId, openTestId, countTestId, rollupOriginTestId, onOpen }) => {
+}> = ({
+  latest,
+  noteHtml,
+  invertOnDark = false,
+  count,
+  compact,
+  releaseId,
+  openTestId,
+  countTestId,
+  rollupOriginTestId,
+  onOpen,
+}) => {
   const [copiedCell, setCopiedCell] = useState(false);
 
-      if (!latest) {
+      if (!latest && !noteHtml) {
         return (
           <button
             type="button"
@@ -342,7 +363,11 @@ export const StatusCommentsInlineCell: React.FC<{
               e.stopPropagation();
               onOpen();
             }}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] border border-dashed border-[#E2E2DC] dark:border-zinc-700 text-[11px] text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:border-indigo-300 dark:hover:border-indigo-700 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 transition cursor-pointer"
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] border border-dashed text-[11px] transition cursor-pointer ${
+              invertOnDark
+                ? 'border-white/30 dark:border-zinc-500 text-white/80 dark:text-zinc-700 hover:border-white hover:text-white dark:hover:text-black'
+                : 'border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:border-indigo-300 dark:hover:border-indigo-700 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30'
+            }`}
           >
             <MessageSquare className="w-3 h-3 shrink-0" />
             <span>+ Seguimiento</span>
@@ -352,7 +377,34 @@ export const StatusCommentsInlineCell: React.FC<{
 
   const handleCopyCell = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    const ok = await copyFormattedStatusText(latest.text);
+    let ok = false;
+    if (noteHtml) {
+      try {
+        const html = noteHtmlToTeamsFriendlyHtml('', noteHtml);
+        const plain = noteHtmlToMarkdown('', noteHtml);
+        if (
+          typeof navigator !== 'undefined' &&
+          navigator.clipboard &&
+          typeof ClipboardItem !== 'undefined' &&
+          typeof navigator.clipboard.write === 'function'
+        ) {
+          await navigator.clipboard.write([
+            new ClipboardItem({
+              'text/html': new Blob([html], { type: 'text/html' }),
+              'text/plain': new Blob([plain], { type: 'text/plain' }),
+            }),
+          ]);
+          ok = true;
+        } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(plain);
+          ok = true;
+        }
+      } catch {
+        ok = false;
+      }
+    } else if (latest) {
+      ok = await copyFormattedStatusText(latest.text);
+    }
     if (ok) {
       setCopiedCell(true);
       setTimeout(() => setCopiedCell(false), 1500);
@@ -387,7 +439,7 @@ export const StatusCommentsInlineCell: React.FC<{
       title="Clic para abrir seguimiento · Selecciona texto para copiar con formato"
     >
       <div className="min-w-0 flex-1 space-y-0.5 select-text cursor-text">
-        {!compact && latest.sourceCode && (
+        {!compact && latest?.sourceCode && (
           <div
             data-testid={rollupOriginTestId}
             className="inline-flex items-center px-1 py-0 rounded-[2px] bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-[9px] font-mono font-bold text-indigo-700 dark:text-indigo-300 max-w-full truncate select-none"
@@ -395,9 +447,24 @@ export const StatusCommentsInlineCell: React.FC<{
             {`↳ ${latest.sourceCode}${latest.sourceName ? ` · ${latest.sourceName}` : ''}`}
           </div>
         )}
-        <FormattedStatusText text={latest.text} compact={compact} releaseId={releaseId} />
-        {!compact && (
-          <div className="flex items-center gap-1.5 flex-wrap font-mono text-[9.5px] text-[#6B6B66] dark:text-zinc-400 select-none">
+        {noteHtml ? (
+          <NoteHtmlPreview
+            html={noteHtml}
+            compact={compact}
+            releaseId={releaseId}
+            invertOnDark={invertOnDark}
+          />
+        ) : latest ? (
+          <FormattedStatusText text={latest.text} compact={compact} releaseId={releaseId} />
+        ) : null}
+        {!compact && latest && (
+          <div
+            className={`flex items-center gap-1.5 flex-wrap font-mono text-[9.5px] select-none ${
+              invertOnDark
+                ? 'text-white/70 dark:text-zinc-600'
+                : 'text-[#6B6B66] dark:text-zinc-400'
+            }`}
+          >
             <span>{`Editado ${formatCommentShortDate(latest.updatedAt || latest.createdAt)}`}</span>
             {latest.progressAfter !== undefined && (
               <span className="px-1 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold">
@@ -474,6 +541,7 @@ interface SharedCellContext {
   onUpdateProject?: (project: GanttProject) => void;
   onUpdateItem?: (item: GanttItem, autoCascade: boolean) => void;
   onOpenCommentsDrawer: (target: EntityCommentsDrawerTarget) => void;
+  linkedNotesMap?: Map<string, FreeNote>;
 }
 
 export function renderUnifiedReleaseCell(
@@ -559,6 +627,52 @@ export function renderUnifiedReleaseCell(
         ) : (
           '—'
         )}
+      </div>
+    );
+  }
+
+  if (colKey === 'statusComments') {
+    const relNote = resolveLinkedNoteForEntity(
+      ctx.linkedNotesMap,
+      'release',
+      release.id,
+      release.linkedNoteId
+    );
+    const relPlain = relNote ? extractPlainTextFromNoteHtml(relNote.contentHtml) : '';
+    const latest =
+      relNote && relPlain
+        ? {
+            id: relNote.id,
+            text: relPlain,
+            createdAt: relNote.createdAt,
+            updatedAt: relNote.updatedAt,
+          }
+        : undefined;
+    return (
+      <div
+        key={colKey}
+        data-unified-col-cell={colKey}
+        data-testid={`unified-comments-rel-${release.id}`}
+        style={{ width }}
+        className={`${baseCls} py-1`}
+      >
+        <StatusCommentsInlineCell
+          latest={latest}
+          noteHtml={relPlain ? relNote?.contentHtml : undefined}
+          invertOnDark={true}
+          count={latest ? 1 : 0}
+          compact={ctx.isFixedRowHeight}
+          releaseId={release.id}
+          openTestId={`unified-open-comments-rel-${release.id}`}
+          countTestId={`unified-comments-count-rel-${release.id}`}
+          onOpen={() =>
+            ctx.onOpenCommentsDrawer({
+              entityType: 'release',
+              id: release.id,
+              code: release.code,
+            })
+          }
+        />
       </div>
     );
   }
@@ -841,14 +955,61 @@ export function renderUnifiedProjectCell(
       );
 
     case 'statusComments': {
-      const ownUnified = getUnifiedStatusNote(project.statusComments);
+      const linkedProjNote = resolveLinkedNoteForEntity(
+        ctx.linkedNotesMap,
+        'project',
+        project.id,
+        project.linkedNoteId
+      );
+      const linkedProjPlain = linkedProjNote
+        ? extractPlainTextFromNoteHtml(linkedProjNote.contentHtml)
+        : '';
+      const ownUnified = !linkedProjPlain
+        ? getUnifiedStatusNote(project.statusComments)
+        : { text: '' };
       const rollupComments = isProjectRollupMode
         ? collectProjectRollupComments(project, projectItems, projectIndex)
         : [];
       const firstOwn = getLatestStatusComment(project.statusComments);
-      // Always prioritize the project's own Seguimiento note even when collapsed;
+      // Always prioritize the project's own linked Note or legacy Seguimiento note even when collapsed;
       // only fall back to a subtask rollup note when the project itself has no note.
-      const latest = ownUnified.text
+      let rollupLinkedHtml: string | undefined;
+      let rollupLinkedEntry: StatusCommentsInlineEntry | undefined;
+      if (!linkedProjPlain && !ownUnified.text && isProjectRollupMode) {
+        for (const subIt of projectItems) {
+          const subNote = resolveLinkedNoteForEntity(
+            ctx.linkedNotesMap,
+            'task',
+            subIt.id,
+            subIt.linkedNoteId
+          );
+          const subPlain = subNote ? extractPlainTextFromNoteHtml(subNote.contentHtml) : '';
+          if (subNote && subPlain) {
+            rollupLinkedHtml = subNote.contentHtml;
+            rollupLinkedEntry = {
+              text: subPlain,
+              createdAt: subNote.createdAt,
+              updatedAt: subNote.updatedAt,
+              sourceCode:
+                extractTicketCode(subIt.name) ||
+                subIt.displayId ||
+                `P${projectIndex}-T${subIt.taskIndex || subIt.wbs}`,
+              sourceName: subIt.name,
+            };
+            break;
+          }
+        }
+      }
+      const latest = linkedProjNote && linkedProjPlain
+        ? {
+            id: linkedProjNote.id,
+            text: linkedProjPlain,
+            createdAt: linkedProjNote.createdAt,
+            updatedAt: linkedProjNote.updatedAt,
+            sourceCode: undefined as string | undefined,
+            sourceName: undefined as string | undefined,
+          }
+        : ownUnified.text
         ? {
             ...(firstOwn || {
               id: ownUnified.id || 'note',
@@ -860,13 +1021,30 @@ export function renderUnifiedProjectCell(
             sourceCode: undefined as string | undefined,
             sourceName: undefined as string | undefined,
           }
+        : rollupLinkedEntry
+        ? rollupLinkedEntry
         : isProjectRollupMode
         ? rollupComments[0]
         : undefined;
+      const noteHtmlToRender =
+        linkedProjPlain && linkedProjNote
+          ? linkedProjNote.contentHtml
+          : rollupLinkedHtml;
       const subtaskNoteCount = isProjectRollupMode
-        ? rollupComments.filter((c) => c.ownerType === 'item').length
+        ? projectItems.filter((subIt) => {
+            const subNote = resolveLinkedNoteForEntity(
+              ctx.linkedNotesMap,
+              'task',
+              subIt.id,
+              subIt.linkedNoteId
+            );
+            return Boolean(
+              (subNote && extractPlainTextFromNoteHtml(subNote.contentHtml)) ||
+                (subIt.statusComments && subIt.statusComments.length > 0)
+            );
+          }).length
         : 0;
-      const count = (ownUnified.text ? 1 : 0) + subtaskNoteCount;
+      const count = (linkedProjPlain || ownUnified.text ? 1 : 0) + subtaskNoteCount;
       return (
         <div
           key={colKey}
@@ -877,6 +1055,7 @@ export function renderUnifiedProjectCell(
         >
           <StatusCommentsInlineCell
             latest={latest}
+            noteHtml={noteHtmlToRender}
             count={count}
             compact={isFixedRowHeight}
             releaseId={project.releaseId}
@@ -1404,20 +1583,37 @@ export function renderUnifiedItemCell(
     }
 
     case 'statusComments': {
-      const unified = getUnifiedStatusNote(item.statusComments);
+      const linkedItemNote = resolveLinkedNoteForEntity(
+        ctx.linkedNotesMap,
+        'task',
+        item.id,
+        item.linkedNoteId
+      );
+      const linkedItemPlain = linkedItemNote
+        ? extractPlainTextFromNoteHtml(linkedItemNote.contentHtml)
+        : '';
+      const unified = !linkedItemPlain ? getUnifiedStatusNote(item.statusComments) : { text: '' };
       const firstLatest = getLatestStatusComment(item.statusComments);
-      const latest = unified.text
-        ? {
-            ...(firstLatest || {
-              id: unified.id || 'note',
+      const latest =
+        linkedItemNote && linkedItemPlain
+          ? {
+              id: linkedItemNote.id,
+              text: linkedItemPlain,
+              createdAt: linkedItemNote.createdAt,
+              updatedAt: linkedItemNote.updatedAt,
+            }
+          : unified.text
+          ? {
+              ...(firstLatest || {
+                id: unified.id || 'note',
+                text: unified.text,
+                createdAt: unified.createdAt || new Date().toISOString(),
+              }),
               text: unified.text,
-              createdAt: unified.createdAt || new Date().toISOString(),
-            }),
-            text: unified.text,
-            updatedAt: unified.updatedAt,
-          }
-        : undefined;
-      const count = unified.text ? 1 : 0;
+              updatedAt: unified.updatedAt,
+            }
+          : undefined;
+      const count = linkedItemPlain || unified.text ? 1 : 0;
       return (
         <div
           key={colKey}
@@ -1428,6 +1624,7 @@ export function renderUnifiedItemCell(
         >
           <StatusCommentsInlineCell
             latest={latest}
+            noteHtml={linkedItemPlain && linkedItemNote ? linkedItemNote.contentHtml : undefined}
             count={count}
             compact={isFixedRowHeight}
             releaseId={effRelId}

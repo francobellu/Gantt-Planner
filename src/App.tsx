@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { addDays, differenceInCalendarDays } from 'date-fns';
 import {
   AlertTriangle,
@@ -133,12 +133,18 @@ import { useWorkspaceTabs } from './hooks/useWorkspaceTabs';
 import { PlanHistoryPage } from './components/PlanHistoryPage';
 import { HelpPage } from './components/HelpPage';
 import { FreeNotesPage } from './components/FreeNotesPage';
+import { NotionLiteEditor } from './components/NotionLiteEditor';
 import { CalendarPage } from './components/CalendarPage';
 import { RichChipNavigationContext } from './components/DateChipBadge';
 import { extractCalendarEntriesFromPlan } from './utils/dateDetector';
 import { useFreeNotes } from './hooks/useFreeNotes';
 import type { FreeNoteMentionEntityType } from './types/notes';
-import { buildMentionCandidates } from './utils/notesEngine';
+import {
+  buildLinkedNoteLookupMap,
+  buildMentionCandidates,
+  migrateLegacyStatusCommentsToNotes,
+} from './utils/notesEngine';
+import type { LinkedNoteBridge } from './components/notes/LinkedNoteSeguimientoEditor';
 import {
   compactLocalStorageHistoryFallback,
   IDB_KEY_COMMIT_BASELINE,
@@ -2292,6 +2298,36 @@ export function App({
 
   // Free Notes state, @mention candidates & live entity existence set
   const freeNotes = useFreeNotes();
+  const linkedNotesMap = useMemo(
+    () => buildLinkedNoteLookupMap(freeNotes.notes),
+    [freeNotes.notes]
+  );
+
+  // Automatic idempotent migration of legacy statusComments into linked FreeNote pages (zero duplication)
+  useEffect(() => {
+    const hasUnmigrated =
+      projects.some((p) => Array.isArray(p.statusComments) && p.statusComments.length > 0) ||
+      items.some((it) => Array.isArray(it.statusComments) && it.statusComments.length > 0);
+    if (!hasUnmigrated) return;
+
+    const result = migrateLegacyStatusCommentsToNotes({
+      projects,
+      items,
+      notes: freeNotes.notes,
+    });
+    if (result.migratedCount > 0) {
+      if (result.createdNotes.length > 0) {
+        freeNotes.bulkUpsertNotes(result.createdNotes);
+      }
+      setProjects(result.nextProjects);
+      setItems(result.nextItems);
+    }
+  }, [projects, items, freeNotes.notes, freeNotes.bulkUpsertNotes]);
+
+  const handleUpdateRelease = useCallback((updatedRelease: Release) => {
+    setReleases((prev) => prev.map((r) => (r.id === updatedRelease.id ? updatedRelease : r)));
+  }, []);
+
   const noteMentionCandidates = useMemo(
     () => buildMentionCandidates(releases, effectiveProjects, computedItems),
     [releases, effectiveProjects, computedItems]
@@ -2306,9 +2342,42 @@ export function App({
     [releases, effectiveProjects, computedItems]
   );
 
+  const linkedNoteBridge: LinkedNoteBridge = useMemo(
+    () => ({
+      notes: freeNotes.notes,
+      notesMap: linkedNotesMap,
+      mentionCandidates: noteMentionCandidates,
+      liveEntityIds,
+      EditorComponent: NotionLiteEditor,
+      onEnsureLinkedNote: freeNotes.ensureLinkedNote,
+      onUpdateNote: freeNotes.updateNote,
+      onOpenNoteInNotesPage: (noteId: string) => {
+        freeNotes.setActiveNoteId(noteId);
+        navigateToView('notes');
+      },
+      onClickMention: (mention) => handleNavigateFromNoteMention(mention),
+    }),
+    [
+      freeNotes.notes,
+      freeNotes.ensureLinkedNote,
+      freeNotes.updateNote,
+      freeNotes.setActiveNoteId,
+      linkedNotesMap,
+      noteMentionCandidates,
+      liveEntityIds,
+    ]
+  );
+
   const calendarEntries = useMemo(
-    () => extractCalendarEntriesFromPlan(effectiveProjects, computedItems, releases),
-    [effectiveProjects, computedItems, releases]
+    () =>
+      extractCalendarEntriesFromPlan(
+        effectiveProjects,
+        computedItems,
+        releases,
+        new Date(),
+        freeNotes.notes
+      ),
+    [effectiveProjects, computedItems, releases, freeNotes.notes]
   );
 
   const handleOpenDateInCalendar = (isoDate: string) => {
@@ -3900,7 +3969,10 @@ export function App({
         return;
       }
       const payload = getter();
-      downloadFilteredExcelFile(releases, effectiveProjects, computedItems, payload);
+      downloadFilteredExcelFile(releases, effectiveProjects, computedItems, {
+        ...payload,
+        freeNotes: freeNotes.notes,
+      });
       setShowExcelMenu(false);
       setScenarioSavedToast('Excel vista actual (.xlsx) descargado');
       setTimeout(() => setScenarioSavedToast(null), 2500);
@@ -4760,6 +4832,8 @@ export function App({
               }}
               persistedState={workspaceTabs.activeTab.viewState}
               onPersistState={(snap) => handlePersistGanttViewStateForTab(workspaceTabs.activeTab.id, snap)}
+              onUpdateRelease={handleUpdateRelease}
+              linkedNoteBridge={linkedNoteBridge}
             />
           </>
         )}
@@ -4783,6 +4857,7 @@ export function App({
             onDeleteTask={handleDeleteItem}
             onUpdateProject={handleUpdateProject}
             onDeleteProject={handleDeleteProject}
+            linkedNoteBridge={linkedNoteBridge}
             onToggleProjectLock={(proj) => {
               if (proj.locked) {
                 setAppLockedAlert({

@@ -5,6 +5,13 @@ import {
   GanttProject,
   Release,
 } from '../types/gantt';
+import type { FreeNote } from '../types/notes';
+import {
+  buildLinkedNoteLookupMap,
+  extractPlainTextFromNoteHtml,
+  parseHtmlToAst,
+  resolveLinkedNoteForEntity,
+} from './notesEngine';
 import { checkTaskReleaseCompliance, getReleaseDateSpan } from './releaseEngine';
 import {
   collectProjectRollupComments,
@@ -47,6 +54,7 @@ export interface CronogramaReportRow {
   tags?: string[];
   tagsLabel?: string;
   latestComment?: string;
+  latestCommentHtml?: string;
   latestCommentDate?: string;
   commentsCount?: number;
   notes: string;
@@ -171,10 +179,23 @@ export function generateCronogramaCompletoRows(
   releases: Release[],
   projects: GanttProject[],
   items: ComputedGanttItem[],
-  options?: { rollupProjectSubtasks?: boolean }
+  options?: { rollupProjectSubtasks?: boolean; freeNotes?: readonly FreeNote[] }
 ): CronogramaReportRow[] {
   const rows: CronogramaReportRow[] = [];
   const rollupProjectSubtasks = Boolean(options?.rollupProjectSubtasks);
+  const linkedNoteMap = options?.freeNotes ? buildLinkedNoteLookupMap(options.freeNotes) : undefined;
+
+  const resolveEntityNoteComment = (
+    entityType: 'release' | 'project' | 'task',
+    entityId: string,
+    linkedNoteId?: string
+  ): { text: string; html?: string; updatedAt?: string } | null => {
+    const note = resolveLinkedNoteForEntity(linkedNoteMap, entityType, entityId, linkedNoteId);
+    if (!note) return null;
+    const plain = extractPlainTextFromNoteHtml(note.contentHtml);
+    if (!plain) return null;
+    return { text: plain, html: note.contentHtml, updatedAt: note.updatedAt };
+  };
 
   const buildProjectNotesForRow = (
     proj: GanttProject,
@@ -194,15 +215,35 @@ export function generateCronogramaCompletoRows(
     pgItems: ComputedGanttItem[],
     projectIndex: number
   ) => {
+    const linked = resolveEntityNoteComment('project', proj.id, proj.linkedNoteId);
+    if (linked) {
+      return {
+        latest: { id: proj.linkedNoteId || 'note', text: linked.text, createdAt: linked.updatedAt || '' },
+        html: linked.html,
+        count: 1,
+      };
+    }
     if (rollupProjectSubtasks) {
+      for (const it of pgItems) {
+        const subLinked = resolveEntityNoteComment('task', it.id, it.linkedNoteId);
+        if (subLinked) {
+          return {
+            latest: { id: it.linkedNoteId || 'note', text: subLinked.text, createdAt: subLinked.updatedAt || '' },
+            html: subLinked.html,
+            count: 1,
+          };
+        }
+      }
       const rollup = collectProjectRollupComments(proj, pgItems, projectIndex);
       return {
         latest: rollup[0],
+        html: undefined as string | undefined,
         count: rollup.length,
       };
     }
     return {
       latest: getLatestStatusComment(proj.statusComments),
+      html: undefined as string | undefined,
       count: proj.statusComments?.length ?? 0,
     };
   };
@@ -211,6 +252,7 @@ export function generateCronogramaCompletoRows(
     const releaseGroups = groupItemsByReleaseAndProject(items, projects, releases);
 
     for (const rg of releaseGroups) {
+      const relNote = resolveEntityNoteComment('release', rg.release.id, rg.release.linkedNoteId);
       // Release Row
       rows.push({
         rowId: `rel-${rg.release.id}`,
@@ -238,8 +280,10 @@ export function generateCronogramaCompletoRows(
         compliance: 'Conforme',
         tags: [],
         tagsLabel: '—',
-        latestComment: '—',
-        commentsCount: 0,
+        latestComment: relNote?.text || '—',
+        latestCommentHtml: relNote?.html,
+        latestCommentDate: relNote?.updatedAt,
+        commentsCount: relNote ? 1 : 0,
         notes: '—',
       });
 
@@ -281,6 +325,7 @@ export function generateCronogramaCompletoRows(
               : pg.project.tags
           ),
           latestComment: formatStatusCommentForExport(projCommentInfo.latest),
+          latestCommentHtml: projCommentInfo.html,
           latestCommentDate: projCommentInfo.latest?.createdAt,
           commentsCount: projCommentInfo.count,
           notes: buildProjectNotesForRow(pg.project, pg.items, pg.projectIndex),
@@ -343,9 +388,22 @@ export function generateCronogramaCompletoRows(
             compliance: complianceLabel,
             tags: item.tags || [],
             tagsLabel: formatTagsForExport(item.tags),
-            latestComment: formatStatusCommentForExport(getLatestStatusComment(item.statusComments)),
-            latestCommentDate: getLatestStatusComment(item.statusComments)?.createdAt,
-            commentsCount: item.statusComments?.length ?? 0,
+            ...(() => {
+              const itemLinked = resolveEntityNoteComment('task', item.id, item.linkedNoteId);
+              if (itemLinked) {
+                return {
+                  latestComment: itemLinked.text,
+                  latestCommentHtml: itemLinked.html,
+                  latestCommentDate: itemLinked.updatedAt,
+                  commentsCount: 1,
+                };
+              }
+              return {
+                latestComment: formatStatusCommentForExport(getLatestStatusComment(item.statusComments)),
+                latestCommentDate: getLatestStatusComment(item.statusComments)?.createdAt,
+                commentsCount: item.statusComments?.length ?? 0,
+              };
+            })(),
             notes: item.notes?.trim() || '—',
             isDepRow: false,
           });
@@ -357,7 +415,7 @@ export function generateCronogramaCompletoRows(
     const projectGroups = groupItemsByProject(items, projects);
     for (const pg of projectGroups) {
       const platformLabel = normalizePlatform(pg.project.platform) || 'iOS/Android';
-      const projLatestComment = getLatestStatusComment(pg.project.statusComments);
+      const projCommentInfo = buildProjectLatestComment(pg.project, pg.items, pg.projectIndex);
       rows.push({
         rowId: `proj-${pg.project.id}`,
         level: 'PROYECTO',
@@ -382,9 +440,10 @@ export function generateCronogramaCompletoRows(
         isCritical: false,
         isExternal: false,
         compliance: 'Conforme',
-        latestComment: formatStatusCommentForExport(projLatestComment),
-        latestCommentDate: projLatestComment?.createdAt,
-        commentsCount: pg.project.statusComments?.length ?? 0,
+        latestComment: formatStatusCommentForExport(projCommentInfo.latest),
+        latestCommentHtml: projCommentInfo.html,
+        latestCommentDate: projCommentInfo.latest?.createdAt,
+        commentsCount: projCommentInfo.count,
         notes: pg.project.description?.trim() || '—',
       });
 
@@ -435,9 +494,22 @@ export function generateCronogramaCompletoRows(
           isCritical,
           isExternal,
           compliance: 'Conforme',
-          latestComment: formatStatusCommentForExport(getLatestStatusComment(item.statusComments)),
-          latestCommentDate: getLatestStatusComment(item.statusComments)?.createdAt,
-          commentsCount: item.statusComments?.length ?? 0,
+          ...(() => {
+            const itemLinked = resolveEntityNoteComment('task', item.id, item.linkedNoteId);
+            if (itemLinked) {
+              return {
+                latestComment: itemLinked.text,
+                latestCommentHtml: itemLinked.html,
+                latestCommentDate: itemLinked.updatedAt,
+                commentsCount: 1,
+              };
+            }
+            return {
+              latestComment: formatStatusCommentForExport(getLatestStatusComment(item.statusComments)),
+              latestCommentDate: getLatestStatusComment(item.statusComments)?.createdAt,
+              commentsCount: item.statusComments?.length ?? 0,
+            };
+          })(),
           notes: item.notes?.trim() || '—',
           isDepRow: false,
         });
@@ -743,6 +815,200 @@ export function parseStatusMarkdownToExcelRichText(raw: string): ExcelJS.RichTex
   return runs.length > 0 ? runs : [{ text: raw, font: { ...baseFont } }];
 }
 
+function parseHexToExcelArgb(rawColor?: string): { argb: string } | undefined {
+  if (!rawColor) return undefined;
+  const trimmed = rawColor.trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(trimmed)) return { argb: `FF${trimmed.slice(1).toUpperCase()}` };
+  if (/^#[0-9a-f]{3}$/.test(trimmed)) {
+    const hex = trimmed.slice(1).split('').map((c) => c + c).join('').toUpperCase();
+    return { argb: `FF${hex}` };
+  }
+  const rgb = trimmed.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+  if (rgb) {
+    const toHex = (n: number) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0').toUpperCase();
+    return { argb: `FF${toHex(Number(rgb[1]))}${toHex(Number(rgb[2]))}${toHex(Number(rgb[3]))}` };
+  }
+  return undefined;
+}
+
+/**
+ * Converts a FreeNote HTML document into ExcelJS RichText runs preserving headings,
+ * bold, italic, underline, strike, inline colors, lists/checklists, and indentation.
+ */
+export function parseNoteHtmlToExcelRichText(html: string): ExcelJS.RichText[] {
+  const baseFont: Partial<ExcelJS.Font> = { name: 'Calibri', size: 10 };
+  if (!html || !html.trim()) return [{ text: '—', font: { ...baseFont } }];
+
+  const ast = parseHtmlToAst(html);
+  const runs: ExcelJS.RichText[] = [];
+  let hasOutput = false;
+
+  const pushNewline = () => {
+    if (hasOutput) {
+      runs.push({ text: '\n', font: { ...baseFont } });
+    }
+  };
+
+  const pushText = (text: string, font: Partial<ExcelJS.Font>) => {
+    if (!text) return;
+    runs.push({ text, font: { ...font } });
+    hasOutput = true;
+  };
+
+  const extractColorFromStyle = (styleStr?: string): { argb: string } | undefined => {
+    if (!styleStr) return undefined;
+    const m = styleStr.match(/(?:^|;)\s*color\s*:\s*([^;]+)/i);
+    return m ? parseHexToExcelArgb(m[1]) : undefined;
+  };
+
+  const walkInline = (node: ReturnType<typeof parseHtmlToAst>, font: Partial<ExcelJS.Font>) => {
+    if (node.kind === 'text') {
+      pushText(node.text, font);
+      return;
+    }
+    if (node.tag === 'br') {
+      runs.push({ text: '\n', font: { ...baseFont } });
+      return;
+    }
+    if (node.tag === 'label' || node.tag === 'input') return;
+    if (node.tag === 'span' && node.attrs['data-type'] === 'gantt-mention') {
+      const code = (node.attrs['data-code'] || '').trim();
+      const label = (node.attrs['data-label'] || '').trim();
+      pushText(code ? `@${code} · ${label}` : `@${label}`, {
+        ...font,
+        bold: true,
+        color: { argb: 'FF3730A3' },
+      });
+      return;
+    }
+    const nextFont: Partial<ExcelJS.Font> = { ...font };
+    if (node.tag === 'strong' || node.tag === 'b') nextFont.bold = true;
+    if (node.tag === 'em' || node.tag === 'i') nextFont.italic = true;
+    if (node.tag === 'u') nextFont.underline = true;
+    if (node.tag === 's' || node.tag === 'del' || node.tag === 'strike') nextFont.strike = true;
+    if (node.tag === 'code') {
+      nextFont.name = 'Consolas';
+      nextFont.color = nextFont.color || { argb: 'FF1F2937' };
+    }
+    const color = extractColorFromStyle(node.attrs.style);
+    if (color) nextFont.color = color;
+
+    for (const child of node.children) {
+      walkInline(child, nextFont);
+    }
+  };
+
+  const walkList = (
+    listNode: ReturnType<typeof parseHtmlToAst>,
+    depth: number,
+    ordered: boolean,
+    isTask: boolean
+  ) => {
+    let idx = 1;
+    for (const li of listNode.children) {
+      if (li.kind !== 'element' || li.tag !== 'li') continue;
+      const itemIsTask = isTask || li.attrs['data-type'] === 'taskitem' || 'data-checked' in li.attrs;
+      const checked = li.attrs['data-checked'] === 'true';
+      const prefix = itemIsTask ? (checked ? '☑ ' : '☐ ') : ordered ? `${idx}. ` : '• ';
+      if (ordered) idx += 1;
+      const indentStr = '  '.repeat(depth);
+
+      const inlineNodes: Array<ReturnType<typeof parseHtmlToAst>> = [];
+      const nestedLists: Array<ReturnType<typeof parseHtmlToAst>> = [];
+      const splitLiChildren = (node: ReturnType<typeof parseHtmlToAst>) => {
+        for (const c of node.children) {
+          if (c.kind === 'element' && (c.tag === 'label' || c.tag === 'input')) continue;
+          if (c.kind === 'element' && (c.tag === 'ul' || c.tag === 'ol')) {
+            nestedLists.push(c);
+          } else if (c.kind === 'element' && c.tag === 'div') {
+            splitLiChildren(c);
+          } else {
+            inlineNodes.push(c);
+          }
+        }
+      };
+      splitLiChildren(li);
+
+      pushNewline();
+      if (indentStr) pushText(indentStr, baseFont);
+      pushText(prefix, { ...baseFont, bold: true, color: { argb: 'FF4F46E5' } });
+      const itemFont: Partial<ExcelJS.Font> = checked
+        ? { ...baseFont, strike: true, color: { argb: 'FF6B7280' } }
+        : { ...baseFont };
+      for (const child of inlineNodes) {
+        if (child.kind === 'element' && /^h[1-4]$/.test(child.tag)) {
+          walkInline(child, { ...itemFont, bold: true, size: child.tag === 'h1' ? 12 : 11 });
+        } else {
+          walkInline(child, itemFont);
+        }
+      }
+      for (const sub of nestedLists) {
+        walkList(sub, depth + 1, sub.tag === 'ol', sub.attrs['data-type'] === 'tasklist');
+      }
+    }
+  };
+
+  const walkBlocks = (nodes: Array<ReturnType<typeof parseHtmlToAst>>) => {
+    for (const node of nodes) {
+      if (node.kind === 'text') {
+        if (node.text.trim()) {
+          pushNewline();
+          pushText(node.text.trim(), baseFont);
+        }
+        continue;
+      }
+      const indentLevel = Math.max(0, Math.min(6, parseInt(node.attrs['data-indent'] || '0', 10) || 0));
+      const indentStr = indentLevel > 0 ? '  '.repeat(indentLevel) : '';
+
+      switch (node.tag) {
+        case 'h1':
+        case 'h2':
+        case 'h3':
+        case 'h4': {
+          const size = node.tag === 'h1' ? 12 : node.tag === 'h2' ? 11 : 10.5;
+          pushNewline();
+          if (indentStr) pushText(indentStr, baseFont);
+          walkInline(node, { ...baseFont, bold: true, size });
+          break;
+        }
+        case 'p': {
+          const plain = node.children.map((c) => (c.kind === 'text' ? c.text : 'x')).join('').trim();
+          if (!plain && node.children.length === 0) break;
+          pushNewline();
+          if (indentStr) pushText(indentStr, baseFont);
+          walkInline(node, baseFont);
+          break;
+        }
+        case 'ul':
+          walkList(node, indentLevel, false, node.attrs['data-type'] === 'tasklist');
+          break;
+        case 'ol':
+          walkList(node, indentLevel, true, false);
+          break;
+        case 'blockquote':
+          pushNewline();
+          pushText('│ ', { ...baseFont, bold: true, color: { argb: 'FF6366F1' } });
+          walkInline(node, { ...baseFont, italic: true, color: { argb: 'FF4B5563' } });
+          break;
+        case 'details':
+        case 'div':
+          walkBlocks(node.children);
+          break;
+        case 'summary':
+          pushNewline();
+          pushText('▾ ', { ...baseFont, bold: true, color: { argb: 'FF4F46E5' } });
+          walkInline(node, { ...baseFont, bold: true });
+          break;
+        default:
+          walkBlocks(node.children);
+      }
+    }
+  };
+
+  walkBlocks(ast.children);
+  return runs.length > 0 ? runs : [{ text: '—', font: { ...baseFont } }];
+}
+
 function triggerExcelBufferDownload(buffer: ArrayBuffer | Uint8Array, filename: string): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
@@ -904,6 +1170,7 @@ export interface FilteredExcelExportPayload {
   visibleItemIds: Set<string>;
   columns: FilteredExcelColumnSpec[];
   rollupProjectSubtasks?: boolean;
+  freeNotes?: readonly FreeNote[];
 }
 
 const EXCEL_COL_VALUE_EXTRACTOR: Record<string, (r: CronogramaReportRow) => string | number> = {
@@ -944,6 +1211,7 @@ export function exportFilteredViewToWorkbook(
   const wb = XLSX.utils.book_new();
   const allRows = generateCronogramaCompletoRows(releases, projects, items, {
     rollupProjectSubtasks: payload.rollupProjectSubtasks,
+    freeNotes: payload.freeNotes,
   });
 
   const filteredRows = allRows.filter((r) => {
@@ -1000,6 +1268,7 @@ export async function exportFilteredViewToExcelJSWorkbook(
   const wb = new ExcelJSRuntime.Workbook();
   const allRows = generateCronogramaCompletoRows(releases, projects, items, {
     rollupProjectSubtasks: payload.rollupProjectSubtasks,
+    freeNotes: payload.freeNotes,
   });
 
   const filteredRows = allRows.filter((r) => {
@@ -1042,9 +1311,13 @@ export async function exportFilteredViewToExcelJSWorkbook(
     cols.forEach((c, idx) => {
       if (c.key === 'statusComments') {
         const rawComment = row.latestComment || '—';
-        if (rawComment !== '—') {
+        if (row.latestCommentHtml || rawComment !== '—') {
           const cell = excelRow.getCell(idx + 2);
-          cell.value = { richText: parseStatusMarkdownToExcelRichText(rawComment) };
+          cell.value = {
+            richText: row.latestCommentHtml
+              ? parseNoteHtmlToExcelRichText(row.latestCommentHtml)
+              : parseStatusMarkdownToExcelRichText(rawComment),
+          };
           cell.alignment = { wrapText: true, vertical: 'top' };
         }
       }

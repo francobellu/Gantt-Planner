@@ -310,10 +310,24 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           {/* Notion-style page icon */}
           {renderPageIcon(note.icon)}
 
-          {/* Single-line title */}
+          {/* Single-line title + linked Gantt entity badge */}
           <span className="flex-1 min-w-0 truncate leading-snug">
             {note.title.trim() || 'Sin título'}
           </span>
+          {note.linkedEntity && (
+            <span
+              data-testid={`note-linked-entity-badge-${note.id}`}
+              title={`Seguimiento vinculado (${note.linkedEntity.entityType})`}
+              className="shrink-0 px-1 py-0 rounded-[3px] bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-mono text-[9px] font-bold group-hover:hidden"
+            >
+              {note.linkedEntity.code ||
+                (note.linkedEntity.entityType === 'release'
+                  ? 'REL'
+                  : note.linkedEntity.entityType === 'project'
+                  ? 'PROY'
+                  : 'TAREA')}
+            </span>
+          )}
 
           {/* Hover actions: More (⋯) & Add subpage (+) */}
           <div

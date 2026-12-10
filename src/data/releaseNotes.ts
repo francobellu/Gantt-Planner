@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.56.0',
+    date: '10 Dic 2026',
+    title: 'Seguimiento unificado con páginas de Notas Libres',
+    isLatest: true,
+    features: [
+      'Cada Release, Proyecto y Tarea enlaza su campo Seguimiento a una única página de Nota sin duplicaciones (migración automática de statusComments y creación bajo demanda)',
+      'Columna Seguimiento en Tabla y exportación Excel RichText renderizadas directamente desde el HTML de la nota vinculada',
+      'Editor NotionLiteEditor embebido en el panel lateral de Seguimiento y en Detalles con acceso directo a Notas Libres, Calendario y búsqueda',
+    ],
+  },
+  {
     version: '1.55.2',
     date: '09 Dic 2026',
     title: 'Soporte de cabeceras H1-H4 dentro de listas OneNote',
-    isLatest: true,
     features: [
       'Extiende ListItem y TaskItem para admitir cabeceras H1-H4 como primer hijo de viñetas',
       'Detecta y preserva cabeceras dentro de listas anidadas copiadas desde OneNote en Windows y Edge',

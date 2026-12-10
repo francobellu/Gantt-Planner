@@ -87,6 +87,7 @@ export interface NotionLiteEditorProps {
     label: string;
   }) => void;
   editorRef?: React.MutableRefObject<Editor | null>;
+  compact?: boolean;
 }
 
 interface InlineTriggerState {
@@ -835,6 +836,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
   liveEntityIds,
   onClickMention,
   editorRef,
+  compact = false,
 }) => {
   const canvasRef = useRef<HTMLDivElement>(null);
   const lastEmittedHtmlRef = useRef<string>(contentHtml);
@@ -1258,7 +1260,9 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     ],
     editorProps: {
       attributes: {
-        class: 'notion-lite-prosemirror focus:outline-none min-h-[340px] pb-8',
+        class: `notion-lite-prosemirror focus:outline-none ${
+          compact ? 'min-h-[150px] pb-3' : 'min-h-[340px] pb-8'
+        }`,
         'data-testid': 'notion-lite-prosemirror',
       },
       transformPastedHTML: (html) => normalizePastedClipboardHtml(html),
@@ -2380,7 +2384,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
             setHoveredTableInfo(null);
           }
         }}
-        className="relative pl-14 pr-7"
+        className={compact ? 'relative pl-9 pr-3' : 'relative pl-14 pr-7'}
       >
         {/* Left-Gutter + Add & Drag Handle (blocks AND individual list/checklist items) */}
         {hoveredUnit && editor && (
@@ -2999,7 +3003,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         </div>
 
         {/* Always-accessible + Añadir bloque button at the bottom of the canvas */}
-        <div className="mt-2 pb-16">
+        <div className={compact ? 'mt-1.5 pb-4' : 'mt-2 pb-16'}>
           <button
             type="button"
             data-testid="notes-bottom-add-btn"

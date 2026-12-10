@@ -13,6 +13,12 @@ import {
 } from './ganttEngine';
 import { checkTaskReleaseCompliance } from './releaseEngine';
 import type { GanttSearchFieldsConfig, UnifiedRowTypeFilter } from '../components/SearchFilterBar';
+import type { FreeNote } from '../types/notes';
+import {
+  buildLinkedNoteLookupMap,
+  extractPlainTextFromNoteHtml,
+  resolveLinkedNoteForEntity,
+} from './notesEngine';
 
 /**
  * Collects unique, trimmed, locale-sorted team/assignee names from items.
@@ -86,7 +92,8 @@ export function matchesProjectTextQuery(
   proj: GanttProject,
   projectIndex: number | undefined,
   rawQuery: string,
-  searchFields: GanttSearchFieldsConfig
+  searchFields: GanttSearchFieldsConfig,
+  linkedNotesMap?: Map<string, FreeNote>
 ): boolean {
   const q = rawQuery.trim().toLowerCase();
   if (!q) return false;
@@ -95,11 +102,14 @@ export function matchesProjectTextQuery(
   if (searchFields.description && proj.description && proj.description.toLowerCase().includes(q)) {
     return true;
   }
-  if (
-    searchFields.statusComments &&
-    proj.statusComments?.some((c) => c.text.toLowerCase().includes(q))
-  ) {
-    return true;
+  if (searchFields.statusComments) {
+    const linked = resolveLinkedNoteForEntity(linkedNotesMap, 'project', proj.id, proj.linkedNoteId);
+    if (linked && extractPlainTextFromNoteHtml(linked.contentHtml).toLowerCase().includes(q)) {
+      return true;
+    }
+    if (proj.statusComments?.some((c) => c.text.toLowerCase().includes(q))) {
+      return true;
+    }
   }
   if (searchFields.platform && proj.platform && proj.platform.toLowerCase().includes(q)) {
     return true;
@@ -122,7 +132,8 @@ export function matchesItemTextQuery(
   item: ComputedGanttItem,
   rawQuery: string,
   searchFields: GanttSearchFieldsConfig,
-  allItemsById?: Map<string, ComputedGanttItem>
+  allItemsById?: Map<string, ComputedGanttItem>,
+  linkedNotesMap?: Map<string, FreeNote>
 ): boolean {
   const q = rawQuery.trim().toLowerCase();
   if (!q) return false;
@@ -131,11 +142,14 @@ export function matchesItemTextQuery(
   if (searchFields.description && item.notes && item.notes.toLowerCase().includes(q)) {
     return true;
   }
-  if (
-    searchFields.statusComments &&
-    item.statusComments?.some((c) => c.text.toLowerCase().includes(q))
-  ) {
-    return true;
+  if (searchFields.statusComments) {
+    const linked = resolveLinkedNoteForEntity(linkedNotesMap, 'task', item.id, item.linkedNoteId);
+    if (linked && extractPlainTextFromNoteHtml(linked.contentHtml).toLowerCase().includes(q)) {
+      return true;
+    }
+    if (item.statusComments?.some((c) => c.text.toLowerCase().includes(q))) {
+      return true;
+    }
   }
   if (searchFields.assignee && item.assignee && item.assignee.toLowerCase().includes(q)) {
     return true;
@@ -195,6 +209,7 @@ export interface TableHierarchyFilterInput {
   allowedProjectIds?: Set<string> | null;
   allowedItemIds?: Set<string> | null;
   allowedReleaseIds?: Set<string> | null;
+  freeNotes?: readonly FreeNote[];
 }
 
 export interface FilteredReleaseMetrics {
@@ -242,7 +257,9 @@ export function evaluateTableHierarchyFilter(
     allowedProjectIds = null,
     allowedItemIds = null,
     allowedReleaseIds = null,
+    freeNotes,
   } = input;
+  const linkedNotesMap = freeNotes ? buildLinkedNoteLookupMap(freeNotes) : undefined;
 
   const hiddenReleaseSet =
     hiddenReleaseIds && hiddenReleaseIds.length > 0 ? new Set(hiddenReleaseIds) : null;
@@ -325,10 +342,16 @@ export function evaluateTableHierarchyFilter(
           : pg.project.tags;
       if (!matchesTagFilter(tagList, criteria.tag)) return false;
     }
-    if (excludeQ && matchesProjectTextQuery(pg.project, pg.projectIndex, excludeQ, criteria.searchFields)) {
+    if (
+      excludeQ &&
+      matchesProjectTextQuery(pg.project, pg.projectIndex, excludeQ, criteria.searchFields, linkedNotesMap)
+    ) {
       return false;
     }
-    if (query && !matchesProjectTextQuery(pg.project, pg.projectIndex, query, criteria.searchFields)) {
+    if (
+      query &&
+      !matchesProjectTextQuery(pg.project, pg.projectIndex, query, criteria.searchFields, linkedNotesMap)
+    ) {
       return false;
     }
     return true;
@@ -351,12 +374,15 @@ export function evaluateTableHierarchyFilter(
     if (!matchesTeamFilter(it.assignee, criteria.team)) return false;
     if (!matchesTagFilter(it.tags, criteria.tag)) return false;
     if (excludeQ) {
-      if (matchesItemTextQuery(it, excludeQ, criteria.searchFields, enrichedItemById)) return false;
-      if (pg && matchesProjectTextQuery(pg.project, pg.projectIndex, excludeQ, criteria.searchFields)) {
+      if (matchesItemTextQuery(it, excludeQ, criteria.searchFields, enrichedItemById, linkedNotesMap)) return false;
+      if (
+        pg &&
+        matchesProjectTextQuery(pg.project, pg.projectIndex, excludeQ, criteria.searchFields, linkedNotesMap)
+      ) {
         return false;
       }
     }
-    if (query && !matchesItemTextQuery(it, query, criteria.searchFields, enrichedItemById)) {
+    if (query && !matchesItemTextQuery(it, query, criteria.searchFields, enrichedItemById, linkedNotesMap)) {
       return false;
     }
     return true;
@@ -407,8 +433,8 @@ export function evaluateTableHierarchyFilter(
               (criteria.typeFilter === 'HITO' && it.type === 'milestone');
             const notExcluded =
               !excludeQ ||
-              (!matchesItemTextQuery(it, excludeQ, criteria.searchFields, enrichedItemById) &&
-                !matchesProjectTextQuery(pg.project, pg.projectIndex, excludeQ, criteria.searchFields));
+              (!matchesItemTextQuery(it, excludeQ, criteria.searchFields, enrichedItemById, linkedNotesMap) &&
+                !matchesProjectTextQuery(pg.project, pg.projectIndex, excludeQ, criteria.searchFields, linkedNotesMap));
             if (typeOk && notExcluded) {
               matched = true;
             }

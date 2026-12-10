@@ -23,6 +23,7 @@ import {
   GanttItem,
   GanttProject,
   ProjectAlertLevel,
+  Release,
   StatusComment,
 } from '../types/gantt';
 import {
@@ -32,7 +33,12 @@ import {
   saveUnifiedStatusNoteForProject,
 } from '../utils/ganttEngine';
 import { InlineRichToken, tokenizeRichInlineText } from '../utils/dateDetector';
+import { statusCommentsToNoteHtml } from '../utils/notesEngine';
 import { TextWithDateChips } from './DateChipBadge';
+import {
+  LinkedNoteBridge,
+  LinkedNoteSeguimientoEditor,
+} from './notes/LinkedNoteSeguimientoEditor';
 
 type StatusFormatAction = 'bold' | 'italic' | 'strike' | 'code' | 'ul' | 'ol' | 'indent' | 'outdent';
 
@@ -1896,16 +1902,19 @@ export const StatusCommentsSection: React.FC<StatusCommentsSectionProps> = ({
 export interface StatusCommentsDrawerProps {
   isOpen: boolean;
   onClose: () => void;
-  entityType: 'project' | 'item';
+  entityType: 'release' | 'project' | 'item';
   code?: string;
+  release?: Release;
   project?: GanttProject;
   item?: ComputedGanttItem;
   projectItems?: ComputedGanttItem[];
   projectIndex?: number;
   projectProgress?: number;
   defaultScope?: 'all' | 'own';
+  onUpdateRelease?: (release: Release) => void;
   onUpdateProject?: (project: GanttProject) => void;
   onUpdateItem?: (item: GanttItem, cascade: boolean) => void;
+  linkedNoteBridge?: LinkedNoteBridge;
 }
 
 export const StatusCommentsDrawer: React.FC<StatusCommentsDrawerProps> = ({
@@ -1913,14 +1922,17 @@ export const StatusCommentsDrawer: React.FC<StatusCommentsDrawerProps> = ({
   onClose,
   entityType,
   code,
+  release,
   project,
   item,
   projectItems = [],
   projectIndex,
   projectProgress,
   defaultScope = 'own',
+  onUpdateRelease,
   onUpdateProject,
   onUpdateItem,
+  linkedNoteBridge,
 }) => {
   useEffect(() => {
     if (!isOpen) return;
@@ -1932,15 +1944,20 @@ export const StatusCommentsDrawer: React.FC<StatusCommentsDrawerProps> = ({
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
+  const isRelease = entityType === 'release' && Boolean(release);
   const isItem = entityType === 'item' && Boolean(item);
-  const title = isItem ? item?.name || '' : project?.name || '';
-  const levelLabel = isItem
+  const title = isRelease ? release?.name || '' : isItem ? item?.name || '' : project?.name || '';
+  const levelLabel = isRelease
+    ? 'RELEASE'
+    : isItem
     ? item?.type === 'milestone'
       ? 'HITO'
       : 'TAREA'
     : 'PROYECTO';
-  const alertLevel = (isItem ? item?.alertLevel ?? 0 : project?.alertLevel ?? 0) as ProjectAlertLevel;
-  const progress = isItem ? item?.progress ?? 0 : projectProgress ?? 0;
+  const alertLevel = (
+    isRelease ? 0 : isItem ? item?.alertLevel ?? 0 : project?.alertLevel ?? 0
+  ) as ProjectAlertLevel;
+  const progress = isRelease ? undefined : isItem ? item?.progress ?? 0 : projectProgress ?? 0;
 
   return (
     <div
@@ -1952,7 +1969,9 @@ export const StatusCommentsDrawer: React.FC<StatusCommentsDrawerProps> = ({
     >
       <aside
         data-testid="status-comments-drawer"
-        className="w-full max-w-md h-full bg-white dark:bg-zinc-950 border-l border-[#E2E2DC] dark:border-zinc-800 shadow-2xl flex flex-col overflow-hidden"
+        className={`w-full ${
+          linkedNoteBridge ? 'max-w-xl' : 'max-w-md'
+        } h-full bg-white dark:bg-zinc-950 border-l border-[#E2E2DC] dark:border-zinc-800 shadow-2xl flex flex-col overflow-hidden`}
       >
         <div className="px-4 py-3 bg-[#F4F4F1] dark:bg-zinc-900 border-b border-[#E2E2DC] dark:border-zinc-800 flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0 flex-1">
@@ -1969,17 +1988,21 @@ export const StatusCommentsDrawer: React.FC<StatusCommentsDrawerProps> = ({
                   {`#${code}`}
                 </span>
               )}
-              <span
-                className={`px-1.5 py-0.5 rounded-[3px] border font-mono text-[10px] font-bold ${getAlertChipClasses(
-                  alertLevel,
-                  alertLevel > 0
-                )}`}
-              >
-                {ALERT_FULL_LABELS[alertLevel]}
-              </span>
-              <span className="font-mono text-[10px] font-bold text-[#6B6B66] dark:text-zinc-400">
-                {`${progress}%`}
-              </span>
+              {!isRelease && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-[3px] border font-mono text-[10px] font-bold ${getAlertChipClasses(
+                    alertLevel,
+                    alertLevel > 0
+                  )}`}
+                >
+                  {ALERT_FULL_LABELS[alertLevel]}
+                </span>
+              )}
+              {progress !== undefined && (
+                <span className="font-mono text-[10px] font-bold text-[#6B6B66] dark:text-zinc-400">
+                  {`${progress}%`}
+                </span>
+              )}
             </div>
             <h2 className="mt-1.5 text-sm font-bold text-[#0C0C09] dark:text-zinc-100 leading-snug break-words">
               {title}
@@ -1997,17 +2020,75 @@ export const StatusCommentsDrawer: React.FC<StatusCommentsDrawerProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto p-4">
-          <StatusCommentsSection
-            entityType={entityType}
-            project={project}
-            item={item}
-            projectItems={projectItems}
-            projectIndex={projectIndex}
-            defaultScope={defaultScope}
-            onUpdateProject={onUpdateProject}
-            onUpdateItem={onUpdateItem}
-            autoFocus
-          />
+          {linkedNoteBridge && isRelease && release ? (
+            <LinkedNoteSeguimientoEditor
+              entityType="release"
+              entityId={release.id}
+              entityTitle={release.name}
+              entityCode={release.code}
+              entityIcon="🚀"
+              linkedNoteId={release.linkedNoteId}
+              bridge={linkedNoteBridge}
+              onAttachLinkedNoteId={(noteId) => {
+                if (onUpdateRelease && release.linkedNoteId !== noteId) {
+                  onUpdateRelease({ ...release, linkedNoteId: noteId });
+                }
+              }}
+              compact={true}
+            />
+          ) : linkedNoteBridge && isItem && item ? (
+            <LinkedNoteSeguimientoEditor
+              entityType="task"
+              entityId={item.id}
+              entityTitle={item.name}
+              entityCode={code || extractTicketCode(item.name)}
+              entityIcon={item.type === 'milestone' ? '◆' : '✅'}
+              linkedNoteId={item.linkedNoteId}
+              legacyInitialHtml={
+                item.statusComments?.length ? statusCommentsToNoteHtml(item.statusComments) : undefined
+              }
+              bridge={linkedNoteBridge}
+              onAttachLinkedNoteId={(noteId) => {
+                if (onUpdateItem) {
+                  onUpdateItem({ ...item, linkedNoteId: noteId, statusComments: undefined }, false);
+                }
+              }}
+              compact={true}
+            />
+          ) : linkedNoteBridge && project ? (
+            <LinkedNoteSeguimientoEditor
+              entityType="project"
+              entityId={project.id}
+              entityTitle={project.name}
+              entityCode={code || extractTicketCode(project.name)}
+              entityIcon="📁"
+              linkedNoteId={project.linkedNoteId}
+              legacyInitialHtml={
+                project.statusComments?.length
+                  ? statusCommentsToNoteHtml(project.statusComments)
+                  : undefined
+              }
+              bridge={linkedNoteBridge}
+              onAttachLinkedNoteId={(noteId) => {
+                if (onUpdateProject) {
+                  onUpdateProject({ ...project, linkedNoteId: noteId, statusComments: undefined });
+                }
+              }}
+              compact={true}
+            />
+          ) : !isRelease ? (
+            <StatusCommentsSection
+              entityType={entityType === 'item' ? 'item' : 'project'}
+              project={project}
+              item={item}
+              projectItems={projectItems}
+              projectIndex={projectIndex}
+              defaultScope={defaultScope}
+              onUpdateProject={onUpdateProject}
+              onUpdateItem={onUpdateItem}
+              autoFocus
+            />
+          ) : null}
         </div>
       </aside>
     </div>
@@ -2015,7 +2096,7 @@ export const StatusCommentsDrawer: React.FC<StatusCommentsDrawerProps> = ({
 };
 
 export interface EntityCommentsDrawerTarget {
-  entityType: 'project' | 'item';
+  entityType: 'release' | 'project' | 'item';
   id: string;
   code?: string;
   defaultScope?: 'own' | 'all';
@@ -2023,28 +2104,50 @@ export interface EntityCommentsDrawerTarget {
 
 interface EntityCommentsDrawerProps {
   target: EntityCommentsDrawerTarget | null;
+  releases?: Release[];
   projects: GanttProject[];
   items: ComputedGanttItem[];
   defaultProjectScope?: 'own' | 'all';
   onClose: () => void;
+  onUpdateRelease?: (release: Release) => void;
   onUpdateProject?: (project: GanttProject) => void;
   onUpdateItem?: (item: GanttItem, autoCascade: boolean) => void;
+  linkedNoteBridge?: LinkedNoteBridge;
 }
 
 /**
- * Shared EntityCommentsDrawer wrapper that resolves project/item target + progress
+ * Shared EntityCommentsDrawer wrapper that resolves release/project/item target + progress
  * identically for both Cronograma (GanttWorkspace) and Planificación (ReportsView).
  */
 export const EntityCommentsDrawer: React.FC<EntityCommentsDrawerProps> = ({
   target,
+  releases = [],
   projects,
   items,
   defaultProjectScope = 'all',
   onClose,
+  onUpdateRelease,
   onUpdateProject,
   onUpdateItem,
+  linkedNoteBridge,
 }) => {
   if (!target) return null;
+
+  if (target.entityType === 'release') {
+    const targetRel = releases.find((r) => r.id === target.id);
+    if (!targetRel) return null;
+    return (
+      <StatusCommentsDrawer
+        isOpen={true}
+        onClose={onClose}
+        entityType="release"
+        code={target.code || targetRel.code}
+        release={targetRel}
+        onUpdateRelease={onUpdateRelease}
+        linkedNoteBridge={linkedNoteBridge}
+      />
+    );
+  }
 
   if (target.entityType === 'project') {
     const targetProj = projects.find((p) => p.id === target.id);
@@ -2067,6 +2170,7 @@ export const EntityCommentsDrawer: React.FC<EntityCommentsDrawerProps> = ({
         defaultScope={target.defaultScope || defaultProjectScope}
         onUpdateProject={onUpdateProject}
         onUpdateItem={onUpdateItem}
+        linkedNoteBridge={linkedNoteBridge}
       />
     );
   }
@@ -2081,6 +2185,7 @@ export const EntityCommentsDrawer: React.FC<EntityCommentsDrawerProps> = ({
       code={target.code}
       item={targetItem}
       onUpdateItem={onUpdateItem}
+      linkedNoteBridge={linkedNoteBridge}
     />
   );
 };

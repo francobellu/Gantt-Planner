@@ -1051,8 +1051,42 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                 />
               </div>
 
-              {/* Document Header: Emoji + Notion Borderless Title */}
+              {/* Document Header: Linked Entity Banner + Emoji + Notion Borderless Title */}
               <div className="pl-14 mb-5">
+                {activeNote.linkedEntity && (
+                  <div
+                    data-testid="note-linked-entity-banner"
+                    className="mb-3 px-3 py-1.5 rounded-[6px] bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-xs text-indigo-950 dark:text-indigo-200 flex items-center justify-between gap-2"
+                  >
+                    <span className="truncate">
+                      Página vinculada al campo <strong>Seguimiento</strong> de{' '}
+                      <span className="font-mono font-bold">
+                        {activeNote.linkedEntity.entityType === 'release'
+                          ? 'RELEASE'
+                          : activeNote.linkedEntity.entityType === 'project'
+                          ? 'PROYECTO'
+                          : 'TAREA'}
+                        {activeNote.linkedEntity.code ? ` · ${activeNote.linkedEntity.code}` : ''}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onClickMention({
+                          id: activeNote.linkedEntity!.entityId,
+                          entityType:
+                            activeNote.linkedEntity!.entityType === 'task'
+                              ? 'task'
+                              : activeNote.linkedEntity!.entityType,
+                          label: activeNote.title,
+                        })
+                      }
+                      className="px-2 py-0.5 rounded-[4px] bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold shrink-0 cursor-pointer transition"
+                    >
+                      Ver en Cronograma ↗
+                    </button>
+                  </div>
+                )}
                 <div className="flex items-start gap-3">
                   <div className="relative">
                     <button

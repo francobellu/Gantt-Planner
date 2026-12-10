@@ -2,11 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FREE_NOTES_STORAGE_KEY,
   FreeNote,
+  FreeNoteLinkedEntityType,
   FreeNoteTemplate,
 } from '../types/notes';
 import {
+  buildDefaultLinkedNoteId,
   createDefaultWelcomeNote,
   mergeImportedFreeNotes,
+  resolveLinkedNoteForEntity,
   sanitizeFreeNotesList,
   sortFreeNotes,
   wouldCreateNoteCycle,
@@ -311,6 +314,67 @@ export function useFreeNotes() {
     );
   }, []);
 
+  const ensureLinkedNote = useCallback(
+    (params: {
+      entityType: FreeNoteLinkedEntityType;
+      entityId: string;
+      title: string;
+      code?: string;
+      icon?: string;
+      linkedNoteId?: string;
+      initialHtml?: string;
+    }): FreeNote => {
+      const existing = resolveLinkedNoteForEntity(
+        notes,
+        params.entityType,
+        params.entityId,
+        params.linkedNoteId
+      );
+      if (existing) return existing;
+
+      hasLocalEditRef.current = true;
+      const nowIso = new Date().toISOString();
+      const noteId = params.linkedNoteId?.trim() || buildDefaultLinkedNoteId(params.entityType, params.entityId);
+      const created: FreeNote = {
+        id: noteId,
+        title: params.title.trim() || 'Seguimiento',
+        icon:
+          params.icon ??
+          (params.entityType === 'release' ? '🚀' : params.entityType === 'project' ? '📁' : '✅'),
+        contentHtml: params.initialHtml?.trim() ? params.initialHtml : '<p></p>',
+        folder: 'Seguimiento',
+        tags: [],
+        pinned: false,
+        linkedEntity: {
+          entityType: params.entityType,
+          entityId: params.entityId,
+          ...(params.code ? { code: params.code } : {}),
+        },
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      setNotes((prev) => {
+        if (prev.some((n) => n.id === created.id)) return prev;
+        return sortFreeNotes([created, ...prev]);
+      });
+      return created;
+    },
+    [notes]
+  );
+
+  const bulkUpsertNotes = useCallback((incoming: FreeNote[]) => {
+    if (incoming.length === 0) return;
+    hasLocalEditRef.current = true;
+    setNotes((prev) => {
+      const byId = new Map<string, FreeNote>();
+      for (const n of prev) byId.set(n.id, n);
+      for (const n of incoming) {
+        if (!byId.has(n.id)) byId.set(n.id, n);
+      }
+      return sortFreeNotes(Array.from(byId.values()));
+    });
+  }, []);
+
   const importNotes = useCallback(
     (incomingRaw: unknown): { addedCount: number; updatedCount: number } => {
       hasLocalEditRef.current = true;
@@ -330,6 +394,8 @@ export function useFreeNotes() {
     activeNoteId,
     setActiveNoteId,
     createNote,
+    ensureLinkedNote,
+    bulkUpsertNotes,
     updateNote,
     duplicateNote,
     deleteNote,

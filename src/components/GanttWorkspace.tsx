@@ -167,7 +167,8 @@ import {
 export type { GanttSearchFieldsConfig };
 export { DEFAULT_GANTT_SEARCH_FIELDS };
 import { ProjectLockedAlertModal } from './ProjectLockedAlertModal';
-import { EntityCommentsDrawer } from './StatusCommentsPanel';
+import { EntityCommentsDrawer, type EntityCommentsDrawerTarget } from './StatusCommentsPanel';
+import type { LinkedNoteBridge } from './notes/LinkedNoteSeguimientoEditor';
 import {
   UNIFIED_COLUMNS,
   UnifiedColumnKey,
@@ -371,6 +372,8 @@ interface GanttWorkspaceProps {
   registerFilteredExcelGetter?: (getter: () => FilteredExcelExportPayload) => void;
   persistedState?: Partial<GanttViewStateSnapshot>;
   onPersistState?: (snapshot: GanttViewStateSnapshot) => void;
+  linkedNoteBridge?: LinkedNoteBridge;
+  onUpdateRelease?: (release: Release) => void;
 }
 
 
@@ -792,6 +795,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   registerFilteredExcelGetter,
   persistedState,
   onPersistState,
+  linkedNoteBridge,
+  onUpdateRelease,
 }) => {
   const [internalViewFormat, setInternalViewFormat] = useState<UnifiedViewFormat>(
     initialViewFormat ?? persistedState?.viewFormat ?? 'gantt'
@@ -1656,11 +1661,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     message: string;
     tone: 'success' | 'error' | 'info';
   } | null>(null);
-  const [commentsDrawerTarget, setCommentsDrawerTarget] = useState<{
-    entityType: 'project' | 'item';
-    id: string;
-    code?: string;
-  } | null>(null);
+  const [commentsDrawerTarget, setCommentsDrawerTarget] = useState<EntityCommentsDrawerTarget | null>(null);
   const [lockedAlertState, setLockedAlertState] = useState<{
     project: GanttProject;
     attemptedAction?: string;
@@ -4110,6 +4111,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       allowedProjectIds: allowedProjIds,
       allowedItemIds: focusRelatedSets?.itemIds ?? null,
       allowedReleaseIds: focusRelatedSets?.releaseIds ?? null,
+      freeNotes: linkedNoteBridge?.notes,
       criteria: {
         typeFilter: tableTypeFilter,
         releaseCode: tableReleaseFilter,
@@ -4133,6 +4135,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     projects,
     effectiveItems,
     hiddenReleaseIds,
+    linkedNoteBridge?.notes,
     tableTypeFilter,
     tableReleaseFilter,
     tableTeamFilter,
@@ -4485,6 +4488,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     visibleProjectGroups,
     effectiveItems,
     hiddenReleaseIds,
+    linkedNoteBridge?.notes,
     focusRelatedSets,
     tableReleaseFilter,
     tableTypeFilter,
@@ -8135,6 +8139,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 itemById: enrichedItemById,
                                 autoCascade,
                                 onOpenCommentsDrawer: setCommentsDrawerTarget,
+                                linkedNotesMap: linkedNoteBridge?.notesMap,
                                 release: rGroup.release,
                                 startDate: rGroup.startDate,
                                 endDate: rGroup.endDate,
@@ -8580,6 +8585,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 onUpdateProject: (updatedProj) =>
                                   guardedUpdateProject(updatedProj, 'editar proyecto bloqueado'),
                                 onOpenCommentsDrawer: setCommentsDrawerTarget,
+                                linkedNotesMap: linkedNoteBridge?.notesMap,
                                 project: group.project,
                                 projectIndex: group.projectIndex,
                                 projectItems: itemsByProjectId.get(group.project.id) || group.items,
@@ -9312,6 +9318,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 autoCascade,
                                 onUpdateItem: (updatedIt, casc) => guardedUpdateItem(updatedIt, casc),
                                 onOpenCommentsDrawer: setCommentsDrawerTarget,
+                                linkedNotesMap: linkedNoteBridge?.notesMap,
                                 item,
                                 project: group.project,
                                 projectIndex: group.projectIndex,
@@ -12614,12 +12621,15 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
 
         <EntityCommentsDrawer
           target={commentsDrawerTarget}
+          releases={releases}
           projects={projects}
           items={items}
           defaultProjectScope="all"
           onClose={() => setCommentsDrawerTarget(null)}
+          onUpdateRelease={onUpdateRelease}
           onUpdateProject={onUpdateProject}
           onUpdateItem={onUpdateItem}
+          linkedNoteBridge={linkedNoteBridge}
         />
 
         <ProjectLockedAlertModal

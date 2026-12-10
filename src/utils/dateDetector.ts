@@ -7,6 +7,12 @@ import {
   TaskColor,
 } from '../types/gantt';
 import { extractTicketCode, getUnifiedStatusNote } from './ganttEngine';
+import type { FreeNote } from '../types/notes';
+import {
+  buildLinkedNoteLookupMap,
+  extractPlainTextFromNoteHtml,
+  resolveLinkedNoteForEntity,
+} from './notesEngine';
 import { RELEASE_MILESTONE_DEFINITIONS } from './releaseEngine';
 
 export interface DetectedDateMatch {
@@ -57,7 +63,7 @@ export interface CalendarDateEntry {
   kind: 'date' | 'qg';
   isoDate: string;
   rawText: string;
-  entityType: 'project' | 'task' | 'milestone';
+  entityType: 'release' | 'project' | 'task' | 'milestone';
   entityId: string;
   entityCode: string;
   entityName: string;
@@ -521,7 +527,7 @@ export function stripStatusMarkdownTokens(raw: string): string {
 function collectEntityEntries(params: {
   entries: CalendarDateEntry[];
   seen: Set<string>;
-  entityType: 'project' | 'task' | 'milestone';
+  entityType: 'release' | 'project' | 'task' | 'milestone';
   entityId: string;
   entityCode: string;
   entityName: string;
@@ -626,20 +632,46 @@ export function extractCalendarEntriesFromPlan(
   projects: GanttProject[],
   items: Array<GanttItem | ComputedGanttItem>,
   releases: Release[] = [],
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  freeNotes?: readonly FreeNote[]
 ): CalendarDateEntry[] {
   const entries: CalendarDateEntry[] = [];
   const seen = new Set<string>();
   const projectMap = new Map<string, GanttProject>();
   const releaseMap = new Map<string, Release>();
-  releases.forEach((r) => releaseMap.set(r.id, r));
+  const linkedNoteMap = freeNotes ? buildLinkedNoteLookupMap(freeNotes) : undefined;
+  releases.forEach((r) => {
+    releaseMap.set(r.id, r);
+    const relNote = resolveLinkedNoteForEntity(linkedNoteMap, 'release', r.id, r.linkedNoteId);
+    const relPlain = relNote ? extractPlainTextFromNoteHtml(relNote.contentHtml) : '';
+    if (relPlain) {
+      collectEntityEntries({
+        entries,
+        seen,
+        entityType: 'release',
+        entityId: r.id,
+        entityCode: r.code,
+        entityName: r.name,
+        projectId: '',
+        projectName: r.name,
+        projectColor: r.color || 'indigo',
+        release: r,
+        sources: [{ source: 'Seguimiento', text: relPlain }],
+        referenceDate,
+      });
+    }
+  });
 
   projects.forEach((p, idx) => {
     projectMap.set(p.id, p);
     const pCode = extractTicketCode(p.name) || `P${idx + 1}`;
-    const unified = getUnifiedStatusNote(p.statusComments);
+    const linkedNote = resolveLinkedNoteForEntity(linkedNoteMap, 'project', p.id, p.linkedNoteId);
+    const linkedPlain = linkedNote ? extractPlainTextFromNoteHtml(linkedNote.contentHtml) : '';
+    const unified = !linkedPlain ? getUnifiedStatusNote(p.statusComments) : { text: '' };
     const sources: Array<{ source: 'Seguimiento' | 'Notas'; text: string }> = [];
-    if (unified.text) {
+    if (linkedPlain) {
+      sources.push({ source: 'Seguimiento', text: linkedPlain });
+    } else if (unified.text) {
       sources.push({ source: 'Seguimiento', text: stripStatusMarkdownTokens(unified.text) });
     }
     if (p.description) {
@@ -670,9 +702,13 @@ export function extractCalendarEntriesFromPlan(
       computed.displayId ||
       computed.wbsCode ||
       (computed.wbs ? `T${computed.wbs}` : `T${idx + 1}`);
-    const unified = getUnifiedStatusNote(it.statusComments);
+    const linkedNote = resolveLinkedNoteForEntity(linkedNoteMap, 'task', it.id, it.linkedNoteId);
+    const linkedPlain = linkedNote ? extractPlainTextFromNoteHtml(linkedNote.contentHtml) : '';
+    const unified = !linkedPlain ? getUnifiedStatusNote(it.statusComments) : { text: '' };
     const sources: Array<{ source: 'Seguimiento' | 'Notas'; text: string }> = [];
-    if (unified.text) {
+    if (linkedPlain) {
+      sources.push({ source: 'Seguimiento', text: linkedPlain });
+    } else if (unified.text) {
       sources.push({ source: 'Seguimiento', text: stripStatusMarkdownTokens(unified.text) });
     }
     if (it.notes) {

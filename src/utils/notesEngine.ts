@@ -1,7 +1,9 @@
-import type { ComputedGanttItem, GanttProject, Release } from '../types/gantt';
-import { extractTicketCode } from './ganttEngine';
+import type { ComputedGanttItem, GanttItem, GanttProject, Release, StatusComment } from '../types/gantt';
+import { extractTicketCode, getUnifiedStatusNote } from './ganttEngine';
 import type {
   FreeNote,
+  FreeNoteLinkedEntity,
+  FreeNoteLinkedEntityType,
   FreeNoteMentionCandidate,
   FreeNotePageWidthConfig,
   FreeNotePageWidthMode,
@@ -109,6 +111,17 @@ export function sanitizeFreeNote(raw: unknown): FreeNote | null {
       ).slice(0, 12)
     : [];
 
+  let linkedEntity: FreeNoteLinkedEntity | undefined;
+  if (obj.linkedEntity && typeof obj.linkedEntity === 'object') {
+    const le = obj.linkedEntity as Record<string, unknown>;
+    const et = le.entityType;
+    const eid = typeof le.entityId === 'string' ? le.entityId.trim() : '';
+    if ((et === 'release' || et === 'project' || et === 'task') && eid) {
+      const code = typeof le.code === 'string' && le.code.trim() ? le.code.trim().slice(0, 48) : undefined;
+      linkedEntity = { entityType: et, entityId: eid, ...(code ? { code } : {}) };
+    }
+  }
+
   return {
     id,
     title,
@@ -118,6 +131,7 @@ export function sanitizeFreeNote(raw: unknown): FreeNote | null {
     folder,
     tags,
     pinned: Boolean(obj.pinned),
+    ...(linkedEntity ? { linkedEntity } : {}),
     createdAt:
       typeof obj.createdAt === 'string' && !Number.isNaN(Date.parse(obj.createdAt))
         ? obj.createdAt
@@ -1905,4 +1919,242 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
   };
 
   return serializeHtmlAstNode(normalizedRoot);
+}
+
+/**
+ * Converts legacy statusComments markdown text (`**bold**`, `*italic*`, `~~strike~~`,
+ * `` `code` ``, `{color:#hex}...{/color}`, `- bullets`, `1. ordered`) into clean TipTap HTML.
+ */
+function legacyInlineMarkdownToHtml(raw: string): string {
+  const tokenRegex =
+    /(\{color:(#[0-9a-fA-F]{3,6})\}([\s\S]*?)\{\/color\}|\*\*([^*]+)\*\*|~~([^~]+)~~|`([^`]+)`|\*([^*]+)\*)/g;
+  let out = '';
+  let lastIdx = 0;
+  let match: RegExpExecArray | null;
+  while ((match = tokenRegex.exec(raw)) !== null) {
+    if (match.index > lastIdx) {
+      out += escapeHtml(raw.slice(lastIdx, match.index));
+    }
+    if (match[2] && match[3] !== undefined) {
+      out += `<span style="color:${escapeHtml(match[2])}">${legacyInlineMarkdownToHtml(match[3])}</span>`;
+    } else if (match[4] !== undefined) {
+      out += `<strong>${legacyInlineMarkdownToHtml(match[4])}</strong>`;
+    } else if (match[5] !== undefined) {
+      out += `<s>${legacyInlineMarkdownToHtml(match[5])}</s>`;
+    } else if (match[6] !== undefined) {
+      out += `<code>${escapeHtml(match[6])}</code>`;
+    } else if (match[7] !== undefined) {
+      out += `<em>${legacyInlineMarkdownToHtml(match[7])}</em>`;
+    }
+    lastIdx = match.index + match[0].length;
+  }
+  if (lastIdx < raw.length) {
+    out += escapeHtml(raw.slice(lastIdx));
+  }
+  return out;
+}
+
+export function statusMarkdownToNoteHtml(rawMarkdown: string): string {
+  const trimmed = (rawMarkdown || '').trim();
+  if (!trimmed) return '<p></p>';
+  const lines = trimmed.split(/\r?\n/);
+  const parts: string[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) {
+      i += 1;
+      continue;
+    }
+    const ulMatch = line.match(/^(\s*)[-•*]\s+(.*)$/);
+    if (ulMatch) {
+      const itemsHtml: string[] = [];
+      while (i < lines.length) {
+        const m = lines[i].match(/^(\s*)[-•*]\s+(.*)$/);
+        if (!m) break;
+        itemsHtml.push(`<li><p>${legacyInlineMarkdownToHtml(m[2])}</p></li>`);
+        i += 1;
+      }
+      parts.push(`<ul>${itemsHtml.join('')}</ul>`);
+      continue;
+    }
+    const olMatch = line.match(/^(\s*)\d+\.\s+(.*)$/);
+    if (olMatch) {
+      const itemsHtml: string[] = [];
+      while (i < lines.length) {
+        const m = lines[i].match(/^(\s*)\d+\.\s+(.*)$/);
+        if (!m) break;
+        itemsHtml.push(`<li><p>${legacyInlineMarkdownToHtml(m[2])}</p></li>`);
+        i += 1;
+      }
+      parts.push(`<ol>${itemsHtml.join('')}</ol>`);
+      continue;
+    }
+    const indentSpaces = line.match(/^(\s*)/)?.[1].length ?? 0;
+    const indentLevel = Math.min(6, Math.floor(indentSpaces / 2));
+    const body = line.trim();
+    if (indentLevel > 0) {
+      parts.push(
+        `<p data-indent="${indentLevel}" style="margin-left: ${indentLevel * 24}px">${legacyInlineMarkdownToHtml(body)}</p>`
+      );
+    } else {
+      parts.push(`<p>${legacyInlineMarkdownToHtml(body)}</p>`);
+    }
+    i += 1;
+  }
+  return parts.length > 0 ? parts.join('') : '<p></p>';
+}
+
+export function statusCommentsToNoteHtml(comments?: StatusComment[]): string {
+  const unified = getUnifiedStatusNote(comments);
+  if (!unified.text) return '<p></p>';
+  return statusMarkdownToNoteHtml(unified.text);
+}
+
+export function getLinkedEntityLookupKey(
+  entityType: FreeNoteLinkedEntityType,
+  entityId: string
+): string {
+  return `${entityType}:${entityId}`;
+}
+
+export function buildLinkedNoteLookupMap(notes: readonly FreeNote[]): Map<string, FreeNote> {
+  const map = new Map<string, FreeNote>();
+  for (const n of notes) {
+    map.set(n.id, n);
+    if (n.linkedEntity) {
+      map.set(getLinkedEntityLookupKey(n.linkedEntity.entityType, n.linkedEntity.entityId), n);
+    }
+  }
+  return map;
+}
+
+export function resolveLinkedNoteForEntity(
+  notesOrMap: readonly FreeNote[] | Map<string, FreeNote> | undefined,
+  entityType: FreeNoteLinkedEntityType,
+  entityId: string,
+  linkedNoteId?: string
+): FreeNote | undefined {
+  if (!notesOrMap) return undefined;
+  if (notesOrMap instanceof Map) {
+    if (linkedNoteId) {
+      const byId = notesOrMap.get(linkedNoteId);
+      if (byId) return byId;
+    }
+    return notesOrMap.get(getLinkedEntityLookupKey(entityType, entityId));
+  }
+  if (linkedNoteId) {
+    const byId = notesOrMap.find((n) => n.id === linkedNoteId);
+    if (byId) return byId;
+  }
+  return notesOrMap.find(
+    (n) => n.linkedEntity?.entityType === entityType && n.linkedEntity?.entityId === entityId
+  );
+}
+
+export function buildDefaultLinkedNoteId(
+  entityType: FreeNoteLinkedEntityType,
+  entityId: string
+): string {
+  return `note-seg-${entityType}-${entityId}`;
+}
+
+export interface LegacySeguimientoMigrationResult {
+  migratedCount: number;
+  createdNotes: FreeNote[];
+  nextProjects: GanttProject[];
+  nextItems: GanttItem[];
+}
+
+/**
+ * Migrates legacy `statusComments` on Projects and Tasks/Milestones into root FreeNote pages
+ * linked via `linkedNoteId` + `linkedEntity`, clearing legacy `statusComments` to avoid duplication.
+ */
+export function migrateLegacyStatusCommentsToNotes(params: {
+  projects: readonly GanttProject[];
+  items: readonly GanttItem[];
+  notes: readonly FreeNote[];
+  nowIso?: string;
+}): LegacySeguimientoMigrationResult {
+  const { projects, items, notes, nowIso = new Date().toISOString() } = params;
+  const lookup = buildLinkedNoteLookupMap(notes);
+  const createdNotes: FreeNote[] = [];
+  let migratedCount = 0;
+
+  const nextProjects = projects.map((proj, idx) => {
+    const existing = resolveLinkedNoteForEntity(lookup, 'project', proj.id, proj.linkedNoteId);
+    const hasLegacy = Array.isArray(proj.statusComments) && proj.statusComments.length > 0;
+    if (existing) {
+      if (hasLegacy || proj.linkedNoteId !== existing.id) {
+        migratedCount += 1;
+        return { ...proj, linkedNoteId: existing.id, statusComments: undefined };
+      }
+      return proj;
+    }
+    if (!hasLegacy) return proj;
+
+    const unified = getUnifiedStatusNote(proj.statusComments);
+    const ticket = extractTicketCode(proj.name);
+    const code = ticket || `P${proj.projectIndex ?? idx + 1}`;
+    const noteId = buildDefaultLinkedNoteId('project', proj.id);
+    const note: FreeNote = {
+      id: noteId,
+      title: ticket ? proj.name : `${code} · ${proj.name}`,
+      icon: '📁',
+      contentHtml: statusCommentsToNoteHtml(proj.statusComments),
+      folder: 'Seguimiento',
+      tags: [],
+      pinned: false,
+      linkedEntity: { entityType: 'project', entityId: proj.id, code },
+      createdAt: unified.createdAt || nowIso,
+      updatedAt: unified.updatedAt || unified.createdAt || nowIso,
+    };
+    createdNotes.push(note);
+    lookup.set(note.id, note);
+    lookup.set(getLinkedEntityLookupKey('project', proj.id), note);
+    migratedCount += 1;
+    return { ...proj, linkedNoteId: noteId, statusComments: undefined };
+  });
+
+  const nextItems = items.map((item) => {
+    const existing = resolveLinkedNoteForEntity(lookup, 'task', item.id, item.linkedNoteId);
+    const hasLegacy = Array.isArray(item.statusComments) && item.statusComments.length > 0;
+    if (existing) {
+      if (hasLegacy || item.linkedNoteId !== existing.id) {
+        migratedCount += 1;
+        return { ...item, linkedNoteId: existing.id, statusComments: undefined };
+      }
+      return item;
+    }
+    if (!hasLegacy) return item;
+
+    const unified = getUnifiedStatusNote(item.statusComments);
+    const ticket = extractTicketCode(item.name);
+    const code = ticket || (item.taskIndex ? `T${item.taskIndex}` : undefined);
+    const noteId = buildDefaultLinkedNoteId('task', item.id);
+    const note: FreeNote = {
+      id: noteId,
+      title: ticket ? item.name : code ? `${code} · ${item.name}` : item.name,
+      icon: item.type === 'milestone' ? '◆' : '✅',
+      contentHtml: statusCommentsToNoteHtml(item.statusComments),
+      folder: 'Seguimiento',
+      tags: [],
+      pinned: false,
+      linkedEntity: { entityType: 'task', entityId: item.id, ...(code ? { code } : {}) },
+      createdAt: unified.createdAt || nowIso,
+      updatedAt: unified.updatedAt || unified.createdAt || nowIso,
+    };
+    createdNotes.push(note);
+    lookup.set(note.id, note);
+    lookup.set(getLinkedEntityLookupKey('task', item.id), note);
+    migratedCount += 1;
+    return { ...item, linkedNoteId: noteId, statusComments: undefined };
+  });
+
+  return {
+    migratedCount,
+    createdNotes,
+    nextProjects,
+    nextItems,
+  };
 }
