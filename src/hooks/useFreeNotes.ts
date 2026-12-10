@@ -55,7 +55,7 @@ export function useFreeNotes() {
   const isFirstRenderRef = useRef(true);
   const hasLocalEditRef = useRef(false);
   const idbReadyRef = useRef(!isIndexedDbAvailable());
-  const skipNextPersistRef = useRef(false);
+  const lastHydratedNotesRef = useRef<FreeNote[] | null>(null);
 
   const persistToLocalStorageFallback = useCallback((nextNotes: FreeNote[]) => {
     try {
@@ -114,8 +114,9 @@ export function useFreeNotes() {
       if (cancelled) return;
       idbReadyRef.current = true;
       if (res.value && res.value.length > 0 && !hasLocalEditRef.current) {
-        skipNextPersistRef.current = true;
-        setNotes(sortFreeNotes(res.value));
+        const sorted = sortFreeNotes(res.value);
+        lastHydratedNotesRef.current = sorted;
+        setNotes(sorted);
         setStorageError(null);
       } else if (res.source === 'none') {
         void idbSet(FREE_NOTES_STORAGE_KEY, notes);
@@ -147,8 +148,7 @@ export function useFreeNotes() {
       }
       return;
     }
-    if (skipNextPersistRef.current) {
-      skipNextPersistRef.current = false;
+    if (notes === lastHydratedNotesRef.current) {
       return;
     }
     if (!idbReadyRef.current && !hasLocalEditRef.current) {
@@ -164,8 +164,9 @@ export function useFreeNotes() {
       if (changedKey !== FREE_NOTES_STORAGE_KEY) return;
       void idbGet<FreeNote[]>(FREE_NOTES_STORAGE_KEY).then((remote) => {
         if (!remote) return;
-        skipNextPersistRef.current = true;
-        setNotes(sortFreeNotes(sanitizeFreeNotesList(remote)));
+        const sorted = sortFreeNotes(sanitizeFreeNotesList(remote));
+        lastHydratedNotesRef.current = sorted;
+        setNotes(sorted);
       });
     });
     const handleStorage = (e: StorageEvent) => {
@@ -174,7 +175,7 @@ export function useFreeNotes() {
         if (e.newValue === null) return;
         const parsed = JSON.parse(e.newValue);
         const cleaned = sortFreeNotes(sanitizeFreeNotesList(parsed));
-        skipNextPersistRef.current = true;
+        lastHydratedNotesRef.current = cleaned;
         setNotes(cleaned);
       } catch {
         // ignore malformed cross-tab payloads

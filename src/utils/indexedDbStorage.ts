@@ -2,6 +2,10 @@ export const IDB_DB_NAME = 'ganttflow_pro_idb_v1';
 export const IDB_DB_VERSION = 1;
 export const IDB_STORE_NAME = 'kv';
 export const IDB_SYNC_CHANNEL = 'ganttflow_idb_sync_v1';
+const IDB_TAB_SENDER_ID =
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 export const LOCAL_STORAGE_QUOTA_BYTES = 5 * 1024 * 1024;
 export const IDB_KEY_FREE_NOTES = 'ganttflow_free_notes_v1';
@@ -71,6 +75,7 @@ function openIdbDatabase(): Promise<IDBDatabase | null> {
         resolve(null);
       };
       request.onblocked = () => {
+        resetDbPromise();
         resolve(null);
       };
     } catch {
@@ -227,7 +232,7 @@ export function broadcastIdbUpdate(key: string): void {
   try {
     if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return;
     const ch = new BroadcastChannel(IDB_SYNC_CHANNEL);
-    ch.postMessage({ key, ts: Date.now() });
+    ch.postMessage({ key, senderId: IDB_TAB_SENDER_ID, ts: Date.now() });
     ch.close();
   } catch {
     // ignore BroadcastChannel failures
@@ -240,7 +245,8 @@ export function subscribeIdbUpdates(onUpdate: (key: string) => void): () => void
       return () => {};
     }
     const ch = new BroadcastChannel(IDB_SYNC_CHANNEL);
-    const handler = (event: MessageEvent<{ key?: string }>) => {
+    const handler = (event: MessageEvent<{ key?: string; senderId?: string }>) => {
+      if (event.data?.senderId === IDB_TAB_SENDER_ID) return;
       if (event.data && typeof event.data.key === 'string') {
         onUpdate(event.data.key);
       }

@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.58.2',
+    date: '11 Dic 2026',
+    title: 'Corrección de persistencia de Notas en IndexedDB al recargar',
+    isLatest: true,
+    features: [
+      'Filtrado el self-echo de BroadcastChannel con IDB_TAB_SENDER_ID en indexedDbStorage para que la misma pestaña no sobrescriba sus propias ediciones',
+      'Reemplazado skipNextPersistRef por lastHydratedNotesRef por igualdad de referencia en useFreeNotes para que ninguna edición del usuario pueda omitirse al guardar en IndexedDB',
+      'Reseteo de cachedDbPromise en onblocked de IndexedDB',
+    ],
+  },
+  {
     version: '1.58.1',
     date: '11 Dic 2026',
     title: 'Corrección crítica: visibilidad de notas tras sincronización y Abrir en Notas',
-    isLatest: true,
     features: [
       'Corregido bulkUpsertNotes para actualizar notas existentes sin provocar bucle infinito al sincronizar títulos',
       'Añadido flag isHydrated en useFreeNotes para evitar que los efectos de migración/sincronización se ejecuten antes de cargar IndexedDB',
