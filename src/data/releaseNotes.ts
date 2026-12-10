@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.58.1',
+    date: '11 Dic 2026',
+    title: 'Corrección crítica: visibilidad de notas tras sincronización y Abrir en Notas',
+    isLatest: true,
+    features: [
+      'Corregido bulkUpsertNotes para actualizar notas existentes sin provocar bucle infinito al sincronizar títulos',
+      'Añadido flag isHydrated en useFreeNotes para evitar que los efectos de migración/sincronización se ejecuten antes de cargar IndexedDB',
+      'Corregido filtro selectedFolder (\'all\' en lugar de \'Todas\') al abrir una nota desde Seguimiento',
+    ],
+  },
+  {
     version: '1.58.0',
     date: '11 Dic 2026',
     title: 'Sincronización bidireccional de nombres y vista jerárquica en Notas',
-    isLatest: true,
     features: [
       'Sincronización automática bidireccional entre el nombre de Release, Proyecto o Tarea y el título de su nota vinculada (con actualización de código/ticket)',
       'Nuevo selector Jerarquía (Release → Proyecto → Tarea) vs Manual en la barra lateral de Notas Libres, conservando siempre la posición manual elegida por el usuario',

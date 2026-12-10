@@ -51,6 +51,7 @@ export function useFreeNotes() {
   const [activeNoteId, setActiveNoteId] = useState<string | null>(() => notes[0]?.id ?? null);
   const [storageError, setStorageError] = useState<string | null>(null);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const [isHydrated, setIsHydrated] = useState<boolean>(() => !isIndexedDbAvailable());
   const isFirstRenderRef = useRef(true);
   const hasLocalEditRef = useRef(false);
   const idbReadyRef = useRef(!isIndexedDbAvailable());
@@ -119,6 +120,7 @@ export function useFreeNotes() {
       } else if (res.source === 'none') {
         void idbSet(FREE_NOTES_STORAGE_KEY, notes);
       }
+      setIsHydrated(true);
     });
     return () => {
       cancelled = true;
@@ -368,9 +370,22 @@ export function useFreeNotes() {
     setNotes((prev) => {
       const byId = new Map<string, FreeNote>();
       for (const n of prev) byId.set(n.id, n);
+      let changed = false;
       for (const n of incoming) {
-        if (!byId.has(n.id)) byId.set(n.id, n);
+        const existing = byId.get(n.id);
+        if (
+          !existing ||
+          existing.title !== n.title ||
+          existing.contentHtml !== n.contentHtml ||
+          existing.linkedEntity?.code !== n.linkedEntity?.code ||
+          existing.linkedEntity?.entityId !== n.linkedEntity?.entityId ||
+          existing.linkedEntity?.entityType !== n.linkedEntity?.entityType
+        ) {
+          byId.set(n.id, existing ? { ...existing, ...n } : n);
+          changed = true;
+        }
       }
+      if (!changed) return prev;
       return sortFreeNotes(Array.from(byId.values()));
     });
   }, []);
@@ -402,6 +417,7 @@ export function useFreeNotes() {
     restoreNote,
     togglePinNote,
     importNotes,
+    isHydrated,
     storageError,
     lastSavedAt,
     storageBackend: isIndexedDbAvailable() ? ('indexedDB' as const) : ('localStorage' as const),

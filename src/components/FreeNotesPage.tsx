@@ -107,7 +107,10 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   onPersistState,
 }) => {
   const [searchQuery, setSearchQuery] = useState(persistedState?.searchQuery ?? '');
-  const [selectedFolder, setSelectedFolder] = useState(persistedState?.selectedFolder ?? 'all');
+  const [selectedFolder, setSelectedFolder] = useState(() => {
+    const raw = persistedState?.selectedFolder;
+    return !raw || raw === 'Todas' ? 'all' : raw;
+  });
   const [focusMode, setFocusMode] = useState<boolean>(Boolean(persistedState?.focusMode));
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(
     Boolean(persistedState?.sidebarCollapsed)

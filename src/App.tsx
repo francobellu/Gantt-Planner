@@ -2306,6 +2306,7 @@ export function App({
 
   // Automatic idempotent migration of legacy statusComments into linked FreeNote pages (zero duplication)
   useEffect(() => {
+    if (!freeNotes.isHydrated) return;
     const hasUnmigrated =
       projects.some((p) => Array.isArray(p.statusComments) && p.statusComments.length > 0) ||
       items.some((it) => Array.isArray(it.statusComments) && it.statusComments.length > 0);
@@ -2323,10 +2324,11 @@ export function App({
       setProjects(result.nextProjects);
       setItems(result.nextItems);
     }
-  }, [projects, items, freeNotes.notes, freeNotes.bulkUpsertNotes]);
+  }, [freeNotes.isHydrated, projects, items, freeNotes.notes, freeNotes.bulkUpsertNotes]);
 
   // Keep linked note titles & codes automatically synchronized when Releases, Projects, or Tasks are renamed
   useEffect(() => {
+    if (!freeNotes.isHydrated) return;
     const synced = syncLinkedNoteTitlesFromPlan({
       releases,
       projects,
@@ -2336,7 +2338,7 @@ export function App({
     if (synced.length > 0) {
       freeNotes.bulkUpsertNotes(synced);
     }
-  }, [releases, projects, items, freeNotes.notes, freeNotes.bulkUpsertNotes]);
+  }, [freeNotes.isHydrated, releases, projects, items, freeNotes.notes, freeNotes.bulkUpsertNotes]);
 
   const handleUpdateNoteWithEntitySync = useCallback(
     (noteId: string, patch: Partial<FreeNote>) => {
@@ -2438,11 +2440,15 @@ export function App({
           ...(pageViewStateRef.current.notes || {
             activeNoteId: noteId,
             searchQuery: '',
-            selectedFolder: 'Todas',
+            selectedFolder: 'all',
             focusMode: false,
             sidebarCollapsed: false,
           }),
           activeNoteId: noteId,
+          selectedFolder:
+            pageViewStateRef.current.notes?.selectedFolder === 'Todas'
+              ? 'all'
+              : pageViewStateRef.current.notes?.selectedFolder || 'all',
         };
         navigateToViewRef.current('notes');
       },
