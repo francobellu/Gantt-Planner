@@ -1,15 +1,18 @@
-import React, { useMemo } from 'react';
-import { ExternalLink, FileText } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { ChevronDown, ChevronRight, ExternalLink, FileText, Layers } from 'lucide-react';
 import type {
   FreeNote,
   FreeNoteLinkedEntityType,
   FreeNoteMentionCandidate,
   FreeNoteMentionEntityType,
+  FreeNotesHierarchyData,
 } from '../../types/notes';
 import {
+  collectSubElementNotes,
   extractPlainTextFromNoteHtml,
   parseHtmlToAst,
   resolveLinkedNoteForEntity,
+  type SubElementNoteEntry,
 } from '../../utils/notesEngine';
 import { TextWithDateChips } from '../DateChipBadge';
 import type { NotionLiteEditorProps } from '../NotionLiteEditor';
@@ -17,6 +20,7 @@ import type { NotionLiteEditorProps } from '../NotionLiteEditor';
 export interface LinkedNoteBridge {
   notes: FreeNote[];
   notesMap: Map<string, FreeNote>;
+  planHierarchy?: FreeNotesHierarchyData;
   mentionCandidates: FreeNoteMentionCandidate[];
   liveEntityIds: Set<string>;
   EditorComponent: React.ComponentType<NotionLiteEditorProps>;
@@ -325,6 +329,152 @@ export const NoteHtmlPreview: React.FC<{
   );
 };
 
+export interface SubElementNotesSectionProps {
+  entityType: FreeNoteLinkedEntityType;
+  entityId: string;
+  notes: readonly FreeNote[] | Map<string, FreeNote>;
+  hierarchy?: FreeNotesHierarchyData;
+  onOpenNote: (noteId: string) => void;
+  compact?: boolean;
+}
+
+export const SubElementNotesSection: React.FC<SubElementNotesSectionProps> = ({
+  entityType,
+  entityId,
+  notes,
+  hierarchy,
+  onOpenNote,
+  compact = false,
+}) => {
+  const [expanded, setExpanded] = useState(true);
+  const { entries, totalNotesCount } = useMemo(
+    () =>
+      collectSubElementNotes({
+        entityType,
+        entityId,
+        notes,
+        hierarchy,
+      }),
+    [entityType, entityId, notes, hierarchy]
+  );
+
+  if (entries.length === 0) return null;
+
+  const renderEntry = (entry: SubElementNoteEntry, depth: number): React.ReactNode => (
+    <div
+      key={`${entry.entityType}-${entry.entityId}`}
+      data-testid={`subelement-note-card-${entry.entityId}`}
+      className={
+        depth > 0
+          ? 'ml-3 pl-2.5 border-l-2 border-[#E2E2DC] dark:border-zinc-800 space-y-1.5'
+          : 'space-y-1.5'
+      }
+    >
+      <div
+        className={`rounded-[6px] border border-[#E6E6E0] dark:border-zinc-800 bg-[#FAF9F6] dark:bg-zinc-900/60 ${
+          compact ? 'px-2.5 py-2' : 'px-3.5 py-2.5'
+        } space-y-1.5`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            {entry.entityType === 'project' ? (
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0"
+                style={{ backgroundColor: entry.color || '#6366F1' }}
+              />
+            ) : (
+              <span className="text-[11px] leading-none shrink-0">
+                {entry.isMilestone ? '◆' : '✅'}
+              </span>
+            )}
+            {entry.code && (
+              <span className="px-1.5 py-0.2 rounded-[3px] text-[9.5px] font-mono font-bold uppercase tracking-tight bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/70 shrink-0">
+                {entry.code}
+              </span>
+            )}
+            {entry.note ? (
+              <button
+                type="button"
+                data-testid={`subelement-note-open-${entry.note.id}`}
+                onClick={() => onOpenNote(entry.note!.id)}
+                className="text-left text-xs font-semibold text-[#0C0C09] dark:text-zinc-100 hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline truncate cursor-pointer"
+                title="Abrir nota del subelemento"
+              >
+                {entry.title}
+              </button>
+            ) : (
+              <span className="text-xs font-semibold text-[#55544E] dark:text-zinc-300 truncate">
+                {entry.title}
+              </span>
+            )}
+          </div>
+          {entry.note && (
+            <button
+              type="button"
+              onClick={() => onOpenNote(entry.note!.id)}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] text-[10px] font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 shrink-0 cursor-pointer transition"
+              title="Abrir esta nota"
+            >
+              <span>Abrir</span>
+              <ExternalLink className="w-2.5 h-2.5" />
+            </button>
+          )}
+        </div>
+
+        {entry.note && (
+          <div className={compact ? 'text-[11px]' : 'text-[12px]'}>
+            <NoteHtmlPreview html={entry.note.contentHtml} />
+          </div>
+        )}
+      </div>
+
+      {entry.children.length > 0 && (
+        <div className="space-y-1.5">
+          {entry.children.map((child) => renderEntry(child, depth + 1))}
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div
+      data-testid="linked-subelement-notes-section"
+      className={
+        compact
+          ? 'mt-3 pt-3 border-t border-[#E6E6E0] dark:border-zinc-800 space-y-2'
+          : 'mt-8 pt-5 border-t border-[#E6E6E0] dark:border-zinc-800 space-y-3'
+      }
+    >
+      <button
+        type="button"
+        data-testid="linked-subelement-notes-toggle"
+        onClick={() => setExpanded((v) => !v)}
+        className="w-full flex items-center justify-between gap-2 text-left group cursor-pointer"
+      >
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#55544E] dark:text-zinc-300 group-hover:text-[#0C0C09] dark:group-hover:text-white transition">
+          {expanded ? (
+            <ChevronDown className="w-3.5 h-3.5 text-indigo-500" />
+          ) : (
+            <ChevronRight className="w-3.5 h-3.5 text-indigo-500" />
+          )}
+          <Layers className="w-3.5 h-3.5 text-indigo-500" />
+          <span>
+            Notas de subelementos{' '}
+            <span className="font-mono text-[11px] opacity-75">({totalNotesCount})</span>
+          </span>
+        </span>
+        <span className="text-[10px] text-[#8A8A84] dark:text-zinc-500">
+          {entityType === 'release' ? 'Proyectos y tareas' : 'Tareas / Hitos'}
+        </span>
+      </button>
+
+      {expanded && (
+        <div className="space-y-2">{entries.map((entry) => renderEntry(entry, 0))}</div>
+      )}
+    </div>
+  );
+};
+
 export interface LinkedNoteSeguimientoEditorProps {
   entityType: FreeNoteLinkedEntityType;
   entityId: string;
@@ -365,7 +515,7 @@ export const LinkedNoteSeguimientoEditor: React.FC<LinkedNoteSeguimientoEditorPr
       bridge.onEnsureLinkedNote({
         entityType,
         entityId,
-        title: entityCode && !entityTitle.includes(entityCode) ? `${entityCode} · ${entityTitle}` : entityTitle,
+        title: entityTitle,
         code: entityCode,
         icon: entityIcon,
         linkedNoteId,
@@ -439,6 +589,15 @@ export const LinkedNoteSeguimientoEditor: React.FC<LinkedNoteSeguimientoEditorPr
           compact={compact}
         />
       </div>
+
+      <SubElementNotesSection
+        entityType={entityType}
+        entityId={entityId}
+        notes={bridge.notesMap}
+        hierarchy={bridge.planHierarchy}
+        onOpenNote={bridge.onOpenNoteInNotesPage}
+        compact={true}
+      />
     </div>
   );
 };

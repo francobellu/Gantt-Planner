@@ -57,6 +57,7 @@ import {
 } from '../utils/notesEngine';
 import { NotionLiteEditor } from './NotionLiteEditor';
 import { NotionNotesSidebar } from './notes/NotionNotesSidebar';
+import { SubElementNotesSection } from './notes/LinkedNoteSeguimientoEditor';
 import { computeIndentCollapseLayout } from './notes/tiptapExtensions';
 import { detectHashtagsInText } from '../utils/dateDetector';
 
@@ -1271,6 +1272,19 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                 onClickMention={onClickMention}
                 editorRef={editorRef}
               />
+
+              {/* Live descendant sub-element notes for linked Releases and Projects */}
+              {activeNote.linkedEntity && planHierarchy && (
+                <div className="pl-14 pr-7">
+                  <SubElementNotesSection
+                    entityType={activeNote.linkedEntity.entityType}
+                    entityId={activeNote.linkedEntity.entityId}
+                    notes={notes}
+                    hierarchy={planHierarchy}
+                    onOpenNote={onSelectNote}
+                  />
+                </div>
+              )}
             </div>
           )}
         </div>

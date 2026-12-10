@@ -2429,6 +2429,7 @@ export function App({
     () => ({
       notes: freeNotes.notes,
       notesMap: linkedNotesMap,
+      planHierarchy: notesPlanHierarchy,
       mentionCandidates: noteMentionCandidates,
       liveEntityIds,
       EditorComponent: NotionLiteEditor,
@@ -2460,6 +2461,7 @@ export function App({
       handleUpdateNoteWithEntitySync,
       freeNotes.setActiveNoteId,
       linkedNotesMap,
+      notesPlanHierarchy,
       noteMentionCandidates,
       liveEntityIds,
     ]

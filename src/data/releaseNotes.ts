@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.59.0',
+    date: '11 Dic 2026',
+    title: 'Notas de subelementos visibles en página de nota y panel lateral de Seguimiento',
+    isLatest: true,
+    features: [
+      'Nueva sección desplegable Notas de subelementos en FreeNotesPage para Releases (proyectos y tareas) y Proyectos (tareas/hitos) con acceso directo a cada subnota',
+      'Misma vista en vivo de notas de subelementos integrada en el panel lateral derecho de Seguimiento y Detalles sin duplicación de datos',
+    ],
+  },
+  {
     version: '1.58.2',
     date: '11 Dic 2026',
     title: 'Corrección de persistencia de Notas en IndexedDB al recargar',
-    isLatest: true,
     features: [
       'Filtrado el self-echo de BroadcastChannel con IDB_TAB_SENDER_ID en indexedDbStorage para que la misma pestaña no sobrescriba sus propias ediciones',
       'Reemplazado skipNextPersistRef por lastHydratedNotesRef por igualdad de referencia en useFreeNotes para que ninguna edición del usuario pueda omitirse al guardar en IndexedDB',

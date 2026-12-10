@@ -2423,3 +2423,93 @@ export function buildHierarchicalNoteGroups(
     freeNotesTree,
   };
 }
+
+export interface SubElementNoteEntry {
+  entityType: 'project' | 'task';
+  entityId: string;
+  title: string;
+  code?: string;
+  color?: string;
+  isMilestone?: boolean;
+  note?: FreeNote;
+  children: SubElementNoteEntry[];
+}
+
+function hasVisibleNoteContent(note: FreeNote | undefined): boolean {
+  if (!note) return false;
+  const html = note.contentHtml || '';
+  if (extractPlainTextFromNoteHtml(html).trim().length > 0) return true;
+  return html.includes('<table') || html.includes('<details') || html.includes('<img');
+}
+
+/**
+ * Collects live linked notes of descendant sub-elements for a Release (Projects -> Tasks)
+ * or a Project (Tasks/Milestones), reading directly from the single-source-of-truth FreeNotes list.
+ */
+export function collectSubElementNotes(params: {
+  entityType: FreeNoteLinkedEntityType;
+  entityId: string;
+  notes: readonly FreeNote[] | Map<string, FreeNote>;
+  hierarchy?: FreeNotesHierarchyData;
+}): { entries: SubElementNoteEntry[]; totalNotesCount: number } {
+  const { entityType, entityId, notes, hierarchy } = params;
+  if (!hierarchy || entityType === 'task') {
+    return { entries: [], totalNotesCount: 0 };
+  }
+
+  const lookup = notes instanceof Map ? notes : buildLinkedNoteLookupMap(notes);
+  let totalNotesCount = 0;
+
+  const collectProjectTasks = (projectId: string): SubElementNoteEntry[] => {
+    const out: SubElementNoteEntry[] = [];
+    for (const item of hierarchy.items) {
+      if (item.projectId !== projectId) continue;
+      const itemNote = resolveLinkedNoteForEntity(lookup, 'task', item.id, item.linkedNoteId);
+      if (!hasVisibleNoteContent(itemNote)) continue;
+      totalNotesCount += 1;
+      out.push({
+        entityType: 'task',
+        entityId: item.id,
+        title: itemNote!.title || item.name,
+        code:
+          itemNote!.linkedEntity?.code ||
+          extractTicketCode(item.name) ||
+          (item.taskIndex ? `T${item.taskIndex}` : undefined),
+        isMilestone: item.type === 'milestone',
+        note: itemNote,
+        children: [],
+      });
+    }
+    return out;
+  };
+
+  if (entityType === 'project') {
+    const entries = collectProjectTasks(entityId);
+    return { entries, totalNotesCount };
+  }
+
+  // entityType === 'release'
+  const entries: SubElementNoteEntry[] = [];
+  hierarchy.projects.forEach((proj, idx) => {
+    if (proj.releaseId !== entityId) return;
+    const rawProjNote = resolveLinkedNoteForEntity(lookup, 'project', proj.id, proj.linkedNoteId);
+    const projNote = hasVisibleNoteContent(rawProjNote) ? rawProjNote : undefined;
+    if (projNote) totalNotesCount += 1;
+    const taskChildren = collectProjectTasks(proj.id);
+    if (!projNote && taskChildren.length === 0) return;
+    entries.push({
+      entityType: 'project',
+      entityId: proj.id,
+      title: projNote?.title || proj.name,
+      code:
+        projNote?.linkedEntity?.code ||
+        extractTicketCode(proj.name) ||
+        `P${proj.projectIndex ?? idx + 1}`,
+      color: proj.color,
+      note: projNote,
+      children: taskChildren,
+    });
+  });
+
+  return { entries, totalNotesCount };
+}
