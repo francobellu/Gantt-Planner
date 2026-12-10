@@ -138,11 +138,12 @@ import { CalendarPage } from './components/CalendarPage';
 import { RichChipNavigationContext } from './components/DateChipBadge';
 import { extractCalendarEntriesFromPlan } from './utils/dateDetector';
 import { useFreeNotes } from './hooks/useFreeNotes';
-import type { FreeNoteMentionEntityType } from './types/notes';
+import type { FreeNote, FreeNoteMentionEntityType, FreeNotesHierarchyData } from './types/notes';
 import {
   buildLinkedNoteLookupMap,
   buildMentionCandidates,
   migrateLegacyStatusCommentsToNotes,
+  syncLinkedNoteTitlesFromPlan,
 } from './utils/notesEngine';
 import type { LinkedNoteBridge } from './components/notes/LinkedNoteSeguimientoEditor';
 import {
@@ -2324,6 +2325,86 @@ export function App({
     }
   }, [projects, items, freeNotes.notes, freeNotes.bulkUpsertNotes]);
 
+  // Keep linked note titles & codes automatically synchronized when Releases, Projects, or Tasks are renamed
+  useEffect(() => {
+    const synced = syncLinkedNoteTitlesFromPlan({
+      releases,
+      projects,
+      items,
+      notes: freeNotes.notes,
+    });
+    if (synced.length > 0) {
+      freeNotes.bulkUpsertNotes(synced);
+    }
+  }, [releases, projects, items, freeNotes.notes, freeNotes.bulkUpsertNotes]);
+
+  const handleUpdateNoteWithEntitySync = useCallback(
+    (noteId: string, patch: Partial<FreeNote>) => {
+      freeNotes.updateNote(noteId, patch);
+      if (typeof patch.title !== 'string') return;
+      const nextName = patch.title.trim();
+      if (!nextName) return;
+      const targetNote = freeNotes.notes.find((n) => n.id === noteId);
+      const linked = targetNote?.linkedEntity;
+      if (!linked) return;
+      if (linked.entityType === 'release') {
+        setReleases((prev) =>
+          prev.map((r) =>
+            r.id === linked.entityId && r.name.trim() !== nextName
+              ? { ...r, name: nextName }
+              : r
+          )
+        );
+      } else if (linked.entityType === 'project') {
+        setProjects((prev) =>
+          prev.map((p) =>
+            p.id === linked.entityId && p.name.trim() !== nextName
+              ? { ...p, name: nextName }
+              : p
+          )
+        );
+      } else if (linked.entityType === 'task') {
+        setItems((prev) =>
+          prev.map((it) =>
+            it.id === linked.entityId && it.name.trim() !== nextName
+              ? { ...it, name: nextName }
+              : it
+          )
+        );
+      }
+    },
+    [freeNotes.notes, freeNotes.updateNote]
+  );
+
+  const notesPlanHierarchy: FreeNotesHierarchyData = useMemo(
+    () => ({
+      releases: releases.map((r) => ({
+        id: r.id,
+        code: r.code,
+        name: r.name,
+        color: r.color,
+        linkedNoteId: r.linkedNoteId,
+      })),
+      projects: effectiveProjects.map((p, idx) => ({
+        id: p.id,
+        name: p.name,
+        releaseId: p.releaseId,
+        color: p.color,
+        projectIndex: p.projectIndex ?? idx + 1,
+        linkedNoteId: p.linkedNoteId,
+      })),
+      items: computedItems.map((it) => ({
+        id: it.id,
+        name: it.name,
+        projectId: it.projectId || '',
+        type: it.type,
+        taskIndex: it.taskIndex,
+        linkedNoteId: it.linkedNoteId,
+      })),
+    }),
+    [releases, effectiveProjects, computedItems]
+  );
+
   const handleUpdateRelease = useCallback((updatedRelease: Release) => {
     setReleases((prev) => prev.map((r) => (r.id === updatedRelease.id ? updatedRelease : r)));
   }, []);
@@ -2350,7 +2431,7 @@ export function App({
       liveEntityIds,
       EditorComponent: NotionLiteEditor,
       onEnsureLinkedNote: freeNotes.ensureLinkedNote,
-      onUpdateNote: freeNotes.updateNote,
+      onUpdateNote: handleUpdateNoteWithEntitySync,
       onOpenNoteInNotesPage: (noteId: string) => {
         freeNotes.setActiveNoteId(noteId);
         pageViewStateRef.current.notes = {
@@ -2370,7 +2451,7 @@ export function App({
     [
       freeNotes.notes,
       freeNotes.ensureLinkedNote,
-      freeNotes.updateNote,
+      handleUpdateNoteWithEntitySync,
       freeNotes.setActiveNoteId,
       linkedNotesMap,
       noteMentionCandidates,
@@ -4634,13 +4715,14 @@ export function App({
             activeNoteId={freeNotes.activeNoteId}
             onSelectNote={freeNotes.setActiveNoteId}
             onCreateNote={freeNotes.createNote}
-            onUpdateNote={freeNotes.updateNote}
+            onUpdateNote={handleUpdateNoteWithEntitySync}
             onDuplicateNote={freeNotes.duplicateNote}
             onDeleteNote={freeNotes.deleteNote}
             onRestoreNote={freeNotes.restoreNote}
             onTogglePinNote={freeNotes.togglePinNote}
             mentionCandidates={noteMentionCandidates}
             liveEntityIds={liveEntityIds}
+            planHierarchy={notesPlanHierarchy}
             onClickMention={handleNavigateFromNoteMention}
             onBackToGantt={() => navigateToView('gantt')}
             storageError={freeNotes.storageError}

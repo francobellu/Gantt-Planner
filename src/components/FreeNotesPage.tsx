@@ -30,6 +30,8 @@ import type {
   FreeNoteMentionCandidate,
   FreeNoteMentionEntityType,
   FreeNotePageWidthConfig,
+  FreeNotesHierarchyData,
+  FreeNotesOrganizationMode,
   FreeNotesViewStateSnapshot,
   FreeNoteTemplate,
 } from '../types/notes';
@@ -44,11 +46,13 @@ import {
   FREE_NOTE_PAGE_WIDTH_MIN_PX,
   FREE_NOTE_PAGE_WIDTH_PRESETS,
   FREE_NOTE_TEMPLATES,
+  loadFreeNotesOrgMode,
   loadFreeNotePageWidthConfig,
   normalizeFreeNotePageWidthConfig,
   noteHtmlToMarkdown,
   noteHtmlToTeamsFriendlyHtml,
   resolveFreeNotePageWidthPx,
+  saveFreeNotesOrgMode,
   saveFreeNotePageWidthConfig,
 } from '../utils/notesEngine';
 import { NotionLiteEditor } from './NotionLiteEditor';
@@ -77,6 +81,7 @@ export interface FreeNotesPageProps {
     label: string;
   }) => void;
   onBackToGantt: () => void;
+  planHierarchy?: FreeNotesHierarchyData;
   storageError?: string | null;
   persistedState?: Partial<FreeNotesViewStateSnapshot>;
   onPersistState?: (snapshot: FreeNotesViewStateSnapshot) => void;
@@ -96,6 +101,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   liveEntityIds,
   onClickMention,
   onBackToGantt,
+  planHierarchy,
   storageError,
   persistedState,
   onPersistState,
@@ -116,6 +122,9 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     }
     return loadFreeNotePageWidthConfig();
   });
+  const [organizationMode, setOrganizationMode] = useState<FreeNotesOrganizationMode>(
+    () => persistedState?.organizationMode ?? loadFreeNotesOrgMode()
+  );
   const [widthMenuOpen, setWidthMenuOpen] = useState(false);
   const [isResizingPage, setIsResizingPage] = useState(false);
   const [canvasViewportWidth, setCanvasViewportWidth] = useState<number>(1440);
@@ -155,6 +164,10 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   }, [pageWidthConfig]);
 
   useEffect(() => {
+    saveFreeNotesOrgMode(organizationMode);
+  }, [organizationMode]);
+
+  useEffect(() => {
     onPersistStateRef.current?.({
       activeNoteId,
       searchQuery,
@@ -164,6 +177,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
       sidebarWidth,
       pageWidthMode: pageWidthConfig.mode,
       pageWidthPx: pageWidthConfig.customWidthPx,
+      organizationMode,
     });
   }, [
     activeNoteId,
@@ -173,6 +187,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     sidebarCollapsed,
     sidebarWidth,
     pageWidthConfig,
+    organizationMode,
   ]);
 
   useEffect(() => {
@@ -481,6 +496,9 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
           onDeleteNote={handleSoftDelete}
           onCollapseSidebar={() => setSidebarCollapsed(true)}
           onBackToGantt={onBackToGantt}
+          planHierarchy={planHierarchy}
+          organizationMode={organizationMode}
+          onChangeOrganizationMode={setOrganizationMode}
           width={sidebarWidth}
           onChangeWidth={setSidebarWidth}
           searchInputRef={searchInputRef}

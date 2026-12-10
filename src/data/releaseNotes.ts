@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.58.0',
+    date: '11 Dic 2026',
+    title: 'Sincronización bidireccional de nombres y vista jerárquica en Notas',
+    isLatest: true,
+    features: [
+      'Sincronización automática bidireccional entre el nombre de Release, Proyecto o Tarea y el título de su nota vinculada (con actualización de código/ticket)',
+      'Nuevo selector Jerarquía (Release → Proyecto → Tarea) vs Manual en la barra lateral de Notas Libres, conservando siempre la posición manual elegida por el usuario',
+    ],
+  },
+  {
     version: '1.57.1',
     date: '10 Dic 2026',
     title: 'Corrección del botón Abrir en Notas desde Seguimiento',
-    isLatest: true,
     features: [
       'Eliminado closure obsoleto de navigateToView dentro de linkedNoteBridge (usando navigateToViewRef.current) que impedía volver a Notas tras navegar al Cronograma',
       'Sincronizado pageViewStateRef.current.notes.activeNoteId al abrir una nota vinculada para que FreeNotesPage siempre abra la nota seleccionada y no la anterior',

@@ -1,5 +1,34 @@
 export const FREE_NOTES_STORAGE_KEY = 'ganttflow_free_notes_v1';
 export const FREE_NOTES_PAGE_WIDTH_STORAGE_KEY = 'ganttflow_free_notes_page_width_v1';
+export const FREE_NOTES_ORG_MODE_STORAGE_KEY = 'ganttflow_free_notes_org_mode_v1';
+
+export type FreeNotesOrganizationMode = 'manual' | 'hierarchy';
+
+export interface FreeNotesHierarchyData {
+  releases: Array<{
+    id: string;
+    code: string;
+    name: string;
+    color?: string;
+    linkedNoteId?: string;
+  }>;
+  projects: Array<{
+    id: string;
+    name: string;
+    releaseId?: string;
+    color?: string;
+    projectIndex?: number;
+    linkedNoteId?: string;
+  }>;
+  items: Array<{
+    id: string;
+    name: string;
+    projectId: string;
+    type?: 'task' | 'milestone';
+    taskIndex?: number;
+    linkedNoteId?: string;
+  }>;
+}
 
 export type FreeNotePageWidthMode = 'narrow' | 'standard' | 'wide' | 'full' | 'custom';
 
@@ -61,4 +90,5 @@ export interface FreeNotesViewStateSnapshot {
   sidebarWidth?: number;
   pageWidthMode?: FreeNotePageWidthMode;
   pageWidthPx?: number;
+  organizationMode?: FreeNotesOrganizationMode;
 }

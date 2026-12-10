@@ -4509,7 +4509,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.57.1', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.58.0', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5324,7 +5324,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.57.1', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.58.0', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5498,7 +5498,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.57.1', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.58.0', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6022,8 +6022,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.57.1
-  assert.equal(pkg.version, '1.57.1', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.58.0
+  assert.equal(pkg.version, '1.58.0', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6113,7 +6113,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.57.1', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.58.0', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6177,7 +6177,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.57.1') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.57.1');
+    assert.ok(settingsHtml.includes('v1.58.0') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.58.0');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6313,14 +6313,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.57.1');
+    assert.strictEqual(mod.APP_VERSION, '1.58.0');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.57.1', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.58.0', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.57.1 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.58.0 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -8065,7 +8065,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.57.1', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.58.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8266,7 +8266,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.57.1', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.58.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8347,8 +8347,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.57.1 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.57.1 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.58.0 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.58.0 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8359,7 +8359,7 @@ test('Test 75: v1.57.1 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.57.1', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.58.0', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8421,9 +8421,9 @@ test('Test 75: v1.57.1 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.57.1', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.57.1', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.57.1 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.58.0', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.58.0', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.58.0 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8620,7 +8620,7 @@ test('Test 75: v1.57.1 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.57.1 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.58.0 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -19026,6 +19026,171 @@ test('Legacy {c:#HEX} color tokens migrate to <span style="color:..."> and auto-
       'Repaired note must preserve the red color as a proper HTML span'
     );
   } finally {
+    await fs.unlink(tmpFile).catch(() => {});
+  }
+});
+
+test('Bidirectional linked note title sync & hierarchical Release/Project/Task sidebar mode', async () => {
+  const esbuild = await import('esbuild');
+  const fs = await import('node:fs/promises');
+  const path = await import('node:path');
+  const { pathToFileURL } = await import('node:url');
+  const React = (await import('react')).default;
+  const { renderToString } = await import('react-dom/server');
+
+  const tmpEntry = path.resolve(process.cwd(), `tests/tmp_hier_entry_${Date.now()}.ts`);
+  const tmpFile = path.resolve(process.cwd(), `tests/tmp_hier_bundle_${Date.now()}.mjs`);
+  try {
+    await fs.writeFile(
+      tmpEntry,
+      `
+        export {
+          syncLinkedNoteTitlesFromPlan,
+          buildHierarchicalNoteGroups,
+        } from '../src/utils/notesEngine.ts';
+        export { FreeNotesPage } from '../src/components/FreeNotesPage.tsx';
+      `,
+      'utf8'
+    );
+    await esbuild.build({
+      entryPoints: [tmpEntry],
+      bundle: true,
+      format: 'esm',
+      outfile: tmpFile,
+      platform: 'node',
+      packages: 'external',
+      jsx: 'automatic',
+    });
+
+    const mod = await import(pathToFileURL(tmpFile).href + '?t=' + Date.now());
+
+    const releases = [
+      { id: 'r1', code: '26.12', name: 'Release Diciembre Renombrada', color: '#059669' },
+      { id: 'r-empty', code: '27.01', name: 'Release Vacía' },
+    ];
+    const projects = [
+      { id: 'p1', name: 'HDEV-900: Proyecto Renombrado', releaseId: 'r1', projectIndex: 1 },
+      { id: 'p2', name: 'Proyecto Sin Release', projectIndex: 2 },
+    ];
+    const items = [
+      { id: 't1', projectId: 'p1', name: 'DIGI-444: Tarea Renombrada', type: 'task', taskIndex: 1 },
+    ];
+    const notes = [
+      {
+        id: 'n-rel',
+        title: 'Nombre Viejo Release',
+        contentHtml: '<p>Notas release</p>',
+        folder: 'Seguimiento',
+        tags: [],
+        linkedEntity: { entityType: 'release', entityId: 'r1', code: 'OLD' },
+        createdAt: '2026-12-10T10:00:00Z',
+        updatedAt: '2026-12-10T10:00:00Z',
+      },
+      {
+        id: 'n-proj',
+        title: 'Nombre Viejo Proyecto',
+        contentHtml: '<p>Notas proyecto</p>',
+        folder: 'Seguimiento',
+        tags: [],
+        linkedEntity: { entityType: 'project', entityId: 'p1', code: 'P1' },
+        createdAt: '2026-12-10T10:00:00Z',
+        updatedAt: '2026-12-10T10:00:00Z',
+      },
+      {
+        id: 'n-task',
+        title: 'Nombre Viejo Tarea',
+        contentHtml: '<p>Notas tarea</p>',
+        folder: 'Seguimiento',
+        tags: [],
+        linkedEntity: { entityType: 'task', entityId: 't1', code: 'T1' },
+        createdAt: '2026-12-10T10:00:00Z',
+        updatedAt: '2026-12-10T10:00:00Z',
+      },
+      {
+        id: 'n-unassigned',
+        title: 'Proyecto Sin Release',
+        contentHtml: '<p>Notas sin release</p>',
+        folder: 'Seguimiento',
+        tags: [],
+        linkedEntity: { entityType: 'project', entityId: 'p2', code: 'P2' },
+        createdAt: '2026-12-10T10:00:00Z',
+        updatedAt: '2026-12-10T10:00:00Z',
+      },
+      {
+        id: 'n-free',
+        title: 'Nota Libre Independiente',
+        contentHtml: '<p>Contenido libre</p>',
+        folder: 'General',
+        tags: [],
+        createdAt: '2026-12-10T10:00:00Z',
+        updatedAt: '2026-12-10T10:00:00Z',
+      },
+    ];
+
+    // 1. Plan -> Note title & code sync
+    const synced = mod.syncLinkedNoteTitlesFromPlan({ releases, projects, items, notes });
+    assert.equal(synced.length, 3, 'Should sync all 3 renamed entities');
+    assert.equal(synced.find((n) => n.id === 'n-rel').title, 'Release Diciembre Renombrada');
+    assert.equal(synced.find((n) => n.id === 'n-rel').linkedEntity.code, '26.12');
+    assert.equal(synced.find((n) => n.id === 'n-proj').title, 'HDEV-900: Proyecto Renombrado');
+    assert.equal(synced.find((n) => n.id === 'n-proj').linkedEntity.code, 'HDEV-900');
+    assert.equal(synced.find((n) => n.id === 'n-task').title, 'DIGI-444: Tarea Renombrada');
+    assert.equal(synced.find((n) => n.id === 'n-task').linkedEntity.code, 'DIGI-444');
+
+    // Re-running sync on already-synced notes must produce 0 updates (idempotent)
+    const syncedMap = new Map(synced.map((n) => [n.id, n]));
+    const updatedNotes = notes.map((n) => syncedMap.get(n.id) || n);
+    assert.equal(
+      mod.syncLinkedNoteTitlesFromPlan({ releases, projects, items, notes: updatedNotes }).length,
+      0
+    );
+
+    // 2. Hierarchical organization Release -> Project -> Task + Unassigned + Free Notes
+    const hierarchy = { releases, projects, items };
+    const groups = mod.buildHierarchicalNoteGroups(updatedNotes, hierarchy);
+    assert.equal(groups.releaseGroups.length, 1, 'Empty release must be omitted');
+    assert.equal(groups.releaseGroups[0].entityId, 'r1');
+    assert.equal(groups.releaseGroups[0].note.id, 'n-rel');
+    assert.equal(groups.releaseGroups[0].projects.length, 1);
+    assert.equal(groups.releaseGroups[0].projects[0].note.id, 'n-proj');
+    assert.equal(groups.releaseGroups[0].projects[0].tasks.length, 1);
+    assert.equal(groups.releaseGroups[0].projects[0].tasks[0].note.id, 'n-task');
+    assert.equal(groups.unassignedProjects.length, 1);
+    assert.equal(groups.unassignedProjects[0].note.id, 'n-unassigned');
+    assert.equal(groups.freeNotesTree.length, 1);
+    assert.equal(groups.freeNotesTree[0].note.id, 'n-free');
+
+    // 3. FreeNotesPage SSR renders org mode toggle & hierarchy tree
+    const html = renderToString(
+      React.createElement(mod.FreeNotesPage, {
+        notes: updatedNotes,
+        activeNoteId: 'n-task',
+        onSelectNote: () => {},
+        onCreateNote: () => updatedNotes[0],
+        onUpdateNote: () => {},
+        onDuplicateNote: () => {},
+        onDeleteNote: () => {},
+        onRestoreNote: () => {},
+        onTogglePinNote: () => {},
+        mentionCandidates: [],
+        liveEntityIds: new Set(['r1', 'p1', 't1', 'p2']),
+        onClickMention: () => {},
+        onBackToGantt: () => {},
+        planHierarchy: hierarchy,
+        persistedState: { organizationMode: 'hierarchy' },
+      })
+    );
+    assert.ok(html.includes('data-testid="notes-org-mode-toggle"'));
+    assert.ok(html.includes('data-testid="notes-org-mode-hierarchy"'));
+    assert.ok(html.includes('data-testid="notes-org-mode-manual"'));
+    assert.ok(html.includes('data-testid="notes-hierarchy-tree"'));
+    assert.ok(html.includes('Release Diciembre Renombrada'));
+    assert.ok(html.includes('HDEV-900: Proyecto Renombrado'));
+    assert.ok(html.includes('DIGI-444: Tarea Renombrada'));
+    assert.ok(html.includes('Sin Release'));
+    assert.ok(html.includes('Nota Libre Independiente'));
+  } finally {
+    await fs.unlink(tmpEntry).catch(() => {});
     await fs.unlink(tmpFile).catch(() => {});
   }
 });

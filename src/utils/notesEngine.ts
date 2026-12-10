@@ -7,9 +7,14 @@ import type {
   FreeNoteMentionCandidate,
   FreeNotePageWidthConfig,
   FreeNotePageWidthMode,
+  FreeNotesHierarchyData,
+  FreeNotesOrganizationMode,
   FreeNoteTemplate,
 } from '../types/notes';
-import { FREE_NOTES_PAGE_WIDTH_STORAGE_KEY } from '../types/notes';
+import {
+  FREE_NOTES_ORG_MODE_STORAGE_KEY,
+  FREE_NOTES_PAGE_WIDTH_STORAGE_KEY,
+} from '../types/notes';
 
 export const DEFAULT_NOTE_FOLDERS = ['General', 'Comités', 'Releases', 'Decisiones', 'Seguimiento'];
 
@@ -2129,7 +2134,7 @@ export function migrateLegacyStatusCommentsToNotes(params: {
     const noteId = buildDefaultLinkedNoteId('project', proj.id);
     const note: FreeNote = {
       id: noteId,
-      title: ticket ? proj.name : `${code} · ${proj.name}`,
+      title: proj.name.trim() || code,
       icon: '📁',
       contentHtml: statusCommentsToNoteHtml(proj.statusComments),
       folder: 'Seguimiento',
@@ -2168,7 +2173,7 @@ export function migrateLegacyStatusCommentsToNotes(params: {
     const noteId = buildDefaultLinkedNoteId('task', item.id);
     const note: FreeNote = {
       id: noteId,
-      title: ticket ? item.name : code ? `${code} · ${item.name}` : item.name,
+      title: item.name.trim() || code || 'Tarea sin título',
       icon: item.type === 'milestone' ? '◆' : '✅',
       contentHtml: statusCommentsToNoteHtml(item.statusComments),
       folder: 'Seguimiento',
@@ -2190,5 +2195,231 @@ export function migrateLegacyStatusCommentsToNotes(params: {
     createdNotes,
     nextProjects,
     nextItems,
+  };
+}
+
+/**
+ * Synchronizes linked FreeNote titles & entity codes from the live Cronograma plan
+ * (Releases, Projects, Tasks/Milestones). Compares trimmed titles so active typing
+ * with trailing spaces does not fight the user's cursor.
+ */
+export function syncLinkedNoteTitlesFromPlan(params: {
+  releases: readonly Release[];
+  projects: readonly GanttProject[];
+  items: readonly GanttItem[];
+  notes: readonly FreeNote[];
+}): FreeNote[] {
+  const { releases, projects, items, notes } = params;
+  const releaseById = new Map(releases.map((r) => [r.id, r]));
+  const projectById = new Map(projects.map((p, idx) => [p.id, { project: p, idx }]));
+  const itemById = new Map(items.map((it) => [it.id, it]));
+
+  const updated: FreeNote[] = [];
+
+  for (const note of notes) {
+    if (!note.linkedEntity) continue;
+    const { entityType, entityId, code: prevCode } = note.linkedEntity;
+    let expectedTitle: string | null = null;
+    let expectedCode: string | undefined = prevCode;
+
+    if (entityType === 'release') {
+      const rel = releaseById.get(entityId);
+      if (!rel) continue;
+      expectedTitle = (rel.name || rel.code || '').trim();
+      expectedCode = rel.code || undefined;
+    } else if (entityType === 'project') {
+      const entry = projectById.get(entityId);
+      if (!entry) continue;
+      const { project, idx } = entry;
+      expectedTitle = (project.name || '').trim();
+      expectedCode = extractTicketCode(project.name) || `P${project.projectIndex ?? idx + 1}`;
+    } else if (entityType === 'task') {
+      const item = itemById.get(entityId);
+      if (!item) continue;
+      expectedTitle = (item.name || '').trim();
+      expectedCode =
+        extractTicketCode(item.name) || (item.taskIndex ? `T${item.taskIndex}` : undefined);
+    }
+
+    if (!expectedTitle) continue;
+    const titleChanged = note.title.trim() !== expectedTitle;
+    const codeChanged = (prevCode || undefined) !== (expectedCode || undefined);
+    if (titleChanged || codeChanged) {
+      updated.push({
+        ...note,
+        title: titleChanged ? expectedTitle : note.title,
+        linkedEntity: {
+          ...note.linkedEntity,
+          ...(expectedCode ? { code: expectedCode } : { code: undefined }),
+        },
+      });
+    }
+  }
+
+  return updated;
+}
+
+export function loadFreeNotesOrgMode(): FreeNotesOrganizationMode {
+  if (typeof window === 'undefined') return 'manual';
+  try {
+    const raw = window.localStorage.getItem(FREE_NOTES_ORG_MODE_STORAGE_KEY);
+    return raw === 'hierarchy' ? 'hierarchy' : 'manual';
+  } catch {
+    return 'manual';
+  }
+}
+
+export function saveFreeNotesOrgMode(mode: FreeNotesOrganizationMode): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(FREE_NOTES_ORG_MODE_STORAGE_KEY, mode);
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export interface HierarchicalTaskNoteNode {
+  entityId: string;
+  label: string;
+  code?: string;
+  isMilestone: boolean;
+  note: FreeNote;
+}
+
+export interface HierarchicalProjectNoteGroup {
+  entityId: string;
+  label: string;
+  code?: string;
+  color?: string;
+  note?: FreeNote;
+  tasks: HierarchicalTaskNoteNode[];
+}
+
+export interface HierarchicalReleaseNoteGroup {
+  entityId: string;
+  code: string;
+  label: string;
+  color?: string;
+  note?: FreeNote;
+  projects: HierarchicalProjectNoteGroup[];
+}
+
+export interface HierarchicalNotesViewData {
+  releaseGroups: HierarchicalReleaseNoteGroup[];
+  unassignedProjects: HierarchicalProjectNoteGroup[];
+  freeNotesTree: FreeNoteTreeNode[];
+}
+
+/**
+ * Organizes displayed notes into the live Cronograma hierarchy:
+ * Release -> Project -> Task/Milestone, plus a separate tree for unlinked free notes.
+ * Only Releases/Projects that own a note (directly or via descendants) are included.
+ */
+export function buildHierarchicalNoteGroups(
+  displayedNotes: readonly FreeNote[],
+  hierarchy?: FreeNotesHierarchyData
+): HierarchicalNotesViewData {
+  if (!hierarchy) {
+    return {
+      releaseGroups: [],
+      unassignedProjects: [],
+      freeNotesTree: buildFreeNoteTree(displayedNotes),
+    };
+  }
+
+  const displayedById = new Map(displayedNotes.map((n) => [n.id, n]));
+  const lookup = buildLinkedNoteLookupMap(displayedNotes);
+  const consumedNoteIds = new Set<string>();
+
+  const pickNote = (
+    entityType: FreeNoteLinkedEntityType,
+    entityId: string,
+    linkedNoteId?: string
+  ): FreeNote | undefined => {
+    const resolved = resolveLinkedNoteForEntity(lookup, entityType, entityId, linkedNoteId);
+    if (!resolved || !displayedById.has(resolved.id)) return undefined;
+    consumedNoteIds.add(resolved.id);
+    return resolved;
+  };
+
+  const itemsByProject = new Map<string, FreeNotesHierarchyData['items']>();
+  for (const item of hierarchy.items) {
+    const arr = itemsByProject.get(item.projectId) || [];
+    arr.push(item);
+    itemsByProject.set(item.projectId, arr);
+  }
+
+  const buildProjectGroup = (
+    proj: FreeNotesHierarchyData['projects'][number],
+    idx: number
+  ): HierarchicalProjectNoteGroup | null => {
+    const projNote = pickNote('project', proj.id, proj.linkedNoteId);
+    const projItems = itemsByProject.get(proj.id) || [];
+    const taskNodes: HierarchicalTaskNoteNode[] = [];
+    for (const it of projItems) {
+      const itNote = pickNote('task', it.id, it.linkedNoteId);
+      if (itNote) {
+        taskNodes.push({
+          entityId: it.id,
+          label: itNote.title || it.name,
+          code:
+            itNote.linkedEntity?.code ||
+            extractTicketCode(it.name) ||
+            (it.taskIndex ? `T${it.taskIndex}` : undefined),
+          isMilestone: it.type === 'milestone',
+          note: itNote,
+        });
+      }
+    }
+    if (!projNote && taskNodes.length === 0) return null;
+    return {
+      entityId: proj.id,
+      label: projNote?.title || proj.name,
+      code:
+        projNote?.linkedEntity?.code ||
+        extractTicketCode(proj.name) ||
+        `P${proj.projectIndex ?? idx + 1}`,
+      color: proj.color,
+      note: projNote,
+      tasks: taskNodes,
+    };
+  };
+
+  const releaseIds = new Set(hierarchy.releases.map((r) => r.id));
+  const releaseGroups: HierarchicalReleaseNoteGroup[] = [];
+
+  for (const rel of hierarchy.releases) {
+    const relNote = pickNote('release', rel.id, rel.linkedNoteId);
+    const relProjects: HierarchicalProjectNoteGroup[] = [];
+    hierarchy.projects.forEach((proj, idx) => {
+      if (proj.releaseId !== rel.id) return;
+      const pg = buildProjectGroup(proj, idx);
+      if (pg) relProjects.push(pg);
+    });
+    if (!relNote && relProjects.length === 0) continue;
+    releaseGroups.push({
+      entityId: rel.id,
+      code: rel.code,
+      label: relNote?.title || rel.name || rel.code,
+      color: rel.color,
+      note: relNote,
+      projects: relProjects,
+    });
+  }
+
+  const unassignedProjects: HierarchicalProjectNoteGroup[] = [];
+  hierarchy.projects.forEach((proj, idx) => {
+    if (proj.releaseId && releaseIds.has(proj.releaseId)) return;
+    const pg = buildProjectGroup(proj, idx);
+    if (pg) unassignedProjects.push(pg);
+  });
+
+  const remainingNotes = displayedNotes.filter((n) => !consumedNoteIds.has(n.id));
+  const freeNotesTree = buildFreeNoteTree(remainingNotes);
+
+  return {
+    releaseGroups,
+    unassignedProjects,
+    freeNotesTree,
   };
 }
