@@ -2353,7 +2353,17 @@ export function App({
       onUpdateNote: freeNotes.updateNote,
       onOpenNoteInNotesPage: (noteId: string) => {
         freeNotes.setActiveNoteId(noteId);
-        navigateToView('notes');
+        pageViewStateRef.current.notes = {
+          ...(pageViewStateRef.current.notes || {
+            activeNoteId: noteId,
+            searchQuery: '',
+            selectedFolder: 'Todas',
+            focusMode: false,
+            sidebarCollapsed: false,
+          }),
+          activeNoteId: noteId,
+        };
+        navigateToViewRef.current('notes');
       },
       onClickMention: (mention) => handleNavigateFromNoteMention(mention),
     }),

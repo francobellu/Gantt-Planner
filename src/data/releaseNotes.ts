@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.57.1',
+    date: '10 Dic 2026',
+    title: 'Corrección del botón Abrir en Notas desde Seguimiento',
+    isLatest: true,
+    features: [
+      'Eliminado closure obsoleto de navigateToView dentro de linkedNoteBridge (usando navigateToViewRef.current) que impedía volver a Notas tras navegar al Cronograma',
+      'Sincronizado pageViewStateRef.current.notes.activeNoteId al abrir una nota vinculada para que FreeNotesPage siempre abra la nota seleccionada y no la anterior',
+    ],
+  },
+  {
     version: '1.57.0',
     date: '10 Dic 2026',
     title: 'Limpieza de barras en Notas, coloreado de celdas en tablas y título enlazado',
-    isLatest: true,
     features: [
       'Eliminada la barra superior fija de edición duplicada (manteniendo menú flotante al seleccionar, /, @ y moviendo Colapsar todo a la cabecera)',
       'Eliminados los tiradores y barras [+] redundantes sobre tablas y movida la barra de opciones de tabla flotante justo encima de la tabla activa con selector de color de fondo de celdas',
