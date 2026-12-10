@@ -19,7 +19,6 @@ import {
   idbGet,
   idbSet,
   isIndexedDbAvailable,
-  migrateKeyFromLocalStorageToIdb,
   subscribeIdbUpdates,
 } from '../utils/indexedDbStorage';
 
@@ -30,18 +29,51 @@ function createNoteId(): string {
   return `note-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-function loadInitialFreeNotes(): FreeNote[] {
+const LOCAL_MIRROR_MAX_CHARS = 750_000; // ~1.5 MB UTF-16 safety cap for synchronous localStorage mirror
+
+function getMaxNoteUpdatedMs(list: readonly FreeNote[]): number {
+  let max = 0;
+  for (const n of list) {
+    const t = Date.parse(n.updatedAt || n.createdAt || '') || 0;
+    if (t > max) max = t;
+  }
+  return max;
+}
+
+function readLocalStorageMirrorNotes(): FreeNote[] | null {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       const raw = window.localStorage.getItem(FREE_NOTES_STORAGE_KEY);
-      if (raw === null) {
-        return [createDefaultWelcomeNote()];
-      }
+      if (raw === null) return null;
       const parsed = JSON.parse(raw);
       return sortFreeNotes(sanitizeFreeNotesList(parsed));
     }
   } catch {
-    // Fallback below
+    // ignore malformed localStorage mirror
+  }
+  return null;
+}
+
+function writeLocalStorageMirror(nextNotes: FreeNote[]): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    const serialized = JSON.stringify(nextNotes);
+    if (serialized.length > LOCAL_MIRROR_MAX_CHARS) {
+      // Notes exceed safe localStorage mirror cap (e.g. embedded images): rely on IndexedDB
+      window.localStorage.removeItem(FREE_NOTES_STORAGE_KEY);
+      return false;
+    }
+    window.localStorage.setItem(FREE_NOTES_STORAGE_KEY, serialized);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function loadInitialFreeNotes(): FreeNote[] {
+  const fromLocal = readLocalStorageMirrorNotes();
+  if (fromLocal !== null && fromLocal.length > 0) {
+    return fromLocal;
   }
   return [createDefaultWelcomeNote()];
 }
@@ -75,21 +107,16 @@ export function useFreeNotes() {
 
   const persistNotes = useCallback(
     (nextNotes: FreeNote[]) => {
+      // Synchronous safety mirror in localStorage (<1.5 MB) so immediate F5/Cmd+R reload
+      // or a hung/blocked browser IndexedDB NEVER loses notes.
+      const mirroredLocally = writeLocalStorageMirror(nextNotes);
       if (isIndexedDbAvailable()) {
         void idbSet(FREE_NOTES_STORAGE_KEY, nextNotes).then((ok) => {
           if (ok) {
             broadcastIdbUpdate(FREE_NOTES_STORAGE_KEY);
-            try {
-              if (
-                typeof window !== 'undefined' &&
-                window.localStorage &&
-                window.localStorage.getItem(FREE_NOTES_STORAGE_KEY) !== null
-              ) {
-                window.localStorage.removeItem(FREE_NOTES_STORAGE_KEY);
-              }
-            } catch {
-              // ignore cleanup errors
-            }
+            setStorageError(null);
+            setLastSavedAt(new Date().toISOString());
+          } else if (mirroredLocally) {
             setStorageError(null);
             setLastSavedAt(new Date().toISOString());
           } else {
@@ -98,35 +125,67 @@ export function useFreeNotes() {
         });
         return;
       }
-      persistToLocalStorageFallback(nextNotes);
+      if (mirroredLocally) {
+        setStorageError(null);
+        setLastSavedAt(new Date().toISOString());
+      } else {
+        persistToLocalStorageFallback(nextNotes);
+      }
     },
     [persistToLocalStorageFallback]
   );
 
-  // Hydrate / migrate existing notes from localStorage into IndexedDB on mount
+  // Hydrate from IndexedDB on mount, reconciling with the synchronous localStorage mirror
   useEffect(() => {
     if (!isIndexedDbAvailable()) return;
     let cancelled = false;
-    void migrateKeyFromLocalStorageToIdb<FreeNote[]>(
-      FREE_NOTES_STORAGE_KEY,
-      sanitizeFreeNotesList
-    ).then((res) => {
+    const localMirror = readLocalStorageMirrorNotes();
+    void idbGet<unknown>(FREE_NOTES_STORAGE_KEY).then((rawIdb) => {
       if (cancelled) return;
       idbReadyRef.current = true;
-      if (res.value && res.value.length > 0 && !hasLocalEditRef.current) {
-        const sorted = sortFreeNotes(res.value);
-        lastHydratedNotesRef.current = sorted;
-        setNotes(sorted);
-        setStorageError(null);
-      } else if (res.source === 'none') {
-        void idbSet(FREE_NOTES_STORAGE_KEY, notes);
+      const idbNotes =
+        rawIdb !== null ? sortFreeNotes(sanitizeFreeNotesList(rawIdb)) : null;
+
+      if (!hasLocalEditRef.current) {
+        const idbHasNotes = Boolean(idbNotes && idbNotes.length > 0);
+        const localHasNotes = Boolean(localMirror && localMirror.length > 0);
+
+        if (idbHasNotes && localHasNotes) {
+          // Pick whichever snapshot is newer (or has more notes if timestamps tie)
+          const idbMax = getMaxNoteUpdatedMs(idbNotes!);
+          const localMax = getMaxNoteUpdatedMs(localMirror!);
+          const useIdb =
+            idbMax > localMax || (idbMax === localMax && idbNotes!.length >= localMirror!.length);
+          if (useIdb) {
+            lastHydratedNotesRef.current = idbNotes!;
+            setNotes(idbNotes!);
+            writeLocalStorageMirror(idbNotes!);
+          } else {
+            lastHydratedNotesRef.current = localMirror!;
+            setNotes(localMirror!);
+            void idbSet(FREE_NOTES_STORAGE_KEY, localMirror!);
+          }
+          setStorageError(null);
+        } else if (idbHasNotes) {
+          lastHydratedNotesRef.current = idbNotes!;
+          setNotes(idbNotes!);
+          writeLocalStorageMirror(idbNotes!);
+          setStorageError(null);
+        } else if (localHasNotes) {
+          lastHydratedNotesRef.current = localMirror!;
+          setNotes(localMirror!);
+          void idbSet(FREE_NOTES_STORAGE_KEY, localMirror!);
+          setStorageError(null);
+        } else {
+          void idbSet(FREE_NOTES_STORAGE_KEY, notes);
+        }
       }
       setIsHydrated(true);
     });
     return () => {
       cancelled = true;
     };
-    // Run once on mount to avoid overwriting pre-existing IDB notes before migration resolves
+    // Run once on mount to avoid overwriting pre-existing notes before hydration resolves
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

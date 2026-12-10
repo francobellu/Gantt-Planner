@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.59.1',
+    date: '11 Dic 2026',
+    title: 'Blindaje de persistencia de Notas con espejo síncrono y timeouts en IndexedDB',
+    isLatest: true,
+    features: [
+      'Añadido timeout de seguridad (2.5s) en openIdbDatabase, idbGet e idbSet para evitar que un IndexedDB bloqueado o colgado impida guardar',
+      'Añadido espejo síncrono en localStorage (<1.5 MB) reconciliado por timestamp con IndexedDB para que ninguna recarga inmediata o fallo de IndexedDB pierda notas',
+      'Evitado remontaje del editor de Seguimiento al escribir el primer carácter',
+    ],
+  },
+  {
     version: '1.59.0',
     date: '11 Dic 2026',
     title: 'Notas de subelementos visibles en página de nota y panel lateral de Seguimiento',
-    isLatest: true,
     features: [
       'Nueva sección desplegable Notas de subelementos en FreeNotesPage para Releases (proyectos y tareas) y Proyectos (tareas/hitos) con acceso directo a cada subnota',
       'Misma vista en vivo de notas de subelementos integrada en el panel lateral derecho de Seguimiento y Detalles sin duplicación de datos',

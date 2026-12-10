@@ -46,11 +46,23 @@ function resetDbPromise() {
   cachedDbPromise = null;
 }
 
+const IDB_OP_TIMEOUT_MS = 2500;
+
 function openIdbDatabase(): Promise<IDBDatabase | null> {
   if (!isIndexedDbAvailable()) return Promise.resolve(null);
   if (cachedDbPromise) return cachedDbPromise;
 
   cachedDbPromise = new Promise((resolve) => {
+    let settled = false;
+    const finish = (db: IDBDatabase | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (!db) resetDbPromise();
+      resolve(db);
+    };
+    const timer = setTimeout(() => finish(null), IDB_OP_TIMEOUT_MS);
+
     try {
       const request = window.indexedDB.open(IDB_DB_NAME, IDB_DB_VERSION);
       request.onupgradeneeded = () => {
@@ -68,19 +80,12 @@ function openIdbDatabase(): Promise<IDBDatabase | null> {
         db.onclose = () => {
           resetDbPromise();
         };
-        resolve(db);
+        finish(db);
       };
-      request.onerror = () => {
-        resetDbPromise();
-        resolve(null);
-      };
-      request.onblocked = () => {
-        resetDbPromise();
-        resolve(null);
-      };
+      request.onerror = () => finish(null);
+      request.onblocked = () => finish(null);
     } catch {
-      resetDbPromise();
-      resolve(null);
+      finish(null);
     }
   });
 
@@ -92,16 +97,25 @@ export async function idbGet<T>(key: string): Promise<T | null> {
   if (!db) return null;
 
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (val: T | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(val);
+    };
+    const timer = setTimeout(() => finish(null), IDB_OP_TIMEOUT_MS);
     try {
       const tx = db.transaction(IDB_STORE_NAME, 'readonly');
       const store = tx.objectStore(IDB_STORE_NAME);
       const req = store.get(key);
       req.onsuccess = () => {
-        resolve(req.result === undefined ? null : (req.result as T));
+        finish(req.result === undefined ? null : (req.result as T));
       };
-      req.onerror = () => resolve(null);
+      req.onerror = () => finish(null);
+      tx.onabort = () => finish(null);
     } catch {
-      resolve(null);
+      finish(null);
     }
   });
 }
@@ -111,16 +125,24 @@ export async function idbSet<T>(key: string, value: T): Promise<boolean> {
   if (!db) return false;
 
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(ok);
+    };
+    const timer = setTimeout(() => finish(false), IDB_OP_TIMEOUT_MS);
     try {
       const tx = db.transaction(IDB_STORE_NAME, 'readwrite');
       const store = tx.objectStore(IDB_STORE_NAME);
       const req = store.put(value, key);
-      req.onerror = () => resolve(false);
-      tx.oncomplete = () => resolve(true);
-      tx.onerror = () => resolve(false);
-      tx.onabort = () => resolve(false);
+      req.onerror = () => finish(false);
+      tx.oncomplete = () => finish(true);
+      tx.onerror = () => finish(false);
+      tx.onabort = () => finish(false);
     } catch {
-      resolve(false);
+      finish(false);
     }
   });
 }

@@ -543,7 +543,7 @@ export const LinkedNoteSeguimientoEditor: React.FC<LinkedNoteSeguimientoEditorPr
     const created = bridge.onEnsureLinkedNote({
       entityType,
       entityId,
-      title: entityCode && !entityTitle.includes(entityCode) ? `${entityCode} · ${entityTitle}` : entityTitle,
+      title: entityTitle,
       code: entityCode,
       icon: entityIcon,
       linkedNoteId,
@@ -580,7 +580,7 @@ export const LinkedNoteSeguimientoEditor: React.FC<LinkedNoteSeguimientoEditorPr
 
       <div className="rounded-[6px] border border-[#E2E2DC] dark:border-zinc-800 bg-white dark:bg-[#191919] p-2">
         <bridge.EditorComponent
-          key={`${entityType}-${entityId}-${existingNote?.id ?? 'new'}`}
+          key={`${entityType}-${entityId}`}
           contentHtml={resolvedHtml}
           onChangeHtml={handleChangeHtml}
           mentionCandidates={bridge.mentionCandidates}
