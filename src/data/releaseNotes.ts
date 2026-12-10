@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.56.1',
+    date: '10 Dic 2026',
+    title: 'Corrección de tokens de color {c:#HEX} en migración de Seguimiento',
+    isLatest: true,
+    features: [
+      'Corregida la conversión de {c:#HEX}...{/c} a <span style="color:#HEX"> al migrar Seguimiento a Notas Libres evitando caracteres literales y falsos #tags',
+      'Reparación automática al cargar notas ya migradas que conservaran tokens {c:#HEX}...{/c} en su HTML',
+    ],
+  },
+  {
     version: '1.56.0',
     date: '10 Dic 2026',
     title: 'Seguimiento unificado con páginas de Notas Libres',
-    isLatest: true,
     features: [
       'Cada Release, Proyecto y Tarea enlaza su campo Seguimiento a una única página de Nota sin duplicaciones (migración automática de statusComments y creación bajo demanda)',
       'Columna Seguimiento en Tabla y exportación Excel RichText renderizadas directamente desde el HTML de la nota vinculada',

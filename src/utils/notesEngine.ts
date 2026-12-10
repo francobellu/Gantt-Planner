@@ -90,12 +90,13 @@ export function sanitizeFreeNote(raw: unknown): FreeNote | null {
     typeof obj.parentId === 'string' && obj.parentId.trim() && obj.parentId.trim() !== id
       ? obj.parentId.trim()
       : null;
-  const contentHtml =
+  const rawContentHtml =
     typeof obj.contentHtml === 'string'
       ? obj.contentHtml
       : typeof obj.content === 'string'
       ? obj.content
       : '<p></p>';
+  const contentHtml = repairLegacyColorTokensInNoteHtml(rawContentHtml);
   const folder =
     typeof obj.folder === 'string' && obj.folder.trim()
       ? obj.folder.trim().slice(0, 48)
@@ -1922,12 +1923,37 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
 }
 
 /**
+ * Repairs legacy statusComments color tokens (`{c:#HEX}...{/c}` or `{color:#HEX}...{/color}`)
+ * that may remain as literal text inside an already-migrated FreeNote's `contentHtml`.
+ */
+export function repairLegacyColorTokensInNoteHtml(html: string): string {
+  if (!html || !/\{(?:c|color):#[0-9a-fA-F]{3,6}\}|\{\/(?:c|color)\}/i.test(html)) {
+    return html;
+  }
+  let out = html;
+  let prev = '';
+  let guard = 0;
+  while (out !== prev && guard < 10) {
+    prev = out;
+    guard += 1;
+    out = out.replace(
+      /\{(?:c|color):(#[0-9a-fA-F]{3,6})\}([\s\S]*?)\{\/(?:c|color)\}/gi,
+      (_m, hex: string, inner: string) =>
+        `<span style="color:${escapeHtml(hex)}">${inner}</span>`
+    );
+  }
+  // Remove any malformed/unclosed orphan legacy color delimiters
+  out = out.replace(/\{(?:c|color):#[0-9a-fA-F]{3,6}\}/gi, '').replace(/\{\/(?:c|color)\}/gi, '');
+  return out;
+}
+
+/**
  * Converts legacy statusComments markdown text (`**bold**`, `*italic*`, `~~strike~~`,
- * `` `code` ``, `{color:#hex}...{/color}`, `- bullets`, `1. ordered`) into clean TipTap HTML.
+ * `` `code` ``, `{c:#hex}...{/c}`, `{color:#hex}...{/color}`, `- bullets`, `1. ordered`) into clean TipTap HTML.
  */
 function legacyInlineMarkdownToHtml(raw: string): string {
   const tokenRegex =
-    /(\{color:(#[0-9a-fA-F]{3,6})\}([\s\S]*?)\{\/color\}|\*\*([^*]+)\*\*|~~([^~]+)~~|`([^`]+)`|\*([^*]+)\*)/g;
+    /(\{(?:c|color):(#[0-9a-fA-F]{3,6})\}([\s\S]*?)\{\/(?:c|color)\}|\*\*([^*]+)\*\*|~~([^~]+)~~|`([^`]+)`|\*([^*]+)\*)/gi;
   let out = '';
   let lastIdx = 0;
   let match: RegExpExecArray | null;
@@ -2085,6 +2111,10 @@ export function migrateLegacyStatusCommentsToNotes(params: {
     const existing = resolveLinkedNoteForEntity(lookup, 'project', proj.id, proj.linkedNoteId);
     const hasLegacy = Array.isArray(proj.statusComments) && proj.statusComments.length > 0;
     if (existing) {
+      const repairedHtml = repairLegacyColorTokensInNoteHtml(existing.contentHtml);
+      if (repairedHtml !== existing.contentHtml) {
+        createdNotes.push({ ...existing, contentHtml: repairedHtml });
+      }
       if (hasLegacy || proj.linkedNoteId !== existing.id) {
         migratedCount += 1;
         return { ...proj, linkedNoteId: existing.id, statusComments: undefined };
@@ -2120,6 +2150,10 @@ export function migrateLegacyStatusCommentsToNotes(params: {
     const existing = resolveLinkedNoteForEntity(lookup, 'task', item.id, item.linkedNoteId);
     const hasLegacy = Array.isArray(item.statusComments) && item.statusComments.length > 0;
     if (existing) {
+      const repairedHtml = repairLegacyColorTokensInNoteHtml(existing.contentHtml);
+      if (repairedHtml !== existing.contentHtml) {
+        createdNotes.push({ ...existing, contentHtml: repairedHtml });
+      }
       if (hasLegacy || item.linkedNoteId !== existing.id) {
         migratedCount += 1;
         return { ...item, linkedNoteId: existing.id, statusComments: undefined };

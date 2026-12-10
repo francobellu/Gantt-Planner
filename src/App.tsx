@@ -2315,10 +2315,10 @@ export function App({
       items,
       notes: freeNotes.notes,
     });
+    if (result.createdNotes.length > 0) {
+      freeNotes.bulkUpsertNotes(result.createdNotes);
+    }
     if (result.migratedCount > 0) {
-      if (result.createdNotes.length > 0) {
-        freeNotes.bulkUpsertNotes(result.createdNotes);
-      }
       setProjects(result.nextProjects);
       setItems(result.nextItems);
     }
