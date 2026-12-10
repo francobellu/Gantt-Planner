@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.59.2',
+    date: '11 Dic 2026',
+    title: 'Soporte multilínea en filas de Release en vista Tabla',
+    isLatest: true,
+    features: [
+      'Pasado isFixedRowHeight dinámico a renderUnifiedReleaseCell en GanttWorkspace para que la columna Seguimiento de Releases respete el modo Multilínea igual que Proyectos y Tareas',
+    ],
+  },
+  {
     version: '1.59.1',
     date: '11 Dic 2026',
     title: 'Blindaje de persistencia de Notas con espejo síncrono y timeouts en IndexedDB',
-    isLatest: true,
     features: [
       'Añadido timeout de seguridad (2.5s) en openIdbDatabase, idbGet e idbSet para evitar que un IndexedDB bloqueado o colgado impida guardar',
       'Añadido espejo síncrono en localStorage (<1.5 MB) reconciliado por timestamp con IndexedDB para que ninguna recarga inmediata o fallo de IndexedDB pierda notas',

@@ -8133,7 +8133,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               renderUnifiedReleaseCell({
                                 colKey: col.key,
                                 width: unifiedColWidths[col.key] ?? col.defaultWidth,
-                                isFixedRowHeight: true,
+                                isFixedRowHeight,
                                 releases,
                                 releaseById,
                                 itemById: enrichedItemById,

@@ -654,7 +654,9 @@ export function renderUnifiedReleaseCell(
         data-unified-col-cell={colKey}
         data-testid={`unified-comments-rel-${release.id}`}
         style={{ width }}
-        className={`${baseCls} py-1`}
+        className={`shrink-0 px-2.5 flex ${
+          ctx.isFixedRowHeight ? 'items-center overflow-hidden' : 'items-start py-1.5'
+        } border-r border-white/15 dark:border-zinc-300 min-w-0`}
       >
         <StatusCommentsInlineCell
           latest={latest}
