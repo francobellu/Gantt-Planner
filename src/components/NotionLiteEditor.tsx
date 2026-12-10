@@ -13,44 +13,31 @@ import {
   ArrowDown,
   ArrowUp,
   AtSign,
-  Bold,
   CheckSquare,
-  ChevronDown,
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
-  Code,
   Columns,
   Copy,
-  Ellipsis,
   FileCode2,
   GripVertical,
   Heading1,
   Heading2,
   Heading3,
   Heading4,
-  Highlighter,
-  Italic,
-  Link2,
   List,
   ListCollapse,
   ListOrdered,
   MessageSquareQuote,
   Minus,
+  PaintBucket,
   Palette,
   Pilcrow,
   Plus,
   Quote,
-  Redo2,
-  RemoveFormatting,
   Rows,
-  Slash,
-  Strikethrough,
   Table2,
   Trash2,
-  Underline as UnderlineIcon,
-  Undo2,
-  X,
 } from 'lucide-react';
 import type {
   FreeNoteMentionCandidate,
@@ -140,23 +127,57 @@ interface DropGapTarget {
   replaceEmptyChildRange?: { from: number; to: number } | null;
 }
 
-interface HoveredTableInfo {
-  tableTop: number;
-  tableLeft: number;
-  tableWidth: number;
-  tableHeight: number;
-  rowTop: number;
-  rowHeight: number;
-  colLeft: number;
-  colWidth: number;
-  hoveredCellPos: number;
-  addColEndCellPos: number;
-  addRowEndCellPos: number;
-  rowIndex: number;
-  colIndex: number;
-  rowCount: number;
-  colCount: number;
-}
+const TABLE_CELL_BG_SWATCHES: Array<{
+  id: string;
+  label: string;
+  color: string | null;
+  preview: string;
+}> = [
+  { id: 'none', label: 'Sin color', color: null, preview: '#FFFFFF' },
+  { id: 'gray', label: 'Gris', color: '#F1F5F9', preview: '#CBD5E1' },
+  { id: 'amber', label: 'Amarillo', color: '#FEF3C7', preview: '#FCD34D' },
+  { id: 'orange', label: 'Naranja', color: '#FFEDD5', preview: '#FDBA74' },
+  { id: 'green', label: 'Verde', color: '#DCFCE7', preview: '#86EFAC' },
+  { id: 'blue', label: 'Azul', color: '#DBEAFE', preview: '#93C5FD' },
+  { id: 'purple', label: 'Morado', color: '#EDE9FE', preview: '#C4B5FD' },
+  { id: 'pink', label: 'Rosa', color: '#FCE7F3', preview: '#F9A8D4' },
+  { id: 'red', label: 'Rojo', color: '#FEE2E2', preview: '#FCA5A5' },
+];
+
+const tableCellBackgroundAttr = {
+  backgroundColor: {
+    default: null as string | null,
+    parseHTML: (element: HTMLElement) =>
+      element.getAttribute('data-bg-color') || element.style.backgroundColor || null,
+    renderHTML: (attributes: Record<string, unknown>) => {
+      const bg =
+        typeof attributes.backgroundColor === 'string' ? attributes.backgroundColor.trim() : '';
+      if (!bg) return {};
+      return {
+        'data-bg-color': bg,
+        style: `background-color: ${bg}`,
+      };
+    },
+  },
+};
+
+const CustomTableCell = TableCell.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      ...tableCellBackgroundAttr,
+    };
+  },
+});
+
+const CustomTableHeader = TableHeader.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      ...tableCellBackgroundAttr,
+    };
+  },
+});
 
 const NON_BLOCK_DRAG_ANCESTORS = new Set([
   'listItem',
@@ -169,65 +190,6 @@ const NON_BLOCK_DRAG_ANCESTORS = new Set([
   'tableCell',
   'tableHeader',
 ]);
-
-function computeHoveredTableInfo(
-  editor: Editor,
-  tableEl: HTMLTableElement,
-  targetCellEl: HTMLTableCellElement | null,
-  canvasRect: DOMRect
-): HoveredTableInfo | null {
-  try {
-    const rowsArr = Array.from(tableEl.rows);
-    if (rowsArr.length === 0) return null;
-    const cellEl = targetCellEl || (rowsArr[0]?.cells?.[0] as HTMLTableCellElement | undefined);
-    if (!cellEl) return null;
-
-    const rowEl = (cellEl.closest('tr') as HTMLTableRowElement | null) || rowsArr[0];
-    const rowIndex = Math.max(0, rowsArr.indexOf(rowEl));
-    const colIndex = Math.max(0, cellEl.cellIndex ?? 0);
-    const colCount = rowsArr[0]?.cells?.length || rowEl.cells.length || 1;
-    const rowCount = rowsArr.length;
-
-    const resolveCellPos = (el: HTMLTableCellElement | undefined): number | null => {
-      if (!el) return null;
-      const anchor = (el.querySelector('p') as HTMLElement | null) || el;
-      const p = editor.view.posAtDOM(anchor, 0);
-      return typeof p === 'number' && p >= 0 && p <= editor.state.doc.content.size ? p : null;
-    };
-
-    const hoveredCellPos = resolveCellPos(cellEl);
-    if (hoveredCellPos === null) return null;
-
-    const lastHeaderCell = rowsArr[0]?.cells?.[colCount - 1] as HTMLTableCellElement | undefined;
-    const lastRowFirstCell = rowsArr[rowCount - 1]?.cells?.[0] as HTMLTableCellElement | undefined;
-    const addColEndCellPos = resolveCellPos(lastHeaderCell) ?? hoveredCellPos;
-    const addRowEndCellPos = resolveCellPos(lastRowFirstCell) ?? hoveredCellPos;
-
-    const tableRect = tableEl.getBoundingClientRect();
-    const rowRect = rowEl.getBoundingClientRect();
-    const cellRect = cellEl.getBoundingClientRect();
-
-    return {
-      tableTop: tableRect.top - canvasRect.top,
-      tableLeft: tableRect.left - canvasRect.left,
-      tableWidth: tableRect.width,
-      tableHeight: tableRect.height,
-      rowTop: rowRect.top - canvasRect.top,
-      rowHeight: rowRect.height,
-      colLeft: cellRect.left - canvasRect.left,
-      colWidth: cellRect.width,
-      hoveredCellPos,
-      addColEndCellPos,
-      addRowEndCellPos,
-      rowIndex,
-      colIndex,
-      rowCount,
-      colCount,
-    };
-  } catch {
-    return null;
-  }
-}
 
 const MENTION_BADGE_MAP: Record<
   FreeNoteMentionEntityType,
@@ -845,15 +807,13 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
   const onClickMentionRef = useRef(onClickMention);
   onClickMentionRef.current = onClickMention;
 
-  const [, setRenderTick] = useState(0);
+  const [renderTick, setRenderTick] = useState(0);
   const [triggerState, setTriggerState] = useState<InlineTriggerState | null>(null);
   const [triggerActiveIdx, setTriggerActiveIdx] = useState<number>(0);
 
-  const [openColorMenu, setOpenColorMenu] = useState<'color' | 'block' | null>(null);
   const [recentColors, setRecentColors] = useState<RecentNotionColor[]>(() =>
     loadRecentNotionColors()
   );
-  const [linkPopoverOpen, setLinkPopoverOpen] = useState(false);
   const [linkDraftUrl, setLinkDraftUrl] = useState('');
 
   const [bubbleCoords, setBubbleCoords] = useState<{ top: number; left: number } | null>(null);
@@ -866,9 +826,12 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
   const [actionMenuUnit, setActionMenuUnit] = useState<DraggableRowUnit | null>(null);
   const [blockMenuSub, setBlockMenuSub] = useState<'turnInto' | 'color' | null>(null);
 
-  const [hoveredTableInfo, setHoveredTableInfo] = useState<HoveredTableInfo | null>(null);
-  const [tableEdgeMenu, setTableEdgeMenu] = useState<'col' | 'row' | null>(null);
-  const hoveredTableElRef = useRef<HTMLTableElement | null>(null);
+  const [activeTableCoords, setActiveTableCoords] = useState<{
+    top: number;
+    left: number;
+    width: number;
+  } | null>(null);
+  const [tableCellColorOpen, setTableCellColorOpen] = useState(false);
 
   const [dragState, setDragState] = useState<{
     fromUnit: DraggableRowUnit;
@@ -1246,8 +1209,8 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
       CustomTaskItem.configure({ nested: true }),
       Table.configure({ resizable: false }),
       TableRow,
-      TableHeader,
-      TableCell,
+      CustomTableHeader,
+      CustomTableCell,
       TextStyle,
       Color,
       BackgroundColor,
@@ -1441,23 +1404,57 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     dismissTrigger: () => setTriggerState(null),
   };
 
+  const syncActiveTableCoords = useCallback((ed: Editor | null) => {
+    const canvas = canvasRef.current;
+    if (!ed || !canvas || !ed.isActive('table')) {
+      setActiveTableCoords(null);
+      setTableCellColorOpen(false);
+      return;
+    }
+    try {
+      const domAt = ed.view.domAtPos(ed.state.selection.$from.pos);
+      const baseNode =
+        domAt.node.nodeType === 1 ? (domAt.node as HTMLElement) : domAt.node.parentElement;
+      const tableEl = baseNode?.closest?.('table') as HTMLTableElement | null;
+      if (!tableEl) {
+        setActiveTableCoords(null);
+        return;
+      }
+      const tableRect = tableEl.getBoundingClientRect();
+      const canvasRect = canvas.getBoundingClientRect();
+      setActiveTableCoords({
+        top: tableRect.top - canvasRect.top,
+        left: tableRect.left - canvasRect.left,
+        width: tableRect.width,
+      });
+    } catch {
+      setActiveTableCoords(null);
+    }
+  }, []);
+
   useEffect(() => {
-    if (!openColorMenu && !linkPopoverOpen && !actionMenuUnit && !tableEdgeMenu && !popupSubMenu) {
+    if (!actionMenuUnit && !tableCellColorOpen && !popupSubMenu) {
       return;
     }
     const onOutside = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
       if (target?.closest?.('[data-editor-popover="true"]')) return;
-      setOpenColorMenu(null);
-      setLinkPopoverOpen(false);
       setActionMenuUnit(null);
       setBlockMenuSub(null);
-      setTableEdgeMenu(null);
+      setTableCellColorOpen(false);
       setPopupSubMenu(null);
     };
     document.addEventListener('mousedown', onOutside);
     return () => document.removeEventListener('mousedown', onOutside);
-  }, [openColorMenu, linkPopoverOpen, actionMenuUnit, tableEdgeMenu, popupSubMenu]);
+  }, [actionMenuUnit, tableCellColorOpen, popupSubMenu]);
+
+  useEffect(() => {
+    if (!editor || typeof window === 'undefined') return;
+    syncActiveTableCoords(editor);
+    const onResize = () => syncActiveTableCoords(editor);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [editor, renderTick, syncActiveTableCoords]);
 
   useEffect(() => {
     if (!editor || typeof window === 'undefined') return;
@@ -1467,64 +1464,33 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
       requestAnimationFrame(() => {
         if (editor && !editor.isDestroyed) {
           syncInlineTriggerAndBubble(editor);
+          syncActiveTableCoords(editor);
         }
       });
     };
     window.addEventListener('mouseup', onMouseUp);
     return () => window.removeEventListener('mouseup', onMouseUp);
-  }, [editor, syncInlineTriggerAndBubble]);
-
-  const refreshTableOverlayFromDom = useCallback(
-    (fallbackRowIdx = 0, fallbackColIdx = 0) => {
-      if (!editor || !canvasRef.current) return;
-      const tableEl = hoveredTableElRef.current;
-      if (!tableEl || !tableEl.isConnected) {
-        hoveredTableElRef.current = null;
-        setHoveredTableInfo(null);
-        return;
-      }
-      const canvasRect = canvasRef.current.getBoundingClientRect();
-      const row = tableEl.rows[Math.min(fallbackRowIdx, Math.max(0, tableEl.rows.length - 1))];
-      const cell = row?.cells?.[Math.min(fallbackColIdx, Math.max(0, (row?.cells?.length || 1) - 1))] as
-        | HTMLTableCellElement
-        | undefined;
-      setHoveredTableInfo(computeHoveredTableInfo(editor, tableEl, cell || null, canvasRect));
-    },
-    [editor]
-  );
+  }, [editor, syncInlineTriggerAndBubble, syncActiveTableCoords]);
 
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (dragState || actionMenuUnit || tableEdgeMenu || !editor) return;
+    if (dragState || actionMenuUnit || tableCellColorOpen || !editor) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const target = e.target as HTMLElement | null;
-    if (target?.closest?.('[data-block-gutter="true"]') || target?.closest?.('[data-table-overlay="true"]')) {
+    if (target?.closest?.('[data-block-gutter="true"]') || target?.closest?.('[data-table-floating-bar="true"]')) {
       return;
     }
     const pmEl = canvas.querySelector<HTMLElement>('.ProseMirror');
     if (!pmEl) return;
 
-    const canvasRect = canvas.getBoundingClientRect();
-    const relX = e.clientX - canvasRect.left;
-    const relY = e.clientY - canvasRect.top;
-
-    // Track hovered table cell / row / column for direct Notion edge + and delete controls
-    const cellEl = target?.closest?.('td, th') as HTMLTableCellElement | null;
-    const tableEl = (cellEl?.closest?.('table') || target?.closest?.('table')) as HTMLTableElement | null;
-    if (tableEl && pmEl.contains(tableEl)) {
-      hoveredTableElRef.current = tableEl;
-      setHoveredTableInfo(computeHoveredTableInfo(editor, tableEl, cellEl, canvasRect));
-    } else if (hoveredTableInfo) {
-      const insideTableHalo =
-        relX >= hoveredTableInfo.tableLeft - 36 &&
-        relX <= hoveredTableInfo.tableLeft + hoveredTableInfo.tableWidth + 36 &&
-        relY >= hoveredTableInfo.tableTop - 30 &&
-        relY <= hoveredTableInfo.tableTop + hoveredTableInfo.tableHeight + 36;
-      if (!insideTableHalo) {
-        hoveredTableElRef.current = null;
-        setHoveredTableInfo(null);
-      }
+    // Do not show left-gutter drag/+ handles on tables (table has its own floating bar)
+    if (target?.closest?.('table')) {
+      setHoveredUnit(null);
+      return;
     }
+
+    const canvasRect = canvas.getBoundingClientRect();
+    const relY = e.clientY - canvasRect.top;
 
     const rows = collectInteractiveRows(editor, pmEl, canvasRect);
     if (rows.length === 0) {
@@ -1796,7 +1762,6 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
           : `https://${trimmed}`;
       editor.chain().focus().extendMarkRange('link').setLink({ href: normalized }).run();
     }
-    setLinkPopoverOpen(false);
     setPopupSubMenu(null);
     setLinkDraftUrl('');
   };
@@ -1809,549 +1774,16 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     navigator.clipboard?.writeText(text).catch(() => {});
   }, [editor]);
 
-  const runTableAction = useCallback(
-    (targetPos: number, actionFn: (ed: Editor) => void, closeMenu = true) => {
-      if (!editor) return;
-      const prevRowIdx = hoveredTableInfo?.rowIndex ?? 0;
-      const prevColIdx = hoveredTableInfo?.colIndex ?? 0;
-      editor.chain().focus().setTextSelection(targetPos).run();
-      actionFn(editor);
-      if (closeMenu) setTableEdgeMenu(null);
-      requestAnimationFrame(() => {
-        refreshTableOverlayFromDom(prevRowIdx, prevColIdx);
-      });
-    },
-    [editor, hoveredTableInfo, refreshTableOverlayFromDom]
-  );
-
-  const activeBlockLabel = !editor
-    ? 'Texto'
-    : editor.isActive('detailsSummary')
-    ? 'Desplegable'
-    : editor.isActive('heading', { level: 1 })
-    ? 'H1'
-    : editor.isActive('heading', { level: 2 })
-    ? 'H2'
-    : editor.isActive('heading', { level: 3 })
-    ? 'H3'
-    : editor.isActive('heading', { level: 4 })
-    ? 'H4'
-    : editor.isActive('callout')
-    ? 'Callout'
-    : editor.isActive('blockquote')
-    ? 'Cita'
-    : editor.isActive('codeBlock')
-    ? 'Código'
-    : 'Texto';
-
   const isInTable = Boolean(editor?.isActive('table'));
-
-  const renderInlineFormatButtons = (compact = false) => {
-    if (!editor) return null;
-    const btnCls = (active: boolean) =>
-      `p-1.5 rounded-[4px] transition cursor-pointer flex items-center justify-center ${
-        active
-          ? 'bg-indigo-600 text-white'
-          : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
-      }`;
-    return (
-      <>
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => editor.chain().focus().toggleBold().run()}
-          className={btnCls(editor.isActive('bold'))}
-          title="Negrita (Cmd/Ctrl+B)"
-          aria-label="Negrita"
-        >
-          <Bold className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => editor.chain().focus().toggleItalic().run()}
-          className={btnCls(editor.isActive('italic'))}
-          title="Cursiva (Cmd/Ctrl+I)"
-          aria-label="Cursiva"
-        >
-          <Italic className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => editor.chain().focus().toggleUnderline().run()}
-          className={btnCls(editor.isActive('underline'))}
-          title="Subrayado (Cmd/Ctrl+U)"
-          aria-label="Subrayado"
-        >
-          <UnderlineIcon className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => editor.chain().focus().toggleStrike().run()}
-          className={btnCls(editor.isActive('strike'))}
-          title="Tachado (Ctrl+- o Cmd/Ctrl+Shift+S)"
-          aria-label="Tachado"
-        >
-          <Strikethrough className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => editor.chain().focus().toggleCode().run()}
-          className={btnCls(editor.isActive('code'))}
-          title="Código en línea (Cmd/Ctrl+E)"
-          aria-label="Código en línea"
-        >
-          <Code className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => editor.chain().focus().unsetAllMarks().run()}
-          className={btnCls(false)}
-          title="Limpiar formato"
-          aria-label="Limpiar formato"
-        >
-          <RemoveFormatting className="w-3.5 h-3.5" />
-        </button>
-        {!compact && (
-          <div className="relative" data-editor-popover="true">
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                setOpenColorMenu(null);
-                setLinkDraftUrl(editor.getAttributes('link').href || '');
-                setLinkPopoverOpen((v) => !v);
-              }}
-              className={btnCls(editor.isActive('link'))}
-              title="Añadir o editar enlace"
-              aria-label="Enlace"
-            >
-              <Link2 className="w-3.5 h-3.5" />
-            </button>
-            {linkPopoverOpen && (
-              <div className="absolute left-0 top-full mt-1.5 z-50 w-72 p-2 rounded-[6px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl flex items-center gap-1.5">
-                <input
-                  type="url"
-                  value={linkDraftUrl}
-                  onChange={(e) => setLinkDraftUrl(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      applyOrClearLink();
-                    } else if (e.key === 'Escape') {
-                      setLinkPopoverOpen(false);
-                    }
-                  }}
-                  placeholder="https://..."
-                  autoFocus
-                  className="flex-1 px-2 py-1 text-xs rounded-[4px] border border-[#D1D1CB] dark:border-zinc-700 bg-[#F9F9F7] dark:bg-zinc-950 text-[#0C0C09] dark:text-zinc-100 focus:outline-none focus:border-indigo-500"
-                />
-                <button
-                  type="button"
-                  onClick={applyOrClearLink}
-                  className="px-2 py-1 rounded-[4px] bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 cursor-pointer"
-                >
-                  OK
-                </button>
-                {editor.isActive('link') && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      editor.chain().focus().unsetLink().run();
-                      setLinkPopoverOpen(false);
-                    }}
-                    className="p-1 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-[4px] cursor-pointer"
-                    title="Quitar enlace"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-      </>
-    );
-  };
+  const activeCellBgColor: string | null = editor
+    ? ((editor.getAttributes('tableCell')?.backgroundColor as string | undefined) ||
+        (editor.getAttributes('tableHeader')?.backgroundColor as string | undefined) ||
+        null)
+    : null;
 
   return (
     <div className="flex flex-col w-full">
-      {/* Main Formatting Toolbar */}
-      <div
-        data-testid="notes-editor-toolbar"
-        className="sticky top-0 z-20 flex flex-wrap items-center gap-1 px-3 py-1.5 mb-4 rounded-[6px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#F9F9F7] dark:bg-zinc-900 shadow-xs text-xs"
-      >
-        <button
-          type="button"
-          data-testid="notes-undo-btn"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => editor?.chain().focus().undo().run()}
-          disabled={!editor || !editor.can().undo()}
-          className="p-1.5 rounded-[4px] text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800 disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer"
-          title="Deshacer (Cmd/Ctrl+Z)"
-          aria-label="Deshacer"
-        >
-          <Undo2 className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          data-testid="notes-redo-btn"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => editor?.chain().focus().redo().run()}
-          disabled={!editor || !editor.can().redo()}
-          className="p-1.5 rounded-[4px] text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800 disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer"
-          title="Rehacer (Cmd/Ctrl+Shift+Z)"
-          aria-label="Rehacer"
-        >
-          <Redo2 className="w-3.5 h-3.5" />
-        </button>
-
-        <div className="w-px h-4 bg-[#E2E2DC] dark:bg-zinc-700 mx-0.5" />
-
-        {/* Block Style Dropdown */}
-        <div className="relative" data-editor-popover="true">
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setOpenColorMenu((m) => (m === 'block' ? null : 'block'))}
-            className="flex items-center gap-1 px-2 py-1 rounded-[4px] hover:bg-[#EAEAE5] dark:hover:bg-zinc-800 font-medium text-[#0C0C09] dark:text-zinc-200 cursor-pointer"
-            title="Tipo de bloque"
-          >
-            <span>{activeBlockLabel}</span>
-            <ChevronDown className="w-3 h-3 opacity-60" />
-          </button>
-          {openColorMenu === 'block' && editor && (
-            <div className="absolute left-0 top-full mt-1.5 z-50 w-52 p-1 rounded-[6px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl">
-              {[
-                { label: 'Texto normal', icon: <Pilcrow className="w-3.5 h-3.5" />, fn: () => editor.chain().focus().setParagraph().run() },
-                { label: 'Título 1', icon: <Heading1 className="w-3.5 h-3.5" />, fn: () => editor.chain().focus().setHeading({ level: 1 }).run() },
-                { label: 'Título 2', icon: <Heading2 className="w-3.5 h-3.5" />, fn: () => editor.chain().focus().setHeading({ level: 2 }).run() },
-                { label: 'Título 3', icon: <Heading3 className="w-3.5 h-3.5" />, fn: () => editor.chain().focus().setHeading({ level: 3 }).run() },
-                { label: 'Título 4', icon: <Heading4 className="w-3.5 h-3.5" />, fn: () => editor.chain().focus().setHeading({ level: 4 }).run() },
-                { label: 'Lista desplegable (Toggle)', icon: <ListCollapse className="w-3.5 h-3.5 text-indigo-500" />, fn: () => triggerToggleDetails(editor) },
-                { label: 'Cita', icon: <Quote className="w-3.5 h-3.5" />, fn: () => editor.chain().focus().toggleBlockquote().run() },
-                { label: 'Callout', icon: <MessageSquareQuote className="w-3.5 h-3.5 text-indigo-500" />, fn: () => editor.chain().focus().toggleCallout({ tone: 'info', emoji: '💡' }).run() },
-                { label: 'Bloque código', icon: <FileCode2 className="w-3.5 h-3.5" />, fn: () => editor.chain().focus().toggleCodeBlock().run() },
-              ].map((b) => (
-                <button
-                  key={b.label}
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    b.fn();
-                    setOpenColorMenu(null);
-                  }}
-                  className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[4px] text-left text-xs text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
-                >
-                  {b.icon}
-                  <span>{b.label}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="w-px h-4 bg-[#E2E2DC] dark:bg-zinc-700 mx-0.5" />
-
-        {renderInlineFormatButtons(false)}
-
-        {/* Notion Color & Background Picker in Toolbar */}
-        <div className="relative" data-editor-popover="true">
-          <div className="flex items-center gap-0.5">
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => setOpenColorMenu((m) => (m === 'color' ? null : 'color'))}
-              className={`p-1.5 rounded-[4px] cursor-pointer flex items-center gap-0.5 ${
-                openColorMenu === 'color' || Boolean(editor?.getAttributes('textStyle')?.color)
-                  ? 'bg-[#EAEAE5] dark:bg-zinc-800 text-[#0C0C09] dark:text-white'
-                  : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
-              }`}
-              title="Color de texto y fondo"
-              aria-label="Color de texto"
-            >
-              <Palette className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => setOpenColorMenu((m) => (m === 'color' ? null : 'color'))}
-              className={`p-1.5 rounded-[4px] transition cursor-pointer ${
-                editor?.isActive('highlight')
-                  ? 'bg-amber-200 text-zinc-900'
-                  : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
-              }`}
-              title="Color de fondo / Resaltado"
-              aria-label="Resaltar texto"
-            >
-              <Highlighter className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          {openColorMenu === 'color' && editor && (
-            <div className="absolute left-0 top-full mt-1.5 z-50">
-              <NotionColorPickerPanel
-                activeTextColor={(editor.getAttributes('textStyle')?.color as string | undefined) || null}
-                activeBgColor={
-                  (editor.getAttributes('highlight')?.color as string | undefined) ||
-                  (editor.getAttributes('textStyle')?.backgroundColor as string | undefined) ||
-                  null
-                }
-                recentColors={recentColors}
-                onPickTextColor={(sw) => {
-                  applyNotionTextColor(sw);
-                  setOpenColorMenu(null);
-                }}
-                onPickBgColor={(sw) => {
-                  applyNotionBgColor(sw);
-                  setOpenColorMenu(null);
-                }}
-              />
-            </div>
-          )}
-        </div>
-
-        <div className="w-px h-4 bg-[#E2E2DC] dark:bg-zinc-700 mx-0.5" />
-
-        {/* Lists, Toggle List & Blocks */}
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => editor?.chain().focus().toggleBulletList().run()}
-          className={`p-1.5 rounded-[4px] cursor-pointer ${
-            editor?.isActive('bulletList')
-              ? 'bg-indigo-600 text-white'
-              : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
-          }`}
-          title="Lista con viñetas (Ctrl+.)"
-          aria-label="Lista con viñetas"
-        >
-          <List className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => editor?.chain().focus().toggleOrderedList().run()}
-          className={`p-1.5 rounded-[4px] cursor-pointer ${
-            editor?.isActive('orderedList')
-              ? 'bg-indigo-600 text-white'
-              : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
-          }`}
-          title="Lista numerada"
-          aria-label="Lista numerada"
-        >
-          <ListOrdered className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => editor?.chain().focus().toggleTaskList().run()}
-          className={`p-1.5 rounded-[4px] cursor-pointer ${
-            editor?.isActive('taskList')
-              ? 'bg-indigo-600 text-white'
-              : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
-          }`}
-          title="Checklist interactivo"
-          aria-label="Checklist"
-        >
-          <CheckSquare className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          data-testid="notes-toggle-list-btn"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => editor && triggerToggleDetails(editor)}
-          className={`p-1.5 rounded-[4px] cursor-pointer ${
-            editor?.isActive('detailsSummary')
-              ? 'bg-indigo-600 text-white'
-              : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
-          }`}
-          title="Lista desplegable / Toggle (>> )"
-          aria-label="Lista desplegable"
-        >
-          <ListCollapse className="w-3.5 h-3.5" />
-        </button>
-        {(() => {
-          const indentLayout = editor ? computeIndentCollapseLayout(editor.state.doc) : null;
-          const hasCollapsible = Boolean(indentLayout && indentLayout.parents.length > 0);
-          const hasAnyCollapsed = Boolean(indentLayout?.parents.some((p) => p.collapsed));
-          const allCollapsed = Boolean(
-            hasCollapsible && indentLayout?.parents.every((p) => p.collapsed)
-          );
-          return (
-            <button
-              type="button"
-              data-testid="notes-toggle-all-collapse-btn"
-              disabled={!hasCollapsible}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                if (!editor) return;
-                editor.commands.setAllIndentCollapsed(!allCollapsed);
-              }}
-              className={`p-1.5 rounded-[4px] transition cursor-pointer disabled:opacity-30 disabled:pointer-events-none ${
-                hasAnyCollapsed
-                  ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300'
-                  : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
-              }`}
-              title={
-                allCollapsed
-                  ? 'Expandir todos los bloques indentados'
-                  : 'Colapsar todos los bloques indentados'
-              }
-              aria-label="Colapsar o expandir bloques indentados"
-            >
-              {allCollapsed ? (
-                <ChevronsUpDown className="w-3.5 h-3.5" />
-              ) : (
-                <ChevronsDownUp className="w-3.5 h-3.5" />
-              )}
-            </button>
-          );
-        })()}
-        <button
-          type="button"
-          data-testid="notes-insert-table-btn"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() =>
-            editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
-          }
-          className={`p-1.5 rounded-[4px] cursor-pointer ${
-            isInTable
-              ? 'bg-indigo-600 text-white'
-              : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
-          }`}
-          title="Insertar tabla (3×3)"
-          aria-label="Insertar tabla"
-        >
-          <Table2 className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => editor?.chain().focus().setHorizontalRule().run()}
-          className="p-1.5 rounded-[4px] text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800 cursor-pointer"
-          title="Separador horizontal"
-          aria-label="Separador"
-        >
-          <Minus className="w-3.5 h-3.5" />
-        </button>
-
-        <div className="w-px h-4 bg-[#E2E2DC] dark:bg-zinc-700 mx-0.5" />
-
-        <button
-          type="button"
-          data-testid="notes-trigger-mention-btn"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            if (!editor) return;
-            editor.chain().focus().insertContent('@').run();
-            setTimeout(() => syncInlineTriggerAndBubble(editor), 0);
-          }}
-          className="flex items-center gap-1 px-2 py-1 rounded-[4px] bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 font-semibold cursor-pointer"
-          title="Mencionar elemento del Gantt (@)"
-        >
-          <AtSign className="w-3 h-3" />
-          <span>Enlazar Gantt</span>
-        </button>
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            if (!editor) return;
-            editor.chain().focus().insertContent('/').run();
-            setTimeout(() => syncInlineTriggerAndBubble(editor), 0);
-          }}
-          className="flex items-center gap-1 px-2 py-1 rounded-[4px] text-[#6B6B66] dark:text-zinc-400 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800 cursor-pointer"
-          title="Abrir menú de bloques (/)"
-        >
-          <Slash className="w-3 h-3" />
-          <span>Bloques</span>
-        </button>
-      </div>
-
-      {/* Contextual Table Controls Bar */}
-      {isInTable && editor && (
-        <div
-          data-testid="notes-table-controls"
-          className="flex flex-wrap items-center gap-1 px-2.5 py-1 mb-3 rounded-[5px] border border-indigo-200 dark:border-indigo-900 bg-indigo-50/70 dark:bg-indigo-950/30 text-[11px] text-indigo-950 dark:text-indigo-200"
-        >
-          <span className="font-semibold mr-1 flex items-center gap-1 text-indigo-700 dark:text-indigo-300">
-            <Rows className="w-3 h-3" /> Tabla:
-          </span>
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => editor.chain().focus().addRowBefore().run()}
-            className="px-1.5 py-0.5 rounded hover:bg-indigo-100 dark:hover:bg-indigo-900/60 cursor-pointer"
-          >
-            + Fila ↑
-          </button>
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => editor.chain().focus().addRowAfter().run()}
-            className="px-1.5 py-0.5 rounded hover:bg-indigo-100 dark:hover:bg-indigo-900/60 cursor-pointer"
-          >
-            + Fila ↓
-          </button>
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => editor.chain().focus().deleteRow().run()}
-            className="px-1.5 py-0.5 rounded text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/60 cursor-pointer"
-          >
-            − Fila
-          </button>
-          <div className="w-px h-3.5 bg-indigo-200 dark:bg-indigo-800 mx-0.5" />
-          <Columns className="w-3 h-3 text-indigo-500" />
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => editor.chain().focus().addColumnBefore().run()}
-            className="px-1.5 py-0.5 rounded hover:bg-indigo-100 dark:hover:bg-indigo-900/60 cursor-pointer"
-          >
-            + Col ←
-          </button>
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => editor.chain().focus().addColumnAfter().run()}
-            className="px-1.5 py-0.5 rounded hover:bg-indigo-100 dark:hover:bg-indigo-900/60 cursor-pointer"
-          >
-            + Col →
-          </button>
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => editor.chain().focus().deleteColumn().run()}
-            className="px-1.5 py-0.5 rounded text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/60 cursor-pointer"
-          >
-            − Col
-          </button>
-          <div className="w-px h-3.5 bg-indigo-200 dark:bg-indigo-800 mx-0.5" />
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => editor.chain().focus().toggleHeaderRow().run()}
-            className="px-1.5 py-0.5 rounded hover:bg-indigo-100 dark:hover:bg-indigo-900/60 cursor-pointer"
-          >
-            Cabecera
-          </button>
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => editor.chain().focus().deleteTable().run()}
-            className="ml-auto px-1.5 py-0.5 rounded text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/60 cursor-pointer flex items-center gap-1"
-          >
-            <Trash2 className="w-3 h-3" /> Eliminar tabla
-          </button>
-        </div>
-      )}
-
-      {/* Editor Canvas with Left Row/List-Item Gutter + On-Table Edge Controls + Notion Popups */}
+      {/* Editor Canvas with Left Row/List-Item Gutter + Floating Table Toolbar + Notion Popups */}
       <div
         ref={canvasRef}
         onMouseDown={(e) => {
@@ -2375,14 +1807,10 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         onMouseMove={handleCanvasMouseMove}
         onMouseLeave={(e) => {
           const related = e.relatedTarget as HTMLElement | null;
-          if (related?.closest?.('[data-table-overlay="true"]')) {
+          if (related?.closest?.('[data-table-floating-bar="true"]')) {
             return;
           }
           if (!dragState && !actionMenuUnit) setHoveredUnit(null);
-          if (!tableEdgeMenu) {
-            hoveredTableElRef.current = null;
-            setHoveredTableInfo(null);
-          }
         }}
         className={compact ? 'relative pl-9 pr-3' : 'relative pl-14 pr-7'}
       >
@@ -2591,247 +2019,199 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
           </div>
         )}
 
-        {/* Notion On-Table Edge Controls (+ Col Right, + Row Bottom, Column Pill & Row Pill) */}
-        {hoveredTableInfo && editor && !dragState && (
-          <div data-table-overlay="true" className="select-none">
-            {/* + Add Column right edge */}
+        {/* Floating Table Options Bar positioned directly above the active table */}
+        {isInTable && activeTableCoords && editor && !dragState && (
+          <div
+            data-testid="notes-table-controls"
+            data-table-floating-bar="true"
+            data-editor-popover="true"
+            style={{
+              top: activeTableCoords.top - 36,
+              left: Math.max(8, activeTableCoords.left),
+            }}
+            className="absolute z-30 flex flex-wrap items-center gap-0.5 px-2 py-1 rounded-[6px] border border-[#D8D8D2] dark:border-zinc-700 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm shadow-lg text-[11px] text-[#0C0C09] dark:text-zinc-100 select-none"
+          >
+            <span className="font-semibold mr-1 flex items-center gap-1 text-indigo-600 dark:text-indigo-400">
+              <Rows className="w-3 h-3" />
+            </span>
             <button
               type="button"
-              data-testid="table-edge-add-col-btn"
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() =>
-                runTableAction(hoveredTableInfo.addColEndCellPos, (ed) =>
-                  ed.chain().focus().addColumnAfter().run()
-                )
-              }
-              style={{
-                left: hoveredTableInfo.tableLeft + hoveredTableInfo.tableWidth + 4,
-                top: hoveredTableInfo.tableTop,
-                height: Math.max(24, hoveredTableInfo.tableHeight),
+              onClick={() => {
+                editor.chain().focus().addRowBefore().run();
+                requestAnimationFrame(() => syncActiveTableCoords(editor));
               }}
-              title="Añadir columna a la derecha"
-              aria-label="Añadir columna"
-              className="absolute z-20 w-[18px] rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-[#F4F4F1] dark:bg-zinc-900 hover:bg-indigo-100 dark:hover:bg-indigo-950/70 hover:border-indigo-400 text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-700 dark:hover:text-indigo-300 flex items-center justify-center transition cursor-pointer"
+              className="px-1.5 py-0.5 rounded hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
+              title="Añadir fila arriba"
             >
-              <Plus className="w-3.5 h-3.5" />
+              + Fila ↑
             </button>
-
-            {/* + Add Row bottom edge */}
             <button
               type="button"
-              data-testid="table-edge-add-row-btn"
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() =>
-                runTableAction(hoveredTableInfo.addRowEndCellPos, (ed) =>
-                  ed.chain().focus().addRowAfter().run()
-                )
-              }
-              style={{
-                left: hoveredTableInfo.tableLeft,
-                top: hoveredTableInfo.tableTop + hoveredTableInfo.tableHeight + 4,
-                width: Math.max(40, hoveredTableInfo.tableWidth),
+              onClick={() => {
+                editor.chain().focus().addRowAfter().run();
+                requestAnimationFrame(() => syncActiveTableCoords(editor));
               }}
+              className="px-1.5 py-0.5 rounded hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
               title="Añadir fila abajo"
-              aria-label="Añadir fila"
-              className="absolute z-20 h-[18px] rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-[#F4F4F1] dark:bg-zinc-900 hover:bg-indigo-100 dark:hover:bg-indigo-950/70 hover:border-indigo-400 text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-700 dark:hover:text-indigo-300 flex items-center justify-center gap-1 text-[10px] font-medium transition cursor-pointer"
             >
-              <Plus className="w-3 h-3" />
-              {hoveredTableInfo.tableWidth > 160 && <span>Fila</span>}
+              + Fila ↓
+            </button>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                editor.chain().focus().deleteRow().run();
+                requestAnimationFrame(() => syncActiveTableCoords(editor));
+              }}
+              className="px-1.5 py-0.5 rounded text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+              title="Eliminar fila actual"
+            >
+              − Fila
             </button>
 
-            {/* Column Menu Handle Pill above hovered column */}
-            <div
-              data-editor-popover="true"
-              style={{
-                left: hoveredTableInfo.colLeft + hoveredTableInfo.colWidth / 2 - 14,
-                top: Math.max(0, hoveredTableInfo.tableTop - 15),
+            <div className="w-px h-3.5 bg-[#E2E2DC] dark:bg-zinc-700 mx-1" />
+
+            <Columns className="w-3 h-3 text-indigo-500 mr-0.5" />
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                editor.chain().focus().addColumnBefore().run();
+                requestAnimationFrame(() => syncActiveTableCoords(editor));
               }}
-              className="absolute z-30"
+              className="px-1.5 py-0.5 rounded hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
+              title="Añadir columna a la izquierda"
             >
+              + Col ←
+            </button>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                editor.chain().focus().addColumnAfter().run();
+                requestAnimationFrame(() => syncActiveTableCoords(editor));
+              }}
+              className="px-1.5 py-0.5 rounded hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
+              title="Añadir columna a la derecha"
+            >
+              + Col →
+            </button>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                editor.chain().focus().deleteColumn().run();
+                requestAnimationFrame(() => syncActiveTableCoords(editor));
+              }}
+              className="px-1.5 py-0.5 rounded text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+              title="Eliminar columna actual"
+            >
+              − Col
+            </button>
+
+            <div className="w-px h-3.5 bg-[#E2E2DC] dark:bg-zinc-700 mx-1" />
+
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => editor.chain().focus().toggleHeaderRow().run()}
+              className="px-1.5 py-0.5 rounded hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
+              title="Alternar fila de cabecera"
+            >
+              Cabecera
+            </button>
+
+            {/* Cell Background Color Picker */}
+            <div className="relative" data-editor-popover="true">
               <button
                 type="button"
-                data-testid="table-col-handle-btn"
+                data-testid="table-cell-color-btn"
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => setTableEdgeMenu((m) => (m === 'col' ? null : 'col'))}
-                title={`Opciones de columna ${hoveredTableInfo.colIndex + 1}`}
-                aria-label="Opciones de columna"
-                className="w-7 h-4 rounded-[4px] border border-[#D4D4CD] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-indigo-50 dark:hover:bg-indigo-950/70 text-[#6B6B66] dark:text-zinc-300 hover:text-indigo-600 shadow-xs flex items-center justify-center cursor-pointer"
+                onClick={() => setTableCellColorOpen((v) => !v)}
+                className={`px-1.5 py-0.5 rounded flex items-center gap-1 cursor-pointer transition ${
+                  tableCellColorOpen || activeCellBgColor
+                    ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300'
+                    : 'hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
+                }`}
+                title="Color de fondo de celda"
+                aria-label="Color de celda"
               >
-                <Ellipsis className="w-3.5 h-3.5" />
+                <PaintBucket className="w-3 h-3" />
+                <span>Celda</span>
+                {activeCellBgColor && (
+                  <span
+                    className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
+                    style={{ backgroundColor: activeCellBgColor }}
+                  />
+                )}
               </button>
-
-              {tableEdgeMenu === 'col' && (
+              {tableCellColorOpen && (
                 <div
-                  data-testid="table-col-menu"
+                  data-testid="table-cell-color-popover"
                   data-editor-popover="true"
-                  className="mt-1 w-48 p-1.5 rounded-[10px] border border-[#DFDFDA] dark:border-zinc-700/90 bg-white dark:bg-[#202020] shadow-2xl text-xs space-y-0.5"
+                  className="absolute left-0 top-full mt-1.5 z-40 p-2 rounded-[8px] border border-[#DFDFDA] dark:border-zinc-700 bg-white dark:bg-[#202020] shadow-xl w-44"
                 >
-                  <div className="px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider text-[#8A8A84] dark:text-zinc-400">
-                    Columna {hoveredTableInfo.colIndex + 1}
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#6B6B66] dark:text-zinc-400 mb-1.5">
+                    Color de celda
                   </div>
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() =>
-                      runTableAction(hoveredTableInfo.hoveredCellPos, (ed) =>
-                        ed.chain().focus().addColumnBefore().run()
-                      )
-                    }
-                    className="w-full text-left px-2 py-1.5 rounded-[6px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
-                  >
-                    + Insertar izquierda
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() =>
-                      runTableAction(hoveredTableInfo.hoveredCellPos, (ed) =>
-                        ed.chain().focus().addColumnAfter().run()
-                      )
-                    }
-                    className="w-full text-left px-2 py-1.5 rounded-[6px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
-                  >
-                    + Insertar derecha
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() =>
-                      runTableAction(hoveredTableInfo.hoveredCellPos, (ed) =>
-                        ed.chain().focus().toggleHeaderColumn().run()
-                      )
-                    }
-                    className="w-full text-left px-2 py-1.5 rounded-[6px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
-                  >
-                    Alternar col cabecera
-                  </button>
-                  <div className="my-1 border-t border-[#EAEAE5] dark:border-zinc-800" />
-                  <button
-                    type="button"
-                    data-testid="table-col-delete-btn"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() =>
-                      runTableAction(hoveredTableInfo.hoveredCellPos, (ed) => {
-                        if (hoveredTableInfo.colCount <= 1) ed.chain().focus().deleteTable().run();
-                        else ed.chain().focus().deleteColumn().run();
-                      })
-                    }
-                    className="w-full text-left px-2 py-1.5 rounded-[6px] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer flex items-center gap-1.5"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" /> Eliminar columna
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() =>
-                      runTableAction(hoveredTableInfo.hoveredCellPos, (ed) =>
-                        ed.chain().focus().deleteTable().run()
-                      )
-                    }
-                    className="w-full text-left px-2 py-1.5 rounded-[6px] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer flex items-center gap-1.5"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" /> Eliminar tabla
-                  </button>
+                  <div className="grid grid-cols-3 gap-1">
+                    {TABLE_CELL_BG_SWATCHES.map((sw) => {
+                      const isActive =
+                        (sw.color === null && !activeCellBgColor) ||
+                        (sw.color !== null &&
+                          activeCellBgColor?.toLowerCase() === sw.color.toLowerCase());
+                      return (
+                        <button
+                          key={sw.id}
+                          type="button"
+                          data-testid={`table-cell-color-${sw.id}`}
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => {
+                            editor
+                              .chain()
+                              .focus()
+                              .setCellAttribute('backgroundColor', sw.color)
+                              .run();
+                            setTableCellColorOpen(false);
+                            setRenderTick((t) => t + 1);
+                          }}
+                          className={`flex items-center gap-1 px-1.5 py-1 rounded-[4px] border text-[10px] cursor-pointer transition ${
+                            isActive
+                              ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/50 font-semibold'
+                              : 'border-[#E6E6E0] dark:border-zinc-700 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
+                          }`}
+                          title={sw.label}
+                        >
+                          <span
+                            className="w-3 h-3 rounded-[3px] border border-black/15 shrink-0"
+                            style={{ backgroundColor: sw.preview }}
+                          />
+                          <span className="truncate">{sw.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>
 
-            {/* Row Menu Handle Pill left of hovered row */}
-            <div
-              data-editor-popover="true"
-              style={{
-                left: Math.max(38, hoveredTableInfo.tableLeft - 15),
-                top: hoveredTableInfo.rowTop + hoveredTableInfo.rowHeight / 2 - 12,
-              }}
-              className="absolute z-30"
-            >
-              <button
-                type="button"
-                data-testid="table-row-handle-btn"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => setTableEdgeMenu((m) => (m === 'row' ? null : 'row'))}
-                title={`Opciones de fila ${hoveredTableInfo.rowIndex + 1}`}
-                aria-label="Opciones de fila"
-                className="w-4 h-6 rounded-[4px] border border-[#D4D4CD] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-indigo-50 dark:hover:bg-indigo-950/70 text-[#6B6B66] dark:text-zinc-300 hover:text-indigo-600 shadow-xs flex items-center justify-center cursor-pointer"
-              >
-                <GripVertical className="w-3 h-3" />
-              </button>
+            <div className="w-px h-3.5 bg-[#E2E2DC] dark:bg-zinc-700 mx-1" />
 
-              {tableEdgeMenu === 'row' && (
-                <div
-                  data-testid="table-row-menu"
-                  data-editor-popover="true"
-                  className="absolute left-5 top-0 w-48 p-1.5 rounded-[10px] border border-[#DFDFDA] dark:border-zinc-700/90 bg-white dark:bg-[#202020] shadow-2xl text-xs space-y-0.5"
-                >
-                  <div className="px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider text-[#8A8A84] dark:text-zinc-400">
-                    Fila {hoveredTableInfo.rowIndex + 1}
-                  </div>
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() =>
-                      runTableAction(hoveredTableInfo.hoveredCellPos, (ed) =>
-                        ed.chain().focus().addRowBefore().run()
-                      )
-                    }
-                    className="w-full text-left px-2 py-1.5 rounded-[6px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
-                  >
-                    + Insertar arriba
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() =>
-                      runTableAction(hoveredTableInfo.hoveredCellPos, (ed) =>
-                        ed.chain().focus().addRowAfter().run()
-                      )
-                    }
-                    className="w-full text-left px-2 py-1.5 rounded-[6px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
-                  >
-                    + Insertar abajo
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() =>
-                      runTableAction(hoveredTableInfo.hoveredCellPos, (ed) =>
-                        ed.chain().focus().toggleHeaderRow().run()
-                      )
-                    }
-                    className="w-full text-left px-2 py-1.5 rounded-[6px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
-                  >
-                    Alternar fila cabecera
-                  </button>
-                  <div className="my-1 border-t border-[#EAEAE5] dark:border-zinc-800" />
-                  <button
-                    type="button"
-                    data-testid="table-row-delete-btn"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() =>
-                      runTableAction(hoveredTableInfo.hoveredCellPos, (ed) => {
-                        if (hoveredTableInfo.rowCount <= 1) ed.chain().focus().deleteTable().run();
-                        else ed.chain().focus().deleteRow().run();
-                      })
-                    }
-                    className="w-full text-left px-2 py-1.5 rounded-[6px] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer flex items-center gap-1.5"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" /> Eliminar fila
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() =>
-                      runTableAction(hoveredTableInfo.hoveredCellPos, (ed) =>
-                        ed.chain().focus().deleteTable().run()
-                      )
-                    }
-                    className="w-full text-left px-2 py-1.5 rounded-[6px] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer flex items-center gap-1.5"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" /> Eliminar tabla
-                  </button>
-                </div>
-              )}
-            </div>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                editor.chain().focus().deleteTable().run();
+                setActiveTableCoords(null);
+                setTableCellColorOpen(false);
+              }}
+              className="px-1.5 py-0.5 rounded text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer flex items-center gap-1"
+              title="Eliminar tabla"
+            >
+              <Trash2 className="w-3 h-3" />
+            </button>
           </div>
         )}
 

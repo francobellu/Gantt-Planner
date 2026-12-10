@@ -500,6 +500,11 @@ thead .report-col-flip-moving {
   background-color: #1f1f23;
 }
 
+.dark .notion-lite-editor .notion-lite-prosemirror td[data-bg-color],
+.dark .notion-lite-editor .notion-lite-prosemirror th[data-bg-color] {
+  color: #18181b;
+}
+
 .notion-lite-editor .notion-lite-prosemirror .selectedCell::after {
   content: '';
   position: absolute;

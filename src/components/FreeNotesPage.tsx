@@ -2,7 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import {
   AlertTriangle,
+  ArrowUpRight,
   Check,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Copy,
   Download,
   FileText,
@@ -11,6 +14,7 @@ import {
   Minimize2,
   MoveHorizontal,
   PanelLeft,
+  Pencil,
   Pin,
   Plus,
   RotateCcw,
@@ -49,6 +53,7 @@ import {
 } from '../utils/notesEngine';
 import { NotionLiteEditor } from './NotionLiteEditor';
 import { NotionNotesSidebar } from './notes/NotionNotesSidebar';
+import { computeIndentCollapseLayout } from './notes/tiptapExtensions';
 import { detectHashtagsInText } from '../utils/dateDetector';
 
 export interface FreeNotesPageProps {
@@ -115,6 +120,8 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const [isResizingPage, setIsResizingPage] = useState(false);
   const [canvasViewportWidth, setCanvasViewportWidth] = useState<number>(1440);
   const [emojiMenuOpen, setEmojiMenuOpen] = useState(false);
+  const [editingLinkedTitle, setEditingLinkedTitle] = useState(false);
+  const [allIndentsCollapsed, setAllIndentsCollapsed] = useState(false);
   const [tagDraft, setTagDraft] = useState('');
   const [addingTag, setAddingTag] = useState(false);
   const [copyToast, setCopyToast] = useState<string | null>(null);
@@ -137,6 +144,11 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
       onSelectNote(savedId);
     }
   }, [persistedState?.activeNoteId, notes, onSelectNote]);
+
+  useEffect(() => {
+    setEditingLinkedTitle(false);
+    setAllIndentsCollapsed(false);
+  }, [activeNoteId]);
 
   useEffect(() => {
     saveFreeNotePageWidthConfig(pageWidthConfig);
@@ -880,6 +892,37 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
 
               <button
                 type="button"
+                data-testid="notes-toggle-all-collapse-btn"
+                onClick={() => {
+                  const ed = editorRef.current;
+                  if (!ed) return;
+                  const layout = computeIndentCollapseLayout(ed.state.doc);
+                  if (layout.parents.length === 0) return;
+                  const nextCollapsed = !layout.parents.every((p) => p.collapsed);
+                  ed.commands.setAllIndentCollapsed(nextCollapsed);
+                  setAllIndentsCollapsed(nextCollapsed);
+                }}
+                className={`p-1.5 rounded-[4px] border transition cursor-pointer ${
+                  allIndentsCollapsed
+                    ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-300 dark:border-indigo-700 text-indigo-600 dark:text-indigo-400'
+                    : 'border-[#D8D8D2] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-[#6B6B66] dark:text-zinc-300'
+                }`}
+                title={
+                  allIndentsCollapsed
+                    ? 'Expandir todos los bloques indentados'
+                    : 'Colapsar todos los bloques indentados'
+                }
+                aria-label="Colapsar o expandir bloques indentados"
+              >
+                {allIndentsCollapsed ? (
+                  <ChevronsUpDown className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronsDownUp className="w-3.5 h-3.5" />
+                )}
+              </button>
+
+              <button
+                type="button"
                 data-testid="notes-copy-formatted-btn"
                 onClick={handleCopyFormatted}
                 className="flex items-center gap-1 px-2 py-1 rounded-[4px] border border-[#D8D8D2] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 font-medium cursor-pointer"
@@ -1051,42 +1094,8 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                 />
               </div>
 
-              {/* Document Header: Linked Entity Banner + Emoji + Notion Borderless Title */}
+              {/* Document Header: Emoji + Notion Borderless Title (clickable link when linked to Cronograma) */}
               <div className="pl-14 mb-5">
-                {activeNote.linkedEntity && (
-                  <div
-                    data-testid="note-linked-entity-banner"
-                    className="mb-3 px-3 py-1.5 rounded-[6px] bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-xs text-indigo-950 dark:text-indigo-200 flex items-center justify-between gap-2"
-                  >
-                    <span className="truncate">
-                      Página vinculada al campo <strong>Seguimiento</strong> de{' '}
-                      <span className="font-mono font-bold">
-                        {activeNote.linkedEntity.entityType === 'release'
-                          ? 'RELEASE'
-                          : activeNote.linkedEntity.entityType === 'project'
-                          ? 'PROYECTO'
-                          : 'TAREA'}
-                        {activeNote.linkedEntity.code ? ` · ${activeNote.linkedEntity.code}` : ''}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onClickMention({
-                          id: activeNote.linkedEntity!.entityId,
-                          entityType:
-                            activeNote.linkedEntity!.entityType === 'task'
-                              ? 'task'
-                              : activeNote.linkedEntity!.entityType,
-                          label: activeNote.title,
-                        })
-                      }
-                      className="px-2 py-0.5 rounded-[4px] bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold shrink-0 cursor-pointer transition"
-                    >
-                      Ver en Cronograma ↗
-                    </button>
-                  </div>
-                )}
                 <div className="flex items-start gap-3">
                   <div className="relative">
                     <button
@@ -1133,20 +1142,67 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                     )}
                   </div>
 
-                  <input
-                    type="text"
-                    data-testid="note-title-input"
-                    value={activeNote.title}
-                    onChange={(e) => onUpdateNote(activeNote.id, { title: e.target.value })}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        editorRef.current?.commands.focus('start');
-                      }
-                    }}
-                    placeholder="Nota sin título"
-                    className="flex-1 bg-transparent font-display text-3xl font-bold tracking-tight text-[#0C0C09] dark:text-zinc-50 placeholder-[#C5C5BE] dark:placeholder-zinc-700 focus:outline-none py-1"
-                  />
+                  {activeNote.linkedEntity && !editingLinkedTitle ? (
+                    <div className="flex-1 min-w-0 flex items-center gap-2 group py-1">
+                      <button
+                        type="button"
+                        data-testid="note-linked-title-link"
+                        onClick={() =>
+                          onClickMention({
+                            id: activeNote.linkedEntity!.entityId,
+                            entityType:
+                              activeNote.linkedEntity!.entityType === 'task'
+                                ? 'task'
+                                : activeNote.linkedEntity!.entityType,
+                            label: activeNote.title,
+                          })
+                        }
+                        title={`Ir a ${
+                          activeNote.linkedEntity.entityType === 'release'
+                            ? 'la Release'
+                            : activeNote.linkedEntity.entityType === 'project'
+                            ? 'el Proyecto'
+                            : 'la Tarea'
+                        } en el Cronograma`}
+                        className="text-left font-display text-3xl font-bold tracking-tight text-[#0C0C09] dark:text-zinc-50 hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline decoration-indigo-400/70 underline-offset-4 transition cursor-pointer inline-flex items-center gap-2 max-w-full"
+                      >
+                        <span className="truncate">{activeNote.title || 'Nota sin título'}</span>
+                        <ArrowUpRight className="w-5 h-5 shrink-0 text-indigo-500 dark:text-indigo-400 opacity-70 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition" />
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="note-title-edit-btn"
+                        onClick={() => setEditingLinkedTitle(true)}
+                        title="Renombrar título de la nota"
+                        aria-label="Renombrar título"
+                        className="p-1.5 rounded-[5px] text-[#8A8A84] hover:text-[#0C0C09] dark:hover:text-zinc-100 hover:bg-[#EFEFEA] dark:hover:bg-zinc-800 opacity-0 group-hover:opacity-100 focus:opacity-100 transition cursor-pointer shrink-0"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <input
+                      type="text"
+                      data-testid="note-title-input"
+                      autoFocus={editingLinkedTitle}
+                      value={activeNote.title}
+                      onChange={(e) => onUpdateNote(activeNote.id, { title: e.target.value })}
+                      onBlur={() => {
+                        if (editingLinkedTitle) setEditingLinkedTitle(false);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          if (editingLinkedTitle) setEditingLinkedTitle(false);
+                          editorRef.current?.commands.focus('start');
+                        } else if (e.key === 'Escape' && editingLinkedTitle) {
+                          setEditingLinkedTitle(false);
+                        }
+                      }}
+                      placeholder="Nota sin título"
+                      className="flex-1 bg-transparent font-display text-3xl font-bold tracking-tight text-[#0C0C09] dark:text-zinc-50 placeholder-[#C5C5BE] dark:placeholder-zinc-700 focus:outline-none py-1"
+                    />
+                  )}
                 </div>
 
                 {/* Quick 1-click templates on empty note body */}
