@@ -539,10 +539,9 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     [universalSearchState, searchQuery]
   );
 
-  // When Cmd/Ctrl+Shift+F is triggered globally, switch to Lista mode and focus the unified search bar
+  // When Cmd/Ctrl+Shift+F is triggered globally, focus the unified search bar while preserving the user's mode (Jerarquía or Lista)
   useEffect(() => {
     if (!universalSearchActive) return;
-    setOrganizationMode('list');
     setFocusMode(false);
     setSidebarCollapsed(false);
     requestAnimationFrame(() => {
@@ -752,12 +751,9 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
           onCollapseSidebar={() => setSidebarCollapsed(true)}
           onBackToGantt={onBackToGantt}
           planHierarchy={planHierarchy}
-          organizationMode={universalSearchActive ? 'list' : organizationMode}
+          organizationMode={organizationMode}
           onChangeOrganizationMode={(nextMode) => {
             setOrganizationMode(nextMode);
-            if (universalSearchActive && nextMode === 'hierarchy') {
-              onCloseUniversalSearch?.(false);
-            }
           }}
           width={sidebarWidth}
           onChangeWidth={setSidebarWidth}

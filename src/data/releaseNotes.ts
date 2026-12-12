@@ -10,10 +10,21 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.64.0',
+    date: '12 Dic 2026',
+    title: 'Búsqueda universal booleana directamente en modo Jerarquía',
+    isLatest: true,
+    features: [
+      'Habilitada la búsqueda booleana universal dentro del árbol Jerarquía sin saltar a Lista',
+      'Nodos coincidentes muestran título resaltado, contador de ocurrencias y snippet compacto con ramas auto-expandidas',
+      'Coincidencias de Calendario visibles al final del árbol en modo Jerarquía',
+      'Alternar entre Jerarquía y Lista conserva la búsqueda escrita y Cmd/Ctrl+Shift+F respeta el modo activo',
+    ],
+  },
+  {
     version: '1.63.0',
     date: '12 Dic 2026',
     title: 'Barra lateral de Notas unificada en 2 modos (Jerarquía y Lista)',
-    isLatest: true,
     features: [
       'Unificados los modos Manual y Plana en una única barra lateral persistente con solo 2 modos: Jerarquía (árbol) y Lista (plana tipo Notational Velocity)',
       'Eliminado el cambio entre dos sidebars y el botón redundante Árbol',

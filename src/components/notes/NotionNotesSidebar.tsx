@@ -220,9 +220,29 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   const flatListRef = useRef<HTMLDivElement | null>(null);
 
   const trimmedQuery = searchQuery.trim();
-  const showingFlatList = Boolean(
-    universalSearch && (organizationMode === 'list' || trimmedQuery.length > 0)
+  const showingFlatList = Boolean(universalSearch && organizationMode === 'list');
+  const isHierarchyBooleanSearch = Boolean(
+    !showingFlatList && universalSearch && trimmedQuery.length > 0
   );
+  const hierarchyPositiveTerms = isHierarchyBooleanSearch
+    ? universalSearch!.parsed.positiveTerms
+    : [];
+
+  const { searchResultByNoteId, matchedCalendarResults } = useMemo(() => {
+    const byNoteId = new Map<string, UniversalSearchResult>();
+    const calResults: UniversalSearchResult[] = [];
+    if (!isHierarchyBooleanSearch || !universalSearch) {
+      return { searchResultByNoteId: byNoteId, matchedCalendarResults: calResults };
+    }
+    for (const res of universalSearch.results) {
+      if (res.doc.source === 'calendar') {
+        calResults.push(res);
+      } else if (res.doc.linkedNoteId && !byNoteId.has(res.doc.linkedNoteId)) {
+        byNoteId.set(res.doc.linkedNoteId, res);
+      }
+    }
+    return { searchResultByNoteId: byNoteId, matchedCalendarResults: calResults };
+  }, [isHierarchyBooleanSearch, universalSearch]);
 
   // Scroll active flat-list search result into view on keyboard navigation
   useEffect(() => {
@@ -289,11 +309,19 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   const isFiltering = Boolean(searchQuery.trim()) || selectedFolder !== 'all' || quickTab === 'pinned';
 
   const displayedNotes = useMemo(() => {
+    if (isHierarchyBooleanSearch) {
+      return notes.filter((n) => {
+        if (!searchResultByNoteId.has(n.id)) return false;
+        if (quickTab === 'pinned' && !n.pinned) return false;
+        if (selectedFolder !== 'all' && n.folder !== selectedFolder) return false;
+        return true;
+      });
+    }
     if (quickTab === 'pinned') {
       return filteredNotes.filter((n) => Boolean(n.pinned));
     }
     return filteredNotes;
-  }, [filteredNotes, quickTab]);
+  }, [isHierarchyBooleanSearch, notes, searchResultByNoteId, filteredNotes, quickTab, selectedFolder]);
 
   const pinnedShortcuts = useMemo(
     () => notes.filter((n) => Boolean(n.pinned)),
@@ -380,6 +408,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     const isDropHere = dropTargetId === note.id && draggingNoteId !== note.id;
     const isMenuOpen = openRowMenu?.noteId === note.id;
 
+    const matchRes = isHierarchyBooleanSearch ? searchResultByNoteId.get(note.id) : undefined;
     return (
       <div key={note.id} className="select-none">
         <div
@@ -414,7 +443,13 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
             setExpandedIds((prev) => new Set(prev).add(note.id));
             onReparentNote(sourceId, note.id);
           }}
-          onClick={() => onSelectNote(note.id)}
+          onClick={() => {
+            if (matchRes && universalSearch) {
+              universalSearch.onSelectResult(matchRes.doc.id);
+            } else {
+              onSelectNote(note.id);
+            }
+          }}
           style={{ paddingLeft: `${6 + depth * 14}px` }}
           className={`group relative h-[30px] pr-1 flex items-center gap-1 rounded-[6px] text-[13.5px] transition-colors cursor-pointer ${
             isDropHere
@@ -451,8 +486,16 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
 
           {/* Single-line title + linked Gantt entity badge */}
           <span className="flex-1 min-w-0 truncate leading-snug">
-            {note.title.trim() || 'Sin título'}
+            {renderHighlightedTitle(note.title.trim() || 'Sin título', hierarchyPositiveTerms)}
           </span>
+          {matchRes && matchRes.matchCount > 0 && (
+            <span
+              data-testid={`universal-search-match-count-${matchRes.doc.id}`}
+              className="px-1.5 py-0 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800 text-[9.5px] font-mono font-bold shrink-0 group-hover:hidden"
+            >
+              {matchRes.matchCount}
+            </span>
+          )}
           {note.linkedEntity && (
             <span
               data-testid={`note-linked-entity-badge-${note.id}`}
@@ -498,6 +541,21 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
             </button>
           </div>
         </div>
+
+        {matchRes && (matchRes.snippetBefore || matchRes.snippetMatch || matchRes.snippetAfter) && (
+          <p
+            style={{ paddingLeft: `${28 + depth * 14}px` }}
+            className="pr-2 pb-1 text-[10.5px] leading-snug text-[#6B6B66] dark:text-[#989792] line-clamp-2 break-words"
+          >
+            {matchRes.snippetBefore}
+            {matchRes.snippetMatch && (
+              <mark className="bg-amber-200/95 dark:bg-amber-500/40 text-[#0C0C09] dark:text-white font-semibold rounded-[2px] px-0.5">
+                {matchRes.snippetMatch}
+              </mark>
+            )}
+            {matchRes.snippetAfter}
+          </p>
+        )}
 
         {/* Children / Empty expansion hint */}
         {isExpanded && hasChildren && (
@@ -657,7 +715,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           </div>
 
           {/* Active boolean syntax hints + summary count when searching or in Lista mode */}
-          {showingFlatList && universalSearch && (
+          {(showingFlatList || trimmedQuery.length > 0) && universalSearch && (
             <div className="flex items-center justify-between gap-1 px-0.5 text-[10px] text-[#787774] dark:text-[#969590]">
               <div className="flex items-center gap-1 flex-wrap">
                 {universalSearch.parsed.hasExactPhrase && (
@@ -704,10 +762,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
               <button
                 type="button"
                 data-testid="notes-org-mode-hierarchy"
-                onClick={() => {
-                  onChangeOrganizationMode('hierarchy');
-                  if (trimmedQuery) onChangeSearchQuery('');
-                }}
+                onClick={() => onChangeOrganizationMode('hierarchy')}
                 className={`flex items-center justify-center gap-1 py-1 px-2 rounded-[5px] transition cursor-pointer ${
                   !showingFlatList && organizationMode === 'hierarchy'
                     ? 'bg-white dark:bg-[#343432] text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-2xs'
@@ -958,21 +1013,47 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
 
         {/* Scrollable Hierarchical Workspace Tree */}
         <div className="flex-1 overflow-y-auto px-2 pb-3 space-y-3">
-          {noteTree.length === 0 ? (
-            <div className="px-3 py-8 text-center text-[12.5px] text-[#8A8A84] dark:text-[#7D7C78] space-y-2">
-              <p>Sin resultados</p>
-              {isFiltering && (
+          {noteTree.length === 0 && matchedCalendarResults.length === 0 ? (
+            <div className="px-3 py-8 text-center text-[12.5px] text-[#8A8A84] dark:text-[#7D7C78] space-y-2.5">
+              <p>
+                Sin resultados
+                {trimmedQuery ? (
+                  <>
+                    {' '}
+                    para{' '}
+                    <strong className="text-[#191918] dark:text-zinc-100">
+                      &ldquo;{trimmedQuery}&rdquo;
+                    </strong>
+                  </>
+                ) : null}
+              </p>
+              {trimmedQuery && universalSearch && (
                 <button
                   type="button"
-                  onClick={() => {
-                    onChangeSearchQuery('');
-                    onChangeSelectedFolder('all');
-                    setQuickTab('all');
-                  }}
-                  className="text-[12px] font-medium text-[#191918] dark:text-[#ECECE9] hover:underline cursor-pointer"
+                  data-testid="universal-search-create-note-btn"
+                  onClick={() =>
+                    universalSearch.onCreateNoteFromQuery(trimmedQuery.replace(/^"+|"+$/g, ''))
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer transition shadow-xs"
                 >
-                  Limpiar filtros
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Crear nota &ldquo;{trimmedQuery.slice(0, 28)}&rdquo;</span>
                 </button>
+              )}
+              {isFiltering && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onChangeSearchQuery('');
+                      onChangeSelectedFolder('all');
+                      setQuickTab('all');
+                    }}
+                    className="text-[12px] font-medium text-[#191918] dark:text-[#ECECE9] hover:underline cursor-pointer"
+                  >
+                    Limpiar filtros
+                  </button>
+                </div>
               )}
             </div>
           ) : (
@@ -1030,6 +1111,29 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
               {organizationMode === 'hierarchy' && hierarchicalGroups ? (
                 <div data-testid="notes-hierarchy-tree" className="space-y-2.5">
                   {(() => {
+                    const renderSearchSnippet = (
+                      res: UniversalSearchResult | undefined,
+                      paddingLeftPx: number
+                    ) => {
+                      if (!res || !(res.snippetBefore || res.snippetMatch || res.snippetAfter)) {
+                        return null;
+                      }
+                      return (
+                        <p
+                          style={{ paddingLeft: `${paddingLeftPx}px` }}
+                          className="pr-2 pb-1 text-[10.5px] leading-snug text-[#6B6B66] dark:text-[#989792] line-clamp-2 break-words"
+                        >
+                          {res.snippetBefore}
+                          {res.snippetMatch && (
+                            <mark className="bg-amber-200/95 dark:bg-amber-500/40 text-[#0C0C09] dark:text-white font-semibold rounded-[2px] px-0.5">
+                              {res.snippetMatch}
+                            </mark>
+                          )}
+                          {res.snippetAfter}
+                        </p>
+                      );
+                    };
+
                     const renderProjectGroup = (
                       proj: HierarchicalProjectNoteGroup,
                       depth: number
@@ -1038,6 +1142,11 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                       const isExpanded = isFiltering || !collapsedHierarchyKeys.has(projKey);
                       const isActive = Boolean(proj.note && activeNote?.id === proj.note.id);
                       const hasTasks = proj.tasks.length > 0;
+                      const projMatch =
+                        isHierarchyBooleanSearch && proj.note
+                          ? searchResultByNoteId.get(proj.note.id)
+                          : undefined;
+                      const isContextOnlyParent = isHierarchyBooleanSearch && !projMatch;
                       return (
                         <div key={projKey} className="space-y-0.5 select-none">
                           <div
@@ -1047,13 +1156,20 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                 : `notes-hierarchy-project-${proj.entityId}`
                             }
                             onClick={() => {
-                              if (proj.note) onSelectNote(proj.note.id);
-                              else toggleHierarchyKey(projKey);
+                              if (projMatch && universalSearch) {
+                                universalSearch.onSelectResult(projMatch.doc.id);
+                              } else if (proj.note) {
+                                onSelectNote(proj.note.id);
+                              } else {
+                                toggleHierarchyKey(projKey);
+                              }
                             }}
                             style={{ paddingLeft: `${6 + depth * 12}px` }}
                             className={`group h-[30px] pr-1.5 flex items-center gap-1 rounded-[6px] text-[13px] transition-colors cursor-pointer ${
                               isActive
                                 ? 'bg-black/[0.065] dark:bg-[#2C2C2B] text-[#191918] dark:text-[#F2F2EF] font-medium'
+                                : isContextOnlyParent
+                                ? 'text-[#8A8A84] dark:text-[#7D7C78] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
                                 : proj.note
                                 ? 'text-[#55544E] dark:text-[#A5A4A0] hover:bg-black/[0.04] dark:hover:bg-white/[0.055] hover:text-[#191918] dark:hover:text-[#ECECE9]'
                                 : 'text-[#6B6B66] dark:text-[#8E8E8B] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] font-medium'
@@ -1079,7 +1195,17 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                               className="w-2 h-2 rounded-full shrink-0"
                               style={{ backgroundColor: proj.color || '#6366F1' }}
                             />
-                            <span className="flex-1 min-w-0 truncate">{proj.label}</span>
+                            <span className="flex-1 min-w-0 truncate">
+                              {renderHighlightedTitle(proj.label, hierarchyPositiveTerms)}
+                            </span>
+                            {projMatch && projMatch.matchCount > 0 && (
+                              <span
+                                data-testid={`universal-search-match-count-${projMatch.doc.id}`}
+                                className="px-1.5 py-0 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800 text-[9.5px] font-mono font-bold shrink-0"
+                              >
+                                {projMatch.matchCount}
+                              </span>
+                            )}
                             {proj.code && (
                               <span
                                 data-testid={
@@ -1091,34 +1217,56 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                               </span>
                             )}
                           </div>
+                          {renderSearchSnippet(projMatch, 26 + depth * 12)}
                           {isExpanded && hasTasks && (
                             <div className="space-y-0.5">
                               {proj.tasks.map((task) => {
                                 const taskActive = activeNote?.id === task.note.id;
+                                const taskMatch = isHierarchyBooleanSearch
+                                  ? searchResultByNoteId.get(task.note.id)
+                                  : undefined;
                                 return (
-                                  <div
-                                    key={task.note.id}
-                                    data-testid={`note-list-item-${task.note.id}`}
-                                    onClick={() => onSelectNote(task.note.id)}
-                                    style={{ paddingLeft: `${22 + (depth + 1) * 12}px` }}
-                                    className={`group h-[28px] pr-1.5 flex items-center gap-1.5 rounded-[6px] text-[12.5px] transition-colors cursor-pointer ${
-                                      taskActive
-                                        ? 'bg-black/[0.065] dark:bg-[#2C2C2B] text-[#191918] dark:text-[#F2F2EF] font-medium'
-                                        : 'text-[#55544E] dark:text-[#A5A4A0] hover:bg-black/[0.04] dark:hover:bg-white/[0.055] hover:text-[#191918] dark:hover:text-[#ECECE9]'
-                                    }`}
-                                  >
-                                    <span className="text-[11px] leading-none shrink-0">
-                                      {task.isMilestone ? '◆' : '✅'}
-                                    </span>
-                                    <span className="flex-1 min-w-0 truncate">{task.label}</span>
-                                    {task.code && (
-                                      <span
-                                        data-testid={`note-linked-entity-badge-${task.note.id}`}
-                                        className="px-1 py-0.2 rounded-[3px] text-[9px] font-mono font-bold uppercase tracking-tight bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/70 shrink-0 max-w-[64px] truncate"
-                                      >
-                                        {task.code}
+                                  <div key={task.note.id}>
+                                    <div
+                                      data-testid={`note-list-item-${task.note.id}`}
+                                      onClick={() => {
+                                        if (taskMatch && universalSearch) {
+                                          universalSearch.onSelectResult(taskMatch.doc.id);
+                                        } else {
+                                          onSelectNote(task.note.id);
+                                        }
+                                      }}
+                                      style={{ paddingLeft: `${22 + (depth + 1) * 12}px` }}
+                                      className={`group h-[28px] pr-1.5 flex items-center gap-1.5 rounded-[6px] text-[12.5px] transition-colors cursor-pointer ${
+                                        taskActive
+                                          ? 'bg-black/[0.065] dark:bg-[#2C2C2B] text-[#191918] dark:text-[#F2F2EF] font-medium'
+                                          : 'text-[#55544E] dark:text-[#A5A4A0] hover:bg-black/[0.04] dark:hover:bg-white/[0.055] hover:text-[#191918] dark:hover:text-[#ECECE9]'
+                                      }`}
+                                    >
+                                      <span className="text-[11px] leading-none shrink-0">
+                                        {task.isMilestone ? '◆' : '✅'}
                                       </span>
-                                    )}
+                                      <span className="flex-1 min-w-0 truncate">
+                                        {renderHighlightedTitle(task.label, hierarchyPositiveTerms)}
+                                      </span>
+                                      {taskMatch && taskMatch.matchCount > 0 && (
+                                        <span
+                                          data-testid={`universal-search-match-count-${taskMatch.doc.id}`}
+                                          className="px-1.5 py-0 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800 text-[9.5px] font-mono font-bold shrink-0"
+                                        >
+                                          {taskMatch.matchCount}
+                                        </span>
+                                      )}
+                                      {task.code && (
+                                        <span
+                                          data-testid={`note-linked-entity-badge-${task.note.id}`}
+                                          className="px-1 py-0.2 rounded-[3px] text-[9px] font-mono font-bold uppercase tracking-tight bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/70 shrink-0 max-w-[64px] truncate"
+                                        >
+                                          {task.code}
+                                        </span>
+                                      )}
+                                    </div>
+                                    {renderSearchSnippet(taskMatch, 38 + (depth + 1) * 12)}
                                   </div>
                                 );
                               })}
@@ -1142,6 +1290,11 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                 isFiltering || !collapsedHierarchyKeys.has(relKey);
                               const isActive = Boolean(rel.note && activeNote?.id === rel.note.id);
                               const hasProjects = rel.projects.length > 0;
+                              const relMatch =
+                                isHierarchyBooleanSearch && rel.note
+                                  ? searchResultByNoteId.get(rel.note.id)
+                                  : undefined;
+                              const isContextOnlyRel = isHierarchyBooleanSearch && !relMatch;
                               return (
                                 <div key={relKey} className="space-y-0.5 select-none">
                                   <div
@@ -1151,12 +1304,19 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                         : `notes-hierarchy-release-${rel.entityId}`
                                     }
                                     onClick={() => {
-                                      if (rel.note) onSelectNote(rel.note.id);
-                                      else toggleHierarchyKey(relKey);
+                                      if (relMatch && universalSearch) {
+                                        universalSearch.onSelectResult(relMatch.doc.id);
+                                      } else if (rel.note) {
+                                        onSelectNote(rel.note.id);
+                                      } else {
+                                        toggleHierarchyKey(relKey);
+                                      }
                                     }}
                                     className={`group h-[30px] pl-1.5 pr-1.5 flex items-center gap-1 rounded-[6px] text-[13px] font-semibold transition-colors cursor-pointer ${
                                       isActive
                                         ? 'bg-black/[0.065] dark:bg-[#2C2C2B] text-[#191918] dark:text-[#F2F2EF]'
+                                        : isContextOnlyRel
+                                        ? 'text-[#8A8A84] dark:text-[#7D7C78] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
                                         : 'text-[#37352F] dark:text-[#D5D5D0] hover:bg-black/[0.04] dark:hover:bg-white/[0.055]'
                                     }`}
                                   >
@@ -1177,7 +1337,17 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                       )}
                                     </button>
                                     <span className="text-[12px] leading-none shrink-0">🚀</span>
-                                    <span className="flex-1 min-w-0 truncate">{rel.label}</span>
+                                    <span className="flex-1 min-w-0 truncate">
+                                      {renderHighlightedTitle(rel.label, hierarchyPositiveTerms)}
+                                    </span>
+                                    {relMatch && relMatch.matchCount > 0 && (
+                                      <span
+                                        data-testid={`universal-search-match-count-${relMatch.doc.id}`}
+                                        className="px-1.5 py-0 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800 text-[9.5px] font-mono font-bold shrink-0"
+                                      >
+                                        {relMatch.matchCount}
+                                      </span>
+                                    )}
                                     <span
                                       data-testid={
                                         rel.note
@@ -1189,6 +1359,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                       {rel.code}
                                     </span>
                                   </div>
+                                  {renderSearchSnippet(relMatch, 28)}
                                   {isExpanded && hasProjects && (
                                     <div className="space-y-0.5">
                                       {rel.projects.map((p) => renderProjectGroup(p, 1))}
@@ -1211,43 +1382,101 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                           </div>
                         )}
 
-                        <div className="space-y-0.5 pt-1">
-                          <div className="px-2 py-1 flex items-center justify-between">
-                            <span className="text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78]">
-                              Notas libres
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onCreateNote(undefined, {
-                                  folder: selectedFolder !== 'all' ? selectedFolder : 'General',
-                                })
-                              }
-                              className="w-4 h-4 rounded-[4px] text-[#8A8A84] hover:text-[#191918] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.08] flex items-center justify-center transition cursor-pointer"
-                              title="Nueva nota libre"
-                            >
-                              <Plus className="w-3 h-3" />
-                            </button>
-                          </div>
-                          {hierarchicalGroups.freeNotesTree.length > 0 && (
-                            <div className="space-y-0.5">
-                              {hierarchicalGroups.freeNotesTree.map((node) => renderTreeRow(node))}
+                        {(!isHierarchyBooleanSearch || hierarchicalGroups.freeNotesTree.length > 0) && (
+                          <div className="space-y-0.5 pt-1">
+                            <div className="px-2 py-1 flex items-center justify-between">
+                              <span className="text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78]">
+                                Notas libres
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onCreateNote(undefined, {
+                                    folder: selectedFolder !== 'all' ? selectedFolder : 'General',
+                                  })
+                                }
+                                className="w-4 h-4 rounded-[4px] text-[#8A8A84] hover:text-[#191918] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.08] flex items-center justify-center transition cursor-pointer"
+                                title="Nueva nota libre"
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
                             </div>
-                          )}
-                          <button
-                            type="button"
-                            data-testid="notes-tree-new-page-btn"
-                            onClick={() =>
-                              onCreateNote(undefined, {
-                                folder: selectedFolder !== 'all' ? selectedFolder : 'General',
-                              })
-                            }
-                            className="w-full h-[28px] pl-7 pr-2 mt-1 flex items-center gap-2 rounded-[6px] text-[13px] text-[#8A8A84] dark:text-[#7D7C78] hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:text-[#37352F] dark:hover:text-[#D4D4D1] transition cursor-pointer"
+                            {hierarchicalGroups.freeNotesTree.length > 0 && (
+                              <div className="space-y-0.5">
+                                {hierarchicalGroups.freeNotesTree.map((node) => renderTreeRow(node))}
+                              </div>
+                            )}
+                            {!isHierarchyBooleanSearch && (
+                              <button
+                                type="button"
+                                data-testid="notes-tree-new-page-btn"
+                                onClick={() =>
+                                  onCreateNote(undefined, {
+                                    folder: selectedFolder !== 'all' ? selectedFolder : 'General',
+                                  })
+                                }
+                                className="w-full h-[28px] pl-7 pr-2 mt-1 flex items-center gap-2 rounded-[6px] text-[13px] text-[#8A8A84] dark:text-[#7D7C78] hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:text-[#37352F] dark:hover:text-[#D4D4D1] transition cursor-pointer"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Nueva página</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Matched Calendar entries inside Jerarquía search */}
+                        {isHierarchyBooleanSearch && matchedCalendarResults.length > 0 && universalSearch && (
+                          <div
+                            data-testid="notes-hierarchy-calendar-matches"
+                            className="space-y-1 pt-1 border-t border-[#E8E8E4] dark:border-white/[0.06]"
                           >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Nueva página</span>
-                          </button>
-                        </div>
+                            <div className="px-2 py-1 flex items-center justify-between text-[11px] font-medium text-violet-700 dark:text-violet-300">
+                              <span className="inline-flex items-center gap-1">
+                                <Calendar className="w-3 h-3" />
+                                <span>Calendario</span>
+                              </span>
+                              <span className="font-mono text-[10px] opacity-80">
+                                {matchedCalendarResults.length}
+                              </span>
+                            </div>
+                            <div className="space-y-1">
+                              {matchedCalendarResults.map((res) => {
+                                const isSel = universalSearch.selectedDocId === res.doc.id;
+                                return (
+                                  <button
+                                    key={res.doc.id}
+                                    type="button"
+                                    data-testid={`universal-search-result-${res.doc.id}`}
+                                    onClick={() => universalSearch.onSelectResult(res.doc.id)}
+                                    className={`w-full text-left px-2 py-1.5 rounded-[6px] border transition cursor-pointer space-y-0.5 ${
+                                      isSel
+                                        ? 'bg-white dark:bg-[#2A2A28] border-violet-400 dark:border-violet-600 shadow-xs'
+                                        : 'bg-transparent border-transparent hover:bg-black/[0.04] dark:hover:bg-white/[0.05]'
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                      <Calendar className="w-3 h-3 shrink-0 text-violet-600 dark:text-violet-400" />
+                                      {res.doc.code && (
+                                        <span className="font-mono text-[10px] font-semibold text-violet-700 dark:text-violet-300 shrink-0">
+                                          {res.doc.code}
+                                        </span>
+                                      )}
+                                      <span className="flex-1 min-w-0 text-[12px] font-medium text-[#191918] dark:text-[#F0F0ED] truncate">
+                                        {renderHighlightedTitle(res.doc.title, hierarchyPositiveTerms)}
+                                      </span>
+                                      {res.matchCount > 0 && (
+                                        <span className="px-1.5 py-0 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 text-[9.5px] font-mono font-bold shrink-0">
+                                          {res.matchCount}
+                                        </span>
+                                      )}
+                                    </div>
+                                    {renderSearchSnippet(res, 18)}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
                       </>
                     );
                   })()}
