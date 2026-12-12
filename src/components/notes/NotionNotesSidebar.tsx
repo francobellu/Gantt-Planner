@@ -2,10 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Calendar,
+  CheckSquare,
   ChevronDown,
   ChevronRight,
   Copy,
   CornerUpLeft,
+  Diamond,
   Ellipsis,
   FileText,
   Folder,
@@ -64,12 +66,12 @@ const SOURCE_META: Record<
   task: {
     label: 'TAREA',
     cls: 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800',
-    icon: <span className="text-[11px] leading-none shrink-0">✅</span>,
+    icon: <CheckSquare className="w-3 h-3 shrink-0 text-sky-600 dark:text-sky-400" />,
   },
   milestone: {
     label: 'HITO',
     cls: 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
-    icon: <span className="text-[11px] leading-none shrink-0 text-amber-600">◆</span>,
+    icon: <Diamond className="w-2.5 h-2.5 fill-current shrink-0 text-amber-600 dark:text-amber-400" />,
   },
   note: {
     label: 'NOTA',

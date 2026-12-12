@@ -1,7 +1,49 @@
 import React from 'react';
-import { AlertTriangle, ChevronRight, ChevronsDownUp, ChevronsUpDown, Diamond, EyeOff, GripVertical, MessageSquare, Sparkles } from 'lucide-react';
-import type { ProjectAlertLevel } from '../types/gantt';
+import {
+  AlertTriangle,
+  CheckSquare,
+  ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Diamond,
+  EyeOff,
+  FolderKanban,
+  GripVertical,
+  MessageSquare,
+  Rocket,
+  Sparkles,
+} from 'lucide-react';
+import type { ProjectAlertLevel, TaskColor } from '../types/gantt';
 import { ALERT_LEVEL_CONFIG } from '../utils/themeTokens';
+
+const TASK_ICON_TEXT_COLORS: Record<TaskColor, string> = {
+  indigo: 'text-indigo-600 dark:text-indigo-400',
+  violet: 'text-violet-600 dark:text-violet-400',
+  emerald: 'text-emerald-600 dark:text-emerald-400',
+  blue: 'text-blue-600 dark:text-blue-400',
+  teal: 'text-teal-600 dark:text-teal-400',
+  amber: 'text-amber-600 dark:text-amber-400',
+  orange: 'text-orange-600 dark:text-orange-400',
+  rose: 'text-rose-600 dark:text-rose-400',
+  pink: 'text-pink-600 dark:text-pink-400',
+  cyan: 'text-cyan-600 dark:text-cyan-400',
+  sky: 'text-sky-600 dark:text-sky-400',
+  lime: 'text-lime-600 dark:text-lime-400',
+  slate: 'text-slate-500 dark:text-slate-400',
+};
+
+function resolveTaskIconTextClass(dataTaskColor?: string, badgeBgClass?: string): string {
+  if (dataTaskColor && dataTaskColor in TASK_ICON_TEXT_COLORS) {
+    return TASK_ICON_TEXT_COLORS[dataTaskColor as TaskColor];
+  }
+  if (badgeBgClass) {
+    const match = badgeBgClass.match(/\bbg-([a-z]+)-/);
+    if (match && match[1] in TASK_ICON_TEXT_COLORS) {
+      return TASK_ICON_TEXT_COLORS[match[1] as TaskColor];
+    }
+  }
+  return TASK_ICON_TEXT_COLORS.indigo;
+}
 
 export interface AlertLevelBadgeProps {
   level: ProjectAlertLevel;
@@ -270,15 +312,26 @@ export const EntityIdBadge: React.FC<EntityIdBadgeProps> = ({
   onClick,
 }) => {
   const isTaskVariant = variant === 'task';
+  const taskIconColorCls = resolveTaskIconTextClass(dataTaskColor, badgeBgClass);
   const baseClass = isTaskVariant
     ? 'relative h-6 min-w-[48px] px-1.5 rounded-[4px] overflow-hidden text-[10px] font-mono font-semibold bg-[#F4F4F1] dark:bg-zinc-800/90 text-[#0C0C09] dark:text-zinc-200 border border-[#D4D4CE] dark:border-zinc-700 shrink-0 inline-flex items-center justify-center gap-1'
-    : `relative h-7 min-w-[56px] px-2 rounded-[4px] overflow-hidden text-[10.5px] font-mono font-bold text-white shrink-0 inline-flex items-center justify-center gap-1 ${badgeBgClass}`;
+    : `relative h-7 min-w-[56px] px-2 rounded-[4px] overflow-hidden text-[10.5px] font-mono font-bold text-white shrink-0 inline-flex items-center justify-center gap-1.5 ${badgeBgClass}`;
   const inner = (
     <>
-      {isTaskVariant && !isMilestone && (
-        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${badgeBgClass}`} aria-hidden="true" />
+      {!isTaskVariant && !isMilestone && (
+        <FolderKanban className="w-3 h-3 shrink-0 opacity-95" aria-hidden="true" />
       )}
-      {isMilestone && <Diamond className="w-2.5 h-2.5 fill-current shrink-0 relative z-10" />}
+      {isTaskVariant && !isMilestone && (
+        <CheckSquare className={`w-3 h-3 shrink-0 ${taskIconColorCls}`} aria-hidden="true" />
+      )}
+      {isMilestone && (
+        <Diamond
+          className={`w-2.5 h-2.5 fill-current shrink-0 relative z-10 ${
+            isTaskVariant ? taskIconColorCls : ''
+          }`}
+          aria-hidden="true"
+        />
+      )}
       {label}
     </>
   );
@@ -505,7 +558,8 @@ export const ReleaseRowHeader: React.FC<ReleaseRowHeaderProps> = ({
           onClick={onToggleCollapse}
         />
       )}
-      <span className="font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-white/20 dark:bg-black/10 shrink-0">
+      <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-white/20 dark:bg-black/10 shrink-0">
+        <Rocket className="w-3 h-3 text-emerald-400 dark:text-emerald-600 shrink-0" aria-hidden="true" />
         {releaseCode}
       </span>
       {showName ? (

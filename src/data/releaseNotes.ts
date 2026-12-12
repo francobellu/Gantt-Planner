@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.64.3',
+    date: '12 Dic 2026',
+    title: 'Iconos vectoriales coloreados unificados en Planificación, Cronograma y Notas',
+    isLatest: true,
+    features: [
+      'Sustituido el punto de color en los badges de tareas de Planificación y Cronograma por el icono CheckSquare coloreado con el color de la tarea',
+      'Añadidos Rocket en releases, FolderKanban en proyectos y Diamond coloreado en hitos, unificando la iconografía vectorial en Planificación, Cronograma y Notas',
+    ],
+  },
+  {
     version: '1.64.2',
     date: '12 Dic 2026',
     title: 'Iconos y badges 100% unificados entre Jerarquía y Lista',
-    isLatest: true,
     features: [
       'Unificados los iconos, badges de tipo (REL, PROY, TAREA, HITO, NOTA, CAL) y orden visual [Icono][Tipo][Código][Título] en todas las filas del árbol Jerarquía (incluyendo padres de contexto y modo normal) para que sean idénticos a la vista Lista',
     ],
