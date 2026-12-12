@@ -4,6 +4,10 @@ import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import type { FreeNoteMentionEntityType } from '../../types/notes';
 import { InlineRichToken, tokenizeRichInlineText } from '../../utils/dateDetector';
+import {
+  findTextMatchesForTerms,
+  type SearchPositiveTerm,
+} from '../../utils/universalSearchEngine';
 
 export type CalloutTone = 'info' | 'warning' | 'success' | 'neutral';
 
@@ -24,6 +28,12 @@ declare module '@tiptap/core' {
     indentCollapsible: {
       toggleCurrentIndentCollapse: () => ReturnType;
       setAllIndentCollapsed: (collapsed: boolean) => ReturnType;
+    };
+    searchHighlight: {
+      setSearchHighlights: (
+        terms: readonly SearchPositiveTerm[],
+        activeMatchIdx: number
+      ) => ReturnType;
     };
   }
 }
@@ -1104,6 +1114,144 @@ export const IndentCollapsibleExtension = Extension.create({
               return true;
             },
           },
+        },
+      }),
+    ];
+  },
+});
+
+export interface SearchHighlightPluginState {
+  terms: readonly SearchPositiveTerm[];
+  activeMatchIdx: number;
+  matchCount: number;
+  decorations: DecorationSet;
+}
+
+export const searchHighlightPluginKey = new PluginKey<SearchHighlightPluginState>(
+  'universalSearchHighlight'
+);
+
+export function buildSearchHighlightPluginState(
+  doc: ProseMirrorNode,
+  terms: readonly SearchPositiveTerm[],
+  activeMatchIdx: number
+): SearchHighlightPluginState {
+  if (!terms || terms.length === 0) {
+    return {
+      terms: [],
+      activeMatchIdx: 0,
+      matchCount: 0,
+      decorations: DecorationSet.empty,
+    };
+  }
+
+  const rawRanges: Array<{ kind: 'inline' | 'node'; from: number; to: number }> = [];
+
+  doc.descendants((node, pos) => {
+    if (node.isText && node.text) {
+      const matches = findTextMatchesForTerms(node.text, terms);
+      for (const m of matches) {
+        const from = pos + m.start;
+        const to = pos + m.end;
+        if (to > from) {
+          rawRanges.push({ kind: 'inline', from, to });
+        }
+      }
+      return;
+    }
+    if (node.type.name === 'ganttMention') {
+      const code = typeof node.attrs?.code === 'string' ? node.attrs.code.trim() : '';
+      const label = typeof node.attrs?.label === 'string' ? node.attrs.label.trim() : '';
+      const displayText = code ? `@${code} · ${label}` : `@${label}`;
+      if (findTextMatchesForTerms(displayText, terms).length > 0) {
+        rawRanges.push({ kind: 'node', from: pos, to: pos + node.nodeSize });
+      }
+    }
+  });
+
+  const matchCount = rawRanges.length;
+  if (matchCount === 0) {
+    return {
+      terms,
+      activeMatchIdx: 0,
+      matchCount: 0,
+      decorations: DecorationSet.empty,
+    };
+  }
+
+  const clampedActive = Math.max(0, Math.min(activeMatchIdx, matchCount - 1));
+  const decos: Decoration[] = rawRanges.map((r, idx) => {
+    const isActive = idx === clampedActive;
+    const attrs: Record<string, string> = {
+      class: isActive ? 'nv-search-match nv-search-match-active' : 'nv-search-match',
+      'data-search-match-idx': String(idx),
+    };
+    if (isActive) {
+      attrs['data-search-match-active'] = 'true';
+    }
+    return r.kind === 'node'
+      ? Decoration.node(r.from, r.to, attrs)
+      : Decoration.inline(r.from, r.to, attrs);
+  });
+
+  return {
+    terms,
+    activeMatchIdx: clampedActive,
+    matchCount,
+    decorations: DecorationSet.create(doc, decos),
+  };
+}
+
+export function getSearchHighlightMatchCount(editor: Editor | null | undefined): number {
+  if (!editor) return 0;
+  return searchHighlightPluginKey.getState(editor.state)?.matchCount ?? 0;
+}
+
+export const SearchHighlightExtension = Extension.create({
+  name: 'searchHighlight',
+
+  addCommands() {
+    return {
+      setSearchHighlights:
+        (terms: readonly SearchPositiveTerm[], activeMatchIdx: number) =>
+        ({ tr, dispatch }) => {
+          if (dispatch) {
+            tr.setMeta('addToHistory', false);
+            tr.setMeta(searchHighlightPluginKey, { terms, activeMatchIdx });
+            dispatch(tr);
+          }
+          return true;
+        },
+    };
+  },
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin<SearchHighlightPluginState>({
+        key: searchHighlightPluginKey,
+        state: {
+          init: () => ({
+            terms: [],
+            activeMatchIdx: 0,
+            matchCount: 0,
+            decorations: DecorationSet.empty,
+          }),
+          apply: (tr, prev) => {
+            const meta = tr.getMeta(searchHighlightPluginKey) as
+              | { terms: readonly SearchPositiveTerm[]; activeMatchIdx: number }
+              | undefined;
+            if (meta) {
+              return buildSearchHighlightPluginState(tr.doc, meta.terms, meta.activeMatchIdx);
+            }
+            if (tr.docChanged && prev.terms.length > 0) {
+              return buildSearchHighlightPluginState(tr.doc, prev.terms, prev.activeMatchIdx);
+            }
+            return prev;
+          },
+        },
+        props: {
+          decorations: (state) =>
+            searchHighlightPluginKey.getState(state)?.decorations ?? DecorationSet.empty,
         },
       }),
     ];

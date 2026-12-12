@@ -4506,50 +4506,24 @@ export function App({
 
           <div className="w-px h-5 bg-[#D1D1CB] dark:bg-zinc-700 shrink-0" />
 
-          {/* Acceso directo a Búsqueda Universal (Notational Velocity · Cmd/Ctrl+Shift+F) */}
-          <button
-            type="button"
-            data-testid="header-universal-search-btn"
-            onClick={() => {
-              if (currentView === 'notes' && universalSearchActive) {
-                closeUniversalSearch(true);
-              } else {
-                openUniversalSearch();
-              }
-            }}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border text-xs font-semibold transition cursor-pointer shrink-0 ${
-              currentView === 'notes' && universalSearchActive
-                ? 'bg-indigo-600 border-indigo-600 text-white'
-                : 'bg-white dark:bg-zinc-900 border-[#0C0C09]/35 dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
-            }`}
-            title="Búsqueda universal en Planificación, Notas y Calendario (Cmd/Ctrl+Shift+F)"
-          >
-            <Search
-              className={`w-3.5 h-3.5 shrink-0 ${
-                currentView === 'notes' && universalSearchActive ? 'text-white' : 'text-indigo-500'
-              }`}
-            />
-            <span className="hidden lg:inline">Buscar</span>
-          </button>
-
-          {/* Acceso directo a Página de Notas Libres */}
+          {/* Acceso directo a Página Unificada de Notas y Búsqueda Universal (⌘⇧F) */}
           <button
             type="button"
             data-testid="header-notes-btn"
             onClick={() => {
-              if (currentView === 'notes' && universalSearchActive) {
-                setUniversalSearchActive(false);
-              } else {
-                setUniversalSearchActive(false);
-                setCurrentView((v) => (v === 'notes' ? 'gantt' : 'notes'));
-              }
+              setUniversalSearchActive(false);
+              setCurrentView((v) => (v === 'notes' ? 'gantt' : 'notes'));
             }}
             className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border text-xs font-semibold transition cursor-pointer shrink-0 ${
-              currentView === 'notes' && !universalSearchActive
+              currentView === 'notes'
                 ? 'bg-[#0C0C09] border-[#0C0C09] text-white dark:bg-zinc-100 dark:border-white dark:text-[#0C0C09]'
                 : 'bg-white dark:bg-zinc-900 border-[#0C0C09]/35 dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
             }`}
-            title={currentView === 'notes' ? 'Volver al Cronograma' : 'Abrir Notas Libres'}
+            title={
+              currentView === 'notes'
+                ? 'Volver al Cronograma'
+                : 'Abrir Notas y Búsqueda Universal (Cmd/Ctrl+Shift+F)'
+            }
           >
             <FileText className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
             <span>Notas</span>

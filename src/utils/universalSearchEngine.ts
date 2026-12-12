@@ -644,7 +644,15 @@ export function buildUniversalSearchIndex(params: {
   }
 
   // 5. Calendar entries (dates, QGs, releases, #tags)
+  const notesById = new Map<string, FreeNote>(notes.map((n) => [n.id, n]));
   for (const entry of calendarEntries) {
+    const calEntityType = entry.entityType === 'milestone' ? 'task' : entry.entityType;
+    const calLinkedNote =
+      notesById.get(entry.entityId) ??
+      resolveLinkedNoteForEntity(linkedMap, calEntityType, entry.entityId) ??
+      (entry.projectId
+        ? resolveLinkedNoteForEntity(linkedMap, 'project', entry.projectId)
+        : undefined);
     const meta: UniversalSearchMetadataField[] = [
       { label: 'Fecha', value: entry.isoDate },
       { label: 'Elemento', value: `${entry.entityCode} · ${entry.entityName}` },
@@ -661,6 +669,7 @@ export function buildUniversalSearchIndex(params: {
         source: 'calendar',
         category: 'calendar',
         entityId: entry.entityId,
+        linkedNoteId: calLinkedNote?.id,
         title: entry.qgCode
           ? `${entry.qgCode} · ${entry.entityName}`
           : `${entry.rawText} · ${entry.entityName}`,

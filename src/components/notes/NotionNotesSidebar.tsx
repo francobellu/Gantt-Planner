@@ -16,6 +16,7 @@ import {
   Pin,
   PinOff,
   Plus,
+  Search,
   SquarePen,
   Trash2,
   X,
@@ -64,6 +65,7 @@ export interface NotionNotesSidebarProps {
   width: number;
   onChangeWidth: (width: number) => void;
   searchInputRef: React.RefObject<HTMLInputElement>;
+  onOpenUniversalSearch?: (initialQuery?: string) => void;
 }
 
 const MIN_SIDEBAR_WIDTH = 216;
@@ -102,6 +104,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   width,
   onChangeWidth,
   searchInputRef,
+  onOpenUniversalSearch,
 }) => {
   const [quickTab, setQuickTab] = useState<QuickTab>('all');
   const [showFolderStrip, setShowFolderStrip] = useState<boolean>(selectedFolder !== 'all');
@@ -503,16 +506,28 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           </div>
         </div>
 
-        {/* Search Input Bar matching Notion "Search or ask  ⌘K" */}
+        {/* Unified Search Input Bar (typing or ⌘⇧F switches seamlessly into Universal Search) */}
         <div className="px-2.5 pb-2 shrink-0">
-          <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-[8px] border border-[#DFDFDA] dark:border-[#353533] bg-white/80 dark:bg-[#191918] focus-within:border-[#9E9E98] dark:focus-within:border-[#555552] transition-colors">
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border border-[#DFDFDA] dark:border-[#353533] bg-white/80 dark:bg-[#191918] focus-within:border-indigo-500 dark:focus-within:border-indigo-500 transition-colors">
+            <Search className="w-3.5 h-3.5 text-[#8A8A84] dark:text-[#7A7975] shrink-0" />
             <input
               ref={searchInputRef}
               type="text"
               data-testid="notes-search-input"
               value={searchQuery}
-              onChange={(e) => onChangeSearchQuery(e.target.value)}
-              placeholder="Buscar en notas..."
+              onChange={(e) => {
+                const next = e.target.value;
+                if (onOpenUniversalSearch && next.length > 0) {
+                  onOpenUniversalSearch(next);
+                } else {
+                  onChangeSearchQuery(next);
+                }
+              }}
+              placeholder={
+                onOpenUniversalSearch
+                  ? 'Buscar en todo… "exacta", AND, OR'
+                  : 'Buscar en notas...'
+              }
               className="flex-1 min-w-0 bg-transparent text-[13px] text-[#191918] dark:text-[#ECECE9] placeholder-[#8A8A84] dark:placeholder-[#7A7A75] focus:outline-none"
             />
             {searchQuery ? (
@@ -528,11 +543,22 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
               <button
                 type="button"
                 tabIndex={-1}
-                onClick={() => searchInputRef.current?.focus()}
-                className="px-1.5 py-0.5 rounded-[4px] bg-[#EFEFEA] dark:bg-[#2F2F2D] text-[10px] font-medium text-[#787774] dark:text-[#969590] leading-none shrink-0 cursor-pointer"
-                title="Enfocar búsqueda (⌘K)"
+                data-testid="notes-sidebar-universal-search-btn"
+                onClick={() => {
+                  if (onOpenUniversalSearch) {
+                    onOpenUniversalSearch('');
+                  } else {
+                    searchInputRef.current?.focus();
+                  }
+                }}
+                className="px-1.5 py-0.5 rounded-[4px] bg-[#EFEFEA] dark:bg-[#2F2F2D] hover:bg-indigo-50 dark:hover:bg-indigo-950/60 hover:text-indigo-700 dark:hover:text-indigo-300 text-[10px] font-mono font-medium text-[#787774] dark:text-[#969590] leading-none shrink-0 cursor-pointer transition"
+                title={
+                  onOpenUniversalSearch
+                    ? 'Abrir búsqueda universal en Planificación, Notas y Calendario (⌘⇧F)'
+                    : 'Enfocar búsqueda (⌘K)'
+                }
               >
-                ⌘K
+                {onOpenUniversalSearch ? '⌘⇧F' : '⌘K'}
               </button>
             )}
           </div>

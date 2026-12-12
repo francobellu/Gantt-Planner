@@ -48,10 +48,13 @@ import {
   computeIndentCollapseLayout,
   GanttMentionNode,
   GanttShortcutsExtension,
+  getSearchHighlightMatchCount,
   IndentCollapsibleExtension,
   InlineRichChipsExtension,
+  SearchHighlightExtension,
   toggleIndentCollapseAtPos,
 } from './notes/tiptapExtensions';
+import type { SearchPositiveTerm } from '../utils/universalSearchEngine';
 import { normalizePastedClipboardHtml } from '../utils/notesEngine';
 import {
   BLOCK_CONVERT_OPTIONS,
@@ -75,6 +78,9 @@ export interface NotionLiteEditorProps {
   }) => void;
   editorRef?: React.MutableRefObject<Editor | null>;
   compact?: boolean;
+  searchHighlightTerms?: readonly SearchPositiveTerm[];
+  activeSearchMatchIdx?: number;
+  onSearchMatchCountChange?: (count: number) => void;
 }
 
 interface InlineTriggerState {
@@ -799,6 +805,9 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
   onClickMention,
   editorRef,
   compact = false,
+  searchHighlightTerms,
+  activeSearchMatchIdx = 0,
+  onSearchMatchCountChange,
 }) => {
   const canvasRef = useRef<HTMLDivElement>(null);
   const lastEmittedHtmlRef = useRef<string>(contentHtml);
@@ -1220,6 +1229,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
       GanttShortcutsExtension,
       IndentCollapsibleExtension,
       InlineRichChipsExtension,
+      SearchHighlightExtension,
     ],
     editorProps: {
       attributes: {
@@ -1297,6 +1307,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
       onChangeHtmlRef.current(nextHtml);
       syncInlineTriggerAndBubble(ed);
       setRenderTick((t) => t + 1);
+      onSearchMatchCountChangeRef.current?.(getSearchHighlightMatchCount(ed));
     },
     onSelectionUpdate: ({ editor: ed }) => {
       syncInlineTriggerAndBubble(ed);
@@ -1309,6 +1320,27 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
       editorRef.current = editor;
     }
   }, [editor, editorRef]);
+
+  const onSearchMatchCountChangeRef = useRef(onSearchMatchCountChange);
+  onSearchMatchCountChangeRef.current = onSearchMatchCountChange;
+
+  useEffect(() => {
+    if (!editor) return;
+    const terms = searchHighlightTerms ?? [];
+    editor.commands.setSearchHighlights(terms, activeSearchMatchIdx);
+    const count = getSearchHighlightMatchCount(editor);
+    onSearchMatchCountChangeRef.current?.(count);
+
+    if (terms.length > 0 && count > 0) {
+      const clampedIdx = Math.max(0, Math.min(activeSearchMatchIdx, count - 1));
+      window.requestAnimationFrame(() => {
+        const el = editor.view.dom.querySelector<HTMLElement>(
+          `[data-search-match-idx="${clampedIdx}"]`
+        );
+        el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      });
+    }
+  }, [editor, searchHighlightTerms, activeSearchMatchIdx, contentHtml]);
 
   useEffect(() => {
     if (!editor) return;

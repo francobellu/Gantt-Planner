@@ -10,10 +10,21 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.62.0',
+    date: '12 Dic 2026',
+    title: 'Unificación de Búsqueda Universal y Notas con edición en vivo',
+    isLatest: true,
+    features: [
+      'Unificado el panel de detalle de Búsqueda Universal con el editor editable completo de Notas (NotionLiteEditor) eliminando la vista previa de solo lectura',
+      'Resaltado en vivo de ocurrencias con ProseMirror Decorations sin mutar el HTML guardado y navegación F3/Cmd+G',
+      'Entradas de Calendario abren la nota editable origen debajo de una tarjeta contextual',
+      'Consolidado el acceso en un único botón Notas en la barra superior manteniendo Cmd/Ctrl+Shift+F global',
+    ],
+  },
+  {
     version: '1.61.2',
     date: '12 Dic 2026',
     title: 'Fin automático en hito IOP para tickets SCR (configurable por tipo)',
-    isLatest: true,
     features: [
       'Asignación automática de fecha de fin en el hito IOP de la Release asociada al crear o clasificar elementos de tipo SCR (incluidos HDEV-)',
       'Selector configurable de hito de fin automático por Tipo Ticket en Ajustes → General (p. ej. IOP, QG5, QG8 o Sin hito)',

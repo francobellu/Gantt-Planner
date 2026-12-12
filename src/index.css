@@ -879,6 +879,33 @@ thead .report-col-flip-moving {
   display: none !important;
 }
 
+/* Live Universal Search match highlights (ProseMirror Decorations — zero HTML mutation) */
+.notion-lite-editor .notion-lite-prosemirror .nv-search-match {
+  background-color: rgba(253, 224, 71, 0.55);
+  border-radius: 3px;
+  padding: 0 1px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror .nv-search-match {
+  background-color: rgba(245, 158, 11, 0.34);
+}
+
+.notion-lite-editor .notion-lite-prosemirror .nv-search-match-active {
+  background-color: #fbbf24;
+  color: #0c0c09;
+  font-weight: 600;
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.78);
+  border-radius: 3px;
+}
+
+.dark .notion-lite-editor .notion-lite-prosemirror .nv-search-match-active {
+  background-color: #f59e0b;
+  color: #0c0c09;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.85);
+}
+
 
 
 

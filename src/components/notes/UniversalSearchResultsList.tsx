@@ -154,9 +154,9 @@ export const UniversalSearchResultsList: React.FC<UniversalSearchResultsListProp
           data-testid="universal-search-close-btn"
           onClick={onCloseUniversalSearch}
           className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] text-[11px] text-[#6B6B66] dark:text-zinc-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.08] hover:text-[#191918] dark:hover:text-white cursor-pointer transition"
-          title="Cerrar búsqueda universal (Esc)"
+          title="Volver al árbol de Notas (Esc)"
         >
-          <span>Esc</span>
+          <span>Árbol</span>
           <X className="w-3 h-3" />
         </button>
       </div>
