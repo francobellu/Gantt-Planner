@@ -32,6 +32,7 @@ import {
   isIndexedDbAvailable,
   StorageDiagnosticsSnapshot,
 } from '../utils/indexedDbStorage';
+import { RELEASE_MILESTONE_DEFINITIONS } from '../utils/releaseEngine';
 import {
   APP_VERSION,
   AntiDuplicateConfig,
@@ -501,7 +502,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <p className="text-[11px] text-[#6B6B66] dark:text-zinc-400 leading-relaxed">
                     Define qué prefijos en el nombre de un Proyecto o Tarea asignan cada{' '}
                     <strong>Tipo Ticket</strong> por defecto (p. ej. <code>HDEV</code> →{' '}
-                    <code>SCR</code>). Siempre podrás cambiar el tipo manualmente desde la tabla.
+                    <code>SCR</code>) y, opcionalmente, el <strong>hito de fin automático</strong>{' '}
+                    en su Release asociada (p. ej. <code>SCR</code> → <code>IOP</code>).
                   </p>
 
                   <div className="space-y-1.5">
@@ -532,6 +534,30 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           placeholder="Prefijos separados por coma (ej. SCR, HDEV)"
                           className="flex-1 min-w-0 px-2 py-1 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8] dark:bg-zinc-900 font-mono text-[11px] text-[#0C0C09] dark:text-zinc-100 focus:outline-none focus:border-indigo-500"
                         />
+                        <select
+                          data-testid={`settings-ticket-rule-milestone-${rule.id}`}
+                          aria-label={`Hito de fin automático para ${rule.label}`}
+                          title="Hito de la Release asignado automáticamente como fecha de fin al crear este tipo"
+                          value={rule.defaultEndMilestoneCode || ''}
+                          onChange={(e) => {
+                            const nextCode = e.target.value;
+                            onChangeTicketTypeRules(
+                              ticketTypeRules.map((r) =>
+                                r.id === rule.id
+                                  ? { ...r, defaultEndMilestoneCode: nextCode }
+                                  : r
+                              )
+                            );
+                          }}
+                          className="w-28 shrink-0 px-1.5 py-1 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8] dark:bg-zinc-900 font-mono text-[10.5px] text-[#0C0C09] dark:text-zinc-100 focus:outline-none focus:border-indigo-500 cursor-pointer"
+                        >
+                          <option value="">Fin: sin hito</option>
+                          {RELEASE_MILESTONE_DEFINITIONS.map((m) => (
+                            <option key={m.id} value={m.code}>
+                              Fin: {m.code}
+                            </option>
+                          ))}
+                        </select>
                         <button
                           type="button"
                           disabled={ticketTypeRules.length <= 1}

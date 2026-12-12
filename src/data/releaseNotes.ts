@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.61.2',
+    date: '12 Dic 2026',
+    title: 'Fin automático en hito IOP para tickets SCR (configurable por tipo)',
+    isLatest: true,
+    features: [
+      'Asignación automática de fecha de fin en el hito IOP de la Release asociada al crear o clasificar elementos de tipo SCR (incluidos HDEV-)',
+      'Selector configurable de hito de fin automático por Tipo Ticket en Ajustes → General (p. ej. IOP, QG5, QG8 o Sin hito)',
+    ],
+  },
+  {
     version: '1.61.1',
     date: '12 Dic 2026',
     title: 'Auto-detección de plataforma desde [iOS] y [And] en nombre de tickets',
-    isLatest: true,
     features: [
       'Asignación automática de plataforma por defecto al crear, importar o renombrar proyectos/tareas según [iOS] (iOS), [And]/[Android] (Android) o ambos (iOS/Android)',
       'Conserva siempre los cambios manuales posteriores de plataforma si no cambian las etiquetas en el nombre',

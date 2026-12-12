@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.61.1';
+export const APP_VERSION = '1.61.2';
 
 export const DEFAULT_TRUNCATE_CHAR_LIMIT = 37;
 export const TRUNCATE_LIMIT_STORAGE_KEY = 'ganttflow_truncate_char_limit';
@@ -10,12 +10,14 @@ export interface TicketTypeRule {
   label: string;
   prefixes: string[];
   color: TaskColor;
+  /** Optional Release milestone code (e.g. 'IOP', 'QG5', 'QG8') auto-assigned as endDate when creating elements of this type. Empty string disables it. */
+  defaultEndMilestoneCode?: string;
 }
 
 export const DEFAULT_TICKET_TYPE_RULES: TicketTypeRule[] = [
-  { id: 'DIGI', label: 'DIGI', prefixes: ['DIGI'], color: 'indigo' },
-  { id: 'SCR', label: 'SCR', prefixes: ['SCR', 'HDEV'], color: 'emerald' },
-  { id: 'SSM', label: 'SSM', prefixes: ['SSM'], color: 'amber' },
+  { id: 'DIGI', label: 'DIGI', prefixes: ['DIGI'], color: 'indigo', defaultEndMilestoneCode: '' },
+  { id: 'SCR', label: 'SCR', prefixes: ['SCR', 'HDEV'], color: 'emerald', defaultEndMilestoneCode: 'IOP' },
+  { id: 'SSM', label: 'SSM', prefixes: ['SSM'], color: 'amber', defaultEndMilestoneCode: '' },
 ];
 
 export interface AntiDuplicateConfig {

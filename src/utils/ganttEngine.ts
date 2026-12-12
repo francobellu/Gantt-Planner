@@ -869,11 +869,19 @@ export function normalizeTicketTypeRules(raw: unknown): TicketTypeRule[] {
       typeof obj.color === 'string' && obj.color.trim()
         ? (obj.color.trim() as TaskColor)
         : ('indigo' as TaskColor);
+    const defaultMatch = DEFAULT_TICKET_TYPE_RULES.find((d) => d.id === rawId);
+    const defaultEndMilestoneCode =
+      'defaultEndMilestoneCode' in obj
+        ? typeof obj.defaultEndMilestoneCode === 'string'
+          ? obj.defaultEndMilestoneCode.trim().slice(0, 24)
+          : ''
+        : defaultMatch?.defaultEndMilestoneCode || '';
     out.push({
       id: rawId,
       label: rawLabel || rawId,
       prefixes,
       color,
+      defaultEndMilestoneCode,
     });
   }
   return out.length > 0
@@ -940,6 +948,37 @@ export function resolveElementTicketType(
   const manual = typeof explicitType === 'string' ? explicitType.trim().toUpperCase() : '';
   if (manual) return manual;
   return detectElementTicketType(name, rules);
+}
+
+/**
+ * Resolves the configured automatic end date from an associated Release milestone
+ * for a given ticket type (e.g. SCR / HDEV -> IOP milestone of the associated Release).
+ */
+export function resolveDefaultEndDateForTicketType(
+  name: string | undefined,
+  explicitTicketType: string | undefined,
+  release: Release | undefined,
+  rules: readonly TicketTypeRule[] = DEFAULT_TICKET_TYPE_RULES
+): { endDate: string; milestoneCode: string } | null {
+  if (!release || !Array.isArray(release.milestones) || release.milestones.length === 0) {
+    return null;
+  }
+  const ticketType = resolveElementTicketType(name, explicitTicketType, rules);
+  if (!ticketType) return null;
+  const upperType = ticketType.toUpperCase();
+  const rule = rules.find(
+    (r) => r.label.toUpperCase() === upperType || r.id.toUpperCase() === upperType
+  );
+  const milestoneCode = rule?.defaultEndMilestoneCode?.trim();
+  if (!milestoneCode) return null;
+  const targetNorm = milestoneCode.toUpperCase();
+  const ms = release.milestones.find(
+    (m) =>
+      m.date &&
+      (m.code.trim().toUpperCase() === targetNorm || m.id.trim().toUpperCase() === targetNorm)
+  );
+  if (!ms || !ms.date) return null;
+  return { endDate: ms.date, milestoneCode: ms.code };
 }
 
 /**

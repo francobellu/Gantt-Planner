@@ -90,6 +90,8 @@ import {
   describeProjectStateChanges,
   detectPlatformFromName,
   resolvePlatformOnRename,
+  resolveElementTicketType,
+  resolveDefaultEndDateForTicketType,
   detectProjectMergeConflicts,
   mergeProjectsIntoTarget,
   MergeProjectsOverrides,
@@ -2726,9 +2728,41 @@ export function App({
     const resolvedPlatform = prevItem
       ? resolvePlatformOnRename(prevItem.name, updatedItem.name, prevItem.platform, updatedItem.platform)
       : updatedItem.platform;
-    const cleanItem = sanitizeGanttItem(
-      resolvedPlatform !== updatedItem.platform ? { ...updatedItem, platform: resolvedPlatform } : updatedItem
-    );
+    let patchedItem: GanttItem =
+      resolvedPlatform !== updatedItem.platform ? { ...updatedItem, platform: resolvedPlatform } : updatedItem;
+    if (
+      prevItem &&
+      (prevItem.name !== patchedItem.name || prevItem.ticketType !== patchedItem.ticketType) &&
+      prevItem.startDate === patchedItem.startDate &&
+      prevItem.endDate === patchedItem.endDate
+    ) {
+      const prevType = resolveElementTicketType(prevItem.name, prevItem.ticketType, ticketTypeRules);
+      const nextType = resolveElementTicketType(patchedItem.name, patchedItem.ticketType, ticketTypeRules);
+      if (nextType && nextType !== prevType) {
+        const parentProj = patchedItem.projectId
+          ? effectiveProjects.find((p) => p.id === patchedItem.projectId)
+          : undefined;
+        const relId = patchedItem.releaseId || parentProj?.releaseId;
+        const assocRelease = relId ? releases.find((r) => r.id === relId) : undefined;
+        const autoEnd = resolveDefaultEndDateForTicketType(
+          patchedItem.name,
+          patchedItem.ticketType,
+          assocRelease,
+          ticketTypeRules
+        );
+        if (autoEnd) {
+          const nextEnd = autoEnd.endDate;
+          const nextStart = patchedItem.startDate > nextEnd ? nextEnd : patchedItem.startDate;
+          patchedItem = {
+            ...patchedItem,
+            startDate: nextStart,
+            endDate: nextEnd,
+            duration: calculateDurationFromDates(nextStart, nextEnd, patchedItem.type, workCalendar),
+          };
+        }
+      }
+    }
+    const cleanItem = sanitizeGanttItem(patchedItem);
     const nextRaw = items.map((it) => (it.id === cleanItem.id ? cleanItem : it));
     const next = cascade ? cascadeDependencies(nextRaw, effectiveProjects) : nextRaw;
     setItems(next);
@@ -3036,17 +3070,29 @@ export function App({
     setSelectedProjectId('all');
 
     // Automatically create a task named "DIGI" spanning the entire assigned release
+    // (or ending on the configured ticket-type milestone such as IOP for SCR/HDEV)
     const targetRelease = releases.find((r) => r.id === clean.releaseId) || releases[0];
     const span = getReleaseDateSpan(targetRelease);
+    const autoEndForProj = resolveDefaultEndDateForTicketType(
+      clean.name,
+      clean.ticketType,
+      targetRelease,
+      ticketTypeRules
+    );
+    const initEndDate = autoEndForProj ? autoEndForProj.endDate : span.endDate;
+    const initStartDate = span.startDate > initEndDate ? initEndDate : span.startDate;
+    const initDuration = autoEndForProj
+      ? calculateDurationFromDates(initStartDate, initEndDate, 'task', workCalendar)
+      : span.duration;
 
     const digiTask: GanttItem = {
       id: `task-${Date.now()}`,
       projectId: clean.id,
       name: 'DIGI',
       type: 'task',
-      startDate: span.startDate,
-      endDate: span.endDate,
-      duration: span.duration,
+      startDate: initStartDate,
+      endDate: initEndDate,
+      duration: initDuration,
       progress: 0,
       dependencies: [],
       slack: 0,
@@ -3147,14 +3193,25 @@ export function App({
   const handleCreateDigiTask = (project: GanttProject, taskType: 'DIGI' | 'SCR' = 'DIGI') => {
     const targetRelease = releases.find((r) => r.id === project.releaseId) || releases[0];
     const span = getReleaseDateSpan(targetRelease);
+    const autoEnd = resolveDefaultEndDateForTicketType(
+      taskType,
+      taskType,
+      targetRelease,
+      ticketTypeRules
+    );
+    const taskEndDate = autoEnd ? autoEnd.endDate : span.endDate;
+    const taskStartDate = span.startDate > taskEndDate ? taskEndDate : span.startDate;
+    const taskDuration = autoEnd
+      ? calculateDurationFromDates(taskStartDate, taskEndDate, 'task', workCalendar)
+      : span.duration;
     const relTask: GanttItem = {
       id: `task-${Date.now()}`,
       projectId: project.id,
       name: taskType,
       type: 'task',
-      startDate: span.startDate,
-      endDate: span.endDate,
-      duration: span.duration,
+      startDate: taskStartDate,
+      endDate: taskEndDate,
+      duration: taskDuration,
       progress: 0,
       dependencies: [],
       slack: 0,
@@ -5474,6 +5531,7 @@ export function App({
         releases={releases}
         existingProjects={effectiveProjects}
         antiDuplicateConfig={antiDuplicateConfig}
+        ticketTypeRules={ticketTypeRules}
         existingTeams={collectAvailableTeams(computedItems)}
         initialReleaseId={(() => {
           const activeRelCode = pageViewStateRef.current.gantt?.tableReleaseFilter;

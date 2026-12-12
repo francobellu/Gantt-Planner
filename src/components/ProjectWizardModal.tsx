@@ -13,11 +13,18 @@ import {
 import {
   AntiDuplicateConfig,
   DEFAULT_ANTI_DUPLICATE_CONFIG,
+  DEFAULT_TICKET_TYPE_RULES,
   GanttProject,
   ProjectPlatform,
   Release,
+  TicketTypeRule,
 } from '../types/gantt';
-import { detectPlatformFromName, findPotentialDuplicates, formatDateISO } from '../utils/ganttEngine';
+import {
+  detectPlatformFromName,
+  findPotentialDuplicates,
+  formatDateISO,
+  resolveDefaultEndDateForTicketType,
+} from '../utils/ganttEngine';
 import { getReleaseDateSpan } from '../utils/releaseEngine';
 import { TagInput } from './TagInput';
 
@@ -78,6 +85,7 @@ interface ProjectWizardModalProps {
   existingTags?: string[];
   initialReleaseId?: string;
   initialStep?: 1 | 2 | 3;
+  ticketTypeRules?: TicketTypeRule[];
   onCreate: (payload: ProjectWizardPayload) => void;
 }
 
@@ -101,6 +109,7 @@ export const ProjectWizardModal: React.FC<ProjectWizardModalProps> = ({
   existingTags = [],
   initialReleaseId,
   initialStep = 1,
+  ticketTypeRules = DEFAULT_TICKET_TYPE_RULES,
   onCreate,
 }) => {
   const todayISO = useMemo(() => formatDateISO(new Date()), []);
@@ -285,6 +294,26 @@ export const ProjectWizardModal: React.FC<ProjectWizardModalProps> = ({
             next.platform = nextDetected;
             next.overrides = { ...st.overrides, platform: nextDetected !== platform };
           }
+          if (!st.overrides.endDate) {
+            const prevDefaultEnd = resolveDefaultEndDateForTicketType(
+              st.name,
+              undefined,
+              selectedRelease,
+              ticketTypeRules
+            );
+            const nextDefaultEnd = resolveDefaultEndDateForTicketType(
+              value,
+              undefined,
+              selectedRelease,
+              ticketTypeRules
+            );
+            if (nextDefaultEnd && nextDefaultEnd.endDate !== prevDefaultEnd?.endDate) {
+              next.endDate = nextDefaultEnd.endDate;
+              if (next.startDate > nextDefaultEnd.endDate) {
+                next.startDate = nextDefaultEnd.endDate;
+              }
+            }
+          }
         }
         if (field === 'startDate') next.overrides = { ...st.overrides, startDate: value !== startDate };
         if (field === 'endDate') next.overrides = { ...st.overrides, endDate: value !== endDate };
@@ -446,8 +475,28 @@ export const ProjectWizardModal: React.FC<ProjectWizardModalProps> = ({
                       const prevDetected = detectPlatformFromName(name);
                       const nextDetected = detectPlatformFromName(nextVal);
                       setName(nextVal);
+                      let nextPlat = platform;
                       if (nextDetected && nextDetected !== prevDetected) {
+                        nextPlat = nextDetected;
                         handlePlatformChange(nextDetected);
+                      }
+                      if (!endDateEdited) {
+                        const prevAutoEnd = resolveDefaultEndDateForTicketType(
+                          name,
+                          undefined,
+                          selectedRelease,
+                          ticketTypeRules
+                        );
+                        const nextAutoEnd = resolveDefaultEndDateForTicketType(
+                          nextVal,
+                          undefined,
+                          selectedRelease,
+                          ticketTypeRules
+                        );
+                        if (nextAutoEnd && nextAutoEnd.endDate !== prevAutoEnd?.endDate) {
+                          setEndDate(nextAutoEnd.endDate);
+                          propagate(startDate, nextAutoEnd.endDate, nextPlat, team);
+                        }
                       }
                     }}
                     placeholder="Ej. HDEV-747747: Xcode 27"
