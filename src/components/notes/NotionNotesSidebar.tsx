@@ -400,6 +400,101 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     );
   };
 
+  const renderOccurrenceCard = ({
+    res,
+    isSelected,
+    positiveTerms,
+    indentPx = 0,
+    hasChildren = false,
+    isExpanded = false,
+    onToggleExpand,
+    onClick,
+  }: {
+    res: UniversalSearchResult;
+    isSelected: boolean;
+    positiveTerms: readonly SearchPositiveTerm[];
+    indentPx?: number;
+    hasChildren?: boolean;
+    isExpanded?: boolean;
+    onToggleExpand?: (e: React.MouseEvent) => void;
+    onClick: () => void;
+  }) => {
+    const { doc } = res;
+    const meta = SOURCE_META[doc.source];
+    const fullSnippet = `${res.snippetBefore}${res.snippetMatch}${res.snippetAfter}`;
+
+    return (
+      <div
+        role="button"
+        tabIndex={0}
+        data-occurrence-card="true"
+        data-search-doc-id={doc.id}
+        data-testid={`universal-search-result-${doc.id}`}
+        onClick={onClick}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onClick();
+          }
+        }}
+        style={indentPx > 0 ? { marginLeft: `${indentPx}px` } : undefined}
+        className={`text-left px-2.5 py-2 rounded-[7px] border transition cursor-pointer space-y-1 ${
+          isSelected
+            ? 'bg-white dark:bg-[#2A2A28] border-indigo-400 dark:border-indigo-600 shadow-xs'
+            : 'bg-transparent border-transparent hover:bg-black/[0.04] dark:hover:bg-white/[0.05]'
+        }`}
+      >
+        <div className="flex items-center gap-1.5 min-w-0">
+          {hasChildren && onToggleExpand && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleExpand(e);
+              }}
+              className="w-[16px] h-[16px] -ml-1 rounded-[4px] flex items-center justify-center shrink-0 hover:bg-black/[0.07] dark:hover:bg-white/[0.08] cursor-pointer opacity-80"
+              aria-label={isExpanded ? 'Contraer' : 'Expandir'}
+            >
+              {isExpanded ? (
+                <ChevronDown className="w-3 h-3" />
+              ) : (
+                <ChevronRight className="w-3 h-3" />
+              )}
+            </button>
+          )}
+          {meta.icon}
+          <span
+            className={`px-1 py-0 rounded-[3px] text-[9px] font-mono font-bold border shrink-0 ${meta.cls}`}
+          >
+            {meta.label}
+          </span>
+          {doc.code && (
+            <span className="font-mono text-[10px] font-semibold text-[#55544E] dark:text-zinc-300 shrink-0 max-w-[82px] truncate">
+              {doc.code}
+            </span>
+          )}
+          <span className="flex-1 min-w-0 text-[12.5px] font-semibold text-[#191918] dark:text-[#F0F0ED] truncate">
+            {renderHighlightedTitle(doc.title, positiveTerms)}
+          </span>
+          {res.matchCount > 0 && (
+            <span
+              data-testid={`universal-search-match-count-${doc.id}`}
+              className="px-1.5 py-0 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800 text-[9.5px] font-mono font-bold shrink-0"
+            >
+              {res.matchCount}
+            </span>
+          )}
+        </div>
+
+        {fullSnippet && (
+          <p className="text-[11px] leading-snug text-[#6B6B66] dark:text-[#989792] line-clamp-2 break-words">
+            {renderHighlightedTitle(fullSnippet, positiveTerms)}
+          </p>
+        )}
+      </div>
+    );
+  };
+
   const renderTreeRow = (node: FreeNoteTreeNode): React.ReactNode => {
     const { note, children, depth } = node;
     const isActive = activeNote?.id === note.id;
@@ -409,6 +504,31 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     const isMenuOpen = openRowMenu?.noteId === note.id;
 
     const matchRes = isHierarchyBooleanSearch ? searchResultByNoteId.get(note.id) : undefined;
+    if (matchRes && universalSearch) {
+      const isSelected =
+        universalSearch.selectedDocId === matchRes.doc.id ||
+        (!universalSearch.selectedDocId && isActive);
+      return (
+        <div key={note.id} className="select-none space-y-0.5">
+          {renderOccurrenceCard({
+            res: matchRes,
+            isSelected,
+            positiveTerms: hierarchyPositiveTerms,
+            indentPx: depth * 12,
+            hasChildren,
+            isExpanded,
+            onToggleExpand: () => toggleExpanded(note.id),
+            onClick: () => universalSearch.onSelectResult(matchRes.doc.id),
+          })}
+          {isExpanded && hasChildren && (
+            <div className="space-y-0.5">
+              {children.map((child) => renderTreeRow(child))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
     return (
       <div key={note.id} className="select-none">
         <div
@@ -867,57 +987,15 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                     universalSearch.selectedDocId === doc.id ||
                     (!universalSearch.selectedDocId &&
                       Boolean(doc.linkedNoteId && activeNote?.id === doc.linkedNoteId));
-                  const meta = SOURCE_META[doc.source];
                   return (
-                    <button
-                      key={doc.id}
-                      type="button"
-                      data-search-doc-id={doc.id}
-                      data-testid={`universal-search-result-${doc.id}`}
-                      onClick={() => universalSearch.onSelectResult(doc.id)}
-                      className={`w-full text-left px-2.5 py-2 rounded-[7px] border transition cursor-pointer space-y-1 ${
-                        isSelected
-                          ? 'bg-white dark:bg-[#2A2A28] border-indigo-400 dark:border-indigo-600 shadow-xs'
-                          : 'bg-transparent border-transparent hover:bg-black/[0.04] dark:hover:bg-white/[0.05]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        {meta.icon}
-                        <span
-                          className={`px-1 py-0 rounded-[3px] text-[9px] font-mono font-bold border shrink-0 ${meta.cls}`}
-                        >
-                          {meta.label}
-                        </span>
-                        {doc.code && (
-                          <span className="font-mono text-[10px] font-semibold text-[#55544E] dark:text-zinc-300 shrink-0 max-w-[82px] truncate">
-                            {doc.code}
-                          </span>
-                        )}
-                        <span className="flex-1 min-w-0 text-[12.5px] font-semibold text-[#191918] dark:text-[#F0F0ED] truncate">
-                          {renderHighlightedTitle(doc.title, universalSearch.parsed.positiveTerms)}
-                        </span>
-                        {res.matchCount > 0 && (
-                          <span
-                            data-testid={`universal-search-match-count-${doc.id}`}
-                            className="px-1.5 py-0 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800 text-[9.5px] font-mono font-bold shrink-0"
-                          >
-                            {res.matchCount}
-                          </span>
-                        )}
-                      </div>
-
-                      {(res.snippetBefore || res.snippetMatch || res.snippetAfter) && (
-                        <p className="text-[11px] leading-snug text-[#6B6B66] dark:text-[#989792] line-clamp-2 break-words">
-                          {res.snippetBefore}
-                          {res.snippetMatch && (
-                            <mark className="bg-amber-200/95 dark:bg-amber-500/40 text-[#0C0C09] dark:text-white font-semibold rounded-[2px] px-0.5">
-                              {res.snippetMatch}
-                            </mark>
-                          )}
-                          {res.snippetAfter}
-                        </p>
-                      )}
-                    </button>
+                    <React.Fragment key={doc.id}>
+                      {renderOccurrenceCard({
+                        res,
+                        isSelected,
+                        positiveTerms: universalSearch.parsed.positiveTerms,
+                        onClick: () => universalSearch.onSelectResult(doc.id),
+                      })}
+                    </React.Fragment>
                   );
                 })
               )}
@@ -1111,29 +1189,6 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
               {organizationMode === 'hierarchy' && hierarchicalGroups ? (
                 <div data-testid="notes-hierarchy-tree" className="space-y-2.5">
                   {(() => {
-                    const renderSearchSnippet = (
-                      res: UniversalSearchResult | undefined,
-                      paddingLeftPx: number
-                    ) => {
-                      if (!res || !(res.snippetBefore || res.snippetMatch || res.snippetAfter)) {
-                        return null;
-                      }
-                      return (
-                        <p
-                          style={{ paddingLeft: `${paddingLeftPx}px` }}
-                          className="pr-2 pb-1 text-[10.5px] leading-snug text-[#6B6B66] dark:text-[#989792] line-clamp-2 break-words"
-                        >
-                          {res.snippetBefore}
-                          {res.snippetMatch && (
-                            <mark className="bg-amber-200/95 dark:bg-amber-500/40 text-[#0C0C09] dark:text-white font-semibold rounded-[2px] px-0.5">
-                              {res.snippetMatch}
-                            </mark>
-                          )}
-                          {res.snippetAfter}
-                        </p>
-                      );
-                    };
-
                     const renderProjectGroup = (
                       proj: HierarchicalProjectNoteGroup,
                       depth: number
@@ -1147,126 +1202,128 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                           ? searchResultByNoteId.get(proj.note.id)
                           : undefined;
                       const isContextOnlyParent = isHierarchyBooleanSearch && !projMatch;
+                      const isProjCardSelected = Boolean(
+                        projMatch &&
+                          universalSearch &&
+                          (universalSearch.selectedDocId === projMatch.doc.id ||
+                            (!universalSearch.selectedDocId && isActive))
+                      );
                       return (
-                        <div key={projKey} className="space-y-0.5 select-none">
-                          <div
-                            data-testid={
-                              proj.note
-                                ? `note-list-item-${proj.note.id}`
-                                : `notes-hierarchy-project-${proj.entityId}`
-                            }
-                            onClick={() => {
-                              if (projMatch && universalSearch) {
-                                universalSearch.onSelectResult(projMatch.doc.id);
-                              } else if (proj.note) {
-                                onSelectNote(proj.note.id);
-                              } else {
-                                toggleHierarchyKey(projKey);
+                        <div key={projKey} className="space-y-1 select-none">
+                          {projMatch && universalSearch ? (
+                            renderOccurrenceCard({
+                              res: projMatch,
+                              isSelected: isProjCardSelected,
+                              positiveTerms: hierarchyPositiveTerms,
+                              indentPx: depth * 12,
+                              hasChildren: hasTasks,
+                              isExpanded,
+                              onToggleExpand: () => toggleHierarchyKey(projKey),
+                              onClick: () => universalSearch.onSelectResult(projMatch.doc.id),
+                            })
+                          ) : (
+                            <div
+                              data-testid={
+                                proj.note
+                                  ? `note-list-item-${proj.note.id}`
+                                  : `notes-hierarchy-project-${proj.entityId}`
                               }
-                            }}
-                            style={{ paddingLeft: `${6 + depth * 12}px` }}
-                            className={`group h-[30px] pr-1.5 flex items-center gap-1 rounded-[6px] text-[13px] transition-colors cursor-pointer ${
-                              isActive
-                                ? 'bg-black/[0.065] dark:bg-[#2C2C2B] text-[#191918] dark:text-[#F2F2EF] font-medium'
-                                : isContextOnlyParent
-                                ? 'text-[#8A8A84] dark:text-[#7D7C78] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
-                                : proj.note
-                                ? 'text-[#55544E] dark:text-[#A5A4A0] hover:bg-black/[0.04] dark:hover:bg-white/[0.055] hover:text-[#191918] dark:hover:text-[#ECECE9]'
-                                : 'text-[#6B6B66] dark:text-[#8E8E8B] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] font-medium'
-                            }`}
-                          >
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                toggleHierarchyKey(projKey);
+                              onClick={() => {
+                                if (proj.note) onSelectNote(proj.note.id);
+                                else toggleHierarchyKey(projKey);
                               }}
-                              className={`w-[16px] h-[16px] rounded-[4px] flex items-center justify-center shrink-0 hover:bg-black/[0.07] dark:hover:bg-white/[0.08] cursor-pointer ${
-                                hasTasks ? 'opacity-75' : 'opacity-0 pointer-events-none'
+                              style={{ paddingLeft: `${6 + depth * 12}px` }}
+                              className={`group h-[30px] pr-1.5 flex items-center gap-1 rounded-[6px] text-[13px] transition-colors cursor-pointer ${
+                                isActive
+                                  ? 'bg-black/[0.065] dark:bg-[#2C2C2B] text-[#191918] dark:text-[#F2F2EF] font-medium'
+                                  : isContextOnlyParent
+                                  ? 'text-[#8A8A84] dark:text-[#7D7C78] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+                                  : proj.note
+                                  ? 'text-[#55544E] dark:text-[#A5A4A0] hover:bg-black/[0.04] dark:hover:bg-white/[0.055] hover:text-[#191918] dark:hover:text-[#ECECE9]'
+                                  : 'text-[#6B6B66] dark:text-[#8E8E8B] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] font-medium'
                               }`}
                             >
-                              {isExpanded ? (
-                                <ChevronDown className="w-3 h-3" />
-                              ) : (
-                                <ChevronRight className="w-3 h-3" />
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleHierarchyKey(projKey);
+                                }}
+                                className={`w-[16px] h-[16px] rounded-[4px] flex items-center justify-center shrink-0 hover:bg-black/[0.07] dark:hover:bg-white/[0.08] cursor-pointer ${
+                                  hasTasks ? 'opacity-75' : 'opacity-0 pointer-events-none'
+                                }`}
+                              >
+                                {isExpanded ? (
+                                  <ChevronDown className="w-3 h-3" />
+                                ) : (
+                                  <ChevronRight className="w-3 h-3" />
+                                )}
+                              </button>
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: proj.color || '#6366F1' }}
+                              />
+                              <span className="flex-1 min-w-0 truncate">{proj.label}</span>
+                              {proj.code && (
+                                <span
+                                  data-testid={
+                                    proj.note ? `note-linked-entity-badge-${proj.note.id}` : undefined
+                                  }
+                                  className="px-1 py-0.2 rounded-[3px] text-[9px] font-mono font-bold uppercase tracking-tight bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/70 shrink-0 max-w-[68px] truncate"
+                                >
+                                  {proj.code}
+                                </span>
                               )}
-                            </button>
-                            <span
-                              className="w-2 h-2 rounded-full shrink-0"
-                              style={{ backgroundColor: proj.color || '#6366F1' }}
-                            />
-                            <span className="flex-1 min-w-0 truncate">
-                              {renderHighlightedTitle(proj.label, hierarchyPositiveTerms)}
-                            </span>
-                            {projMatch && projMatch.matchCount > 0 && (
-                              <span
-                                data-testid={`universal-search-match-count-${projMatch.doc.id}`}
-                                className="px-1.5 py-0 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800 text-[9.5px] font-mono font-bold shrink-0"
-                              >
-                                {projMatch.matchCount}
-                              </span>
-                            )}
-                            {proj.code && (
-                              <span
-                                data-testid={
-                                  proj.note ? `note-linked-entity-badge-${proj.note.id}` : undefined
-                                }
-                                className="px-1 py-0.2 rounded-[3px] text-[9px] font-mono font-bold uppercase tracking-tight bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/70 shrink-0 max-w-[68px] truncate"
-                              >
-                                {proj.code}
-                              </span>
-                            )}
-                          </div>
-                          {renderSearchSnippet(projMatch, 26 + depth * 12)}
+                            </div>
+                          )}
                           {isExpanded && hasTasks && (
-                            <div className="space-y-0.5">
+                            <div className="space-y-1">
                               {proj.tasks.map((task) => {
                                 const taskActive = activeNote?.id === task.note.id;
                                 const taskMatch = isHierarchyBooleanSearch
                                   ? searchResultByNoteId.get(task.note.id)
                                   : undefined;
+                                if (taskMatch && universalSearch) {
+                                  const isTaskCardSelected =
+                                    universalSearch.selectedDocId === taskMatch.doc.id ||
+                                    (!universalSearch.selectedDocId && taskActive);
+                                  return (
+                                    <React.Fragment key={task.note.id}>
+                                      {renderOccurrenceCard({
+                                        res: taskMatch,
+                                        isSelected: isTaskCardSelected,
+                                        positiveTerms: hierarchyPositiveTerms,
+                                        indentPx: (depth + 1) * 12,
+                                        onClick: () =>
+                                          universalSearch.onSelectResult(taskMatch.doc.id),
+                                      })}
+                                    </React.Fragment>
+                                  );
+                                }
                                 return (
-                                  <div key={task.note.id}>
-                                    <div
-                                      data-testid={`note-list-item-${task.note.id}`}
-                                      onClick={() => {
-                                        if (taskMatch && universalSearch) {
-                                          universalSearch.onSelectResult(taskMatch.doc.id);
-                                        } else {
-                                          onSelectNote(task.note.id);
-                                        }
-                                      }}
-                                      style={{ paddingLeft: `${22 + (depth + 1) * 12}px` }}
-                                      className={`group h-[28px] pr-1.5 flex items-center gap-1.5 rounded-[6px] text-[12.5px] transition-colors cursor-pointer ${
-                                        taskActive
-                                          ? 'bg-black/[0.065] dark:bg-[#2C2C2B] text-[#191918] dark:text-[#F2F2EF] font-medium'
-                                          : 'text-[#55544E] dark:text-[#A5A4A0] hover:bg-black/[0.04] dark:hover:bg-white/[0.055] hover:text-[#191918] dark:hover:text-[#ECECE9]'
-                                      }`}
-                                    >
-                                      <span className="text-[11px] leading-none shrink-0">
-                                        {task.isMilestone ? '◆' : '✅'}
+                                  <div
+                                    key={task.note.id}
+                                    data-testid={`note-list-item-${task.note.id}`}
+                                    onClick={() => onSelectNote(task.note.id)}
+                                    style={{ paddingLeft: `${22 + (depth + 1) * 12}px` }}
+                                    className={`group h-[28px] pr-1.5 flex items-center gap-1.5 rounded-[6px] text-[12.5px] transition-colors cursor-pointer ${
+                                      taskActive
+                                        ? 'bg-black/[0.065] dark:bg-[#2C2C2B] text-[#191918] dark:text-[#F2F2EF] font-medium'
+                                        : 'text-[#55544E] dark:text-[#A5A4A0] hover:bg-black/[0.04] dark:hover:bg-white/[0.055] hover:text-[#191918] dark:hover:text-[#ECECE9]'
+                                    }`}
+                                  >
+                                    <span className="text-[11px] leading-none shrink-0">
+                                      {task.isMilestone ? '◆' : '✅'}
+                                    </span>
+                                    <span className="flex-1 min-w-0 truncate">{task.label}</span>
+                                    {task.code && (
+                                      <span
+                                        data-testid={`note-linked-entity-badge-${task.note.id}`}
+                                        className="px-1 py-0.2 rounded-[3px] text-[9px] font-mono font-bold uppercase tracking-tight bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/70 shrink-0 max-w-[64px] truncate"
+                                      >
+                                        {task.code}
                                       </span>
-                                      <span className="flex-1 min-w-0 truncate">
-                                        {renderHighlightedTitle(task.label, hierarchyPositiveTerms)}
-                                      </span>
-                                      {taskMatch && taskMatch.matchCount > 0 && (
-                                        <span
-                                          data-testid={`universal-search-match-count-${taskMatch.doc.id}`}
-                                          className="px-1.5 py-0 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800 text-[9.5px] font-mono font-bold shrink-0"
-                                        >
-                                          {taskMatch.matchCount}
-                                        </span>
-                                      )}
-                                      {task.code && (
-                                        <span
-                                          data-testid={`note-linked-entity-badge-${task.note.id}`}
-                                          className="px-1 py-0.2 rounded-[3px] text-[9px] font-mono font-bold uppercase tracking-tight bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/70 shrink-0 max-w-[64px] truncate"
-                                        >
-                                          {task.code}
-                                        </span>
-                                      )}
-                                    </div>
-                                    {renderSearchSnippet(taskMatch, 38 + (depth + 1) * 12)}
+                                    )}
                                   </div>
                                 );
                               })}
@@ -1295,73 +1352,76 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                   ? searchResultByNoteId.get(rel.note.id)
                                   : undefined;
                               const isContextOnlyRel = isHierarchyBooleanSearch && !relMatch;
+                              const isRelCardSelected = Boolean(
+                                relMatch &&
+                                  universalSearch &&
+                                  (universalSearch.selectedDocId === relMatch.doc.id ||
+                                    (!universalSearch.selectedDocId && isActive))
+                              );
                               return (
-                                <div key={relKey} className="space-y-0.5 select-none">
-                                  <div
-                                    data-testid={
-                                      rel.note
-                                        ? `note-list-item-${rel.note.id}`
-                                        : `notes-hierarchy-release-${rel.entityId}`
-                                    }
-                                    onClick={() => {
-                                      if (relMatch && universalSearch) {
-                                        universalSearch.onSelectResult(relMatch.doc.id);
-                                      } else if (rel.note) {
-                                        onSelectNote(rel.note.id);
-                                      } else {
-                                        toggleHierarchyKey(relKey);
-                                      }
-                                    }}
-                                    className={`group h-[30px] pl-1.5 pr-1.5 flex items-center gap-1 rounded-[6px] text-[13px] font-semibold transition-colors cursor-pointer ${
-                                      isActive
-                                        ? 'bg-black/[0.065] dark:bg-[#2C2C2B] text-[#191918] dark:text-[#F2F2EF]'
-                                        : isContextOnlyRel
-                                        ? 'text-[#8A8A84] dark:text-[#7D7C78] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
-                                        : 'text-[#37352F] dark:text-[#D5D5D0] hover:bg-black/[0.04] dark:hover:bg-white/[0.055]'
-                                    }`}
-                                  >
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        toggleHierarchyKey(relKey);
-                                      }}
-                                      className={`w-[16px] h-[16px] rounded-[4px] flex items-center justify-center shrink-0 hover:bg-black/[0.07] dark:hover:bg-white/[0.08] cursor-pointer ${
-                                        hasProjects ? 'opacity-80' : 'opacity-0 pointer-events-none'
-                                      }`}
-                                    >
-                                      {isExpanded ? (
-                                        <ChevronDown className="w-3 h-3" />
-                                      ) : (
-                                        <ChevronRight className="w-3 h-3" />
-                                      )}
-                                    </button>
-                                    <span className="text-[12px] leading-none shrink-0">🚀</span>
-                                    <span className="flex-1 min-w-0 truncate">
-                                      {renderHighlightedTitle(rel.label, hierarchyPositiveTerms)}
-                                    </span>
-                                    {relMatch && relMatch.matchCount > 0 && (
-                                      <span
-                                        data-testid={`universal-search-match-count-${relMatch.doc.id}`}
-                                        className="px-1.5 py-0 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800 text-[9.5px] font-mono font-bold shrink-0"
-                                      >
-                                        {relMatch.matchCount}
-                                      </span>
-                                    )}
-                                    <span
+                                <div key={relKey} className="space-y-1 select-none">
+                                  {relMatch && universalSearch ? (
+                                    renderOccurrenceCard({
+                                      res: relMatch,
+                                      isSelected: isRelCardSelected,
+                                      positiveTerms: hierarchyPositiveTerms,
+                                      hasChildren: hasProjects,
+                                      isExpanded,
+                                      onToggleExpand: () => toggleHierarchyKey(relKey),
+                                      onClick: () =>
+                                        universalSearch.onSelectResult(relMatch.doc.id),
+                                    })
+                                  ) : (
+                                    <div
                                       data-testid={
                                         rel.note
-                                          ? `note-linked-entity-badge-${rel.note.id}`
-                                          : undefined
+                                          ? `note-list-item-${rel.note.id}`
+                                          : `notes-hierarchy-release-${rel.entityId}`
                                       }
-                                      className="px-1 py-0.2 rounded-[3px] text-[9px] font-mono font-bold uppercase tracking-tight bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70 shrink-0 max-w-[68px] truncate"
+                                      onClick={() => {
+                                        if (rel.note) onSelectNote(rel.note.id);
+                                        else toggleHierarchyKey(relKey);
+                                      }}
+                                      className={`group h-[30px] pl-1.5 pr-1.5 flex items-center gap-1 rounded-[6px] text-[13px] font-semibold transition-colors cursor-pointer ${
+                                        isActive
+                                          ? 'bg-black/[0.065] dark:bg-[#2C2C2B] text-[#191918] dark:text-[#F2F2EF]'
+                                          : isContextOnlyRel
+                                          ? 'text-[#8A8A84] dark:text-[#7D7C78] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+                                          : 'text-[#37352F] dark:text-[#D5D5D0] hover:bg-black/[0.04] dark:hover:bg-white/[0.055]'
+                                      }`}
                                     >
-                                      {rel.code}
-                                    </span>
-                                  </div>
-                                  {renderSearchSnippet(relMatch, 28)}
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          toggleHierarchyKey(relKey);
+                                        }}
+                                        className={`w-[16px] h-[16px] rounded-[4px] flex items-center justify-center shrink-0 hover:bg-black/[0.07] dark:hover:bg-white/[0.08] cursor-pointer ${
+                                          hasProjects ? 'opacity-80' : 'opacity-0 pointer-events-none'
+                                        }`}
+                                      >
+                                        {isExpanded ? (
+                                          <ChevronDown className="w-3 h-3" />
+                                        ) : (
+                                          <ChevronRight className="w-3 h-3" />
+                                        )}
+                                      </button>
+                                      <span className="text-[12px] leading-none shrink-0">🚀</span>
+                                      <span className="flex-1 min-w-0 truncate">{rel.label}</span>
+                                      <span
+                                        data-testid={
+                                          rel.note
+                                            ? `note-linked-entity-badge-${rel.note.id}`
+                                            : undefined
+                                        }
+                                        className="px-1 py-0.2 rounded-[3px] text-[9px] font-mono font-bold uppercase tracking-tight bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70 shrink-0 max-w-[68px] truncate"
+                                      >
+                                        {rel.code}
+                                      </span>
+                                    </div>
+                                  )}
                                   {isExpanded && hasProjects && (
-                                    <div className="space-y-0.5">
+                                    <div className="space-y-1">
                                       {rel.projects.map((p) => renderProjectGroup(p, 1))}
                                     </div>
                                   )}
@@ -1370,7 +1430,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                             })}
 
                             {hierarchicalGroups.unassignedProjects.length > 0 && (
-                              <div className="space-y-0.5 pt-1">
+                              <div className="space-y-1 pt-1">
                                 <div className="px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider text-[#8A8A84] dark:text-[#7D7C78]">
                                   Sin Release
                                 </div>
@@ -1383,7 +1443,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                         )}
 
                         {(!isHierarchyBooleanSearch || hierarchicalGroups.freeNotesTree.length > 0) && (
-                          <div className="space-y-0.5 pt-1">
+                          <div className="space-y-1 pt-1">
                             <div className="px-2 py-1 flex items-center justify-between">
                               <span className="text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78]">
                                 Notas libres
@@ -1402,7 +1462,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                               </button>
                             </div>
                             {hierarchicalGroups.freeNotesTree.length > 0 && (
-                              <div className="space-y-0.5">
+                              <div className="space-y-1">
                                 {hierarchicalGroups.freeNotesTree.map((node) => renderTreeRow(node))}
                               </div>
                             )}
@@ -1424,7 +1484,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                           </div>
                         )}
 
-                        {/* Matched Calendar entries inside Jerarquía search */}
+                        {/* Matched Calendar entries inside Jerarquía search (exact same occurrence card) */}
                         {isHierarchyBooleanSearch && matchedCalendarResults.length > 0 && universalSearch && (
                           <div
                             data-testid="notes-hierarchy-calendar-matches"
@@ -1440,40 +1500,16 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                               </span>
                             </div>
                             <div className="space-y-1">
-                              {matchedCalendarResults.map((res) => {
-                                const isSel = universalSearch.selectedDocId === res.doc.id;
-                                return (
-                                  <button
-                                    key={res.doc.id}
-                                    type="button"
-                                    data-testid={`universal-search-result-${res.doc.id}`}
-                                    onClick={() => universalSearch.onSelectResult(res.doc.id)}
-                                    className={`w-full text-left px-2 py-1.5 rounded-[6px] border transition cursor-pointer space-y-0.5 ${
-                                      isSel
-                                        ? 'bg-white dark:bg-[#2A2A28] border-violet-400 dark:border-violet-600 shadow-xs'
-                                        : 'bg-transparent border-transparent hover:bg-black/[0.04] dark:hover:bg-white/[0.05]'
-                                    }`}
-                                  >
-                                    <div className="flex items-center gap-1.5 min-w-0">
-                                      <Calendar className="w-3 h-3 shrink-0 text-violet-600 dark:text-violet-400" />
-                                      {res.doc.code && (
-                                        <span className="font-mono text-[10px] font-semibold text-violet-700 dark:text-violet-300 shrink-0">
-                                          {res.doc.code}
-                                        </span>
-                                      )}
-                                      <span className="flex-1 min-w-0 text-[12px] font-medium text-[#191918] dark:text-[#F0F0ED] truncate">
-                                        {renderHighlightedTitle(res.doc.title, hierarchyPositiveTerms)}
-                                      </span>
-                                      {res.matchCount > 0 && (
-                                        <span className="px-1.5 py-0 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 text-[9.5px] font-mono font-bold shrink-0">
-                                          {res.matchCount}
-                                        </span>
-                                      )}
-                                    </div>
-                                    {renderSearchSnippet(res, 18)}
-                                  </button>
-                                );
-                              })}
+                              {matchedCalendarResults.map((res) => (
+                                <React.Fragment key={res.doc.id}>
+                                  {renderOccurrenceCard({
+                                    res,
+                                    isSelected: universalSearch.selectedDocId === res.doc.id,
+                                    positiveTerms: hierarchyPositiveTerms,
+                                    onClick: () => universalSearch.onSelectResult(res.doc.id),
+                                  })}
+                                </React.Fragment>
+                              ))}
                             </div>
                           </div>
                         )}

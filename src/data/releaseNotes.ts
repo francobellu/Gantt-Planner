@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.64.1',
+    date: '12 Dic 2026',
+    title: 'Formato unificado de tarjetas de ocurrencias en Jerarquía y Lista',
+    isLatest: true,
+    features: [
+      'Unificado el diseño de las tarjetas de resultados de búsqueda entre Jerarquía y Lista (borde índigo sobre título y snippet, badges de tipo y código alineados y sangrado jerárquico)',
+      'Resaltado de todas las apariciones del término dentro de los snippets en ambos modos',
+    ],
+  },
+  {
     version: '1.64.0',
     date: '12 Dic 2026',
     title: 'Búsqueda universal booleana directamente en modo Jerarquía',
-    isLatest: true,
     features: [
       'Habilitada la búsqueda booleana universal dentro del árbol Jerarquía sin saltar a Lista',
       'Nodos coincidentes muestran título resaltado, contador de ocurrencias y snippet compacto con ramas auto-expandidas',
