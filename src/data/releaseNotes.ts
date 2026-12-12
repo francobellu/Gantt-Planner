@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.60.0',
+    date: '12 Dic 2026',
+    title: 'Búsqueda Universal estilo Notational Velocity (Cmd/Ctrl+Shift+F)',
+    isLatest: true,
+    features: [
+      'Nuevo motor de búsqueda universal booleana (comillas exactas, AND, OR, NOT/-excluir y paréntesis) sobre Planificación, Notas y Calendario sin duplicar notas vinculadas',
+      'Interfaz de 2 paneles integrada en Notas Libres con píldoras de origen, extracto de primera ocurrencia, resaltado AST seguro y navegación de ocurrencias (F3 / Cmd+G)',
+      'Atajo global Cmd/Ctrl+Shift+F, botón Buscar en cabecera, Editar nota aquí in-place, creación de nota sin resultados y retorno con Esc a la vista anterior',
+    ],
+  },
+  {
     version: '1.59.2',
     date: '11 Dic 2026',
     title: 'Soporte multilínea en filas de Release en vista Tabla',
-    isLatest: true,
     features: [
       'Pasado isFixedRowHeight dinámico a renderUnifiedReleaseCell en GanttWorkspace para que la columna Seguimiento de Releases respete el modo Multilínea igual que Proyectos y Tareas',
     ],

@@ -24,6 +24,7 @@ import {
   Plus,
   Rows,
   Save,
+  Search,
   Settings,
   Sliders,
   Sparkles,
@@ -145,6 +146,10 @@ import {
   migrateLegacyStatusCommentsToNotes,
   syncLinkedNoteTitlesFromPlan,
 } from './utils/notesEngine';
+import {
+  buildUniversalSearchIndex,
+  type UniversalSearchDocument,
+} from './utils/universalSearchEngine';
 import type { LinkedNoteBridge } from './components/notes/LinkedNoteSeguimientoEditor';
 import {
   compactLocalStorageHistoryFallback,
@@ -486,6 +491,32 @@ export function App({
   const [calendarTagFilter, setCalendarTagFilter] = useState<string | null>(null);
   const currentViewRef = useRef(currentView);
   currentViewRef.current = currentView;
+  const [universalSearchActive, setUniversalSearchActive] = useState(false);
+  const [universalSearchFocusSeq, setUniversalSearchFocusSeq] = useState(0);
+  const previousViewBeforeSearchRef = useRef<'gantt' | 'history' | 'help' | 'notes' | 'calendar' | null>(null);
+  const universalSearchActiveRef = useRef(universalSearchActive);
+  universalSearchActiveRef.current = universalSearchActive;
+
+  const openUniversalSearch = useCallback(() => {
+    if (!universalSearchActiveRef.current) {
+      previousViewBeforeSearchRef.current = currentViewRef.current;
+    }
+    setCurrentView('notes');
+    setUniversalSearchActive(true);
+    setUniversalSearchFocusSeq((s) => s + 1);
+  }, []);
+
+  const closeUniversalSearch = useCallback((returnToPrevious = true) => {
+    setUniversalSearchActive(false);
+    if (
+      returnToPrevious &&
+      previousViewBeforeSearchRef.current &&
+      previousViewBeforeSearchRef.current !== 'notes'
+    ) {
+      setCurrentView(previousViewBeforeSearchRef.current);
+    }
+    previousViewBeforeSearchRef.current = null;
+  }, []);
 
   const beforeViewFormatChangeRef = useRef<(() => void) | null>(null);
   const filteredExcelGetterRef = useRef<(() => FilteredExcelExportPayload) | null>(null);
@@ -1934,6 +1965,17 @@ export function App({
         return;
       }
 
+      // Universal Search (Notational Velocity style): Cmd+Shift+F (Mac) / Ctrl+Shift+F (Win/Linux) + Alt+Shift+F fallback
+      if (
+        (((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey) ||
+          (e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey)) &&
+        e.key.toLowerCase() === 'f'
+      ) {
+        e.preventDefault();
+        openUniversalSearch();
+        return;
+      }
+
       // Option+Tab (next tab) / Shift+Option+Tab (previous tab) — bidirectional wrap-around
       if (
         e.altKey &&
@@ -2477,6 +2519,58 @@ export function App({
         freeNotes.notes
       ),
     [effectiveProjects, computedItems, releases, freeNotes.notes]
+  );
+
+  const universalSearchDocs = useMemo(
+    () =>
+      buildUniversalSearchIndex({
+        releases,
+        projects: effectiveProjects,
+        items: computedItems,
+        notes: freeNotes.notes,
+        calendarEntries,
+      }),
+    [releases, effectiveProjects, computedItems, freeNotes.notes, calendarEntries]
+  );
+
+  const handleCreateLinkedNoteForSearchDoc = useCallback(
+    (doc: UniversalSearchDocument): FreeNote => {
+      const entityType =
+        doc.source === 'release'
+          ? 'release'
+          : doc.source === 'project'
+          ? 'project'
+          : 'task';
+      const created = freeNotes.ensureLinkedNote({
+        entityType,
+        entityId: doc.entityId,
+        title: doc.title,
+        code: doc.code,
+        icon:
+          doc.source === 'release'
+            ? '🚀'
+            : doc.source === 'project'
+            ? '📁'
+            : doc.source === 'milestone'
+            ? '◆'
+            : '✅',
+      });
+      if (entityType === 'release') {
+        setReleases((prev) =>
+          prev.map((r) => (r.id === doc.entityId ? { ...r, linkedNoteId: created.id } : r))
+        );
+      } else if (entityType === 'project') {
+        setProjects((prev) =>
+          prev.map((p) => (p.id === doc.entityId ? { ...p, linkedNoteId: created.id } : p))
+        );
+      } else {
+        setItems((prev) =>
+          prev.map((it) => (it.id === doc.entityId ? { ...it, linkedNoteId: created.id } : it))
+        );
+      }
+      return created;
+    },
+    [freeNotes.ensureLinkedNote]
   );
 
   const handleOpenDateInCalendar = (isoDate: string) => {
@@ -4326,13 +4420,46 @@ export function App({
 
           <div className="w-px h-5 bg-[#D1D1CB] dark:bg-zinc-700 shrink-0" />
 
+          {/* Acceso directo a Búsqueda Universal (Notational Velocity · Cmd/Ctrl+Shift+F) */}
+          <button
+            type="button"
+            data-testid="header-universal-search-btn"
+            onClick={() => {
+              if (currentView === 'notes' && universalSearchActive) {
+                closeUniversalSearch(true);
+              } else {
+                openUniversalSearch();
+              }
+            }}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border text-xs font-semibold transition cursor-pointer shrink-0 ${
+              currentView === 'notes' && universalSearchActive
+                ? 'bg-indigo-600 border-indigo-600 text-white'
+                : 'bg-white dark:bg-zinc-900 border-[#0C0C09]/35 dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
+            }`}
+            title="Búsqueda universal en Planificación, Notas y Calendario (Cmd/Ctrl+Shift+F)"
+          >
+            <Search
+              className={`w-3.5 h-3.5 shrink-0 ${
+                currentView === 'notes' && universalSearchActive ? 'text-white' : 'text-indigo-500'
+              }`}
+            />
+            <span className="hidden lg:inline">Buscar</span>
+          </button>
+
           {/* Acceso directo a Página de Notas Libres */}
           <button
             type="button"
             data-testid="header-notes-btn"
-            onClick={() => setCurrentView((v) => (v === 'notes' ? 'gantt' : 'notes'))}
+            onClick={() => {
+              if (currentView === 'notes' && universalSearchActive) {
+                setUniversalSearchActive(false);
+              } else {
+                setUniversalSearchActive(false);
+                setCurrentView((v) => (v === 'notes' ? 'gantt' : 'notes'));
+              }
+            }}
             className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border text-xs font-semibold transition cursor-pointer shrink-0 ${
-              currentView === 'notes'
+              currentView === 'notes' && !universalSearchActive
                 ? 'bg-[#0C0C09] border-[#0C0C09] text-white dark:bg-zinc-100 dark:border-white dark:text-[#0C0C09]'
                 : 'bg-white dark:bg-zinc-900 border-[#0C0C09]/35 dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
             }`}
@@ -4731,8 +4858,26 @@ export function App({
             mentionCandidates={noteMentionCandidates}
             liveEntityIds={liveEntityIds}
             planHierarchy={notesPlanHierarchy}
-            onClickMention={handleNavigateFromNoteMention}
-            onBackToGantt={() => navigateToView('gantt')}
+            universalSearchDocs={universalSearchDocs}
+            universalSearchActive={universalSearchActive}
+            universalSearchFocusSeq={universalSearchFocusSeq}
+            onOpenUniversalSearch={openUniversalSearch}
+            onCloseUniversalSearch={(returnToPrevious = true) =>
+              closeUniversalSearch(returnToPrevious)
+            }
+            onCreateLinkedNoteForEntity={handleCreateLinkedNoteForSearchDoc}
+            onOpenCalendar={() => {
+              setUniversalSearchActive(false);
+              navigateToView('calendar');
+            }}
+            onClickMention={(mention) => {
+              setUniversalSearchActive(false);
+              handleNavigateFromNoteMention(mention);
+            }}
+            onBackToGantt={() => {
+              setUniversalSearchActive(false);
+              navigateToView('gantt');
+            }}
             storageError={freeNotes.storageError}
             persistedState={pageViewStateRef.current.notes}
             onPersistState={handlePersistFreeNotesViewState}

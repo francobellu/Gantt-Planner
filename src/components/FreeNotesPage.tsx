@@ -58,8 +58,15 @@ import {
 import { NotionLiteEditor } from './NotionLiteEditor';
 import { NotionNotesSidebar } from './notes/NotionNotesSidebar';
 import { SubElementNotesSection } from './notes/LinkedNoteSeguimientoEditor';
+import { UniversalSearchResultsList } from './notes/UniversalSearchResultsList';
+import { UniversalSearchDetailPane } from './notes/UniversalSearchDetailPane';
 import { computeIndentCollapseLayout } from './notes/tiptapExtensions';
 import { detectHashtagsInText } from '../utils/dateDetector';
+import {
+  executeUniversalSearch,
+  type UniversalSearchCategory,
+  type UniversalSearchDocument,
+} from '../utils/universalSearchEngine';
 
 export interface FreeNotesPageProps {
   notes: FreeNote[];
@@ -83,6 +90,13 @@ export interface FreeNotesPageProps {
   }) => void;
   onBackToGantt: () => void;
   planHierarchy?: FreeNotesHierarchyData;
+  universalSearchDocs?: UniversalSearchDocument[];
+  universalSearchActive?: boolean;
+  universalSearchFocusSeq?: number;
+  onOpenUniversalSearch?: () => void;
+  onCloseUniversalSearch?: (returnToPrevious?: boolean) => void;
+  onCreateLinkedNoteForEntity?: (doc: UniversalSearchDocument) => FreeNote;
+  onOpenCalendar?: () => void;
   storageError?: string | null;
   persistedState?: Partial<FreeNotesViewStateSnapshot>;
   onPersistState?: (snapshot: FreeNotesViewStateSnapshot) => void;
@@ -103,6 +117,13 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   onClickMention,
   onBackToGantt,
   planHierarchy,
+  universalSearchDocs,
+  universalSearchActive = false,
+  universalSearchFocusSeq = 0,
+  onOpenUniversalSearch,
+  onCloseUniversalSearch,
+  onCreateLinkedNoteForEntity,
+  onOpenCalendar,
   storageError,
   persistedState,
   onPersistState,
@@ -139,9 +160,15 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const [addingTag, setAddingTag] = useState(false);
   const [copyToast, setCopyToast] = useState<string | null>(null);
   const [deletedUndoNote, setDeletedUndoNote] = useState<FreeNote | null>(null);
+  const [universalQuery, setUniversalQuery] = useState('');
+  const [universalCategory, setUniversalCategory] = useState<UniversalSearchCategory>('all');
+  const [selectedUniversalDocId, setSelectedUniversalDocId] = useState<string | null>(null);
+  const [activeMatchIdx, setActiveMatchIdx] = useState(0);
+  const [renderedMatchCount, setRenderedMatchCount] = useState(0);
 
   const editorRef = useRef<Editor | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const universalSearchInputRef = useRef<HTMLInputElement | null>(null);
   const widthMenuRef = useRef<HTMLDivElement | null>(null);
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const pageResizeCleanupRef = useRef<(() => void) | null>(null);
@@ -473,11 +500,219 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     window.addEventListener('pointercancel', cleanup);
   };
 
+  const universalSearchState = useMemo(() => {
+    if (!universalSearchActive || !universalSearchDocs) return null;
+    return executeUniversalSearch(universalSearchDocs, universalQuery, universalCategory);
+  }, [universalSearchActive, universalSearchDocs, universalQuery, universalCategory]);
+
+  const activeUniversalResult = useMemo(() => {
+    if (!universalSearchState || universalSearchState.results.length === 0) return null;
+    return (
+      universalSearchState.results.find((r) => r.doc.id === selectedUniversalDocId) ??
+      universalSearchState.results[0]
+    );
+  }, [universalSearchState, selectedUniversalDocId]);
+
+  // Re-focus & select universal search input whenever triggered by Cmd/Ctrl+Shift+F
+  useEffect(() => {
+    if (!universalSearchActive) return;
+    requestAnimationFrame(() => {
+      universalSearchInputRef.current?.focus();
+      universalSearchInputRef.current?.select();
+    });
+  }, [universalSearchActive, universalSearchFocusSeq]);
+
+  // Reset occurrence index whenever query or selected item changes
+  useEffect(() => {
+    setActiveMatchIdx(0);
+  }, [universalQuery, activeUniversalResult?.doc.id]);
+
+  // Keyboard-first Notational Velocity navigation inside Universal Search mode
+  useEffect(() => {
+    if (!universalSearchActive || !universalSearchState) return;
+    const handleKey = (e: KeyboardEvent) => {
+      const isMod = e.metaKey || e.ctrlKey;
+      const keyLower = e.key.toLowerCase();
+      const results = universalSearchState.results;
+      const currentIdx = activeUniversalResult
+        ? results.findIndex((r) => r.doc.id === activeUniversalResult.doc.id)
+        : -1;
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (universalQuery.trim()) {
+          setUniversalQuery('');
+          universalSearchInputRef.current?.focus();
+        } else {
+          onCloseUniversalSearch?.();
+        }
+        return;
+      }
+
+      if (e.key === 'ArrowDown' || (isMod && !e.shiftKey && keyLower === 'j')) {
+        if (results.length === 0) return;
+        e.preventDefault();
+        const nextIdx = currentIdx < results.length - 1 ? currentIdx + 1 : 0;
+        setSelectedUniversalDocId(results[nextIdx].doc.id);
+        setActiveMatchIdx(0);
+        return;
+      }
+
+      if (e.key === 'ArrowUp' || (isMod && !e.shiftKey && keyLower === 'k')) {
+        if (results.length === 0) return;
+        e.preventDefault();
+        const prevIdx = currentIdx > 0 ? currentIdx - 1 : results.length - 1;
+        setSelectedUniversalDocId(results[prevIdx].doc.id);
+        setActiveMatchIdx(0);
+        return;
+      }
+
+      if (e.key === 'F3' || (isMod && keyLower === 'g')) {
+        if (renderedMatchCount <= 0) return;
+        e.preventDefault();
+        setActiveMatchIdx((prev) =>
+          e.shiftKey
+            ? (prev - 1 + renderedMatchCount) % renderedMatchCount
+            : (prev + 1) % renderedMatchCount
+        );
+        return;
+      }
+
+      if (e.key === 'Enter' && isMod && activeUniversalResult) {
+        e.preventDefault();
+        const doc = activeUniversalResult.doc;
+        if (doc.source === 'note' && doc.linkedNoteId) {
+          onSelectNote(doc.linkedNoteId);
+          onCloseUniversalSearch?.(false);
+        } else if (doc.source === 'calendar' && onOpenCalendar) {
+          onCloseUniversalSearch?.(false);
+          onOpenCalendar();
+        } else {
+          onCloseUniversalSearch?.(false);
+          onClickMention({
+            id: doc.entityId,
+            entityType:
+              doc.source === 'release' || doc.source === 'project' || doc.source === 'milestone'
+                ? doc.source
+                : 'task',
+            label: doc.title,
+          });
+        }
+        return;
+      }
+
+      if (
+        e.key === 'Enter' &&
+        !isMod &&
+        !e.altKey &&
+        document.activeElement === universalSearchInputRef.current
+      ) {
+        if (results.length === 0 && universalQuery.trim()) {
+          e.preventDefault();
+          const created = onCreateNote(undefined, {
+            title: universalQuery.trim().replace(/^"+|"+$/g, ''),
+          });
+          onSelectNote(created.id);
+          onCloseUniversalSearch?.(false);
+          return;
+        }
+        if (renderedMatchCount > 0) {
+          e.preventDefault();
+          setActiveMatchIdx((prev) =>
+            e.shiftKey
+              ? (prev - 1 + renderedMatchCount) % renderedMatchCount
+              : (prev + 1) % renderedMatchCount
+          );
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [
+    universalSearchActive,
+    universalSearchState,
+    activeUniversalResult,
+    universalQuery,
+    renderedMatchCount,
+    onCloseUniversalSearch,
+    onCreateNote,
+    onSelectNote,
+    onClickMention,
+    onOpenCalendar,
+  ]);
+
   return (
     <div
       data-testid="free-notes-page"
       className="flex h-full w-full overflow-hidden bg-[#F7F7F5] dark:bg-[#191919] text-[#191918] dark:text-[#ECECE9]"
     >
+      {universalSearchActive && universalSearchState ? (
+        <>
+          <UniversalSearchResultsList
+            query={universalQuery}
+            onChangeQuery={setUniversalQuery}
+            parsed={universalSearchState.parsed}
+            category={universalCategory}
+            onChangeCategory={setUniversalCategory}
+            countsByCategory={universalSearchState.countsByCategory}
+            results={universalSearchState.results}
+            totalOccurrences={universalSearchState.totalOccurrences}
+            selectedId={activeUniversalResult?.doc.id ?? null}
+            onSelectResult={(docId) => {
+              setSelectedUniversalDocId(docId);
+              setActiveMatchIdx(0);
+            }}
+            onCreateNoteFromQuery={(title) => {
+              const created = onCreateNote(undefined, { title });
+              onSelectNote(created.id);
+              onCloseUniversalSearch?.(false);
+            }}
+            onCloseUniversalSearch={() => onCloseUniversalSearch?.(true)}
+            searchInputRef={universalSearchInputRef}
+            width={Math.max(320, sidebarWidth)}
+          />
+          <UniversalSearchDetailPane
+            result={activeUniversalResult}
+            positiveTerms={universalSearchState.parsed.positiveTerms}
+            activeMatchIdx={activeMatchIdx}
+            onChangeActiveMatchIdx={setActiveMatchIdx}
+            onRenderedMatchCountChange={setRenderedMatchCount}
+            onEditNoteHere={(noteId) => {
+              onSelectNote(noteId);
+              onCloseUniversalSearch?.(false);
+            }}
+            onCreateLinkedNoteForDoc={(doc) => {
+              if (onCreateLinkedNoteForEntity) {
+                const created = onCreateLinkedNoteForEntity(doc);
+                onSelectNote(created.id);
+                onCloseUniversalSearch?.(false);
+              }
+            }}
+            onNavigateToEntity={(doc) => {
+              onCloseUniversalSearch?.(false);
+              onClickMention({
+                id: doc.entityId,
+                entityType:
+                  doc.source === 'release' ||
+                  doc.source === 'project' ||
+                  doc.source === 'milestone'
+                    ? doc.source
+                    : 'task',
+                label: doc.title,
+              });
+            }}
+            onOpenCalendar={
+              onOpenCalendar
+                ? () => {
+                    onCloseUniversalSearch?.(false);
+                    onOpenCalendar();
+                  }
+                : undefined
+            }
+          />
+        </>
+      ) : (
+        <>
       {/* Notion-style Hierarchical Left Sidebar */}
       {!focusMode && !sidebarCollapsed && (
         <NotionNotesSidebar
@@ -1289,6 +1524,8 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
           )}
         </div>
       </section>
+        </>
+      )}
 
       {/* Soft-delete Undo Toast */}
       {deletedUndoNote && (

@@ -4509,7 +4509,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.59.2', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.60.0', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5324,7 +5324,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.59.2', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.60.0', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5498,7 +5498,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.59.2', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.60.0', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6022,8 +6022,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.59.2
-  assert.equal(pkg.version, '1.59.2', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.60.0
+  assert.equal(pkg.version, '1.60.0', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6113,7 +6113,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.59.2', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.60.0', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6177,7 +6177,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.59.2') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.59.2');
+    assert.ok(settingsHtml.includes('v1.60.0') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.60.0');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6313,14 +6313,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.59.2');
+    assert.strictEqual(mod.APP_VERSION, '1.60.0');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.59.2', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.60.0', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.59.2 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.60.0 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -8065,7 +8065,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.59.2', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.60.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8266,7 +8266,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.59.2', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.60.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8347,8 +8347,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.59.2 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.59.2 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.60.0 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.60.0 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8359,7 +8359,7 @@ test('Test 75: v1.59.2 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.59.2', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.60.0', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8421,9 +8421,9 @@ test('Test 75: v1.59.2 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.59.2', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.59.2', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.59.2 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.60.0', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.60.0', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.60.0 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8620,7 +8620,7 @@ test('Test 75: v1.59.2 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.59.2 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.60.0 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -19271,6 +19271,211 @@ test('Bidirectional linked note title sync & hierarchical Release/Project/Task s
     assert.ok(lateralHtml.includes('data-testid="linked-subelement-notes-section"'));
     assert.ok(lateralHtml.includes('data-testid="subelement-note-card-t1"'));
     assert.ok(lateralHtml.includes('Notas tarea'));
+  } finally {
+    await fs.unlink(tmpEntry).catch(() => {});
+    await fs.unlink(tmpFile).catch(() => {});
+  }
+});
+
+test('Universal Search (Notational Velocity mode): boolean parser, deduplicated index, AST highlight & SSR', async () => {
+  const esbuild = await import('esbuild');
+  const fs = await import('node:fs/promises');
+  const path = await import('node:path');
+  const { pathToFileURL } = await import('node:url');
+  const React = (await import('react')).default;
+  const { renderToString } = await import('react-dom/server');
+
+  const tmpEntry = path.resolve(process.cwd(), `tests/tmp_usearch_entry_${Date.now()}.ts`);
+  const tmpFile = path.resolve(process.cwd(), `tests/tmp_usearch_bundle_${Date.now()}.mjs`);
+  try {
+    await fs.writeFile(
+      tmpEntry,
+      `
+        export {
+          parseBooleanSearchQuery,
+          findTextMatchesForTerms,
+          buildUniversalSearchIndex,
+          executeUniversalSearch,
+        } from '../src/utils/universalSearchEngine.ts';
+        export { FreeNotesPage } from '../src/components/FreeNotesPage.tsx';
+        export { UniversalSearchDetailPane } from '../src/components/notes/UniversalSearchDetailPane.tsx';
+      `,
+      'utf8'
+    );
+    await esbuild.build({
+      entryPoints: [tmpEntry],
+      bundle: true,
+      format: 'esm',
+      outfile: tmpFile,
+      platform: 'node',
+      packages: 'external',
+      jsx: 'automatic',
+    });
+
+    const mod = await import(pathToFileURL(tmpFile).href + '?t=' + Date.now());
+
+    // 1. Boolean query parser tests
+    const q1 = mod.parseBooleanSearchQuery('"quality gate" AND (xcode OR ios) -descartado');
+    assert.ok(q1.ast, 'AST must parse cleanly');
+    assert.equal(q1.hasExactPhrase, true);
+    assert.equal(q1.hasBooleanOperators, true);
+    assert.equal(q1.hasNegation, true);
+    assert.equal(q1.positiveTerms.length, 3);
+    assert.equal(q1.warning, undefined);
+
+    const qWarn = mod.parseBooleanSearchQuery('"frase sin cerrar');
+    assert.equal(qWarn.warning, 'Comillas sin cerrar');
+
+    // 2. Unified deduplicated index (Release + Project w/ linked note + Task + Standalone Note + Calendar)
+    const releases = [{ id: 'r1', code: '27.2', name: 'Release Febrero', color: 'emerald' }];
+    const projects = [
+      {
+        id: 'p1',
+        name: 'HDEV-747: Migración Xcode',
+        releaseId: 'r1',
+        linkedNoteId: 'n-p1',
+        description: 'Plan de migración Xcode',
+        color: 'indigo',
+      },
+    ];
+    const items = [
+      {
+        id: 't1',
+        projectId: 'p1',
+        name: 'Validación iOS QG1',
+        type: 'task',
+        startDate: '2027-01-10',
+        endDate: '2027-01-15',
+        duration: 5,
+        progress: 50,
+        color: 'sky',
+        effectiveStart: '2027-01-10',
+        effectiveEnd: '2027-01-15',
+        slackEndDate: '2027-01-15',
+        isCritical: false,
+        hasConflict: false,
+      },
+    ];
+    const notes = [
+      {
+        id: 'n-p1',
+        title: 'HDEV-747: Migración Xcode',
+        contentHtml:
+          '<p>Revisión de <span style="color:#E11D48">Quality Gate</span> en Xcode. Segundo Quality Gate pendiente.</p>',
+        folder: 'Seguimiento',
+        tags: ['xcode'],
+        linkedEntity: { entityType: 'project', entityId: 'p1', code: 'HDEV-747' },
+        createdAt: '2026-12-10T10:00:00Z',
+        updatedAt: '2026-12-10T10:00:00Z',
+      },
+      {
+        id: 'n-free',
+        title: 'Acta Comité',
+        contentHtml: '<p>Acuerdo sobre Quality Gate descartado para Android.</p>',
+        folder: 'Comités',
+        tags: ['comite'],
+        createdAt: '2026-12-10T11:00:00Z',
+        updatedAt: '2026-12-10T11:00:00Z',
+      },
+    ];
+    const calendarEntries = [
+      {
+        id: 'cal-1',
+        kind: 'qg',
+        isoDate: '2027-02-12',
+        rawText: 'QG5 12/02',
+        entityType: 'project',
+        entityId: 'p1',
+        entityCode: 'HDEV-747',
+        entityName: 'Migración Xcode',
+        projectId: 'p1',
+        projectName: 'HDEV-747: Migración Xcode',
+        projectColor: 'indigo',
+        source: 'Seguimiento',
+        contextText: 'Entrega Quality Gate final Xcode',
+        qgCode: 'QG5',
+        qgLabel: 'Go-Live',
+      },
+    ];
+
+    const index = mod.buildUniversalSearchIndex({
+      releases,
+      projects,
+      items,
+      notes,
+      calendarEntries,
+    });
+
+    // Linked note n-p1 must be merged into proj:p1 (zero duplication): 1 rel + 1 proj + 1 task + 1 free note + 1 cal = 5
+    assert.equal(index.length, 5, 'Linked note must be merged into its project without duplication');
+    assert.ok(!index.some((d) => d.id === 'note:n-p1'));
+    assert.equal(index.find((d) => d.id === 'proj:p1').linkedNoteId, 'n-p1');
+
+    // Empty query lists ALL stored elements across Planificación, Notas, Calendario
+    const emptyRes = mod.executeUniversalSearch(index, '', 'all');
+    assert.equal(emptyRes.results.length, 5);
+    assert.equal(emptyRes.countsByCategory.planning, 3);
+    assert.equal(emptyRes.countsByCategory.notes, 1);
+    assert.equal(emptyRes.countsByCategory.calendar, 1);
+
+    // Exact phrase + AND + OR + negation excludes n-free ("descartado") and matches proj:p1 & cal-1
+    const boolRes = mod.executeUniversalSearch(
+      index,
+      '"quality gate" AND (xcode OR ios) -descartado',
+      'all'
+    );
+    assert.equal(boolRes.results.length, 2);
+    assert.ok(boolRes.results.some((r) => r.doc.id === 'proj:p1'));
+    assert.ok(boolRes.results.some((r) => r.doc.id === 'cal:cal-1'));
+    assert.ok(!boolRes.results.some((r) => r.doc.id === 'note:n-free'));
+
+    // 3. SSR verification of FreeNotesPage in Universal Search mode & AST highlighting without breaking HTML tags
+    const projResult = boolRes.results.find((r) => r.doc.id === 'proj:p1');
+    const detailHtml = renderToString(
+      React.createElement(mod.UniversalSearchDetailPane, {
+        result: projResult,
+        positiveTerms: boolRes.parsed.positiveTerms,
+        activeMatchIdx: 0,
+        onChangeActiveMatchIdx: () => {},
+        onEditNoteHere: () => {},
+        onCreateLinkedNoteForDoc: () => {},
+        onNavigateToEntity: () => {},
+      })
+    );
+    assert.ok(detailHtml.includes('data-testid="universal-search-detail-pane"'));
+    assert.ok(detailHtml.includes('data-testid="universal-search-occurrence-nav"'));
+    assert.ok(detailHtml.includes('data-testid="universal-search-edit-here-btn"'));
+    assert.ok(detailHtml.includes('data-search-match-idx="0"'));
+    assert.ok(detailHtml.includes('color:#E11D48'), 'AST highlight must preserve inline span color without corrupting HTML');
+
+    const pageHtml = renderToString(
+      React.createElement(mod.FreeNotesPage, {
+        notes,
+        activeNoteId: 'n-free',
+        onSelectNote: () => {},
+        onCreateNote: () => notes[1],
+        onUpdateNote: () => {},
+        onDuplicateNote: () => {},
+        onDeleteNote: () => {},
+        onRestoreNote: () => {},
+        onTogglePinNote: () => {},
+        mentionCandidates: [],
+        liveEntityIds: new Set(['r1', 'p1', 't1']),
+        onClickMention: () => {},
+        onBackToGantt: () => {},
+        universalSearchDocs: index,
+        universalSearchActive: true,
+      })
+    );
+    assert.ok(pageHtml.includes('data-testid="universal-search-left-pane"'));
+    assert.ok(pageHtml.includes('data-testid="universal-search-input"'));
+    assert.ok(pageHtml.includes('data-testid="universal-search-category-pills"'));
+    assert.ok(pageHtml.includes('data-testid="universal-search-detail-pane"'));
+
+    // 4. Verify App.tsx wires Cmd/Ctrl+Shift+F and header trigger button
+    const appSrc = await fs.readFile(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
+    assert.ok(appSrc.includes('openUniversalSearch()'));
+    assert.ok(appSrc.includes('data-testid="header-universal-search-btn"'));
   } finally {
     await fs.unlink(tmpEntry).catch(() => {});
     await fs.unlink(tmpFile).catch(() => {});
