@@ -1,8 +1,22 @@
-export const APP_VERSION = '1.60.0';
+export const APP_VERSION = '1.61.0';
 
 export const DEFAULT_TRUNCATE_CHAR_LIMIT = 37;
 export const TRUNCATE_LIMIT_STORAGE_KEY = 'ganttflow_truncate_char_limit';
 export const ANTI_DUPLICATE_STORAGE_KEY = 'ganttflow_antiduplicate_config';
+export const TICKET_TYPE_RULES_STORAGE_KEY = 'ganttflow_ticket_type_rules_v1';
+
+export interface TicketTypeRule {
+  id: string;
+  label: string;
+  prefixes: string[];
+  color: TaskColor;
+}
+
+export const DEFAULT_TICKET_TYPE_RULES: TicketTypeRule[] = [
+  { id: 'DIGI', label: 'DIGI', prefixes: ['DIGI'], color: 'indigo' },
+  { id: 'SCR', label: 'SCR', prefixes: ['SCR', 'HDEV'], color: 'emerald' },
+  { id: 'SSM', label: 'SSM', prefixes: ['SSM'], color: 'amber' },
+];
 
 export interface AntiDuplicateConfig {
   enabled: boolean;
@@ -101,6 +115,7 @@ export interface GanttProject {
   tags?: string[]; // Optional temporary / cross-cutting tags (e.g. urgente, requerimientoXX)
   statusComments?: StatusComment[]; // Legacy chronological status update log (migrated to linkedNoteId)
   linkedNoteId?: string; // ID of the linked FreeNote serving as this project's Seguimiento
+  ticketType?: string; // Optional manual classification override (e.g. DIGI, SCR, SSM)
   updated?: boolean; // Flag indicating whether this project has been marked as updated
 }
 
@@ -130,6 +145,7 @@ export interface GanttItem {
   tags?: string[]; // Optional temporary / cross-cutting tags (e.g. urgente, requerimientoXX)
   statusComments?: StatusComment[]; // Legacy chronological status update log (migrated to linkedNoteId)
   linkedNoteId?: string; // ID of the linked FreeNote serving as this task/milestone's Seguimiento
+  ticketType?: string; // Optional manual classification override (e.g. DIGI, SCR, SSM)
   updated?: boolean; // Flag indicating whether this task/milestone has been marked as updated
 }
 

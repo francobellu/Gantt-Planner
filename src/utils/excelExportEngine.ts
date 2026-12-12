@@ -57,6 +57,7 @@ export interface CronogramaReportRow {
   latestCommentHtml?: string;
   latestCommentDate?: string;
   commentsCount?: number;
+  ticketType?: string;
   notes: string;
   isDepRow?: boolean;
 }
@@ -1183,6 +1184,7 @@ const EXCEL_COL_VALUE_EXTRACTOR: Record<string, (r: CronogramaReportRow) => stri
   alertLevel: (r) =>
     r.alertLevel !== undefined ? (r.alertLevel === 0 ? 'Normal' : `Nivel ${r.alertLevel}`) : '—',
   type: (r) => r.type,
+  ticketType: (r) => r.ticketType || '—',
   dates: (r) =>
     r.startDate && r.endDate ? `${r.startDate} → ${r.endDate}` : r.startDate || '—',
   startDate: (r) => r.startDate,

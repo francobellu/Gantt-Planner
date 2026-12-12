@@ -36,6 +36,7 @@ import {
   APP_VERSION,
   AntiDuplicateConfig,
   DEFAULT_ANTI_DUPLICATE_CONFIG,
+  DEFAULT_TICKET_TYPE_RULES,
   DEFAULT_TRUNCATE_CHAR_LIMIT,
   GanttItem,
   GanttProject,
@@ -43,6 +44,8 @@ import {
   PROJECT_COLORS,
   Release,
   ReleaseGuideVisibility,
+  TaskColor,
+  TicketTypeRule,
   WorkCalendarConfig,
 } from '../types/gantt';
 import { RELEASE_NOTES } from '../data/releaseNotes';
@@ -70,6 +73,8 @@ interface SettingsModalProps {
   onChangeWorkCalendar?: (next: WorkCalendarConfig) => void;
   antiDuplicateConfig?: AntiDuplicateConfig;
   onChangeAntiDuplicateConfig?: (next: AntiDuplicateConfig) => void;
+  ticketTypeRules?: TicketTypeRule[];
+  onChangeTicketTypeRules?: (next: TicketTypeRule[]) => void;
   // Projects visibility & management category
   selectedProjectIds?: string[];
   hiddenReleaseIds?: string[];
@@ -118,6 +123,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChangeWorkCalendar,
   antiDuplicateConfig = DEFAULT_ANTI_DUPLICATE_CONFIG,
   onChangeAntiDuplicateConfig,
+  ticketTypeRules = DEFAULT_TICKET_TYPE_RULES,
+  onChangeTicketTypeRules,
   releases = [],
   projects = [],
   items = [],
@@ -194,6 +201,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       document.body.style.overflow = prevOverflow;
     };
   }, [isOpen, onClose]);
+
+  const [newTicketTypeLabel, setNewTicketTypeLabel] = useState('');
+  const [newTicketTypePrefixes, setNewTicketTypePrefixes] = useState('');
 
   if (!isOpen) return null;
 
@@ -459,6 +469,145 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               data-testid="settings-panel-general"
               className="flex-1 overflow-y-auto p-5 space-y-4 select-text"
             >
+              {/* Card 0: Ticket Type Classification Rules (DIGI, SCR/HDEV, SSM, custom) */}
+              {onChangeTicketTypeRules && (
+                <div
+                  data-testid="settings-ticket-type-rules-card"
+                  className="flex flex-col gap-2.5 p-4 rounded-[8px] bg-[#F4F4F1]/80 dark:bg-zinc-900/70 border border-[#E2E2DC] dark:border-zinc-800"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <Tag className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                      <span className="font-bold text-[#0C0C09] dark:text-zinc-100 text-xs">
+                        Reglas de clasificación de Tickets (Tipo Ticket)
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="settings-ticket-rules-reset-btn"
+                      onClick={() =>
+                        onChangeTicketTypeRules(
+                          DEFAULT_TICKET_TYPE_RULES.map((r) => ({ ...r, prefixes: [...r.prefixes] }))
+                        )
+                      }
+                      className="text-[10px] text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-white flex items-center gap-1 hover:underline cursor-pointer"
+                      title="Restablecer reglas por defecto (DIGI, SCR/HDEV, SSM)"
+                    >
+                      <RotateCcw className="w-2.5 h-2.5" />
+                      <span>Por defecto</span>
+                    </button>
+                  </div>
+
+                  <p className="text-[11px] text-[#6B6B66] dark:text-zinc-400 leading-relaxed">
+                    Define qué prefijos en el nombre de un Proyecto o Tarea asignan cada{' '}
+                    <strong>Tipo Ticket</strong> por defecto (p. ej. <code>HDEV</code> →{' '}
+                    <code>SCR</code>). Siempre podrás cambiar el tipo manualmente desde la tabla.
+                  </p>
+
+                  <div className="space-y-1.5">
+                    {ticketTypeRules.map((rule) => (
+                      <div
+                        key={rule.id}
+                        data-testid={`settings-ticket-rule-${rule.id}`}
+                        className="flex items-center gap-2 px-2.5 py-1.5 rounded-[6px] bg-white dark:bg-zinc-950 border border-[#E2E2DC] dark:border-zinc-800 text-xs"
+                      >
+                        <span className="px-2 py-0.5 rounded-[4px] bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-mono text-[11px] font-bold shrink-0 min-w-[54px] text-center">
+                          {rule.label}
+                        </span>
+                        <input
+                          type="text"
+                          aria-label={`Prefijos para ${rule.label}`}
+                          value={rule.prefixes.join(', ')}
+                          onChange={(e) => {
+                            const nextPrefixes = e.target.value
+                              .split(',')
+                              .map((p) => p.trim().toUpperCase())
+                              .filter(Boolean);
+                            onChangeTicketTypeRules(
+                              ticketTypeRules.map((r) =>
+                                r.id === rule.id ? { ...r, prefixes: nextPrefixes } : r
+                              )
+                            );
+                          }}
+                          placeholder="Prefijos separados por coma (ej. SCR, HDEV)"
+                          className="flex-1 min-w-0 px-2 py-1 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8] dark:bg-zinc-900 font-mono text-[11px] text-[#0C0C09] dark:text-zinc-100 focus:outline-none focus:border-indigo-500"
+                        />
+                        <button
+                          type="button"
+                          disabled={ticketTypeRules.length <= 1}
+                          onClick={() =>
+                            onChangeTicketTypeRules(
+                              ticketTypeRules.filter((r) => r.id !== rule.id)
+                            )
+                          }
+                          className="p-1 rounded-[4px] text-[#8A8A84] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-30 cursor-pointer"
+                          title={`Eliminar tipo ${rule.label}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Add new custom ticket type rule */}
+                  <div className="flex items-center gap-1.5 pt-1">
+                    <input
+                      type="text"
+                      data-testid="settings-ticket-rule-new-label"
+                      value={newTicketTypeLabel}
+                      onChange={(e) => setNewTicketTypeLabel(e.target.value)}
+                      placeholder="Nuevo tipo (ej. HUAT)"
+                      className="w-36 px-2 py-1 rounded-[5px] border border-[#D4D4CD] dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-[11px] text-[#0C0C09] dark:text-zinc-100 focus:outline-none focus:border-indigo-500"
+                    />
+                    <input
+                      type="text"
+                      data-testid="settings-ticket-rule-new-prefixes"
+                      value={newTicketTypePrefixes}
+                      onChange={(e) => setNewTicketTypePrefixes(e.target.value)}
+                      placeholder="Prefijos (ej. HUAT, UAT)"
+                      className="flex-1 min-w-0 px-2 py-1 rounded-[5px] border border-[#D4D4CD] dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-[11px] text-[#0C0C09] dark:text-zinc-100 focus:outline-none focus:border-indigo-500"
+                    />
+                    <button
+                      type="button"
+                      data-testid="settings-ticket-rule-add-btn"
+                      onClick={() => {
+                        const cleanLabel = newTicketTypeLabel.trim().toUpperCase().slice(0, 16);
+                        if (!cleanLabel) return;
+                        if (ticketTypeRules.some((r) => r.id === cleanLabel)) return;
+                        const prefixes = newTicketTypePrefixes
+                          .split(',')
+                          .map((p) => p.trim().toUpperCase())
+                          .filter(Boolean);
+                        const palette: TaskColor[] = [
+                          'indigo',
+                          'emerald',
+                          'teal',
+                          'amber',
+                          'violet',
+                          'sky',
+                          'rose',
+                        ];
+                        onChangeTicketTypeRules([
+                          ...ticketTypeRules,
+                          {
+                            id: cleanLabel,
+                            label: cleanLabel,
+                            prefixes: prefixes.length > 0 ? prefixes : [cleanLabel],
+                            color: palette[ticketTypeRules.length % palette.length],
+                          },
+                        ]);
+                        setNewTicketTypeLabel('');
+                        setNewTicketTypePrefixes('');
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[5px] bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold cursor-pointer shrink-0"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Añadir</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Card 1: Text Truncation Limit */}
               <div className="flex flex-col gap-2.5 p-4 rounded-[8px] bg-[#F4F4F1]/80 dark:bg-zinc-900/70 border border-[#E2E2DC] dark:border-zinc-800">
                 <div className="flex items-center justify-between gap-2">

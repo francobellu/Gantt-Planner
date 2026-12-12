@@ -1,7 +1,10 @@
 import type { ComputedGanttItem, GanttProject, Release } from '../types/gantt';
 import type { FreeNote } from '../types/notes';
 import type { CalendarDateEntry } from './dateDetector';
-import { extractTicketCode } from './ganttEngine';
+import {
+  detectElementTicketType,
+  extractTicketCode,
+} from './ganttEngine';
 import {
   buildLinkedNoteLookupMap,
   extractPlainTextFromNoteHtml,
@@ -521,6 +524,8 @@ export function buildUniversalSearchIndex(params: {
     const code = ticket || `P${proj.projectIndex ?? idx + 1}`;
     const rel = proj.releaseId ? releaseById.get(proj.releaseId) : undefined;
     const meta: UniversalSearchMetadataField[] = [];
+    const projTicketType = detectElementTicketType(proj.name);
+    if (projTicketType) meta.push({ label: 'Tipo Ticket', value: projTicketType });
     if (rel) meta.push({ label: 'Release', value: rel.code });
     if (proj.platform) meta.push({ label: 'Plataforma', value: proj.platform });
     if (typeof proj.alertLevel === 'number' && proj.alertLevel > 0) {
@@ -568,6 +573,8 @@ export function buildUniversalSearchIndex(params: {
       : undefined;
 
     const meta: UniversalSearchMetadataField[] = [];
+    const itemTicketType = detectElementTicketType(item.name);
+    if (itemTicketType) meta.push({ label: 'Tipo Ticket', value: itemTicketType });
     if (parentProj) meta.push({ label: 'Proyecto', value: parentProj.name });
     if (rel) meta.push({ label: 'Release', value: rel.code });
     if (item.startDate || item.endDate) {

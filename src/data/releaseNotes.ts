@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.61.0',
+    date: '12 Dic 2026',
+    title: 'Fusión Notas+Seguimiento, auto-creación de notas y Tipo Ticket configurable',
+    isLatest: true,
+    features: [
+      'Fusionadas las columnas Notas/Descripción y Seguimiento en una sola columna Seguimiento/Notas sin pérdida de datos (migrando description y notes a la nota vinculada)',
+      'Generación automática de una página de nota vinculada para cada Release, Proyecto y Tarea/Hito aunque esté vacía',
+      'Nueva columna Tipo Ticket (DIGI, SCR con HDEV por defecto, SSM) con cambio manual en tabla y reglas de prefijos configurables en Ajustes → General',
+    ],
+  },
+  {
     version: '1.60.0',
     date: '12 Dic 2026',
     title: 'Búsqueda Universal estilo Notational Velocity (Cmd/Ctrl+Shift+F)',
-    isLatest: true,
     features: [
       'Nuevo motor de búsqueda universal booleana (comillas exactas, AND, OR, NOT/-excluir y paréntesis) sobre Planificación, Notas y Calendario sin duplicar notas vinculadas',
       'Interfaz de 2 paneles integrada en Notas Libres con píldoras de origen, extracto de primera ocurrencia, resaltado AST seguro y navegación de ocurrencias (F3 / Cmd+G)',

@@ -4509,7 +4509,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.60.0', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.61.0', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5324,7 +5324,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.60.0', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.61.0', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5498,7 +5498,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.60.0', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.61.0', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6022,8 +6022,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.60.0
-  assert.equal(pkg.version, '1.60.0', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.61.0
+  assert.equal(pkg.version, '1.61.0', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6113,7 +6113,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.60.0', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.61.0', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6177,7 +6177,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.60.0') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.60.0');
+    assert.ok(settingsHtml.includes('v1.61.0') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.61.0');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6313,14 +6313,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.60.0');
+    assert.strictEqual(mod.APP_VERSION, '1.61.0');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.60.0', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.61.0', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.60.0 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.61.0 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -8065,7 +8065,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.60.0', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.61.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8266,7 +8266,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.60.0', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.61.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8347,8 +8347,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.60.0 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.60.0 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.61.0 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.61.0 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8359,7 +8359,7 @@ test('Test 75: v1.60.0 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.60.0', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.61.0', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8421,9 +8421,9 @@ test('Test 75: v1.60.0 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.60.0', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.60.0', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.60.0 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.61.0', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.61.0', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.61.0 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8620,7 +8620,7 @@ test('Test 75: v1.60.0 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.60.0 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.61.0 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -11558,10 +11558,10 @@ test('Test 101: Cronograma Completo alertLevel & notes columns and drag-and-drop
 
     assert.ok(
       html.includes('data-unified-col-header="alertLevel"') &&
-        html.includes('data-unified-col-header="notes"') &&
+        html.includes('data-unified-col-header="statusComments"') &&
         html.includes('data-testid="unified-alert-item-t1"') &&
         html.includes('Nota de prueba en tarea'),
-      'Unified table must render alertLevel and notes columns with inline editors'
+      'Unified table must render alertLevel and unified statusComments/notes columns'
     );
 
     assert.ok(
@@ -15648,7 +15648,7 @@ test('151. UnifiedTableColumns & useUnifiedTableLayout support all columns in bo
     assert.ok(
       colsMod.UNIFIED_COLUMNS.length >= 20 &&
         colsMod.TABLE_DEFAULT_VISIBLE_COLS.includes('statusComments') &&
-        colsMod.TABLE_DEFAULT_VISIBLE_COLS.includes('notes') &&
+        colsMod.TABLE_DEFAULT_VISIBLE_COLS.includes('ticketType') &&
         colsMod.GANTT_DEFAULT_VISIBLE_COLS.includes('name'),
       'Unified column catalog must cover full Tabla & Cronograma column sets'
     );
@@ -18804,12 +18804,12 @@ test('Seguimiento linked to FreeNotes: migration without duplication, Table/Rele
       notes: [],
       nowIso: '2026-12-10T10:00:00Z',
     });
-    assert.equal(mig.migratedCount, 2);
-    assert.equal(mig.createdNotes.length, 2, 'Only entities with legacy seguimiento create notes during migration');
+    assert.equal(mig.migratedCount, 4);
+    assert.equal(mig.createdNotes.length, 4, 'Every planning element automatically gets a linked note (even when empty)');
     assert.ok(mig.nextProjects[0].linkedNoteId && !mig.nextProjects[0].statusComments, 'Project links note and clears legacy statusComments');
-    assert.equal(mig.nextProjects[1].linkedNoteId, undefined, 'Empty project stays unlinked until edited');
+    assert.ok(mig.nextProjects[1].linkedNoteId, 'Empty project also gets its linked note automatically');
     assert.ok(mig.nextItems[0].linkedNoteId && !mig.nextItems[0].statusComments, 'Task links note and clears legacy statusComments');
-    assert.equal(mig.nextItems[1].linkedNoteId, undefined);
+    assert.ok(mig.nextItems[1].linkedNoteId, 'Empty task also gets its linked note automatically');
     assert.ok(mig.createdNotes[0].contentHtml.includes('<strong>Estado:</strong>'));
     assert.ok(mig.createdNotes[0].contentHtml.includes('#dc2626'));
     assert.ok(mig.createdNotes[0].contentHtml.includes('<ul><li><p>Pendiente firma</p></li></ul>'));
@@ -19476,6 +19476,133 @@ test('Universal Search (Notational Velocity mode): boolean parser, deduplicated 
     const appSrc = await fs.readFile(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
     assert.ok(appSrc.includes('openUniversalSearch()'));
     assert.ok(appSrc.includes('data-testid="header-universal-search-btn"'));
+  } finally {
+    await fs.unlink(tmpEntry).catch(() => {});
+    await fs.unlink(tmpFile).catch(() => {});
+  }
+});
+
+test('Unified Seguimiento/Notas column merge, auto linked-note creation, and configurable Ticket Type rules (HDEV->SCR default + manual override)', async () => {
+  const esbuild = await import('esbuild');
+  const fs = await import('node:fs/promises');
+  const path = await import('node:path');
+  const { pathToFileURL } = await import('node:url');
+  const React = (await import('react')).default;
+  const { renderToString } = await import('react-dom/server');
+
+  const tmpEntry = path.resolve(process.cwd(), `tests/tmp_ticket_merge_entry_${Date.now()}.ts`);
+  const tmpFile = path.resolve(process.cwd(), `tests/tmp_ticket_merge_bundle_${Date.now()}.mjs`);
+  try {
+    await fs.writeFile(
+      tmpEntry,
+      `
+        export {
+          detectElementTicketType,
+          resolveElementTicketType,
+          normalizeTicketTypeRules,
+        } from '../src/utils/ganttEngine.ts';
+        export { migrateLegacyStatusCommentsToNotes } from '../src/utils/notesEngine.ts';
+        export {
+          UNIFIED_COLUMN_MAP,
+          sanitizeUnifiedColumnKeys,
+        } from '../src/components/UnifiedTableColumns.ts';
+        export { SettingsModal } from '../src/components/SettingsModal.tsx';
+      `,
+      'utf8'
+    );
+    await esbuild.build({
+      entryPoints: [tmpEntry],
+      bundle: true,
+      format: 'esm',
+      outfile: tmpFile,
+      platform: 'node',
+      packages: 'external',
+      jsx: 'automatic',
+    });
+
+    const mod = await import(pathToFileURL(tmpFile).href + '?t=' + Date.now());
+
+    // 1. Unified column: 'notes' merged into 'statusComments' ('Seguimiento / Notas')
+    assert.equal(mod.UNIFIED_COLUMN_MAP.statusComments.label, 'Seguimiento / Notas');
+    assert.equal(mod.UNIFIED_COLUMN_MAP.ticketType.label, 'Tipo Ticket');
+    assert.equal(mod.UNIFIED_COLUMN_MAP.notes, undefined);
+    const sanitizedCols = mod.sanitizeUnifiedColumnKeys(['name', 'notes', 'ticketType'], ['name']);
+    assert.deepEqual(sanitizedCols, ['name', 'statusComments', 'ticketType']);
+
+    // 2. Lossless merge of project.description + item.notes + auto-creation for empty Release/Project/Task
+    const mig = mod.migrateLegacyStatusCommentsToNotes({
+      releases: [{ id: 'r1', code: '27.2', name: 'Release Feb', color: 'emerald' }],
+      projects: [
+        {
+          id: 'p1',
+          name: 'HDEV-100: Core',
+          color: 'indigo',
+          description: 'Descripción histórica del proyecto',
+          statusComments: [{ id: 'c1', text: 'Seguimiento activo', createdAt: '2026-12-10T10:00:00Z' }],
+        },
+      ],
+      items: [
+        {
+          id: 't1',
+          name: 'DIGI-200: Pantalla login',
+          type: 'task',
+          projectId: 'p1',
+          startDate: '2027-01-01',
+          endDate: '2027-01-05',
+          duration: 4,
+          slack: 0,
+          dependencies: [],
+          progress: 0,
+          color: 'sky',
+          notes: 'Nota legacy de tarea',
+        },
+      ],
+      notes: [],
+    });
+    assert.equal(mig.createdNotes.length, 3, 'Release, Project, and Task all get linked notes');
+    assert.ok(mig.nextReleases[0].linkedNoteId);
+    assert.equal(mig.nextProjects[0].description, undefined, 'Legacy description cleared after merge');
+    assert.equal(mig.nextItems[0].notes, undefined, 'Legacy item notes cleared after merge');
+    const projNote = mig.createdNotes.find((n) => n.linkedEntity?.entityId === 'p1');
+    assert.ok(
+      projNote.contentHtml.includes('Descripción histórica del proyecto') &&
+        projNote.contentHtml.includes('Seguimiento activo'),
+      'Both description and seguimiento must be preserved in the unified note'
+    );
+    const taskNote = mig.createdNotes.find((n) => n.linkedEntity?.entityId === 't1');
+    assert.ok(taskNote.contentHtml.includes('Nota legacy de tarea'));
+
+    // 3. Configurable ticket type classification (DIGI, SCR/HDEV default, SSM + manual override)
+    assert.equal(mod.detectElementTicketType('DIGI-23177: Feature'), 'DIGI');
+    assert.equal(mod.detectElementTicketType('SCR-45: Cambio'), 'SCR');
+    assert.equal(mod.detectElementTicketType('SSM-12: Soporte'), 'SSM');
+    assert.equal(mod.detectElementTicketType('HDEV-747747: Xcode 27'), 'SCR');
+    assert.equal(
+      mod.resolveElementTicketType('HDEV-747747: Xcode 27', 'SSM'),
+      'SSM',
+      'Manual override must take precedence over HDEV->SCR default'
+    );
+
+    const customRules = mod.normalizeTicketTypeRules([
+      { id: 'CUSTOM', label: 'CUSTOM', prefixes: ['CST', 'HDEV'], color: 'violet' },
+    ]);
+    assert.equal(mod.detectElementTicketType('HDEV-99: Test', customRules), 'CUSTOM');
+
+    // 4. SettingsModal SSR renders configurable ticket type rules card
+    const settingsHtml = renderToString(
+      React.createElement(mod.SettingsModal, {
+        isOpen: true,
+        onClose: () => {},
+        truncateCharLimit: 37,
+        onChangeTruncateCharLimit: () => {},
+        hiddenReleaseCount: 0,
+        onResetHiddenReleases: () => {},
+        onOpenReleaseNotes: () => {},
+        onChangeTicketTypeRules: () => {},
+      })
+    );
+    assert.ok(settingsHtml.includes('data-testid="settings-ticket-type-rules-card"'));
+    assert.ok(settingsHtml.includes('data-testid="settings-ticket-rule-SCR"'));
   } finally {
     await fs.unlink(tmpEntry).catch(() => {});
     await fs.unlink(tmpFile).catch(() => {});

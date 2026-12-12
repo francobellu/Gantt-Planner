@@ -12,6 +12,7 @@ import {
   ComputedGanttItem,
   ComputedProjectGroup,
   ComputedReleaseGroup,
+  DEFAULT_TICKET_TYPE_RULES,
   DependencyType,
   FitToProjectResult,
   FocusEntity,
@@ -28,6 +29,8 @@ import {
   SavedScenario,
   StatusComment,
   TaskColor,
+  TICKET_TYPE_RULES_STORAGE_KEY,
+  TicketTypeRule,
   WorkCalendarConfig,
   ZoomLevel,
 } from '../types/gantt';
@@ -834,6 +837,111 @@ export function extractTicketCode(name?: string): string | undefined {
   return `${match[1]}-${match[2]}`;
 }
 
+export type ElementTicketType = string;
+
+export function normalizeTicketTypeRules(raw: unknown): TicketTypeRule[] {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return DEFAULT_TICKET_TYPE_RULES.map((r) => ({ ...r, prefixes: [...r.prefixes] }));
+  }
+  const seen = new Set<string>();
+  const out: TicketTypeRule[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const rawLabel = typeof obj.label === 'string' ? obj.label.trim().toUpperCase().slice(0, 16) : '';
+    const rawId =
+      typeof obj.id === 'string' && obj.id.trim()
+        ? obj.id.trim().toUpperCase().slice(0, 16)
+        : rawLabel;
+    if (!rawId || seen.has(rawId)) continue;
+    seen.add(rawId);
+    const prefixes = Array.isArray(obj.prefixes)
+      ? Array.from(
+          new Set(
+            obj.prefixes
+              .filter((p): p is string => typeof p === 'string')
+              .map((p) => p.trim().toUpperCase())
+              .filter(Boolean)
+          )
+        )
+      : [rawId];
+    const color =
+      typeof obj.color === 'string' && obj.color.trim()
+        ? (obj.color.trim() as TaskColor)
+        : ('indigo' as TaskColor);
+    out.push({
+      id: rawId,
+      label: rawLabel || rawId,
+      prefixes,
+      color,
+    });
+  }
+  return out.length > 0
+    ? out
+    : DEFAULT_TICKET_TYPE_RULES.map((r) => ({ ...r, prefixes: [...r.prefixes] }));
+}
+
+export function loadTicketTypeRules(): TicketTypeRule[] {
+  if (typeof window === 'undefined') {
+    return DEFAULT_TICKET_TYPE_RULES.map((r) => ({ ...r, prefixes: [...r.prefixes] }));
+  }
+  try {
+    const raw = window.localStorage.getItem(TICKET_TYPE_RULES_STORAGE_KEY);
+    if (!raw) {
+      return DEFAULT_TICKET_TYPE_RULES.map((r) => ({ ...r, prefixes: [...r.prefixes] }));
+    }
+    return normalizeTicketTypeRules(JSON.parse(raw));
+  } catch {
+    return DEFAULT_TICKET_TYPE_RULES.map((r) => ({ ...r, prefixes: [...r.prefixes] }));
+  }
+}
+
+export function saveTicketTypeRules(rules: readonly TicketTypeRule[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(TICKET_TYPE_RULES_STORAGE_KEY, JSON.stringify(rules));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/**
+ * Classifies a Project, Task, or Milestone by its name prefix using configurable rules
+ * (defaults: DIGI->DIGI, SCR/HDEV->SCR, SSM->SSM).
+ */
+export function detectElementTicketType(
+  name?: string,
+  rules: readonly TicketTypeRule[] = DEFAULT_TICKET_TYPE_RULES
+): ElementTicketType | null {
+  if (!name) return null;
+  const trimmed = name.trim();
+  if (!trimmed) return null;
+  for (const rule of rules) {
+    for (const prefix of rule.prefixes) {
+      if (!prefix) continue;
+      const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp(`^${escaped}(?=[\\s\\-_:]|\\d|$)`, 'i');
+      if (re.test(trimmed)) {
+        return rule.label;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Resolves the effective ticket type: explicit manual override wins over prefix auto-detection.
+ */
+export function resolveElementTicketType(
+  name?: string,
+  explicitType?: string,
+  rules: readonly TicketTypeRule[] = DEFAULT_TICKET_TYPE_RULES
+): ElementTicketType | null {
+  const manual = typeof explicitType === 'string' ? explicitType.trim().toUpperCase() : '';
+  if (manual) return manual;
+  return detectElementTicketType(name, rules);
+}
+
 export function collectProjectSubtaskNotes(
   projectItems: ComputedGanttItem[],
   projectIndex?: number
@@ -965,6 +1073,10 @@ export function sanitizeProject(
     typeof raw.linkedNoteId === 'string' && raw.linkedNoteId.trim()
       ? raw.linkedNoteId.trim()
       : undefined;
+  const ticketType =
+    typeof raw.ticketType === 'string' && raw.ticketType.trim()
+      ? raw.ticketType.trim().toUpperCase().slice(0, 16)
+      : undefined;
 
   let projectIndex: number | undefined;
   if (
@@ -997,6 +1109,7 @@ export function sanitizeProject(
     ...(tags ? { tags } : {}),
     ...(statusComments ? { statusComments } : {}),
     ...(linkedNoteId ? { linkedNoteId } : {}),
+    ...(ticketType ? { ticketType } : {}),
     collapsed: Boolean(raw.collapsed),
     isDemo: isDemoProject({ ...raw, id }),
   };
@@ -1334,6 +1447,10 @@ export function sanitizeGanttItem(
     typeof raw.linkedNoteId === 'string' && raw.linkedNoteId.trim()
       ? raw.linkedNoteId.trim()
       : undefined;
+  const ticketType =
+    typeof raw.ticketType === 'string' && raw.ticketType.trim()
+      ? raw.ticketType.trim().toUpperCase().slice(0, 16)
+      : undefined;
   const result: GanttItem = {
     id,
     name: resolvedName,
@@ -1370,6 +1487,7 @@ export function sanitizeGanttItem(
     ...(tags ? { tags } : {}),
     ...(statusComments ? { statusComments } : {}),
     ...(linkedNoteId ? { linkedNoteId } : {}),
+    ...(ticketType ? { ticketType } : {}),
     ...(raw.updated ? { updated: true } : {}),
   };
 

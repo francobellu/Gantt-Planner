@@ -1616,7 +1616,8 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                   );
                 })()}
 
-                {/* Notes right after Name & URL */}
+                {/* Legacy Notes textarea (replaced by unified Seguimiento/Notas editor when linkedNoteBridge is active) */}
+                {!linkedNoteBridge && (
                 <div data-testid={`sidebar-task-notes-box-${selectedTask.id}`}>
                   <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
                     Descripción / Notas
@@ -1640,6 +1641,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                     className="w-full px-2.5 py-1.5 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs resize-y min-h-[68px]"
                   />
                 </div>
+                )}
 
                 {/* Tags / Etiquetas */}
                 <div data-testid={`sidebar-task-tags-box-${selectedTask.id}`}>
@@ -2444,7 +2446,8 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                   );
                 })()}
 
-                {/* Project Description right after Name & URL */}
+                {/* Legacy Project Description textarea (replaced by unified Seguimiento/Notas editor when linkedNoteBridge is active) */}
+                {!linkedNoteBridge && (
                 <div data-testid={`sidebar-project-notes-box-${selectedProject.id}`}>
                   <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
                     Descripción / Notas
@@ -2460,6 +2463,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                     className="w-full px-2.5 py-1.5 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-[#FAFAF8] dark:bg-zinc-900 text-xs resize-y min-h-[68px]"
                   />
                 </div>
+                )}
 
                 {/* Project Tags / Etiquetas */}
                 <div data-testid={`sidebar-project-tags-box-${selectedProject.id}`}>

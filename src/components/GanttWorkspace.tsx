@@ -79,6 +79,7 @@ import {
   ReleaseGuideVisibility,
   ReleaseMilestone,
   TaskColor,
+  TicketTypeRule,
   TRUNCATE_LIMIT_STORAGE_KEY,
   WorkCalendarConfig,
   WorkspaceLayoutMode,
@@ -374,6 +375,7 @@ interface GanttWorkspaceProps {
   onPersistState?: (snapshot: GanttViewStateSnapshot) => void;
   linkedNoteBridge?: LinkedNoteBridge;
   onUpdateRelease?: (release: Release) => void;
+  ticketTypeRules?: TicketTypeRule[];
 }
 
 
@@ -797,6 +799,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   onPersistState,
   linkedNoteBridge,
   onUpdateRelease,
+  ticketTypeRules,
 }) => {
   const [internalViewFormat, setInternalViewFormat] = useState<UnifiedViewFormat>(
     initialViewFormat ?? persistedState?.viewFormat ?? 'gantt'
@@ -6979,7 +6982,6 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         else if (colKey === 'releaseCode' || colKey === 'displayId') samples.push(row.group.release.code);
       } else if (row.kind === 'project') {
         if (colKey === 'name' || colKey === 'projectName') samples.push(row.group.project.name);
-        else if (colKey === 'notes') samples.push(row.group.project.description || '');
         else if (colKey === 'statusComments') {
           const latest = row.group.project.statusComments?.[row.group.project.statusComments.length - 1];
           if (latest?.text) samples.push(latest.text);
@@ -6987,7 +6989,6 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       } else if (row.kind === 'item') {
         if (colKey === 'name') samples.push(row.item.name);
         else if (colKey === 'team') samples.push(row.item.assignee || '');
-        else if (colKey === 'notes') samples.push(row.item.notes || '');
         else if (colKey === 'tags') samples.push((row.item.tags || []).join(' '));
         else if (colKey === 'statusComments') {
           const latest = row.item.statusComments?.[row.item.statusComments.length - 1];
@@ -8586,6 +8587,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                   guardedUpdateProject(updatedProj, 'editar proyecto bloqueado'),
                                 onOpenCommentsDrawer: setCommentsDrawerTarget,
                                 linkedNotesMap: linkedNoteBridge?.notesMap,
+                                ticketTypeRules,
                                 project: group.project,
                                 projectIndex: group.projectIndex,
                                 projectItems: itemsByProjectId.get(group.project.id) || group.items,
@@ -9319,6 +9321,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 onUpdateItem: (updatedIt, casc) => guardedUpdateItem(updatedIt, casc),
                                 onOpenCommentsDrawer: setCommentsDrawerTarget,
                                 linkedNotesMap: linkedNoteBridge?.notesMap,
+                                ticketTypeRules,
                                 item,
                                 project: group.project,
                                 projectIndex: group.projectIndex,

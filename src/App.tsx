@@ -61,6 +61,7 @@ import {
   ANTI_DUPLICATE_STORAGE_KEY,
   AntiDuplicateConfig,
   DEFAULT_ANTI_DUPLICATE_CONFIG,
+  TicketTypeRule,
   TRUNCATE_LIMIT_STORAGE_KEY,
   VIEW_STATE_SESSION_STORAGE_KEY,
   WORK_CALENDAR_STORAGE_KEY,
@@ -105,7 +106,9 @@ import {
   importGanttData,
   isDemoProject,
   isDemoScenario,
+  loadTicketTypeRules,
   mergeImportedGanttData,
+  saveTicketTypeRules,
   moveTaskItem,
   moveMultipleTaskItems,
   parseCSVToGanttData,
@@ -1791,6 +1794,13 @@ export function App({
     } catch {}
   }, [antiDuplicateConfig]);
 
+  const [ticketTypeRules, setTicketTypeRules] = useState<TicketTypeRule[]>(() =>
+    loadTicketTypeRules()
+  );
+  useEffect(() => {
+    saveTicketTypeRules(ticketTypeRules);
+  }, [ticketTypeRules]);
+
   const DISMISSED_DUPLICATES_STORAGE_KEY = 'ganttflow_dismissed_duplicates_v1';
   const [dismissedDuplicateKeys, setDismissedDuplicateKeys] = useState<string[]>(() => {
     try {
@@ -2346,27 +2356,32 @@ export function App({
     [freeNotes.notes]
   );
 
-  // Automatic idempotent migration of legacy statusComments into linked FreeNote pages (zero duplication)
+  // Automatic idempotent provisioning & migration: every Release, Project, and Task/Milestone
+  // gets a linked FreeNote, and legacy statusComments + description/notes are merged without loss.
   useEffect(() => {
     if (!freeNotes.isHydrated) return;
-    const hasUnmigrated =
-      projects.some((p) => Array.isArray(p.statusComments) && p.statusComments.length > 0) ||
-      items.some((it) => Array.isArray(it.statusComments) && it.statusComments.length > 0);
-    if (!hasUnmigrated) return;
-
     const result = migrateLegacyStatusCommentsToNotes({
+      releases,
       projects,
       items,
       notes: freeNotes.notes,
+      ensureAllEntities: true,
     });
     if (result.createdNotes.length > 0) {
       freeNotes.bulkUpsertNotes(result.createdNotes);
     }
     if (result.migratedCount > 0) {
-      setProjects(result.nextProjects);
-      setItems(result.nextItems);
+      if (result.nextReleases.some((r, idx) => r !== releases[idx])) {
+        setReleases(result.nextReleases);
+      }
+      if (result.nextProjects.some((p, idx) => p !== projects[idx])) {
+        setProjects(result.nextProjects);
+      }
+      if (result.nextItems.some((it, idx) => it !== items[idx])) {
+        setItems(result.nextItems);
+      }
     }
-  }, [freeNotes.isHydrated, projects, items, freeNotes.notes, freeNotes.bulkUpsertNotes]);
+  }, [freeNotes.isHydrated, releases, projects, items, freeNotes.notes, freeNotes.bulkUpsertNotes]);
 
   // Keep linked note titles & codes automatically synchronized when Releases, Projects, or Tasks are renamed
   useEffect(() => {
@@ -5079,6 +5094,7 @@ export function App({
               onPersistState={(snap) => handlePersistGanttViewStateForTab(workspaceTabs.activeTab.id, snap)}
               onUpdateRelease={handleUpdateRelease}
               linkedNoteBridge={linkedNoteBridge}
+              ticketTypeRules={ticketTypeRules}
             />
           </>
         )}
@@ -5359,6 +5375,8 @@ export function App({
         onChangeWorkCalendar={setWorkCalendar}
         antiDuplicateConfig={antiDuplicateConfig}
         onChangeAntiDuplicateConfig={setAntiDuplicateConfig}
+        ticketTypeRules={ticketTypeRules}
+        onChangeTicketTypeRules={setTicketTypeRules}
         releases={releases}
         projects={effectiveProjects}
         items={computedItems}

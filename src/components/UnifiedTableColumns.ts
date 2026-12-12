@@ -9,6 +9,7 @@ export type UnifiedColumnKey =
   | 'team'
   | 'alertLevel'
   | 'type'
+  | 'ticketType'
   | 'dates'
   | 'startDate'
   | 'endDate'
@@ -21,8 +22,7 @@ export type UnifiedColumnKey =
   | 'compliance'
   | 'updated'
   | 'tags'
-  | 'statusComments'
-  | 'notes';
+  | 'statusComments';
 
 export interface UnifiedColumnDef {
   key: UnifiedColumnKey;
@@ -44,6 +44,7 @@ export const UNIFIED_COLUMNS: UnifiedColumnDef[] = [
   { key: 'team', label: 'Equipo', defaultWidth: 124, minWidth: 76, maxWidth: 220 },
   { key: 'alertLevel', label: 'Nivel de Alerta', shortLabel: 'Alerta', defaultWidth: 108, minWidth: 80, maxWidth: 160 },
   { key: 'type', label: 'Tipo', defaultWidth: 86, minWidth: 68, maxWidth: 130 },
+  { key: 'ticketType', label: 'Tipo Ticket', shortLabel: 'Ticket', defaultWidth: 92, minWidth: 72, maxWidth: 130, align: 'center' },
   { key: 'dates', label: 'Fechas', defaultWidth: 168, minWidth: 132, maxWidth: 220, align: 'center' },
   { key: 'startDate', label: 'Inicio', defaultWidth: 118, minWidth: 96, maxWidth: 160 },
   { key: 'endDate', label: 'Fin', defaultWidth: 118, minWidth: 96, maxWidth: 160 },
@@ -56,8 +57,7 @@ export const UNIFIED_COLUMNS: UnifiedColumnDef[] = [
   { key: 'compliance', label: 'Cumplimiento', defaultWidth: 136, minWidth: 88, maxWidth: 220 },
   { key: 'updated', label: 'Actualizado', shortLabel: 'Act.', defaultWidth: 100, minWidth: 74, maxWidth: 140, align: 'center' },
   { key: 'tags', label: 'Etiquetas', defaultWidth: 168, minWidth: 96, maxWidth: 300 },
-  { key: 'statusComments', label: 'Seguimiento', defaultWidth: 270, minWidth: 170, maxWidth: 560 },
-  { key: 'notes', label: 'Notas / Descripción', shortLabel: 'Notas', defaultWidth: 230, minWidth: 130, maxWidth: 520 },
+  { key: 'statusComments', label: 'Seguimiento / Notas', shortLabel: 'Seguimiento', defaultWidth: 320, minWidth: 180, maxWidth: 640 },
 ];
 
 export const UNIFIED_COLUMN_MAP: Record<UnifiedColumnKey, UnifiedColumnDef> = UNIFIED_COLUMNS.reduce(
@@ -78,6 +78,7 @@ export const TABLE_DEFAULT_VISIBLE_COLS: UnifiedColumnKey[] = [
   'team',
   'alertLevel',
   'type',
+  'ticketType',
   'startDate',
   'endDate',
   'duration',
@@ -90,7 +91,6 @@ export const TABLE_DEFAULT_VISIBLE_COLS: UnifiedColumnKey[] = [
   'updated',
   'tags',
   'statusComments',
-  'notes',
 ];
 
 /** Default visible columns in split Timeline ("Cronograma") format (matches legacy GanttWorkspace defaults). */
@@ -127,7 +127,6 @@ export const DEFAULT_UNIFIED_COLUMN_PRESETS: UnifiedColumnPreset[] = [
       'progress',
       'compliance',
       'statusComments',
-      'notes',
     ],
     colOrder: [
       'name',
@@ -138,7 +137,6 @@ export const DEFAULT_UNIFIED_COLUMN_PRESETS: UnifiedColumnPreset[] = [
       'releaseCode',
       'team',
       'platform',
-      'notes',
     ],
     isCustom: false,
   },
@@ -203,9 +201,15 @@ export function sanitizeUnifiedColumnKeys(
   const valid: UnifiedColumnKey[] = [];
   const seen = new Set<UnifiedColumnKey>();
   for (const k of keys) {
-    // Map legacy Gantt keys if encountered
+    // Map legacy Gantt/merged column keys if encountered
     const mapped =
-      k === 'dur' ? 'duration' : k === 'deps' ? 'dependency' : k;
+      k === 'dur'
+        ? 'duration'
+        : k === 'deps'
+        ? 'dependency'
+        : k === 'notes'
+        ? 'statusComments'
+        : k;
     if (isValidUnifiedColumnKey(mapped) && !seen.has(mapped)) {
       seen.add(mapped);
       valid.push(mapped);
@@ -223,7 +227,14 @@ export function normalizeUnifiedColumnOrder(order?: string[]): UnifiedColumnKey[
   const seen = new Set<UnifiedColumnKey>(['name']);
   if (Array.isArray(order)) {
     for (const k of order) {
-      const mapped = k === 'dur' ? 'duration' : k === 'deps' ? 'dependency' : k;
+      const mapped =
+        k === 'dur'
+          ? 'duration'
+          : k === 'deps'
+          ? 'dependency'
+          : k === 'notes'
+          ? 'statusComments'
+          : k;
       if (isValidUnifiedColumnKey(mapped) && !seen.has(mapped)) {
         seen.add(mapped);
         result.push(mapped);
@@ -285,7 +296,6 @@ export function computeAutoFitUnifiedColumnWidth(
     statusComments: 72,
     tags: 56,
     dependency: 40,
-    notes: 36,
   };
   const extraPx = extraByKey[key] ?? 28;
 

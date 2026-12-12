@@ -2,11 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Check, CheckCircle2, Copy, Flame, Globe, MessageSquare } from 'lucide-react';
 import {
   ComputedGanttItem,
+  DEFAULT_TICKET_TYPE_RULES,
   GanttItem,
   GanttProject,
   ProjectAlertLevel,
   ProjectPlatform,
   Release,
+  TicketTypeRule,
 } from '../types/gantt';
 import {
   calculateDurationFromDates,
@@ -18,6 +20,7 @@ import {
   getLatestStatusComment,
   getUnifiedStatusNote,
   normalizePlatform,
+  resolveElementTicketType,
 } from '../utils/ganttEngine';
 import { checkTaskReleaseCompliance } from '../utils/releaseEngine';
 import { getProjectAccent } from '../utils/themeTokens';
@@ -39,6 +42,17 @@ import {
   resolveLinkedNoteForEntity,
 } from '../utils/notesEngine';
 import { NoteHtmlPreview } from './notes/LinkedNoteSeguimientoEditor';
+
+const TICKET_TYPE_COLOR_CLASSES: Record<string, string> = {
+  indigo: 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300',
+  violet: 'bg-violet-50 dark:bg-violet-950/60 border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300',
+  emerald: 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300',
+  teal: 'bg-teal-50 dark:bg-teal-950/60 border-teal-300 dark:border-teal-700 text-teal-700 dark:text-teal-300',
+  amber: 'bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300',
+  sky: 'bg-sky-50 dark:bg-sky-950/60 border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300',
+  rose: 'bg-rose-50 dark:bg-rose-950/60 border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300',
+  cyan: 'bg-cyan-50 dark:bg-cyan-950/60 border-cyan-300 dark:border-cyan-700 text-cyan-800 dark:text-cyan-200',
+};
 
 const TEAM_COLOR_BADGE_MAP: Record<string, { container: string; dot: string }> = {
   cyan: { container: 'bg-cyan-50 dark:bg-cyan-950/60 border-cyan-400/80 dark:border-cyan-700 text-cyan-800 dark:text-cyan-200', dot: 'bg-[#0891B2] dark:bg-[#06B6D4]' },
@@ -542,6 +556,7 @@ interface SharedCellContext {
   onUpdateItem?: (item: GanttItem, autoCascade: boolean) => void;
   onOpenCommentsDrawer: (target: EntityCommentsDrawerTarget) => void;
   linkedNotesMap?: Map<string, FreeNote>;
+  ticketTypeRules?: readonly TicketTypeRule[];
 }
 
 export function renderUnifiedReleaseCell(
@@ -851,6 +866,46 @@ export function renderUnifiedProjectCell(
         </div>
       );
 
+    case 'ticketType': {
+      const rules = ctx.ticketTypeRules ?? DEFAULT_TICKET_TYPE_RULES;
+      const effectiveType = resolveElementTicketType(project.name, project.ticketType, rules);
+      const matchedRule = rules.find((r) => r.label === effectiveType);
+      const colorCls =
+        TICKET_TYPE_COLOR_CLASSES[matchedRule?.color || 'indigo'] ||
+        TICKET_TYPE_COLOR_CLASSES.indigo;
+      return (
+        <div
+          key={colKey}
+          data-unified-col-cell={colKey}
+          data-testid={`unified-ticket-type-proj-${project.id}`}
+          onClick={(e) => e.stopPropagation()}
+          style={{ width }}
+          className={`shrink-0 px-1.5 flex items-center justify-center ${borderCls}`}
+        >
+          <select
+            aria-label={`Tipo de ticket para ${project.name}`}
+            value={effectiveType || ''}
+            onChange={(e) => {
+              const nextVal = e.target.value || undefined;
+              onUpdateProject?.({ ...project, ticketType: nextVal });
+            }}
+            className={`px-1.5 py-0.5 rounded-[3px] border font-mono text-[10px] font-bold tracking-tight cursor-pointer focus:outline-none focus:ring-1 focus:ring-indigo-500 ${
+              effectiveType
+                ? colorCls
+                : 'bg-transparent border-transparent text-[#6B6B66]/60 dark:text-zinc-500 hover:border-[#D4D4CD] dark:hover:border-zinc-700'
+            }`}
+          >
+            <option value="">—</option>
+            {rules.map((r) => (
+              <option key={r.id} value={r.label}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      );
+    }
+
     case 'dates':
       return (
         <div
@@ -969,12 +1024,13 @@ export function renderUnifiedProjectCell(
       const ownUnified = !linkedProjPlain
         ? getUnifiedStatusNote(project.statusComments)
         : { text: '' };
+      const legacyProjDesc = !linkedProjPlain ? (project.description || '').trim() : '';
       const rollupComments = isProjectRollupMode
         ? collectProjectRollupComments(project, projectItems, projectIndex)
         : [];
       const firstOwn = getLatestStatusComment(project.statusComments);
       // Always prioritize the project's own linked Note or legacy Seguimiento note even when collapsed;
-      // only fall back to a subtask rollup note when the project itself has no note.
+      // only fall back to a subtask rollup note (or unmigrated legacy description) when the project itself has no note.
       let rollupLinkedHtml: string | undefined;
       let rollupLinkedEntry: StatusCommentsInlineEntry | undefined;
       if (!linkedProjPlain && !ownUnified.text && isProjectRollupMode) {
@@ -1018,15 +1074,24 @@ export function renderUnifiedProjectCell(
               text: ownUnified.text,
               createdAt: ownUnified.createdAt || new Date().toISOString(),
             }),
-            text: ownUnified.text,
+            text: [ownUnified.text, legacyProjDesc].filter(Boolean).join('\n\n'),
             updatedAt: ownUnified.updatedAt,
             sourceCode: undefined as string | undefined,
             sourceName: undefined as string | undefined,
           }
         : rollupLinkedEntry
         ? rollupLinkedEntry
-        : isProjectRollupMode
+        : isProjectRollupMode && rollupComments[0]
         ? rollupComments[0]
+        : legacyProjDesc
+        ? {
+            id: `legacy-desc-${project.id}`,
+            text: legacyProjDesc,
+            createdAt: new Date().toISOString(),
+            updatedAt: undefined as string | undefined,
+            sourceCode: undefined as string | undefined,
+            sourceName: undefined as string | undefined,
+          }
         : undefined;
       const noteHtmlToRender =
         linkedProjPlain && linkedProjNote
@@ -1076,25 +1141,6 @@ export function renderUnifiedProjectCell(
         </div>
       );
     }
-
-    case 'notes':
-      return (
-        <div
-          key={colKey}
-          data-unified-col-cell={colKey}
-          style={{ width }}
-          className={`shrink-0 px-2 flex ${alignCls} ${borderCls} min-w-0`}
-        >
-          <InlineClickTextCell
-            value={project.description || ''}
-            placeholder="Sin notas"
-            className="text-[11.5px] text-[#6B6B66] dark:text-zinc-300"
-            multiline={!isFixedRowHeight}
-            releaseId={project.releaseId}
-            onCommit={(next) => onUpdateProject?.({ ...project, description: next })}
-          />
-        </div>
-      );
 
     default:
       return (
@@ -1270,6 +1316,46 @@ export function renderUnifiedItemCell(
           </span>
         </div>
       );
+
+    case 'ticketType': {
+      const rules = ctx.ticketTypeRules ?? DEFAULT_TICKET_TYPE_RULES;
+      const effectiveType = resolveElementTicketType(item.name, item.ticketType, rules);
+      const matchedRule = rules.find((r) => r.label === effectiveType);
+      const colorCls =
+        TICKET_TYPE_COLOR_CLASSES[matchedRule?.color || 'indigo'] ||
+        TICKET_TYPE_COLOR_CLASSES.indigo;
+      return (
+        <div
+          key={colKey}
+          data-unified-col-cell={colKey}
+          data-testid={`unified-ticket-type-item-${item.id}`}
+          onClick={(e) => e.stopPropagation()}
+          style={{ width }}
+          className={`shrink-0 px-1.5 flex items-center justify-center ${borderCls}`}
+        >
+          <select
+            aria-label={`Tipo de ticket para ${item.name}`}
+            value={effectiveType || ''}
+            onChange={(e) => {
+              const nextVal = e.target.value || undefined;
+              onUpdateItem?.({ ...item, ticketType: nextVal }, false);
+            }}
+            className={`px-1.5 py-0.5 rounded-[3px] border font-mono text-[10px] font-bold tracking-tight cursor-pointer focus:outline-none focus:ring-1 focus:ring-indigo-500 ${
+              effectiveType
+                ? colorCls
+                : 'bg-transparent border-transparent text-[#6B6B66]/60 dark:text-zinc-500 hover:border-[#D4D4CD] dark:hover:border-zinc-700'
+            }`}
+          >
+            <option value="">—</option>
+            {rules.map((r) => (
+              <option key={r.id} value={r.label}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      );
+    }
 
     case 'dates':
       return (
@@ -1595,6 +1681,8 @@ export function renderUnifiedItemCell(
         ? extractPlainTextFromNoteHtml(linkedItemNote.contentHtml)
         : '';
       const unified = !linkedItemPlain ? getUnifiedStatusNote(item.statusComments) : { text: '' };
+      const legacyItemNotes = !linkedItemPlain ? (item.notes || '').trim() : '';
+      const combinedItemText = [unified.text, legacyItemNotes].filter(Boolean).join('\n\n');
       const firstLatest = getLatestStatusComment(item.statusComments);
       const latest =
         linkedItemNote && linkedItemPlain
@@ -1604,18 +1692,18 @@ export function renderUnifiedItemCell(
               createdAt: linkedItemNote.createdAt,
               updatedAt: linkedItemNote.updatedAt,
             }
-          : unified.text
+          : combinedItemText
           ? {
               ...(firstLatest || {
                 id: unified.id || 'note',
-                text: unified.text,
+                text: combinedItemText,
                 createdAt: unified.createdAt || new Date().toISOString(),
               }),
-              text: unified.text,
+              text: combinedItemText,
               updatedAt: unified.updatedAt,
             }
           : undefined;
-      const count = linkedItemPlain || unified.text ? 1 : 0;
+      const count = linkedItemPlain || combinedItemText ? 1 : 0;
       return (
         <div
           key={colKey}
@@ -1643,25 +1731,6 @@ export function renderUnifiedItemCell(
         </div>
       );
     }
-
-    case 'notes':
-      return (
-        <div
-          key={colKey}
-          data-unified-col-cell={colKey}
-          style={{ width }}
-          className={`shrink-0 px-2 flex ${alignCls} ${borderCls} min-w-0`}
-        >
-          <InlineClickTextCell
-            value={item.notes || ''}
-            placeholder="Sin notas"
-            className="text-[11.5px] text-[#6B6B66] dark:text-zinc-300"
-            multiline={!isFixedRowHeight}
-            releaseId={effRelId}
-            onCommit={(next) => onUpdateItem?.({ ...item, notes: next }, false)}
-          />
-        </div>
-      );
 
     default:
       return null;

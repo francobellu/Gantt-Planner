@@ -2093,50 +2093,131 @@ export function buildDefaultLinkedNoteId(
 export interface LegacySeguimientoMigrationResult {
   migratedCount: number;
   createdNotes: FreeNote[];
+  nextReleases: Release[];
   nextProjects: GanttProject[];
   nextItems: GanttItem[];
 }
 
+function mergeLegacyTextIntoNoteHtml(existingHtml: string, legacyText?: string): string {
+  const trimmed = (legacyText || '').trim();
+  if (!trimmed) return existingHtml;
+  const existingPlain = extractPlainTextFromNoteHtml(existingHtml).trim();
+  if (existingPlain && existingPlain.toLowerCase().includes(trimmed.toLowerCase())) {
+    return existingHtml;
+  }
+  const legacyHtml = statusMarkdownToNoteHtml(trimmed);
+  if (!existingPlain && !existingHtml.includes('<table') && !existingHtml.includes('<details')) {
+    return legacyHtml;
+  }
+  return `${legacyHtml}${existingHtml}`;
+}
+
 /**
- * Migrates legacy `statusComments` on Projects and Tasks/Milestones into root FreeNote pages
- * linked via `linkedNoteId` + `linkedEntity`, clearing legacy `statusComments` to avoid duplication.
+ * Ensures every planning element (Release, Project, Task/Milestone) has a linked FreeNote page
+ * and losslessly migrates legacy `statusComments`, `project.description`, and `item.notes`
+ * into that single linked FreeNote, clearing legacy fields to prevent duplication.
  */
 export function migrateLegacyStatusCommentsToNotes(params: {
+  releases?: readonly Release[];
   projects: readonly GanttProject[];
   items: readonly GanttItem[];
   notes: readonly FreeNote[];
   nowIso?: string;
+  ensureAllEntities?: boolean;
 }): LegacySeguimientoMigrationResult {
-  const { projects, items, notes, nowIso = new Date().toISOString() } = params;
+  const {
+    releases = [],
+    projects,
+    items,
+    notes,
+    nowIso = new Date().toISOString(),
+    ensureAllEntities = true,
+  } = params;
   const lookup = buildLinkedNoteLookupMap(notes);
   const createdNotes: FreeNote[] = [];
   let migratedCount = 0;
 
-  const nextProjects = projects.map((proj, idx) => {
-    const existing = resolveLinkedNoteForEntity(lookup, 'project', proj.id, proj.linkedNoteId);
-    const hasLegacy = Array.isArray(proj.statusComments) && proj.statusComments.length > 0;
+  const nextReleases = releases.map((rel) => {
+    if (!rel.id || rel.id === '__unassigned__') return rel;
+    const existing = resolveLinkedNoteForEntity(lookup, 'release', rel.id, rel.linkedNoteId);
     if (existing) {
       const repairedHtml = repairLegacyColorTokensInNoteHtml(existing.contentHtml);
       if (repairedHtml !== existing.contentHtml) {
         createdNotes.push({ ...existing, contentHtml: repairedHtml });
       }
-      if (hasLegacy || proj.linkedNoteId !== existing.id) {
+      if (rel.linkedNoteId !== existing.id) {
         migratedCount += 1;
-        return { ...proj, linkedNoteId: existing.id, statusComments: undefined };
+        return { ...rel, linkedNoteId: existing.id };
+      }
+      return rel;
+    }
+    if (!ensureAllEntities) return rel;
+
+    const noteId = buildDefaultLinkedNoteId('release', rel.id);
+    const note: FreeNote = {
+      id: noteId,
+      title: (rel.name || rel.code || 'Release').trim(),
+      icon: '🚀',
+      contentHtml: '<p></p>',
+      folder: 'Seguimiento',
+      tags: [],
+      pinned: false,
+      linkedEntity: { entityType: 'release', entityId: rel.id, code: rel.code },
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    createdNotes.push(note);
+    lookup.set(note.id, note);
+    lookup.set(getLinkedEntityLookupKey('release', rel.id), note);
+    migratedCount += 1;
+    return { ...rel, linkedNoteId: noteId };
+  });
+
+  const nextProjects = projects.map((proj, idx) => {
+    const existing = resolveLinkedNoteForEntity(lookup, 'project', proj.id, proj.linkedNoteId);
+    const hasLegacyComments = Array.isArray(proj.statusComments) && proj.statusComments.length > 0;
+    const legacyDesc = (proj.description || '').trim();
+    const hasLegacyDesc = legacyDesc.length > 0;
+
+    if (existing) {
+      let nextHtml = repairLegacyColorTokensInNoteHtml(existing.contentHtml);
+      if (hasLegacyComments) {
+        const legacyUnified = getUnifiedStatusNote(proj.statusComments);
+        nextHtml = mergeLegacyTextIntoNoteHtml(nextHtml, legacyUnified.text);
+      }
+      if (hasLegacyDesc) {
+        nextHtml = mergeLegacyTextIntoNoteHtml(nextHtml, legacyDesc);
+      }
+      if (nextHtml !== existing.contentHtml) {
+        createdNotes.push({ ...existing, contentHtml: nextHtml });
+      }
+      if (hasLegacyComments || hasLegacyDesc || proj.linkedNoteId !== existing.id) {
+        migratedCount += 1;
+        return {
+          ...proj,
+          linkedNoteId: existing.id,
+          statusComments: undefined,
+          description: undefined,
+        };
       }
       return proj;
     }
-    if (!hasLegacy) return proj;
+
+    if (!ensureAllEntities && !hasLegacyComments && !hasLegacyDesc) return proj;
 
     const unified = getUnifiedStatusNote(proj.statusComments);
     const ticket = extractTicketCode(proj.name);
     const code = ticket || `P${proj.projectIndex ?? idx + 1}`;
     const noteId = buildDefaultLinkedNoteId('project', proj.id);
+    let initialHtml = hasLegacyComments ? statusCommentsToNoteHtml(proj.statusComments) : '<p></p>';
+    if (hasLegacyDesc) {
+      initialHtml = mergeLegacyTextIntoNoteHtml(initialHtml, legacyDesc);
+    }
     const note: FreeNote = {
       id: noteId,
       title: proj.name.trim() || code,
       icon: '📁',
-      contentHtml: statusCommentsToNoteHtml(proj.statusComments),
+      contentHtml: initialHtml,
       folder: 'Seguimiento',
       tags: [],
       pinned: false,
@@ -2148,34 +2229,59 @@ export function migrateLegacyStatusCommentsToNotes(params: {
     lookup.set(note.id, note);
     lookup.set(getLinkedEntityLookupKey('project', proj.id), note);
     migratedCount += 1;
-    return { ...proj, linkedNoteId: noteId, statusComments: undefined };
+    return {
+      ...proj,
+      linkedNoteId: noteId,
+      statusComments: undefined,
+      description: undefined,
+    };
   });
 
   const nextItems = items.map((item) => {
     const existing = resolveLinkedNoteForEntity(lookup, 'task', item.id, item.linkedNoteId);
-    const hasLegacy = Array.isArray(item.statusComments) && item.statusComments.length > 0;
+    const hasLegacyComments = Array.isArray(item.statusComments) && item.statusComments.length > 0;
+    const legacyNotes = (item.notes || '').trim();
+    const hasLegacyNotes = legacyNotes.length > 0;
+
     if (existing) {
-      const repairedHtml = repairLegacyColorTokensInNoteHtml(existing.contentHtml);
-      if (repairedHtml !== existing.contentHtml) {
-        createdNotes.push({ ...existing, contentHtml: repairedHtml });
+      let nextHtml = repairLegacyColorTokensInNoteHtml(existing.contentHtml);
+      if (hasLegacyComments) {
+        const legacyUnified = getUnifiedStatusNote(item.statusComments);
+        nextHtml = mergeLegacyTextIntoNoteHtml(nextHtml, legacyUnified.text);
       }
-      if (hasLegacy || item.linkedNoteId !== existing.id) {
+      if (hasLegacyNotes) {
+        nextHtml = mergeLegacyTextIntoNoteHtml(nextHtml, legacyNotes);
+      }
+      if (nextHtml !== existing.contentHtml) {
+        createdNotes.push({ ...existing, contentHtml: nextHtml });
+      }
+      if (hasLegacyComments || hasLegacyNotes || item.linkedNoteId !== existing.id) {
         migratedCount += 1;
-        return { ...item, linkedNoteId: existing.id, statusComments: undefined };
+        return {
+          ...item,
+          linkedNoteId: existing.id,
+          statusComments: undefined,
+          notes: undefined,
+        };
       }
       return item;
     }
-    if (!hasLegacy) return item;
+
+    if (!ensureAllEntities && !hasLegacyComments && !hasLegacyNotes) return item;
 
     const unified = getUnifiedStatusNote(item.statusComments);
     const ticket = extractTicketCode(item.name);
     const code = ticket || (item.taskIndex ? `T${item.taskIndex}` : undefined);
     const noteId = buildDefaultLinkedNoteId('task', item.id);
+    let initialHtml = hasLegacyComments ? statusCommentsToNoteHtml(item.statusComments) : '<p></p>';
+    if (hasLegacyNotes) {
+      initialHtml = mergeLegacyTextIntoNoteHtml(initialHtml, legacyNotes);
+    }
     const note: FreeNote = {
       id: noteId,
       title: item.name.trim() || code || 'Tarea sin título',
       icon: item.type === 'milestone' ? '◆' : '✅',
-      contentHtml: statusCommentsToNoteHtml(item.statusComments),
+      contentHtml: initialHtml,
       folder: 'Seguimiento',
       tags: [],
       pinned: false,
@@ -2187,12 +2293,18 @@ export function migrateLegacyStatusCommentsToNotes(params: {
     lookup.set(note.id, note);
     lookup.set(getLinkedEntityLookupKey('task', item.id), note);
     migratedCount += 1;
-    return { ...item, linkedNoteId: noteId, statusComments: undefined };
+    return {
+      ...item,
+      linkedNoteId: noteId,
+      statusComments: undefined,
+      notes: undefined,
+    };
   });
 
   return {
     migratedCount,
     createdNotes,
+    nextReleases,
     nextProjects,
     nextItems,
   };
