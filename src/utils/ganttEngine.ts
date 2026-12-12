@@ -942,6 +942,43 @@ export function resolveElementTicketType(
   return detectElementTicketType(name, rules);
 }
 
+/**
+ * Detects target platform from bracketed tags in a ticket/project/task name:
+ * - `[iOS]` -> `'iOS'`
+ * - `[And]` (or `[Android]`) -> `'Android'`
+ * - both `[iOS]` and `[And]` -> `'iOS/Android'`
+ * - neither -> `undefined`
+ */
+export function detectPlatformFromName(name?: string): ProjectPlatform | undefined {
+  if (!name) return undefined;
+  const hasIOS = /\[iOS\]/i.test(name);
+  const hasAndroid = /\[And(?:roid)?\]/i.test(name);
+  if (hasIOS && hasAndroid) return 'iOS/Android';
+  if (hasIOS) return 'iOS';
+  if (hasAndroid) return 'Android';
+  return undefined;
+}
+
+/**
+ * Auto-assigns platform when a user edits an element's name and adds/changes `[iOS]`/`[And]` tags,
+ * while respecting explicit manual platform overrides when the tags did not change.
+ */
+export function resolvePlatformOnRename(
+  prevName: string | undefined,
+  nextName: string | undefined,
+  prevPlatform: ProjectPlatform | undefined,
+  nextPlatform: ProjectPlatform | undefined
+): ProjectPlatform | undefined {
+  if (prevPlatform !== nextPlatform) return nextPlatform;
+  if (prevName === nextName) return nextPlatform;
+  const prevDetected = detectPlatformFromName(prevName);
+  const nextDetected = detectPlatformFromName(nextName);
+  if (nextDetected && nextDetected !== prevDetected) {
+    return nextDetected;
+  }
+  return nextPlatform;
+}
+
 export function collectProjectSubtaskNotes(
   projectItems: ComputedGanttItem[],
   projectIndex?: number
@@ -1064,7 +1101,7 @@ export function sanitizeProject(
   const rawId = raw.id != null ? String(raw.id).trim() : '';
   const rawName = raw.name != null ? String(raw.name).trim() : '';
   const id = rawId || `proj-${fallbackIndex + 1}-${Date.now()}`;
-  const platform = normalizePlatform(raw.platform as string | undefined);
+  const platform = normalizePlatform(raw.platform as string | undefined) || detectPlatformFromName(rawName);
 
   const alertLevel = normalizeAlertLevel(raw.alertLevel);
   const tags = sanitizeTags(raw.tags);
@@ -1471,7 +1508,7 @@ export function sanitizeGanttItem(
     notes: raw.notes != null ? String(raw.notes).trim() : undefined,
     hidden: Boolean(raw.hidden),
     ...(isExternalMilestone ? { isExternal: true } : {}),
-    platform: normalizePlatform(raw.platform as string | undefined),
+    platform: normalizePlatform(raw.platform as string | undefined) || detectPlatformFromName(resolvedName),
     releaseId: isExternalMilestone
       ? undefined
       : raw.releaseId != null && String(raw.releaseId).trim()

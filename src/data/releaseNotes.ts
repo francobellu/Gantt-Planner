@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.61.1',
+    date: '12 Dic 2026',
+    title: 'Auto-detección de plataforma desde [iOS] y [And] en nombre de tickets',
+    isLatest: true,
+    features: [
+      'Asignación automática de plataforma por defecto al crear, importar o renombrar proyectos/tareas según [iOS] (iOS), [And]/[Android] (Android) o ambos (iOS/Android)',
+      'Conserva siempre los cambios manuales posteriores de plataforma si no cambian las etiquetas en el nombre',
+    ],
+  },
+  {
     version: '1.61.0',
     date: '12 Dic 2026',
     title: 'Fusión Notas+Seguimiento, auto-creación de notas y Tipo Ticket configurable',
-    isLatest: true,
     features: [
       'Fusionadas las columnas Notas/Descripción y Seguimiento en una sola columna Seguimiento/Notas sin pérdida de datos (migrando description y notes a la nota vinculada)',
       'Generación automática de una página de nota vinculada para cada Release, Proyecto y Tarea/Hito aunque esté vacía',

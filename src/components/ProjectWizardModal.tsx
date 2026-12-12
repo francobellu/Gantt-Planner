@@ -17,7 +17,7 @@ import {
   ProjectPlatform,
   Release,
 } from '../types/gantt';
-import { findPotentialDuplicates, formatDateISO } from '../utils/ganttEngine';
+import { detectPlatformFromName, findPotentialDuplicates, formatDateISO } from '../utils/ganttEngine';
 import { getReleaseDateSpan } from '../utils/releaseEngine';
 import { TagInput } from './TagInput';
 
@@ -278,6 +278,14 @@ export const ProjectWizardModal: React.FC<ProjectWizardModalProps> = ({
       prev.map((st) => {
         if (st.id !== id) return st;
         const next: InternalSubtask = { ...st, [field]: value } as InternalSubtask;
+        if (field === 'name') {
+          const prevDetected = detectPlatformFromName(st.name);
+          const nextDetected = detectPlatformFromName(value);
+          if (nextDetected && nextDetected !== prevDetected) {
+            next.platform = nextDetected;
+            next.overrides = { ...st.overrides, platform: nextDetected !== platform };
+          }
+        }
         if (field === 'startDate') next.overrides = { ...st.overrides, startDate: value !== startDate };
         if (field === 'endDate') next.overrides = { ...st.overrides, endDate: value !== endDate };
         if (field === 'platform') next.overrides = { ...st.overrides, platform: value !== platform };
@@ -433,7 +441,15 @@ export const ProjectWizardModal: React.FC<ProjectWizardModalProps> = ({
                     type="text"
                     data-testid="wizard-project-name-input"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => {
+                      const nextVal = e.target.value;
+                      const prevDetected = detectPlatformFromName(name);
+                      const nextDetected = detectPlatformFromName(nextVal);
+                      setName(nextVal);
+                      if (nextDetected && nextDetected !== prevDetected) {
+                        handlePlatformChange(nextDetected);
+                      }
+                    }}
                     placeholder="Ej. HDEV-747747: Xcode 27"
                     className="w-full px-2.5 py-1.5 rounded-[4px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-medium"
                   />

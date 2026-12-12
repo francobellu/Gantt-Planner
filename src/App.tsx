@@ -88,6 +88,8 @@ import {
   DEFAULT_DAY_WIDTH,
   describeItemStateChanges,
   describeProjectStateChanges,
+  detectPlatformFromName,
+  resolvePlatformOnRename,
   detectProjectMergeConflicts,
   mergeProjectsIntoTarget,
   MergeProjectsOverrides,
@@ -2720,8 +2722,13 @@ export function App({
   }, [isFocusMode, focusEntity, computedItems, effectiveProjects]);
 
   const handleUpdateInline = (updatedItem: GanttItem, cascade: boolean) => {
-    const cleanItem = sanitizeGanttItem(updatedItem);
-    const prevItem = items.find((it) => it.id === cleanItem.id);
+    const prevItem = items.find((it) => it.id === updatedItem.id);
+    const resolvedPlatform = prevItem
+      ? resolvePlatformOnRename(prevItem.name, updatedItem.name, prevItem.platform, updatedItem.platform)
+      : updatedItem.platform;
+    const cleanItem = sanitizeGanttItem(
+      resolvedPlatform !== updatedItem.platform ? { ...updatedItem, platform: resolvedPlatform } : updatedItem
+    );
     const nextRaw = items.map((it) => (it.id === cleanItem.id ? cleanItem : it));
     const next = cascade ? cascadeDependencies(nextRaw, effectiveProjects) : nextRaw;
     setItems(next);
@@ -3011,7 +3018,7 @@ export function App({
           name: newProj?.name || `Proyecto ${nextProjectIndex}`,
           color: newProj?.color || suggestProjectColor(effectiveProjects, resolvedReleaseId),
           releaseId: resolvedReleaseId,
-          platform: newProj?.platform || 'iOS/Android',
+          platform: newProj?.platform || detectPlatformFromName(newProj?.name) || 'iOS/Android',
           ...newProj,
           isDemo: false,
         },
@@ -3072,7 +3079,7 @@ export function App({
           projectIndex: nextProjectIndex,
           name: baseProj.name || `Proyecto ${nextProjectIndex}`,
           releaseId: wizardReleaseId,
-          platform: baseProj.platform || 'iOS/Android',
+          platform: baseProj.platform || detectPlatformFromName(baseProj.name) || 'iOS/Android',
           ...baseProj,
           color:
             baseProj.color && baseProj.color !== 'indigo'
@@ -3110,7 +3117,7 @@ export function App({
         color: AUTO_COLOR_PALETTE[idx % AUTO_COLOR_PALETTE.length],
         customColor: true,
         releaseId: clean.releaseId,
-        platform: st.platform || clean.platform,
+        platform: st.platform || detectPlatformFromName(st.name) || clean.platform,
         assignee: st.assignee || undefined,
       })
     );
@@ -3388,12 +3395,19 @@ export function App({
       });
       return;
     }
+    const resolvedProjPlatform = prevProj
+      ? resolvePlatformOnRename(prevProj.name, updatedProj.name, prevProj.platform, updatedProj.platform)
+      : updatedProj.platform;
+    const effectiveUpdatedProj =
+      resolvedProjPlatform !== updatedProj.platform
+        ? { ...updatedProj, platform: resolvedProjPlatform }
+        : updatedProj;
     const nextProjects = effectiveProjects.map((p) =>
-      p.id === updatedProj.id
-        ? { ...updatedProj, projectIndex: updatedProj.projectIndex ?? p.projectIndex }
+      p.id === effectiveUpdatedProj.id
+        ? { ...effectiveUpdatedProj, projectIndex: effectiveUpdatedProj.projectIndex ?? p.projectIndex }
         : p
     );
-    const nextItems = propagateProjectChangesToItems(prevProj, updatedProj, items, releases);
+    const nextItems = propagateProjectChangesToItems(prevProj, effectiveUpdatedProj, items, releases);
     setProjects(nextProjects);
     if (nextItems !== items) {
       setItems(nextItems);
@@ -5227,7 +5241,15 @@ export function App({
                   required
                   data-testid="create-project-name-input"
                   value={newProjectFormName}
-                  onChange={(e) => setNewProjectFormName(e.target.value)}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    const prevDetected = detectPlatformFromName(newProjectFormName);
+                    const nextDetected = detectPlatformFromName(nextVal);
+                    setNewProjectFormName(nextVal);
+                    if (nextDetected && nextDetected !== prevDetected) {
+                      setNewProjectFormPlatform(nextDetected);
+                    }
+                  }}
                   placeholder="ej. Sistema de Facturación..."
                   className="w-full px-3 py-2 text-xs rounded-[4px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-800 text-[#0C0C09] dark:text-zinc-100 outline-none focus:ring-1 focus:ring-indigo-500 font-sans"
                 />
