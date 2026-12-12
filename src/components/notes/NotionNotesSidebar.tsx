@@ -601,11 +601,18 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
             )}
           </button>
 
-          {/* Notion-style page icon */}
-          {renderPageIcon(note.icon)}
+          {/* Notion-style page icon + unified NOTA badge */}
+          {note.icon && note.icon !== '📄' ? renderPageIcon(note.icon) : SOURCE_META.note.icon}
+          {!note.linkedEntity && (
+            <span
+              className={`px-1 py-0 rounded-[3px] text-[9px] font-mono font-bold border shrink-0 ${SOURCE_META.note.cls}`}
+            >
+              {SOURCE_META.note.label}
+            </span>
+          )}
 
           {/* Single-line title + linked Gantt entity badge */}
-          <span className="flex-1 min-w-0 truncate leading-snug">
+          <span className="flex-1 min-w-0 truncate leading-snug text-[12.5px]">
             {renderHighlightedTitle(note.title.trim() || 'Sin título', hierarchyPositiveTerms)}
           </span>
           {matchRes && matchRes.matchCount > 0 && (
@@ -1233,9 +1240,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                 else toggleHierarchyKey(projKey);
                               }}
                               style={{ paddingLeft: `${6 + depth * 12}px` }}
-                              className={`group h-[30px] pr-1.5 flex items-center gap-1 rounded-[6px] text-[13px] transition-colors cursor-pointer ${
+                              className={`group h-[30px] pr-1.5 flex items-center gap-1.5 rounded-[6px] text-[12.5px] transition-colors cursor-pointer ${
                                 isActive
-                                  ? 'bg-black/[0.065] dark:bg-[#2C2C2B] text-[#191918] dark:text-[#F2F2EF] font-medium'
+                                  ? 'bg-white dark:bg-[#2A2A28] border border-indigo-400 dark:border-indigo-600 text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-xs'
                                   : isContextOnlyParent
                                   ? 'text-[#8A8A84] dark:text-[#7D7C78] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
                                   : proj.note
@@ -1259,21 +1266,23 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                   <ChevronRight className="w-3 h-3" />
                                 )}
                               </button>
+                              {SOURCE_META.project.icon}
                               <span
-                                className="w-2 h-2 rounded-full shrink-0"
-                                style={{ backgroundColor: proj.color || '#6366F1' }}
-                              />
-                              <span className="flex-1 min-w-0 truncate">{proj.label}</span>
+                                data-testid={
+                                  proj.note ? `note-linked-entity-badge-${proj.note.id}` : undefined
+                                }
+                                className={`px-1 py-0 rounded-[3px] text-[9px] font-mono font-bold border shrink-0 ${SOURCE_META.project.cls}`}
+                              >
+                                {SOURCE_META.project.label}
+                              </span>
                               {proj.code && (
-                                <span
-                                  data-testid={
-                                    proj.note ? `note-linked-entity-badge-${proj.note.id}` : undefined
-                                  }
-                                  className="px-1 py-0.2 rounded-[3px] text-[9px] font-mono font-bold uppercase tracking-tight bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/70 shrink-0 max-w-[68px] truncate"
-                                >
+                                <span className="font-mono text-[10px] font-semibold text-[#55544E] dark:text-zinc-300 shrink-0 max-w-[82px] truncate">
                                   {proj.code}
                                 </span>
                               )}
+                              <span className="flex-1 min-w-0 truncate font-medium">
+                                {proj.label}
+                              </span>
                             </div>
                           )}
                           {isExpanded && hasTasks && (
@@ -1300,6 +1309,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                     </React.Fragment>
                                   );
                                 }
+                                const taskMeta = task.isMilestone
+                                  ? SOURCE_META.milestone
+                                  : SOURCE_META.task;
                                 return (
                                   <div
                                     key={task.note.id}
@@ -1308,22 +1320,23 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                     style={{ paddingLeft: `${22 + (depth + 1) * 12}px` }}
                                     className={`group h-[28px] pr-1.5 flex items-center gap-1.5 rounded-[6px] text-[12.5px] transition-colors cursor-pointer ${
                                       taskActive
-                                        ? 'bg-black/[0.065] dark:bg-[#2C2C2B] text-[#191918] dark:text-[#F2F2EF] font-medium'
+                                        ? 'bg-white dark:bg-[#2A2A28] border border-indigo-400 dark:border-indigo-600 text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-xs'
                                         : 'text-[#55544E] dark:text-[#A5A4A0] hover:bg-black/[0.04] dark:hover:bg-white/[0.055] hover:text-[#191918] dark:hover:text-[#ECECE9]'
                                     }`}
                                   >
-                                    <span className="text-[11px] leading-none shrink-0">
-                                      {task.isMilestone ? '◆' : '✅'}
+                                    {taskMeta.icon}
+                                    <span
+                                      data-testid={`note-linked-entity-badge-${task.note.id}`}
+                                      className={`px-1 py-0 rounded-[3px] text-[9px] font-mono font-bold border shrink-0 ${taskMeta.cls}`}
+                                    >
+                                      {taskMeta.label}
                                     </span>
-                                    <span className="flex-1 min-w-0 truncate">{task.label}</span>
                                     {task.code && (
-                                      <span
-                                        data-testid={`note-linked-entity-badge-${task.note.id}`}
-                                        className="px-1 py-0.2 rounded-[3px] text-[9px] font-mono font-bold uppercase tracking-tight bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/70 shrink-0 max-w-[64px] truncate"
-                                      >
+                                      <span className="font-mono text-[10px] font-semibold text-[#55544E] dark:text-zinc-300 shrink-0 max-w-[82px] truncate">
                                         {task.code}
                                       </span>
                                     )}
+                                    <span className="flex-1 min-w-0 truncate">{task.label}</span>
                                   </div>
                                 );
                               })}
@@ -1382,9 +1395,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                         if (rel.note) onSelectNote(rel.note.id);
                                         else toggleHierarchyKey(relKey);
                                       }}
-                                      className={`group h-[30px] pl-1.5 pr-1.5 flex items-center gap-1 rounded-[6px] text-[13px] font-semibold transition-colors cursor-pointer ${
+                                      className={`group h-[30px] pl-1.5 pr-1.5 flex items-center gap-1.5 rounded-[6px] text-[12.5px] font-semibold transition-colors cursor-pointer ${
                                         isActive
-                                          ? 'bg-black/[0.065] dark:bg-[#2C2C2B] text-[#191918] dark:text-[#F2F2EF]'
+                                          ? 'bg-white dark:bg-[#2A2A28] border border-indigo-400 dark:border-indigo-600 text-[#191918] dark:text-[#F2F2EF] shadow-xs'
                                           : isContextOnlyRel
                                           ? 'text-[#8A8A84] dark:text-[#7D7C78] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
                                           : 'text-[#37352F] dark:text-[#D5D5D0] hover:bg-black/[0.04] dark:hover:bg-white/[0.055]'
@@ -1406,18 +1419,23 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                           <ChevronRight className="w-3 h-3" />
                                         )}
                                       </button>
-                                      <span className="text-[12px] leading-none shrink-0">🚀</span>
-                                      <span className="flex-1 min-w-0 truncate">{rel.label}</span>
+                                      {SOURCE_META.release.icon}
                                       <span
                                         data-testid={
                                           rel.note
                                             ? `note-linked-entity-badge-${rel.note.id}`
                                             : undefined
                                         }
-                                        className="px-1 py-0.2 rounded-[3px] text-[9px] font-mono font-bold uppercase tracking-tight bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70 shrink-0 max-w-[68px] truncate"
+                                        className={`px-1 py-0 rounded-[3px] text-[9px] font-mono font-bold border shrink-0 ${SOURCE_META.release.cls}`}
                                       >
-                                        {rel.code}
+                                        {SOURCE_META.release.label}
                                       </span>
+                                      {rel.code && (
+                                        <span className="font-mono text-[10px] font-semibold text-[#55544E] dark:text-zinc-300 shrink-0 max-w-[82px] truncate">
+                                          {rel.code}
+                                        </span>
+                                      )}
+                                      <span className="flex-1 min-w-0 truncate">{rel.label}</span>
                                     </div>
                                   )}
                                   {isExpanded && hasProjects && (

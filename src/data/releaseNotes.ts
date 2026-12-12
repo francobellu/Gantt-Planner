@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.64.2',
+    date: '12 Dic 2026',
+    title: 'Iconos y badges 100% unificados entre Jerarquía y Lista',
+    isLatest: true,
+    features: [
+      'Unificados los iconos, badges de tipo (REL, PROY, TAREA, HITO, NOTA, CAL) y orden visual [Icono][Tipo][Código][Título] en todas las filas del árbol Jerarquía (incluyendo padres de contexto y modo normal) para que sean idénticos a la vista Lista',
+    ],
+  },
+  {
     version: '1.64.1',
     date: '12 Dic 2026',
     title: 'Formato unificado de tarjetas de ocurrencias en Jerarquía y Lista',
-    isLatest: true,
     features: [
       'Unificado el diseño de las tarjetas de resultados de búsqueda entre Jerarquía y Lista (borde índigo sobre título y snippet, badges de tipo y código alineados y sangrado jerárquico)',
       'Resaltado de todas las apariciones del término dentro de los snippets en ambos modos',
