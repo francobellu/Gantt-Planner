@@ -10,10 +10,21 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.63.0',
+    date: '12 Dic 2026',
+    title: 'Barra lateral de Notas unificada en 2 modos (Jerarquía y Lista)',
+    isLatest: true,
+    features: [
+      'Unificados los modos Manual y Plana en una única barra lateral persistente con solo 2 modos: Jerarquía (árbol) y Lista (plana tipo Notational Velocity)',
+      'Eliminado el cambio entre dos sidebars y el botón redundante Árbol',
+      'Buscador booleano universal siempre montado arriba sin pérdida de foco',
+      'Retrocompatibilidad automática de preferencia manual hacia list',
+    ],
+  },
+  {
     version: '1.62.0',
     date: '12 Dic 2026',
     title: 'Unificación de Búsqueda Universal y Notas con edición en vivo',
-    isLatest: true,
     features: [
       'Unificado el panel de detalle de Búsqueda Universal con el editor editable completo de Notas (NotionLiteEditor) eliminando la vista previa de solo lectura',
       'Resaltado en vivo de ocurrencias con ProseMirror Decorations sin mutar el HTML guardado y navegación F3/Cmd+G',

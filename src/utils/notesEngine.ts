@@ -2371,20 +2371,26 @@ export function syncLinkedNoteTitlesFromPlan(params: {
   return updated;
 }
 
+export function normalizeFreeNotesOrgMode(raw?: string | null): FreeNotesOrganizationMode {
+  if (raw === 'hierarchy') return 'hierarchy';
+  // Legacy 'manual' maps cleanly into the unified flat 'list' mode
+  return 'list';
+}
+
 export function loadFreeNotesOrgMode(): FreeNotesOrganizationMode {
-  if (typeof window === 'undefined') return 'manual';
+  if (typeof window === 'undefined') return 'list';
   try {
     const raw = window.localStorage.getItem(FREE_NOTES_ORG_MODE_STORAGE_KEY);
-    return raw === 'hierarchy' ? 'hierarchy' : 'manual';
+    return normalizeFreeNotesOrgMode(raw);
   } catch {
-    return 'manual';
+    return 'list';
   }
 }
 
 export function saveFreeNotesOrgMode(mode: FreeNotesOrganizationMode): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(FREE_NOTES_ORG_MODE_STORAGE_KEY, mode);
+    window.localStorage.setItem(FREE_NOTES_ORG_MODE_STORAGE_KEY, normalizeFreeNotesOrgMode(mode));
   } catch {
     // ignore storage quota errors
   }

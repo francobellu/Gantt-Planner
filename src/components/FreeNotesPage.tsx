@@ -48,6 +48,7 @@ import {
   FREE_NOTE_TEMPLATES,
   loadFreeNotesOrgMode,
   loadFreeNotePageWidthConfig,
+  normalizeFreeNotesOrgMode,
   normalizeFreeNotePageWidthConfig,
   noteHtmlToMarkdown,
   noteHtmlToTeamsFriendlyHtml,
@@ -58,7 +59,6 @@ import {
 import { NotionLiteEditor } from './NotionLiteEditor';
 import { NotionNotesSidebar } from './notes/NotionNotesSidebar';
 import { SubElementNotesSection } from './notes/LinkedNoteSeguimientoEditor';
-import { UniversalSearchResultsList } from './notes/UniversalSearchResultsList';
 import { SearchContextBanner } from './notes/SearchContextBanner';
 import { computeIndentCollapseLayout } from './notes/tiptapExtensions';
 import { detectHashtagsInText } from '../utils/dateDetector';
@@ -159,8 +159,8 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     }
     return loadFreeNotePageWidthConfig();
   });
-  const [organizationMode, setOrganizationMode] = useState<FreeNotesOrganizationMode>(
-    () => persistedState?.organizationMode ?? loadFreeNotesOrgMode()
+  const [organizationMode, setOrganizationMode] = useState<FreeNotesOrganizationMode>(() =>
+    normalizeFreeNotesOrgMode(persistedState?.organizationMode ?? loadFreeNotesOrgMode())
   );
   const [widthMenuOpen, setWidthMenuOpen] = useState(false);
   const [isResizingPage, setIsResizingPage] = useState(false);
@@ -172,8 +172,6 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const [addingTag, setAddingTag] = useState(false);
   const [copyToast, setCopyToast] = useState<string | null>(null);
   const [deletedUndoNote, setDeletedUndoNote] = useState<FreeNote | null>(null);
-  const [universalQuery, setUniversalQuery] = useState('');
-  const [localUniversalOpen, setLocalUniversalOpen] = useState(false);
   const [universalCategory, setUniversalCategory] = useState<UniversalSearchCategory>('all');
   const [selectedUniversalDocId, setSelectedUniversalDocId] = useState<string | null>(null);
   const [activeMatchIdx, setActiveMatchIdx] = useState(0);
@@ -181,7 +179,6 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
 
   const editorRef = useRef<Editor | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const universalSearchInputRef = useRef<HTMLInputElement | null>(null);
   const widthMenuRef = useRef<HTMLDivElement | null>(null);
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const pageResizeCleanupRef = useRef<(() => void) | null>(null);
@@ -279,19 +276,10 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
         e.preventDefault();
         setFocusMode(false);
         setSidebarCollapsed(false);
-        if (universalSearchDocs) {
-          setLocalUniversalOpen(true);
-          onOpenUniversalSearch?.();
-          window.requestAnimationFrame(() => {
-            universalSearchInputRef.current?.focus();
-            universalSearchInputRef.current?.select();
-          });
-        } else {
-          window.requestAnimationFrame(() => {
-            searchInputRef.current?.focus();
-            searchInputRef.current?.select();
-          });
-        }
+        window.requestAnimationFrame(() => {
+          searchInputRef.current?.focus();
+          searchInputRef.current?.select();
+        });
       } else if (e.key === '\\') {
         e.preventDefault();
         setFocusMode(false);
@@ -300,7 +288,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     };
     window.addEventListener('keydown', handleShortcuts);
     return () => window.removeEventListener('keydown', handleShortcuts);
-  }, [universalSearchDocs, onOpenUniversalSearch]);
+  }, []);
 
   useEffect(() => {
     if (!deletedUndoNote) return;
@@ -522,62 +510,73 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     window.addEventListener('pointercancel', cleanup);
   };
 
-  const isUniversalSidebarOpen = Boolean(
+  const isFlatListMode = Boolean(
     universalSearchDocs &&
-      (universalSearchActive || localUniversalOpen || universalQuery.trim().length > 0)
+      (organizationMode === 'list' || universalSearchActive || searchQuery.trim().length > 0)
   );
 
   const universalSearchState = useMemo(() => {
-    if (!isUniversalSidebarOpen || !universalSearchDocs) return null;
-    return executeUniversalSearch(universalSearchDocs, universalQuery, universalCategory);
-  }, [isUniversalSidebarOpen, universalSearchDocs, universalQuery, universalCategory]);
+    if (!universalSearchDocs) return null;
+    return executeUniversalSearch(universalSearchDocs, searchQuery, universalCategory);
+  }, [universalSearchDocs, searchQuery, universalCategory]);
 
   const activeUniversalResult = useMemo(() => {
     if (!universalSearchState || universalSearchState.results.length === 0) return null;
     return (
       universalSearchState.results.find((r) => r.doc.id === selectedUniversalDocId) ??
+      universalSearchState.results.find(
+        (r) => r.doc.linkedNoteId && r.doc.linkedNoteId === activeNoteId
+      ) ??
       universalSearchState.results[0]
     );
-  }, [universalSearchState, selectedUniversalDocId]);
+  }, [universalSearchState, selectedUniversalDocId, activeNoteId]);
 
   const activePositiveTerms = useMemo(
     () =>
-      isUniversalSidebarOpen && universalSearchState
+      universalSearchState && searchQuery.trim().length > 0
         ? universalSearchState.parsed.positiveTerms
         : EMPTY_POSITIVE_TERMS,
-    [isUniversalSidebarOpen, universalSearchState]
+    [universalSearchState, searchQuery]
   );
 
-  // Keep the unified right-hand editable note in sync with the active Universal Search result
+  // When Cmd/Ctrl+Shift+F is triggered globally, switch to Lista mode and focus the unified search bar
   useEffect(() => {
-    if (!isUniversalSidebarOpen || !activeUniversalResult) return;
+    if (!universalSearchActive) return;
+    setOrganizationMode('list');
+    setFocusMode(false);
+    setSidebarCollapsed(false);
+    requestAnimationFrame(() => {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    });
+  }, [universalSearchActive, universalSearchFocusSeq]);
+
+  // Keep the unified right-hand editable note in sync when searching or navigating Lista
+  useEffect(() => {
+    if (!isFlatListMode || !activeUniversalResult) return;
+    if (!searchQuery.trim() && !selectedUniversalDocId) return;
     const targetNoteId = activeUniversalResult.doc.linkedNoteId;
     if (targetNoteId && targetNoteId !== activeNoteId && notes.some((n) => n.id === targetNoteId)) {
       onSelectNote(targetNoteId);
     }
-  }, [isUniversalSidebarOpen, activeUniversalResult, activeNoteId, notes, onSelectNote]);
-
-  // Re-focus & select universal search input whenever triggered by Cmd/Ctrl+Shift+F or sidebar transition
-  useEffect(() => {
-    if (!isUniversalSidebarOpen) return;
-    setFocusMode(false);
-    setSidebarCollapsed(false);
-    requestAnimationFrame(() => {
-      universalSearchInputRef.current?.focus();
-      if (universalSearchActive) {
-        universalSearchInputRef.current?.select();
-      }
-    });
-  }, [isUniversalSidebarOpen, universalSearchActive, universalSearchFocusSeq]);
+  }, [
+    isFlatListMode,
+    activeUniversalResult,
+    searchQuery,
+    selectedUniversalDocId,
+    activeNoteId,
+    notes,
+    onSelectNote,
+  ]);
 
   // Reset occurrence index whenever query or selected item changes
   useEffect(() => {
     setActiveMatchIdx(0);
-  }, [universalQuery, activeUniversalResult?.doc.id]);
+  }, [searchQuery, activeUniversalResult?.doc.id]);
 
-  // Focus-scoped Notational Velocity keyboard navigation inside unified Universal Search + Live Editor
+  // Focus-scoped Notational Velocity keyboard navigation inside unified sidebar + Live Editor
   useEffect(() => {
-    if (!isUniversalSidebarOpen || !universalSearchState) return;
+    if (!isFlatListMode || !universalSearchState) return;
     const handleKey = (e: KeyboardEvent) => {
       const isMod = e.metaKey || e.ctrlKey;
       const keyLower = e.key.toLowerCase();
@@ -585,7 +584,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
       const currentIdx = activeUniversalResult
         ? results.findIndex((r) => r.doc.id === activeUniversalResult.doc.id)
         : -1;
-      const editingRight = isEditingInRightPane(e.target, universalSearchInputRef.current);
+      const editingRight = isEditingInRightPane(e.target, searchInputRef.current);
 
       if (e.key === 'F3' || (isMod && keyLower === 'g')) {
         if (renderedMatchCount <= 0) return;
@@ -600,17 +599,19 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
 
       if (e.key === 'Escape') {
         if (editingRight) {
-          e.preventDefault();
-          universalSearchInputRef.current?.focus();
-          universalSearchInputRef.current?.select();
+          if (searchQuery.trim() || universalSearchActive) {
+            e.preventDefault();
+            searchInputRef.current?.focus();
+            searchInputRef.current?.select();
+          }
           return;
         }
-        e.preventDefault();
-        if (universalQuery.trim()) {
-          setUniversalQuery('');
-          universalSearchInputRef.current?.focus();
-        } else {
-          setLocalUniversalOpen(false);
+        if (searchQuery.trim()) {
+          e.preventDefault();
+          setSearchQuery('');
+          searchInputRef.current?.focus();
+        } else if (universalSearchActive) {
+          e.preventDefault();
           onCloseUniversalSearch?.(true);
         }
         return;
@@ -645,11 +646,9 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
         e.preventDefault();
         const doc = activeUniversalResult.doc;
         if (doc.source === 'calendar' && onOpenCalendar) {
-          setLocalUniversalOpen(false);
           onCloseUniversalSearch?.(false);
           onOpenCalendar();
         } else if (doc.source !== 'note') {
-          setLocalUniversalOpen(false);
           onCloseUniversalSearch?.(false);
           onClickMention({
             id: doc.entityId,
@@ -667,16 +666,15 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
         e.key === 'Enter' &&
         !isMod &&
         !e.altKey &&
-        document.activeElement === universalSearchInputRef.current
+        document.activeElement === searchInputRef.current
       ) {
-        if (results.length === 0 && universalQuery.trim()) {
+        if (results.length === 0 && searchQuery.trim()) {
           e.preventDefault();
           const created = onCreateNote(undefined, {
-            title: universalQuery.trim().replace(/^"+|"+$/g, ''),
+            title: searchQuery.trim().replace(/^"+|"+$/g, ''),
           });
           onSelectNote(created.id);
-          setUniversalQuery('');
-          setLocalUniversalOpen(false);
+          setSearchQuery('');
           onCloseUniversalSearch?.(false);
           window.requestAnimationFrame(() => editorRef.current?.commands.focus('start'));
           return;
@@ -690,10 +688,11 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, [
-    isUniversalSidebarOpen,
+    isFlatListMode,
     universalSearchState,
     activeUniversalResult,
-    universalQuery,
+    searchQuery,
+    universalSearchActive,
     renderedMatchCount,
     onCloseUniversalSearch,
     onCreateNote,
@@ -715,78 +714,76 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     }
   };
 
+  const showSearchBanner = Boolean(
+    universalSearchState &&
+      (searchQuery.trim().length > 0 ||
+        universalSearchActive ||
+        activeUniversalResult?.doc.source === 'calendar')
+  );
+
   return (
     <div
       data-testid="free-notes-page"
       className="flex h-full w-full overflow-hidden bg-[#F7F7F5] dark:bg-[#191919] text-[#191918] dark:text-[#ECECE9]"
     >
-      {/* Unified Left Sidebar: Seamless switch between Universal Search results and Notion Tree */}
-      {!focusMode && !sidebarCollapsed &&
-        (isUniversalSidebarOpen && universalSearchState ? (
-          <UniversalSearchResultsList
-            query={universalQuery}
-            onChangeQuery={setUniversalQuery}
-            parsed={universalSearchState.parsed}
-            category={universalCategory}
-            onChangeCategory={setUniversalCategory}
-            countsByCategory={universalSearchState.countsByCategory}
-            results={universalSearchState.results}
-            totalOccurrences={universalSearchState.totalOccurrences}
-            selectedId={activeUniversalResult?.doc.id ?? null}
-            onSelectResult={handleSelectUniversalDoc}
-            onCreateNoteFromQuery={(title) => {
-              const created = onCreateNote(undefined, { title });
-              onSelectNote(created.id);
-              setUniversalQuery('');
-              setLocalUniversalOpen(false);
+      {/* Single Unified Left Sidebar: 2 clear modes (Jerarquía | Lista) + persistent Boolean Search */}
+      {!focusMode && !sidebarCollapsed && (
+        <NotionNotesSidebar
+          notes={notes}
+          filteredNotes={filteredNotes}
+          activeNote={activeNote}
+          searchQuery={searchQuery}
+          onChangeSearchQuery={setSearchQuery}
+          selectedFolder={selectedFolder}
+          onChangeSelectedFolder={setSelectedFolder}
+          foldersList={foldersList}
+          onSelectNote={(id) => {
+            setSelectedUniversalDocId(null);
+            onSelectNote(id);
+          }}
+          onCreateNote={onCreateNote}
+          onCreateSubpage={handleCreateSubpage}
+          onReparentNote={(noteId, nextParentId) =>
+            onUpdateNote(noteId, { parentId: nextParentId })
+          }
+          onTogglePinNote={onTogglePinNote}
+          onDuplicateNote={onDuplicateNote}
+          onDeleteNote={handleSoftDelete}
+          onCollapseSidebar={() => setSidebarCollapsed(true)}
+          onBackToGantt={onBackToGantt}
+          planHierarchy={planHierarchy}
+          organizationMode={universalSearchActive ? 'list' : organizationMode}
+          onChangeOrganizationMode={(nextMode) => {
+            setOrganizationMode(nextMode);
+            if (universalSearchActive && nextMode === 'hierarchy') {
               onCloseUniversalSearch?.(false);
-            }}
-            onCloseUniversalSearch={() => {
-              setUniversalQuery('');
-              setLocalUniversalOpen(false);
-              onCloseUniversalSearch?.(true);
-            }}
-            searchInputRef={universalSearchInputRef}
-            width={Math.max(320, sidebarWidth)}
-          />
-        ) : (
-          <NotionNotesSidebar
-            notes={notes}
-            filteredNotes={filteredNotes}
-            activeNote={activeNote}
-            searchQuery={searchQuery}
-            onChangeSearchQuery={setSearchQuery}
-            selectedFolder={selectedFolder}
-            onChangeSelectedFolder={setSelectedFolder}
-            foldersList={foldersList}
-            onSelectNote={onSelectNote}
-            onCreateNote={onCreateNote}
-            onCreateSubpage={handleCreateSubpage}
-            onReparentNote={(noteId, nextParentId) =>
-              onUpdateNote(noteId, { parentId: nextParentId })
             }
-            onTogglePinNote={onTogglePinNote}
-            onDuplicateNote={onDuplicateNote}
-            onDeleteNote={handleSoftDelete}
-            onCollapseSidebar={() => setSidebarCollapsed(true)}
-            onBackToGantt={onBackToGantt}
-            planHierarchy={planHierarchy}
-            organizationMode={organizationMode}
-            onChangeOrganizationMode={setOrganizationMode}
-            width={sidebarWidth}
-            onChangeWidth={setSidebarWidth}
-            searchInputRef={searchInputRef}
-            onOpenUniversalSearch={
-              universalSearchDocs
-                ? (initial) => {
-                    if (typeof initial === 'string') setUniversalQuery(initial);
-                    setLocalUniversalOpen(true);
-                    onOpenUniversalSearch?.();
-                  }
-                : undefined
-            }
-          />
-        ))}
+          }}
+          width={sidebarWidth}
+          onChangeWidth={setSidebarWidth}
+          searchInputRef={searchInputRef}
+          universalSearch={
+            universalSearchState
+              ? {
+                  parsed: universalSearchState.parsed,
+                  category: universalCategory,
+                  onChangeCategory: setUniversalCategory,
+                  countsByCategory: universalSearchState.countsByCategory,
+                  results: universalSearchState.results,
+                  totalOccurrences: universalSearchState.totalOccurrences,
+                  selectedDocId: activeUniversalResult?.doc.id ?? null,
+                  onSelectResult: handleSelectUniversalDoc,
+                  onCreateNoteFromQuery: (title) => {
+                    const created = onCreateNote(undefined, { title });
+                    onSelectNote(created.id);
+                    setSearchQuery('');
+                    onCloseUniversalSearch?.(false);
+                  },
+                }
+              : null
+          }
+        />
+      )}
 
       {/* Unified Live Editable Writing Canvas (always editable, even during Universal Search) */}
       <section className="flex-1 min-w-0 h-full flex flex-col bg-white dark:bg-[#191919]">
@@ -1270,7 +1267,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
         </div>
 
         {/* Contextual Universal Search Occurrence Navigator + Metadata + Calendar Card */}
-        {isUniversalSidebarOpen && universalSearchState && (
+        {showSearchBanner && universalSearchState && (
           <SearchContextBanner
             result={activeUniversalResult}
             positiveTerms={activePositiveTerms}
@@ -1286,7 +1283,6 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                 : undefined
             }
             onNavigateToEntity={(doc) => {
-              setLocalUniversalOpen(false);
               onCloseUniversalSearch?.(false);
               onClickMention({
                 id: doc.entityId,
@@ -1302,7 +1298,6 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
             onOpenCalendar={
               onOpenCalendar
                 ? () => {
-                    setLocalUniversalOpen(false);
                     onCloseUniversalSearch?.(false);
                     onOpenCalendar();
                   }

@@ -2,7 +2,7 @@ export const FREE_NOTES_STORAGE_KEY = 'ganttflow_free_notes_v1';
 export const FREE_NOTES_PAGE_WIDTH_STORAGE_KEY = 'ganttflow_free_notes_page_width_v1';
 export const FREE_NOTES_ORG_MODE_STORAGE_KEY = 'ganttflow_free_notes_org_mode_v1';
 
-export type FreeNotesOrganizationMode = 'manual' | 'hierarchy';
+export type FreeNotesOrganizationMode = 'list' | 'hierarchy';
 
 export interface FreeNotesHierarchyData {
   releases: Array<{
