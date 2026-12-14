@@ -28,10 +28,19 @@ import {
 import {
   collectStorageDiagnostics,
   computeStorageDiagnosticsFromEntries,
+  ExportModuleId,
   formatBytesEs,
   isIndexedDbAvailable,
   StorageDiagnosticsSnapshot,
 } from '../utils/indexedDbStorage';
+import {
+  DEFAULT_EXPORT_MODULES,
+  DEFAULT_EXPORT_OPTIONS,
+  EXPORT_MODULE_META,
+  ExportBackupOptions,
+  formatRelativeBackupDateEs,
+  FULL_BACKUP_MODULES,
+} from '../utils/backupExportEngine';
 import { RELEASE_MILESTONE_DEFINITIONS } from '../utils/releaseEngine';
 import {
   APP_VERSION,
@@ -104,7 +113,14 @@ interface SettingsModalProps {
   onClearHistory?: () => void;
   clearHistoryOnCommit?: boolean;
   onToggleClearHistoryOnCommit?: () => void;
-  onExportBackupJSON?: () => void;
+  onExportBackupJSON?: (options?: ExportBackupOptions) => void;
+  exportBackupOptions?: ExportBackupOptions;
+  onChangeExportBackupOptions?: (next: ExportBackupOptions) => void;
+  exportModuleSizes?: Partial<Record<ExportModuleId, number>>;
+  getExportPreviewBytes?: (options: ExportBackupOptions) => number;
+  lastBackupAt?: string | null;
+  commitsCount?: number;
+  onClearCommits?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -152,6 +168,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   clearHistoryOnCommit = true,
   onToggleClearHistoryOnCommit,
   onExportBackupJSON,
+  exportBackupOptions = DEFAULT_EXPORT_OPTIONS,
+  onChangeExportBackupOptions,
+  exportModuleSizes,
+  getExportPreviewBytes,
+  lastBackupAt = null,
+  commitsCount = 0,
+  onClearCommits,
 }) => {
   const [activeCategory, setActiveCategory] = useState<SettingsCategory>(initialCategory);
   const [categorySearch, setCategorySearch] = useState('');
@@ -1051,35 +1074,48 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </label>
               </div>
 
-              {/* Card 4: Almacenamiento local (Monitor LS + IndexedDB) */}
+              {/* Card 4: Almacenamiento local y Exportación JSON modular */}
               <div
                 data-testid="settings-storage-monitor"
                 className="flex flex-col gap-3 p-4 rounded-[8px] bg-[#F4F4F1]/80 dark:bg-zinc-900/70 border border-[#E2E2DC] dark:border-zinc-800"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 font-bold text-[#0C0C09] dark:text-zinc-100 text-xs">
                     <HardDrive className="w-3.5 h-3.5" />
-                    <span>Almacenamiento local</span>
+                    <span>Almacenamiento local y exportación JSON</span>
                   </div>
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-                      storageStats.indexedDbAvailable
-                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                    }`}
-                  >
-                    <Database className="w-2.5 h-2.5" />
-                    <span>
-                      {storageStats.indexedDbAvailable ? 'IndexedDB activo' : 'Solo localStorage'}
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      data-testid="settings-storage-last-backup"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono bg-zinc-200/80 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                      title={
+                        lastBackupAt
+                          ? `Último backup exportado: ${new Date(lastBackupAt).toLocaleString('es-ES')}`
+                          : 'Aún no se ha exportado ningún backup'
+                      }
+                    >
+                      Último backup: {formatRelativeBackupDateEs(lastBackupAt)}
                     </span>
-                  </span>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                        storageStats.indexedDbAvailable
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                      }`}
+                    >
+                      <Database className="w-2.5 h-2.5" />
+                      <span>
+                        {storageStats.indexedDbAvailable ? 'IndexedDB activo' : 'Solo localStorage'}
+                      </span>
+                    </span>
+                  </div>
                 </div>
 
                 {/* localStorage Progress Bar */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="font-semibold text-[#0C0C09] dark:text-zinc-200">
-                      localStorage (límite navegador ~5 MB)
+                      Cuota localStorage (límite navegador ~5 MB)
                     </span>
                     <span className="font-mono font-bold text-[#0C0C09] dark:text-zinc-100">
                       {formatBytesEs(storageStats.localStorageBytes)} /{' '}
@@ -1110,7 +1146,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <div className="flex items-center gap-1.5 text-[#0C0C09] dark:text-zinc-200">
                     <Database className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                     <span>
-                      <strong>IndexedDB</strong> (Notas Libres, Historial, Commits y Escenarios):
+                      <strong>IndexedDB</strong> (Notas Libres, Historial y Commits):
                     </span>
                   </div>
                   <div className="font-mono font-bold text-[#0C0C09] dark:text-zinc-100">
@@ -1124,86 +1160,225 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </div>
 
-                {/* Module Breakdown */}
-                <div
-                  data-testid="settings-storage-breakdown"
-                  className="rounded-[6px] bg-white dark:bg-zinc-950 border border-[#E2E2DC] dark:border-zinc-800 divide-y divide-[#EAEAE5] dark:divide-zinc-800/80"
-                >
-                  {storageStats.breakdown.length === 0 ? (
-                    <div className="px-3 py-2 text-[11px] text-[#8A8A84] dark:text-zinc-500">
-                      Calculando desglose de almacenamiento...
-                    </div>
-                  ) : (
-                    storageStats.breakdown.map((entry) => (
-                      <div
-                        key={`${entry.engine}-${entry.label}`}
-                        className="flex items-center justify-between px-3 py-1.5 text-[11px]"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className={`px-1.5 py-0.2 rounded text-[9px] font-mono font-bold uppercase ${
-                              entry.engine === 'indexedDB'
-                                ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
-                                : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
-                            }`}
-                          >
-                            {entry.engine === 'indexedDB' ? 'IDB' : 'LS'}
+                {/* Modular Breakdown & Export Selector (UTF-8 real size, 1:1 with exported JSON) */}
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-[#555550] dark:text-zinc-400">
+                      Módulos incluidos en la exportación rápida (⌘S / botón cabecera) y backup · tamaño UTF-8 real
+                    </span>
+                    {onChangeExportBackupOptions && (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          data-testid="settings-export-preset-plan"
+                          onClick={() =>
+                            onChangeExportBackupOptions({
+                              ...exportBackupOptions,
+                              modules: { ...DEFAULT_EXPORT_MODULES },
+                            })
+                          }
+                          className="px-2 py-0.5 rounded text-[10px] font-semibold border border-[#D8D8D2] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-[#0C0C09] dark:text-zinc-200 transition cursor-pointer"
+                        >
+                          Solo cronograma
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="settings-export-preset-full"
+                          onClick={() =>
+                            onChangeExportBackupOptions({
+                              ...exportBackupOptions,
+                              modules: { ...FULL_BACKUP_MODULES },
+                            })
+                          }
+                          className="px-2 py-0.5 rounded text-[10px] font-semibold border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 transition cursor-pointer"
+                        >
+                          Backup completo
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div
+                    data-testid="settings-storage-breakdown"
+                    className="rounded-[6px] bg-white dark:bg-zinc-950 border border-[#E2E2DC] dark:border-zinc-800 divide-y divide-[#EAEAE5] dark:divide-zinc-800/80"
+                  >
+                    {EXPORT_MODULE_META.map((meta) => {
+                      const diagEntry = storageStats.breakdown.find((e) => e.moduleId === meta.id);
+                      const moduleBytes =
+                        typeof exportModuleSizes?.[meta.id] === 'number'
+                          ? exportModuleSizes[meta.id]!
+                          : diagEntry?.bytes ?? 0;
+                      const isChecked = !!exportBackupOptions.modules[meta.id];
+                      const selectedCount = Object.values(exportBackupOptions.modules).filter(Boolean).length;
+                      const engine =
+                        diagEntry?.engine ??
+                        (meta.id === 'freeNotes' || meta.id === 'commits' || meta.id === 'history'
+                          ? 'indexedDB'
+                          : 'localStorage');
+
+                      return (
+                        <label
+                          key={meta.id}
+                          className="flex items-center justify-between gap-2 px-3 py-1.5 text-[11px] hover:bg-[#FAF9F7] dark:hover:bg-zinc-900/60 cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <input
+                              type="checkbox"
+                              data-testid={`settings-export-module-${meta.id}`}
+                              checked={isChecked}
+                              disabled={isChecked && selectedCount <= 1}
+                              onChange={(e) => {
+                                if (!onChangeExportBackupOptions) return;
+                                onChangeExportBackupOptions({
+                                  ...exportBackupOptions,
+                                  modules: {
+                                    ...exportBackupOptions.modules,
+                                    [meta.id]: e.target.checked,
+                                  },
+                                });
+                              }}
+                              className="w-3.5 h-3.5 accent-indigo-600 rounded cursor-pointer shrink-0"
+                            />
+                            <span
+                              className={`px-1.5 py-0.2 rounded text-[9px] font-mono font-bold uppercase shrink-0 ${
+                                engine === 'indexedDB'
+                                  ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
+                                  : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
+                              }`}
+                            >
+                              {engine === 'indexedDB' ? 'IDB' : 'LS'}
+                            </span>
+                            {diagEntry?.hasLocalCache && (
+                              <span
+                                className="px-1 py-0.2 rounded text-[9px] font-mono bg-zinc-100 text-zinc-500 dark:bg-zinc-800/80 dark:text-zinc-400 shrink-0"
+                                title="Copia síncrona en localStorage para evitar pérdida al recargar; no se cuenta dos veces"
+                              >
+                                +caché LS
+                              </span>
+                            )}
+                            <span className="text-[#0C0C09] dark:text-zinc-200 font-medium truncate">
+                              {meta.label}
+                            </span>
+                            <span className="hidden sm:inline text-[10px] text-[#8A8A84] dark:text-zinc-500 truncate">
+                              · {meta.description}
+                            </span>
+                          </div>
+                          <span className="font-mono font-semibold text-[#0C0C09] dark:text-zinc-100 shrink-0">
+                            {formatBytesEs(moduleBytes)}
                           </span>
-                          <span className="text-[#0C0C09] dark:text-zinc-200 truncate">
-                            {entry.label}
-                          </span>
-                        </div>
-                        <span className="font-mono font-semibold text-[#0C0C09] dark:text-zinc-100 shrink-0">
-                          {formatBytesEs(entry.bytes)}
+                        </label>
+                      );
+                    })}
+                  </div>
+
+                  {/* Format toggle */}
+                  {onChangeExportBackupOptions && (
+                    <label className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[6px] bg-white/70 dark:bg-zinc-950/60 border border-[#E2E2DC] dark:border-zinc-800 text-[11px] cursor-pointer">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          data-testid="settings-export-pretty-toggle"
+                          checked={exportBackupOptions.pretty}
+                          onChange={(e) =>
+                            onChangeExportBackupOptions({
+                              ...exportBackupOptions,
+                              pretty: e.target.checked,
+                            })
+                          }
+                          className="w-3.5 h-3.5 accent-indigo-600 rounded cursor-pointer"
+                        />
+                        <span className="font-medium text-[#0C0C09] dark:text-zinc-200">
+                          Formato legible (con sangría)
                         </span>
                       </div>
-                    ))
+                      <span className="text-[10px] text-[#6B6B66] dark:text-zinc-400">
+                        {exportBackupOptions.pretty
+                          ? 'Añade ~30-40% de espacios'
+                          : 'Compacto · cuadra 1:1 con el desglose'}
+                      </span>
+                    </label>
                   )}
                 </div>
 
                 {/* Action buttons */}
-                <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                  <button
-                    type="button"
-                    onClick={() => void refreshStorageStats()}
-                    disabled={isRefreshingStorage}
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[5px] border border-[#D8D8D2] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-[11px] font-semibold text-[#0C0C09] dark:text-zinc-200 transition cursor-pointer"
-                  >
-                    <RefreshCw
-                      className={`w-3 h-3 ${isRefreshingStorage ? 'animate-spin' : ''}`}
-                    />
-                    <span>Actualizar</span>
-                  </button>
+                {(() => {
+                  const previewBytes = getExportPreviewBytes
+                    ? getExportPreviewBytes(exportBackupOptions)
+                    : EXPORT_MODULE_META.reduce((sum, meta) => {
+                        if (!exportBackupOptions.modules[meta.id]) return sum;
+                        const diagEntry = storageStats.breakdown.find((e) => e.moduleId === meta.id);
+                        return (
+                          sum +
+                          (typeof exportModuleSizes?.[meta.id] === 'number'
+                            ? exportModuleSizes[meta.id]!
+                            : diagEntry?.bytes ?? 0)
+                        );
+                      }, 0);
 
-                  {onExportBackupJSON && (
-                    <button
-                      type="button"
-                      data-testid="settings-storage-export-btn"
-                      onClick={onExportBackupJSON}
-                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[5px] border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-950/70 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 transition cursor-pointer"
-                    >
-                      <Download className="w-3 h-3" />
-                      <span>Exportar Backup JSON</span>
-                    </button>
-                  )}
+                  return (
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => void refreshStorageStats()}
+                        disabled={isRefreshingStorage}
+                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[5px] border border-[#D8D8D2] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-[11px] font-semibold text-[#0C0C09] dark:text-zinc-200 transition cursor-pointer"
+                      >
+                        <RefreshCw
+                          className={`w-3 h-3 ${isRefreshingStorage ? 'animate-spin' : ''}`}
+                        />
+                        <span>Actualizar</span>
+                      </button>
 
-                  {onClearHistory && (
-                    <button
-                      type="button"
-                      data-testid="settings-storage-clear-history-btn"
-                      onClick={() => {
-                        onClearHistory();
-                        window.setTimeout(() => {
-                          void refreshStorageStats();
-                        }, 120);
-                      }}
-                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[5px] border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-[11px] font-semibold text-rose-700 dark:text-rose-300 transition cursor-pointer"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                      <span>Limpiar historial</span>
-                    </button>
-                  )}
-                </div>
+                      {onExportBackupJSON && (
+                        <button
+                          type="button"
+                          data-testid="settings-storage-export-btn"
+                          onClick={() => onExportBackupJSON(exportBackupOptions)}
+                          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[5px] border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-950/70 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 transition cursor-pointer"
+                        >
+                          <Download className="w-3 h-3" />
+                          <span>Exportar JSON ({formatBytesEs(previewBytes)})</span>
+                        </button>
+                      )}
+
+                      {onClearHistory && (
+                        <button
+                          type="button"
+                          data-testid="settings-storage-clear-history-btn"
+                          onClick={() => {
+                            onClearHistory();
+                            window.setTimeout(() => {
+                              void refreshStorageStats();
+                            }, 120);
+                          }}
+                          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[5px] border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-[11px] font-semibold text-rose-700 dark:text-rose-300 transition cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Limpiar historial</span>
+                        </button>
+                      )}
+
+                      {onClearCommits && (
+                        <button
+                          type="button"
+                          data-testid="settings-storage-clear-commits-btn"
+                          disabled={commitsCount === 0}
+                          title="Elimina commits antiguos conservando la línea base actual"
+                          onClick={() => {
+                            onClearCommits();
+                            window.setTimeout(() => {
+                              void refreshStorageStats();
+                            }, 120);
+                          }}
+                          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[5px] border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-950/60 disabled:opacity-40 disabled:cursor-not-allowed text-[11px] font-semibold text-amber-800 dark:text-amber-300 transition cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Limpiar commits ({commitsCount})</span>
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           )}

@@ -159,6 +159,7 @@ import {
 } from './utils/universalSearchEngine';
 import type { LinkedNoteBridge } from './components/notes/LinkedNoteSeguimientoEditor';
 import {
+  cleanupLegacyStorageKeys,
   compactLocalStorageHistoryFallback,
   IDB_KEY_COMMIT_BASELINE,
   IDB_KEY_COMMITS,
@@ -166,6 +167,18 @@ import {
   isIndexedDbAvailable,
   migrateKeyFromLocalStorageToIdb,
 } from './utils/indexedDbStorage';
+import {
+  applyImportedPreferences,
+  BackupDataSources,
+  buildBackupPayload,
+  computeExportModuleSizes,
+  ExportBackupOptions,
+  loadExportBackupOptions,
+  loadLastBackupAt,
+  saveExportBackupOptions,
+  saveLastBackupAt,
+  serializeBackupPayload,
+} from './utils/backupExportEngine';
 import { ReleasesModal } from './components/ReleasesModal';
 import { SettingsCategory, SettingsModal } from './components/SettingsModal';
 import { ReleaseNotesModal } from './components/ReleaseNotesModal';
@@ -757,6 +770,21 @@ export function App({
     } catch {}
     return true;
   });
+
+  const [exportBackupOptions, setExportBackupOptions] = useState<ExportBackupOptions>(() =>
+    loadExportBackupOptions()
+  );
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(() => loadLastBackupAt());
+
+  const handleChangeExportBackupOptions = (next: ExportBackupOptions) => {
+    setExportBackupOptions(next);
+    saveExportBackupOptions(next);
+  };
+
+  // One-time automatic cleanup of legacy redundant keys (scenarios v2 in IDB/LS, state v1 in LS)
+  useEffect(() => {
+    void cleanupLegacyStorageKeys();
+  }, []);
 
   useEffect(() => {
     try {
@@ -1383,6 +1411,11 @@ export function App({
     setHistory([resetEntry]);
     setHistoryIndex(0);
     showToast('Historial reiniciado correctamente');
+  };
+
+  const handleClearCommits = () => {
+    setCommits([]);
+    showToast('Commits antiguos eliminados (línea base conservada)');
   };
 
   useEffect(() => {
@@ -2283,12 +2316,12 @@ export function App({
     );
   };
 
-  // Keep active workspace synced in localStorage and heavy scenario backups in IndexedDB
+  // Keep active workspace synced in localStorage (releases live in their own RELEASES_STORAGE_KEY)
   useEffect(() => {
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ projectName, projects: effectiveProjects, items, releases })
+        JSON.stringify({ projectName, projects: effectiveProjects, items })
       );
       localStorage.setItem(
         SELECTED_PROJECTS_STORAGE_KEY,
@@ -2297,49 +2330,7 @@ export function App({
     } catch {
       // ignore quota errors
     }
-
-    const scenariosPayload = {
-      activeScenarioId: 'scen-user',
-      projectName,
-      projects: effectiveProjects,
-      items,
-      releases,
-      savedScenarios: [
-        {
-          id: 'scen-user',
-          name: projectName,
-          projects: effectiveProjects,
-          items,
-          releases,
-          updatedAt: new Date().toISOString(),
-          isDemo: false,
-        },
-      ],
-    };
-
-    if (isIndexedDbAvailable()) {
-      void idbSet(SCENARIOS_STORAGE_KEY, scenariosPayload).then((ok) => {
-        if (ok) {
-          try {
-            if (
-              typeof window !== 'undefined' &&
-              window.localStorage &&
-              window.localStorage.getItem(SCENARIOS_STORAGE_KEY) !== null
-            ) {
-              window.localStorage.removeItem(SCENARIOS_STORAGE_KEY);
-            }
-          } catch {}
-        }
-      });
-      return;
-    }
-
-    try {
-      localStorage.setItem(SCENARIOS_STORAGE_KEY, JSON.stringify(scenariosPayload));
-    } catch {
-      // ignore quota errors
-    }
-  }, [projectName, effectiveProjects, items, selectedProjectIds, releases]);
+  }, [projectName, effectiveProjects, items, selectedProjectIds]);
 
 
   // Enrich computedItems with hierarchical wbsCode (e.g. 1.1, 1.2, 2.1) and resolved projectId
@@ -4200,29 +4191,45 @@ export function App({
     });
   };
 
-  const handleExportJSON = () => {
-    const payload = JSON.stringify(
-      {
-        id: 'workspace',
-        name: projectName,
-        projectName,
-        projects: effectiveProjects,
-        items,
-        releases,
-        freeNotes: freeNotes.notes,
-      },
-      null,
-      2
-    );
-    const blob = new Blob([payload], { type: 'application/json' });
+  const buildCurrentBackupSources = (): BackupDataSources => ({
+    projectName,
+    projects: effectiveProjects,
+    items,
+    releases,
+    freeNotes: freeNotes.notes,
+    commits,
+    commitBaseline,
+    planHistory: history,
+    historyIndex,
+  });
+
+  const getExportPreviewBytes = (opts: ExportBackupOptions): number => {
+    const payload = buildBackupPayload(buildCurrentBackupSources(), opts);
+    return serializeBackupPayload(payload, opts.pretty).bytesUtf8;
+  };
+
+  const handleExportJSON = (overrideOptions?: ExportBackupOptions) => {
+    const activeOptions =
+      overrideOptions && typeof overrideOptions === 'object' && 'modules' in overrideOptions
+        ? overrideOptions
+        : exportBackupOptions;
+    const payload = buildBackupPayload(buildCurrentBackupSources(), activeOptions);
+    const { json } = serializeBackupPayload(payload, activeOptions.pretty);
+    const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${projectName.toLowerCase().replace(/\s+/g, '-')}-gantt.json`;
+    const slug = projectName.toLowerCase().replace(/\s+/g, '-');
+    const isExtendedBackup =
+      activeOptions.modules.commits ||
+      activeOptions.modules.history ||
+      activeOptions.modules.preferences;
+    a.download = `${slug}-${isExtendedBackup ? 'backup' : 'gantt'}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    setLastBackupAt(saveLastBackupAt());
   };
-  handleExportJSONRef.current = handleExportJSON;
+  handleExportJSONRef.current = () => handleExportJSON();
 
   const handleExportExcel = () => {
     try {
@@ -4335,8 +4342,13 @@ export function App({
           return;
         }
 
-        let result: GanttImportResult;
+        let result: GanttImportResult | null = null;
         let importedNotesStats = { addedCount: 0, updatedCount: 0 };
+        let importedReleasesCount = 0;
+        let importedCommitsCount = 0;
+        let importedHistoryCount = 0;
+        let importedPrefsCount = 0;
+
         if (isJson || (!isCsv && (text.startsWith('{') || text.startsWith('[')))) {
           try {
             const parsed = JSON.parse(text);
@@ -4344,28 +4356,129 @@ export function App({
               parsed && typeof parsed === 'object' && !Array.isArray(parsed)
                 ? (parsed as Record<string, unknown>)
                 : null;
+
             if (parsedObj && Array.isArray(parsedObj.freeNotes)) {
               importedNotesStats = freeNotes.importNotes(parsedObj.freeNotes);
-              const hasGanttData =
-                Array.isArray(parsedObj.items) ||
-                Array.isArray(parsedObj.tasks) ||
-                Array.isArray(parsedObj.projects) ||
-                Array.isArray(parsedObj.savedScenarios) ||
-                Array.isArray(parsedObj.scenarios);
-              if (!hasGanttData) {
-                showToast(
-                  `Notas importadas (+${importedNotesStats.addedCount} nuevas, ${importedNotesStats.updatedCount} actualizadas)`
-                );
-                return;
-              }
             }
             if (parsedObj && Array.isArray(parsedObj.releases)) {
               const rawRels = parsedObj.releases as Release[];
               if (rawRels.length > 0 && rawRels[0]?.id && rawRels[0]?.code) {
                 setReleases(rawRels);
+                importedReleasesCount = rawRels.length;
               }
             }
-            result = importGanttData(parsed);
+            if (parsedObj && Array.isArray(parsedObj.commits)) {
+              setCommits(parsedObj.commits as PlanCommit[]);
+              importedCommitsCount = parsedObj.commits.length;
+            }
+            if (
+              parsedObj &&
+              parsedObj.commitBaseline &&
+              typeof parsedObj.commitBaseline === 'object'
+            ) {
+              const bl = parsedObj.commitBaseline as Record<string, unknown>;
+              if (Array.isArray(bl.projects) && Array.isArray(bl.items)) {
+                setCommitBaseline({
+                  projects: bl.projects as GanttProject[],
+                  items: bl.items as GanttItem[],
+                });
+              }
+            }
+            if (
+              parsedObj &&
+              Array.isArray(parsedObj.planHistory) &&
+              parsedObj.planHistory.length > 0
+            ) {
+              const nextHist = (parsedObj.planHistory as PlanHistoryEntry[]).slice(-80);
+              setHistory(nextHist);
+              const rawIdx =
+                typeof parsedObj.historyIndex === 'number'
+                  ? parsedObj.historyIndex
+                  : nextHist.length - 1;
+              setHistoryIndex(Math.max(0, Math.min(rawIdx, nextHist.length - 1)));
+              importedHistoryCount = nextHist.length;
+            }
+            if (
+              parsedObj &&
+              parsedObj.preferences &&
+              typeof parsedObj.preferences === 'object' &&
+              !Array.isArray(parsedObj.preferences)
+            ) {
+              const prefsObj = parsedObj.preferences as Record<string, unknown>;
+              importedPrefsCount = applyImportedPreferences(prefsObj);
+              if (prefsObj.ganttflow_theme === 'dark' || prefsObj.ganttflow_theme === 'light') {
+                setDarkMode(prefsObj.ganttflow_theme === 'dark');
+              }
+              if (
+                prefsObj.ganttflow_arrow_visibility === 'all' ||
+                prefsObj.ganttflow_arrow_visibility === 'hover' ||
+                prefsObj.ganttflow_arrow_visibility === 'critical' ||
+                prefsObj.ganttflow_arrow_visibility === 'none'
+              ) {
+                setArrowVisibility(prefsObj.ganttflow_arrow_visibility);
+              }
+              if (
+                prefsObj[RELEASE_GUIDE_VISIBILITY_KEY] === 'all' ||
+                prefsObj[RELEASE_GUIDE_VISIBILITY_KEY] === 'selected' ||
+                prefsObj[RELEASE_GUIDE_VISIBILITY_KEY] === 'none'
+              ) {
+                setReleaseGuideVisibility(prefsObj[RELEASE_GUIDE_VISIBILITY_KEY]);
+              }
+              if (typeof prefsObj.ganttflow_show_row_separators === 'boolean') {
+                setShowRowSeparators(prefsObj.ganttflow_show_row_separators);
+              }
+              if (typeof prefsObj.ganttflow_show_weekend_shading === 'boolean') {
+                setShowWeekendShading(prefsObj.ganttflow_show_weekend_shading);
+              }
+              if (Array.isArray(prefsObj[HIDDEN_RELEASES_STORAGE_KEY])) {
+                setHiddenReleaseIds(prefsObj[HIDDEN_RELEASES_STORAGE_KEY] as string[]);
+              }
+              if (typeof prefsObj[CLEAR_HISTORY_ON_COMMIT_STORAGE_KEY] === 'boolean') {
+                setClearHistoryOnCommit(prefsObj[CLEAR_HISTORY_ON_COMMIT_STORAGE_KEY]);
+              }
+              if (
+                prefsObj[WORK_CALENDAR_STORAGE_KEY] &&
+                typeof prefsObj[WORK_CALENDAR_STORAGE_KEY] === 'object'
+              ) {
+                const wc = prefsObj[WORK_CALENDAR_STORAGE_KEY] as Record<string, unknown>;
+                if (typeof wc.workdaysOnly === 'boolean') {
+                  setWorkCalendar({
+                    workdaysOnly: wc.workdaysOnly,
+                    holidays: Array.isArray(wc.holidays) ? (wc.holidays as string[]) : [],
+                  });
+                }
+              }
+            }
+
+            const hasGanttData =
+              Array.isArray(parsed) ||
+              (parsedObj !== null &&
+                (Array.isArray(parsedObj.items) ||
+                  Array.isArray(parsedObj.tasks) ||
+                  Array.isArray(parsedObj.projects) ||
+                  Array.isArray(parsedObj.savedScenarios) ||
+                  Array.isArray(parsedObj.scenarios)));
+
+            if (hasGanttData) {
+              result = importGanttData(parsed);
+            } else {
+              const parts: string[] = [];
+              if (importedReleasesCount > 0) parts.push(`${importedReleasesCount} releases`);
+              if (importedNotesStats.addedCount + importedNotesStats.updatedCount > 0) {
+                parts.push(
+                  `${importedNotesStats.addedCount} notas nuevas, ${importedNotesStats.updatedCount} actualizadas`
+                );
+              }
+              if (importedCommitsCount > 0) parts.push(`${importedCommitsCount} commits`);
+              if (importedHistoryCount > 0) parts.push(`${importedHistoryCount} entradas historial`);
+              if (importedPrefsCount > 0) parts.push(`${importedPrefsCount} preferencias`);
+              showToast(
+                parts.length > 0
+                  ? `Backup restaurado (${parts.join(' · ')})`
+                  : 'Archivo JSON importado sin cambios nuevos'
+              );
+              return;
+            }
           } catch (jsonErr) {
             if (isJson && !isCsv) {
               const msg = jsonErr instanceof Error ? jsonErr.message : 'JSON inválido';
@@ -4377,6 +4490,7 @@ export function App({
           result = parseCSVToGanttData(text, fileName);
         }
 
+        if (!result) return;
         const merged = mergeImportedGanttData(effectiveProjects, items, result);
 
         setProjects(merged.projects);
@@ -4390,25 +4504,37 @@ export function App({
         });
         setSelectedProjectId('all');
 
-        recordPlanChange(
-          'create_item',
-          'Importación',
-          `Importar ${file.name} (+${merged.addedItemsCount} tareas)`,
-          merged.items,
-          merged.projects
-        );
+        if (importedHistoryCount === 0) {
+          recordPlanChange(
+            'create_item',
+            'Importación',
+            `Importar ${file.name} (+${merged.addedItemsCount} tareas)`,
+            merged.items,
+            merged.projects
+          );
+        }
 
         const fit = computeFitToProjectScale(merged.items, 980);
         if (fit.spanDays > 0) {
           setDayWidth(fit.dayWidth);
         }
 
-        const notesSuffix =
-          importedNotesStats.addedCount + importedNotesStats.updatedCount > 0
-            ? `, +${importedNotesStats.addedCount} notas`
-            : '';
+        const extraParts: string[] = [];
+        if (importedReleasesCount > 0) extraParts.push(`${importedReleasesCount} releases`);
+        if (importedNotesStats.addedCount + importedNotesStats.updatedCount > 0) {
+          extraParts.push(
+            `+${importedNotesStats.addedCount} notas` +
+              (importedNotesStats.updatedCount > 0
+                ? ` (${importedNotesStats.updatedCount} act.)`
+                : '')
+          );
+        }
+        if (importedCommitsCount > 0) extraParts.push(`${importedCommitsCount} commits`);
+        if (importedHistoryCount > 0) extraParts.push(`${importedHistoryCount} historial`);
+        if (importedPrefsCount > 0) extraParts.push(`${importedPrefsCount} prefs`);
+        const extraSuffix = extraParts.length > 0 ? `, ${extraParts.join(', ')}` : '';
         showToast(
-          `Datos fusionados (+${merged.addedProjectsCount} proy, +${merged.addedItemsCount} tareas nuevas, ${merged.updatedItemsCount} actualizadas${notesSuffix})`
+          `Datos fusionados (+${merged.addedProjectsCount} proy, +${merged.addedItemsCount} tareas nuevas, ${merged.updatedItemsCount} actualizadas${extraSuffix})`
         );
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Error al procesar los datos.';
@@ -4639,9 +4765,9 @@ export function App({
               <button
                 type="button"
                 data-testid="header-export-btn"
-                onClick={handleExportJSON}
+                onClick={() => handleExportJSON()}
                 className="p-1.5 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 transition cursor-pointer flex items-center justify-center"
-                title="Exportar cronograma (JSON) · Cmd/Ctrl+S"
+                title="Exportar JSON rápido (configurable en Ajustes) · Cmd/Ctrl+S"
                 aria-label="Exportar"
               >
                 <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -5461,6 +5587,13 @@ export function App({
         clearHistoryOnCommit={clearHistoryOnCommit}
         onToggleClearHistoryOnCommit={() => setClearHistoryOnCommit((prev) => !prev)}
         onExportBackupJSON={handleExportJSON}
+        exportBackupOptions={exportBackupOptions}
+        onChangeExportBackupOptions={handleChangeExportBackupOptions}
+        exportModuleSizes={computeExportModuleSizes(buildCurrentBackupSources())}
+        getExportPreviewBytes={getExportPreviewBytes}
+        lastBackupAt={lastBackupAt}
+        commitsCount={commits.length}
+        onClearCommits={handleClearCommits}
       />
 
       {/* Release Notes Modal (Changelog de versiones) */}

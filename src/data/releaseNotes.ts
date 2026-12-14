@@ -10,10 +10,21 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.65.0',
+    date: '14 Dic 2026',
+    title: 'Almacenamiento limpio, monitor UTF-8 1:1 y exportación JSON modular',
+    isLatest: true,
+    features: [
+      'Eliminadas redundancias de almacenamiento (escenarios legacy en IDB/LS, releases duplicados en state v2 y doble conteo de Notas Libres)',
+      'Unificado el monitor de almacenamiento en bytes UTF-8 reales para cuadrar 1:1 con el archivo JSON exportado',
+      'Añadido selector modular de exportación JSON (Plan, Releases, Notas, Commits/Baseline, Historial y Preferencias) con formato compacto/legible, presets, indicador de último backup y limpieza de commits',
+      'Importación JSON simétrica que restaura todos los módulos seleccionados y sincroniza preferencias automáticamente',
+    ],
+  },
+  {
     version: '1.64.3',
     date: '12 Dic 2026',
     title: 'Iconos vectoriales coloreados unificados en Planificación, Cronograma y Notas',
-    isLatest: true,
     features: [
       'Sustituido el punto de color en los badges de tareas de Planificación y Cronograma por el icono CheckSquare coloreado con el color de la tarea',
       'Añadidos Rocket en releases, FolderKanban en proyectos y Diamond coloreado en hitos, unificando la iconografía vectorial en Planificación, Cronograma y Notas',

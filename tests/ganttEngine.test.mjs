@@ -4509,7 +4509,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.64.3', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.65.0', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5324,7 +5324,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.64.3', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.65.0', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5498,7 +5498,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.64.3', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.65.0', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6022,8 +6022,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.64.3
-  assert.equal(pkg.version, '1.64.3', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.65.0
+  assert.equal(pkg.version, '1.65.0', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6113,7 +6113,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.64.3', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.65.0', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6177,7 +6177,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.64.3') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.64.3');
+    assert.ok(settingsHtml.includes('v1.65.0') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.65.0');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6313,14 +6313,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.64.3');
+    assert.strictEqual(mod.APP_VERSION, '1.65.0');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.64.3', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.65.0', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.64.3 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.65.0 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -8065,7 +8065,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.64.3', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.65.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8266,7 +8266,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.64.3', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.65.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8347,8 +8347,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.64.3 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.64.3 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.65.0 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.65.0 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8359,7 +8359,7 @@ test('Test 75: v1.64.3 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.64.3', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.65.0', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8421,9 +8421,9 @@ test('Test 75: v1.64.3 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.64.3', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.64.3', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.64.3 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.65.0', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.65.0', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.65.0 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8620,7 +8620,7 @@ test('Test 75: v1.64.3 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.64.3 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.65.0 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -17874,7 +17874,7 @@ test('Commit history auto-clear option & IndexedDB migration for commits/baselin
       'SettingsModal must render clear-history-on-commit checkbox'
     );
     assert.ok(
-      ssrHtml.includes('Commits y Escenarios'),
+      ssrHtml.includes('Notas Libres, Historial y Commits'),
       'SettingsModal IndexedDB summary must mention Commits'
     );
 
@@ -19788,5 +19788,199 @@ test('Unified Seguimiento/Notas column merge, auto linked-note creation, and con
   } finally {
     await fs.unlink(tmpEntry).catch(() => {});
     await fs.unlink(tmpFile).catch(() => {});
+  }
+});
+
+test('Storage cleanup, UTF-8 deduplicated diagnostics, modular backup export/import & SettingsModal UI', async () => {
+  const fs = await import('node:fs/promises');
+  const { pathToFileURL } = await import('node:url');
+  const esbuild = await import('esbuild');
+  const React = (await import('react')).default;
+  const { renderToString } = await import('react-dom/server');
+
+  const suffix = `${process.pid}-${Date.now()}`;
+  const tmpIdb = path.resolve(__dirname, `.tmp-idb-utf8-${suffix}.mjs`);
+  const tmpBackup = path.resolve(__dirname, `.tmp-backup-engine-${suffix}.mjs`);
+  const tmpSettings = path.resolve(__dirname, `.tmp-settings-backup-${suffix}.mjs`);
+
+  try {
+    await esbuild.build({
+      entryPoints: [path.resolve(__dirname, '../src/utils/indexedDbStorage.ts')],
+      outfile: tmpIdb,
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      packages: 'external',
+    });
+    await esbuild.build({
+      entryPoints: [path.resolve(__dirname, '../src/utils/backupExportEngine.ts')],
+      outfile: tmpBackup,
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      packages: 'external',
+    });
+    await esbuild.build({
+      entryPoints: [path.resolve(__dirname, '../src/components/SettingsModal.tsx')],
+      outfile: tmpSettings,
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      packages: 'external',
+      jsx: 'automatic',
+    });
+
+    const idbMod = await import(`${pathToFileURL(tmpIdb).href}?t=${Date.now()}`);
+    const backupMod = await import(`${pathToFileURL(tmpBackup).href}?t=${Date.now()}`);
+    const settingsMod = await import(`${pathToFileURL(tmpSettings).href}?t=${Date.now()}`);
+
+    // 1. UTF-8 byte length calculation
+    assert.equal(idbMod.utf8ByteLength('abc'), 3);
+    assert.equal(idbMod.utf8ByteLength('ñáé'), 6);
+    assert.equal(idbMod.utf8ByteLength(''), 0);
+
+    // 2. Diagnostics deduplicates Free Notes LS mirror when IDB holds it & excludes legacy scenarios
+    const diag = idbMod.computeStorageDiagnosticsFromEntries(
+      [
+        { key: 'ganttflow_pro_state_v2', bytes: 6_300, quotaBytes: 12_600 },
+        { key: 'ganttflow_pro_releases_v1', bytes: 33_800, quotaBytes: 67_600 },
+        { key: 'ganttflow_free_notes_v1', bytes: 24_800, quotaBytes: 49_600 },
+        { key: 'ganttflow_pro_history_index_v1', bytes: 2, quotaBytes: 62 },
+      ],
+      [
+        { key: 'ganttflow_free_notes_v1', bytes: 24_800 },
+        { key: 'ganttflow_pro_history_v1', bytes: 115_000 },
+        { key: 'ganttflow_pro_scenarios_v2', bytes: 157_000 },
+      ],
+      { indexedDbAvailable: true }
+    );
+    assert.equal(diag.localStorageBytes, 12_600 + 67_600 + 49_600 + 62);
+    const notesEntries = diag.breakdown.filter((e) => e.moduleId === 'freeNotes');
+    assert.equal(notesEntries.length, 1, 'Notas Libres must appear only once when mirrored');
+    assert.equal(notesEntries[0].bytes, 24_800, 'Notas Libres must not be double-counted');
+    assert.equal(notesEntries[0].hasLocalCache, true, 'Notas Libres must flag LS cache');
+    assert.equal(
+      diag.breakdown.filter((e) => e.moduleId === 'history').length,
+      1,
+      'History IDB + LS index must merge into one logical row'
+    );
+    assert.ok(
+      !diag.breakdown.some((e) => e.label.toLowerCase().includes('escenario')),
+      'Legacy scenarios key must not appear in logical breakdown'
+    );
+    assert.equal(diag.totalLogicalBytes, 6_300 + 33_800 + 24_800 + 115_002);
+
+    // 3. Modular backup export payload + exact UTF-8 sizing
+    const sampleSources = {
+      projectName: 'GanttFlow',
+      projects: [{ id: 'p1', name: 'Proyecto 1', color: 'indigo' }],
+      items: [{ id: 't1', projectId: 'p1', name: 'Tarea 1', startDate: '2026-01-01', duration: 5 }],
+      releases: [{ id: 'r1', code: 'T-26-12-1', name: 'Release 1' }],
+      freeNotes: [{ id: 'n1', title: 'Nota', contentHtml: '<p>Hola</p>' }],
+      commits: [{ id: 'c1', message: 'Commit 1', createdAt: '2026-01-01T00:00:00Z' }],
+      commitBaseline: { projects: [], items: [] },
+      planHistory: [{ id: 'h1', description: 'Init' }],
+      historyIndex: 0,
+      preferences: { ganttflow_theme: 'dark', ganttflow_show_table: true },
+    };
+
+    const planOnlyOpts = {
+      modules: { plan: true, releases: false, freeNotes: false, commits: false, history: false, preferences: false },
+      pretty: false,
+    };
+    const planOnlyPayload = backupMod.buildBackupPayload(sampleSources, planOnlyOpts, '2026-12-14T15:00:00.000Z');
+    assert.equal(planOnlyPayload.backupVersion, 2);
+    assert.deepEqual(planOnlyPayload.includedModules, ['plan']);
+    assert.ok(Array.isArray(planOnlyPayload.projects));
+    assert.equal(planOnlyPayload.releases, undefined);
+    assert.equal(planOnlyPayload.freeNotes, undefined);
+    assert.equal(planOnlyPayload.commits, undefined);
+    assert.equal(planOnlyPayload.planHistory, undefined);
+    assert.equal(planOnlyPayload.preferences, undefined);
+
+    const fullCompact = backupMod.serializeBackupPayload(
+      backupMod.buildBackupPayload(sampleSources, { modules: backupMod.FULL_BACKUP_MODULES, pretty: false }),
+      false
+    );
+    const fullPretty = backupMod.serializeBackupPayload(
+      backupMod.buildBackupPayload(sampleSources, { modules: backupMod.FULL_BACKUP_MODULES, pretty: true }),
+      true
+    );
+    assert.equal(fullCompact.bytesUtf8, Buffer.byteLength(fullCompact.json, 'utf8'));
+    assert.ok(fullPretty.bytesUtf8 > fullCompact.bytesUtf8, 'Pretty JSON must be larger than compact JSON');
+    assert.deepEqual(JSON.parse(fullCompact.json).includedModules, [
+      'plan',
+      'releases',
+      'freeNotes',
+      'commits',
+      'history',
+      'preferences',
+    ]);
+
+    // sanitizeExportBackupOptions enforces at least 1 selected module
+    const sanitizedEmpty = backupMod.sanitizeExportBackupOptions({
+      modules: { plan: false, releases: false, freeNotes: false, commits: false, history: false, preferences: false },
+      pretty: true,
+    });
+    assert.equal(sanitizedEmpty.modules.plan, true);
+    assert.equal(sanitizedEmpty.pretty, true);
+
+    // formatRelativeBackupDateEs
+    const now = Date.parse('2026-12-14T16:00:00.000Z');
+    assert.equal(backupMod.formatRelativeBackupDateEs(null, now), 'Nunca');
+    assert.equal(backupMod.formatRelativeBackupDateEs('2026-12-14T15:59:40.000Z', now), 'hace un momento');
+    assert.equal(backupMod.formatRelativeBackupDateEs('2026-12-14T15:45:00.000Z', now), 'hace 15 min');
+    assert.equal(backupMod.formatRelativeBackupDateEs('2026-12-13T15:00:00.000Z', now), 'ayer');
+
+    // 4. App.tsx cleanup & symmetric import wiring
+    const appSrc = await fs.readFile(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
+    assert.ok(appSrc.includes('cleanupLegacyStorageKeys()'), 'App must run legacy storage cleanup on mount');
+    assert.ok(
+      !appSrc.includes('idbSet(SCENARIOS_STORAGE_KEY'),
+      'App must no longer write redundant scenarios payload to IndexedDB'
+    );
+    assert.ok(
+      appSrc.includes('JSON.stringify({ projectName, projects: effectiveProjects, items })'),
+      'STORAGE_KEY must not duplicate releases'
+    );
+    assert.ok(appSrc.includes('applyImportedPreferences(prefsObj)'), 'App must restore preferences on import');
+    assert.ok(appSrc.includes('Array.isArray(parsedObj.commits)'), 'App must restore commits on import');
+    assert.ok(appSrc.includes('Array.isArray(parsedObj.planHistory)'), 'App must restore history on import');
+
+    // 5. SettingsModal SSR renders modular export selector, presets, format toggle, last backup & clear commits
+    const ssrHtml = renderToString(
+      React.createElement(settingsMod.SettingsModal, {
+        isOpen: true,
+        onClose: () => {},
+        initialCategory: 'general',
+        truncateCharLimit: 37,
+        onChangeTruncateCharLimit: () => {},
+        hiddenReleaseCount: 0,
+        onExportBackupJSON: () => {},
+        onChangeExportBackupOptions: () => {},
+        exportBackupOptions: backupMod.DEFAULT_EXPORT_OPTIONS,
+        exportModuleSizes: backupMod.computeExportModuleSizes(sampleSources),
+        getExportPreviewBytes: () => fullCompact.bytesUtf8,
+        lastBackupAt: '2026-12-14T15:59:40.000Z',
+        commitsCount: 3,
+        onClearCommits: () => {},
+      })
+    );
+    for (const modId of ['plan', 'releases', 'freeNotes', 'commits', 'history', 'preferences']) {
+      assert.ok(
+        ssrHtml.includes(`data-testid="settings-export-module-${modId}"`),
+        `SettingsModal must render export checkbox for module ${modId}`
+      );
+    }
+    assert.ok(ssrHtml.includes('data-testid="settings-export-preset-plan"'));
+    assert.ok(ssrHtml.includes('data-testid="settings-export-preset-full"'));
+    assert.ok(ssrHtml.includes('data-testid="settings-export-pretty-toggle"'));
+    assert.ok(ssrHtml.includes('data-testid="settings-storage-last-backup"'));
+    assert.ok(ssrHtml.includes('data-testid="settings-storage-clear-commits-btn"'));
+    assert.ok(ssrHtml.replace(/<!-- -->/g, '').includes('Limpiar commits (3)'));
+  } finally {
+    await fs.unlink(tmpIdb).catch(() => {});
+    await fs.unlink(tmpBackup).catch(() => {});
+    await fs.unlink(tmpSettings).catch(() => {});
   }
 });

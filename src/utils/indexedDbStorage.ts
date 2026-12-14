@@ -13,12 +13,23 @@ export const IDB_KEY_HISTORY = 'ganttflow_pro_history_v1';
 export const IDB_KEY_SCENARIOS = 'ganttflow_pro_scenarios_v2';
 export const IDB_KEY_COMMITS = 'ganttflow_commits_v1';
 export const IDB_KEY_COMMIT_BASELINE = 'ganttflow_commit_baseline_v1';
+export const LEGACY_KEY_STATE_V1 = 'ganttflow_pro_state_v1';
+
+export type ExportModuleId =
+  | 'plan'
+  | 'releases'
+  | 'freeNotes'
+  | 'commits'
+  | 'history'
+  | 'preferences';
 
 export interface StorageBreakdownEntry {
   key: string;
+  moduleId: ExportModuleId;
   label: string;
   engine: 'indexedDB' | 'localStorage';
   bytes: number;
+  hasLocalCache?: boolean;
 }
 
 export interface StorageDiagnosticsSnapshot {
@@ -27,9 +38,32 @@ export interface StorageDiagnosticsSnapshot {
   localStorageQuotaBytes: number;
   localStoragePercent: number;
   indexedDbBytes: number;
+  totalLogicalBytes: number;
   browserUsageBytes: number | null;
   browserQuotaBytes: number | null;
   breakdown: StorageBreakdownEntry[];
+}
+
+export function utf8ByteLength(str: string): number {
+  if (!str) return 0;
+  try {
+    if (typeof TextEncoder !== 'undefined') {
+      return new TextEncoder().encode(str).byteLength;
+    }
+  } catch {
+    // fallback below
+  }
+  let bytes = 0;
+  for (let i = 0; i < str.length; i += 1) {
+    const code = str.charCodeAt(i);
+    if (code < 0x80) bytes += 1;
+    else if (code < 0x800) bytes += 2;
+    else if (code >= 0xd800 && code <= 0xdbff) {
+      bytes += 4;
+      i += 1;
+    } else bytes += 3;
+  }
+  return bytes;
 }
 
 let cachedDbPromise: Promise<IDBDatabase | null> | null = null;
@@ -165,12 +199,12 @@ export async function idbDelete(key: string): Promise<boolean> {
   });
 }
 
-function estimateSerializedUtf16Bytes(key: string, value: unknown): number {
+function estimateSerializedUtf8Bytes(value: unknown): number {
   try {
     const serialized = typeof value === 'string' ? value : JSON.stringify(value) ?? '';
-    return (key.length + serialized.length) * 2;
+    return utf8ByteLength(serialized);
   } catch {
-    return key.length * 2;
+    return 0;
   }
 }
 
@@ -193,7 +227,7 @@ export async function idbGetAllEntries(): Promise<Array<{ key: string; bytes: nu
         const keyStr = String(cursor.key);
         entries.push({
           key: keyStr,
-          bytes: estimateSerializedUtf16Bytes(keyStr, cursor.value),
+          bytes: estimateSerializedUtf8Bytes(cursor.value),
         });
         cursor.continue();
       };
@@ -202,6 +236,60 @@ export async function idbGetAllEntries(): Promise<Array<{ key: string; bytes: nu
       resolve([]);
     }
   });
+}
+
+/**
+ * Removes obsolete/legacy storage keys (`ganttflow_pro_scenarios_v2` in IDB/LS
+ * and `ganttflow_pro_state_v1` in LS) once the primary workspace key exists.
+ */
+export async function cleanupLegacyStorageKeys(): Promise<{
+  removedKeys: string[];
+}> {
+  const removedKeys: string[] = [];
+  const hasPrimaryState = (() => {
+    try {
+      return (
+        typeof window !== 'undefined' &&
+        !!window.localStorage &&
+        window.localStorage.getItem('ganttflow_pro_state_v2') !== null
+      );
+    } catch {
+      return false;
+    }
+  })();
+
+  if (!hasPrimaryState) {
+    return { removedKeys };
+  }
+
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      for (const legacyKey of [IDB_KEY_SCENARIOS, LEGACY_KEY_STATE_V1]) {
+        if (window.localStorage.getItem(legacyKey) !== null) {
+          window.localStorage.removeItem(legacyKey);
+          removedKeys.push(`ls:${legacyKey}`);
+        }
+      }
+    }
+  } catch {
+    // ignore localStorage cleanup errors
+  }
+
+  if (isIndexedDbAvailable()) {
+    try {
+      const existingScenarios = await idbGet<unknown>(IDB_KEY_SCENARIOS);
+      if (existingScenarios !== null) {
+        const deleted = await idbDelete(IDB_KEY_SCENARIOS);
+        if (deleted) {
+          removedKeys.push(`idb:${IDB_KEY_SCENARIOS}`);
+        }
+      }
+    } catch {
+      // ignore IndexedDB cleanup errors
+    }
+  }
+
+  return { removedKeys };
 }
 
 export async function migrateKeyFromLocalStorageToIdb<T>(
@@ -312,24 +400,30 @@ export function formatBytesEs(bytes: number): string {
   return `${gb.toFixed(2)} GB`;
 }
 
-function classifyStorageKeyLabel(key: string): string {
-  if (key === 'ganttflow_pro_state_v2' || key === 'ganttflow_pro_state_v1') {
-    return 'Plan Gantt actual';
+function classifyStorageKeyModule(
+  key: string
+): { moduleId: ExportModuleId; label: string } | null {
+  if (key === IDB_KEY_SCENARIOS) return null; // Legacy redundant key, excluded from logical breakdown
+  if (key === 'ganttflow_pro_state_v2' || key === LEGACY_KEY_STATE_V1) {
+    return { moduleId: 'plan', label: 'Plan Gantt actual' };
   }
-  if (key === IDB_KEY_FREE_NOTES) return 'Notas Libres';
+  if (key === IDB_KEY_FREE_NOTES) {
+    return { moduleId: 'freeNotes', label: 'Notas Libres' };
+  }
   if (key === IDB_KEY_HISTORY || key === 'ganttflow_pro_history_index_v1') {
-    return 'Historial de cambios';
+    return { moduleId: 'history', label: 'Historial de cambios' };
   }
-  if (key === IDB_KEY_SCENARIOS) return 'Escenarios guardados';
   if (key === IDB_KEY_COMMITS || key === IDB_KEY_COMMIT_BASELINE) {
-    return 'Commits / Baseline';
+    return { moduleId: 'commits', label: 'Commits / Baseline' };
   }
-  if (key === 'ganttflow_pro_releases_v1') return 'Releases';
-  return 'Preferencias y filtros';
+  if (key === 'ganttflow_pro_releases_v1') {
+    return { moduleId: 'releases', label: 'Releases' };
+  }
+  return { moduleId: 'preferences', label: 'Preferencias y filtros' };
 }
 
 export function computeStorageDiagnosticsFromEntries(
-  lsEntries: Array<{ key: string; bytes: number }>,
+  lsEntries: Array<{ key: string; bytes: number; quotaBytes?: number }>,
   idbEntries: Array<{ key: string; bytes: number }>,
   options: {
     indexedDbAvailable?: boolean;
@@ -340,29 +434,60 @@ export function computeStorageDiagnosticsFromEntries(
   let localStorageBytes = 0;
   let indexedDbBytes = 0;
 
-  const grouped = new Map<string, StorageBreakdownEntry>();
-  const addEntry = (key: string, bytes: number, engine: 'indexedDB' | 'localStorage') => {
-    const label = classifyStorageKeyLabel(key);
-    const mapKey = `${engine}::${label}`;
-    const existing = grouped.get(mapKey);
+  const hasIdbFreeNotes = idbEntries.some((item) => item.key === IDB_KEY_FREE_NOTES);
+  const hasLsFreeNotes = lsEntries.some((item) => item.key === IDB_KEY_FREE_NOTES);
+
+  const grouped = new Map<ExportModuleId, StorageBreakdownEntry>();
+  const addEntry = (
+    key: string,
+    bytes: number,
+    engine: 'indexedDB' | 'localStorage',
+    hasLocalCache?: boolean
+  ) => {
+    const meta = classifyStorageKeyModule(key);
+    if (!meta) return;
+    const existing = grouped.get(meta.moduleId);
     if (existing) {
       existing.bytes += bytes;
+      if (engine === 'indexedDB') {
+        existing.engine = 'indexedDB';
+      }
+      if (hasLocalCache) {
+        existing.hasLocalCache = true;
+      }
     } else {
-      grouped.set(mapKey, { key, label, engine, bytes });
+      grouped.set(meta.moduleId, {
+        key,
+        moduleId: meta.moduleId,
+        label: meta.label,
+        engine,
+        bytes,
+        ...(hasLocalCache ? { hasLocalCache: true } : {}),
+      });
     }
   };
 
   for (const item of lsEntries) {
-    localStorageBytes += item.bytes;
+    localStorageBytes += item.quotaBytes ?? item.bytes;
+    // Deduplicate Free Notes synchronous LS mirror when IndexedDB already holds the canonical copy
+    if (item.key === IDB_KEY_FREE_NOTES && hasIdbFreeNotes) {
+      continue;
+    }
     addEntry(item.key, item.bytes, 'localStorage');
   }
 
   for (const item of idbEntries) {
     indexedDbBytes += item.bytes;
-    addEntry(item.key, item.bytes, 'indexedDB');
+    addEntry(
+      item.key,
+      item.bytes,
+      'indexedDB',
+      item.key === IDB_KEY_FREE_NOTES && hasLsFreeNotes
+    );
   }
 
   const breakdown = Array.from(grouped.values()).sort((a, b) => b.bytes - a.bytes);
+  const totalLogicalBytes = breakdown.reduce((sum, entry) => sum + entry.bytes, 0);
   const localStoragePercent = Math.min(
     100,
     Math.round((localStorageBytes / LOCAL_STORAGE_QUOTA_BYTES) * 1000) / 10
@@ -374,6 +499,7 @@ export function computeStorageDiagnosticsFromEntries(
     localStorageQuotaBytes: LOCAL_STORAGE_QUOTA_BYTES,
     localStoragePercent,
     indexedDbBytes,
+    totalLogicalBytes,
     browserUsageBytes: options.browserUsageBytes ?? null,
     browserQuotaBytes: options.browserQuotaBytes ?? null,
     breakdown,
@@ -381,16 +507,19 @@ export function computeStorageDiagnosticsFromEntries(
 }
 
 export async function collectStorageDiagnostics(): Promise<StorageDiagnosticsSnapshot> {
-  const lsEntries: Array<{ key: string; bytes: number }> = [];
+  const lsEntries: Array<{ key: string; bytes: number; quotaBytes: number }> = [];
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       for (let i = 0; i < window.localStorage.length; i += 1) {
         const key = window.localStorage.key(i);
         if (!key) continue;
         const val = window.localStorage.getItem(key) ?? '';
+        // Only include app keys in logical breakdown, while counting actual LS quota
+        if (!key.startsWith('ganttflow')) continue;
         lsEntries.push({
           key,
-          bytes: (key.length + val.length) * 2,
+          bytes: utf8ByteLength(val),
+          quotaBytes: (key.length + val.length) * 2,
         });
       }
     }
