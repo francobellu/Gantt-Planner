@@ -321,7 +321,7 @@ interface GanttWorkspaceProps {
     position: 'before' | 'after' | 'merge';
   } | null;
   initialContextMenu?: {
-    type: 'project' | 'task';
+    type: 'project' | 'task' | 'multi';
     id: string;
     x: number;
     y: number;
@@ -820,6 +820,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     y: number;
   } | null>(null);
   const [focusedProjectInputId, setFocusedProjectInputId] = useState<string | null>(null);
+  const [editingProjectNameDraft, setEditingProjectNameDraft] = useState<{
+    id: string;
+    value: string;
+  } | null>(null);
   const [tableSearchQuery, setTableSearchQuery] = useState<string>(
     initialSearchQuery || persistedState?.tableSearchQuery || ''
   );
@@ -2289,6 +2293,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
 
   // Track focused task input in the table so full name is editable when focused
   const [focusedTaskInputId, setFocusedTaskInputId] = useState<string | null>(null);
+  const [editingTaskNameDraft, setEditingTaskNameDraft] = useState<{
+    id: string;
+    value: string;
+  } | null>(null);
 
   // Inline Project Creation state
   const [isCreatingProject, setIsCreatingProject] = useState<boolean>(false);
@@ -2490,7 +2498,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   const dragOverReleaseRef = useRef<string | null>(null);
 
   const [contextMenu, setContextMenu] = useState<{
-    type: 'project' | 'task';
+    type: 'project' | 'task' | 'multi';
     id: string;
     x: number;
     y: number;
@@ -8179,10 +8187,12 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                           focusedProjectInputId === group.project.id ||
                           hoveredNameId === group.project.id;
                         const isTableWrapProjectName = viewFormat === 'table' && !isFixedRowHeight;
-                        const displayProjectName =
-                          isProjectNameExpanded || !group.project.name || group.project.name.length <= displayTruncateLimit
-                            ? group.project.name || 'Proyecto'
-                            : group.project.name.slice(0, displayTruncateLimit) + '…';
+                        const isEditingProjectDraft = editingProjectNameDraft?.id === group.project.id;
+                        const displayProjectName = isEditingProjectDraft
+                          ? editingProjectNameDraft.value
+                          : isProjectNameExpanded || !group.project.name || group.project.name.length <= displayTruncateLimit
+                          ? group.project.name || 'Proyecto'
+                          : group.project.name.slice(0, displayTruncateLimit) + '…';
 
                         const isProjectSelected = effectiveSelectedProjectId === group.project.id;
                         const isProjectMultiSelected = multiSelectedProjectIds.has(group.project.id);
@@ -8240,12 +8250,19 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                             onContextMenu={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
-                              setContextMenu({
-                                type: 'project',
-                                id: group.project.id,
-                                x: e.clientX,
-                                y: e.clientY,
-                              });
+                              const isMulti =
+                                multiSelectedProjectIds.size + multiSelectedItemIds.size >= 2 &&
+                                multiSelectedProjectIds.has(group.project.id);
+                              setContextMenu(
+                                isMulti
+                                  ? { type: 'multi', id: 'multi', x: e.clientX, y: e.clientY }
+                                  : {
+                                      type: 'project',
+                                      id: group.project.id,
+                                      x: e.clientX,
+                                      y: e.clientY,
+                                    }
+                              );
                             }}
                             onClick={(e) => {
                               if (e.metaKey || e.ctrlKey || e.shiftKey) {
@@ -8411,25 +8428,57 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                     {isTableWrapProjectName ? `${displayProjectName}\u200B` : displayProjectName}
                                   </span>
                                   {(() => {
-                                    const handleProjChange = (raw: string) =>
-                                      guardedUpdateProject(
-                                        { ...group.project, name: raw.replace(/[\r\n]+/g, ' ') },
-                                        'renombrar proyecto bloqueado'
-                                      );
+                                    const handleProjFocus = () => {
+                                      setFocusedProjectInputId(group.project.id);
+                                      setEditingProjectNameDraft({
+                                        id: group.project.id,
+                                        value: group.project.name || '',
+                                      });
+                                    };
+                                    const handleProjChange = (raw: string) => {
+                                      if (!guardProjectUnlocked(group.project.id, 'renombrar proyecto bloqueado')) {
+                                        return;
+                                      }
+                                      setEditingProjectNameDraft({
+                                        id: group.project.id,
+                                        value: raw.replace(/[\r\n]+/g, ' '),
+                                      });
+                                    };
                                     const handleProjBlur = (raw: string) => {
                                       setFocusedProjectInputId(null);
-                                      if (group.project.locked) return;
+                                      const wasCancelled = editingProjectNameDraft?.id !== group.project.id;
+                                      setEditingProjectNameDraft((prev) =>
+                                        prev?.id === group.project.id ? null : prev
+                                      );
+                                      if (wasCancelled || group.project.locked) return;
                                       const trimmed = raw.replace(/[\r\n]+/g, ' ').trim();
                                       if (!trimmed) {
-                                        guardedUpdateProject(
-                                          { ...group.project, name: `Proyecto ${group.projectIndex}` },
-                                          'renombrar proyecto bloqueado'
-                                        );
+                                        const fallbackName =
+                                          group.project.name?.trim() || `Proyecto ${group.projectIndex}`;
+                                        if (fallbackName !== group.project.name) {
+                                          guardedUpdateProject(
+                                            { ...group.project, name: fallbackName },
+                                            'renombrar proyecto bloqueado'
+                                          );
+                                        }
                                       } else if (trimmed !== group.project.name) {
                                         guardedUpdateProject(
                                           { ...group.project, name: trimmed },
                                           'renombrar proyecto bloqueado'
                                         );
+                                      }
+                                    };
+                                    const handleProjKeyDown = (
+                                      e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>
+                                    ) => {
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        e.currentTarget.blur();
+                                      } else if (e.key === 'Escape') {
+                                        e.preventDefault();
+                                        setEditingProjectNameDraft(null);
+                                        setFocusedProjectInputId(null);
+                                        e.currentTarget.blur();
                                       }
                                     };
                                     const commonClass = `col-start-1 row-start-1 w-full min-w-[24px] bg-transparent font-bold text-[#0C0C09] dark:text-white focus:bg-white dark:focus:bg-zinc-800 px-1.5 py-0.5 rounded-[2px] outline-none focus:ring-1 focus:ring-indigo-500 transition-all ${
@@ -8440,13 +8489,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                         rows={1}
                                         value={displayProjectName}
                                         style={{ resize: 'none' }}
-                                        onFocus={() => setFocusedProjectInputId(group.project.id)}
-                                        onKeyDown={(e) => {
-                                          if (e.key === 'Enter') {
-                                            e.preventDefault();
-                                            e.currentTarget.blur();
-                                          }
-                                        }}
+                                        onFocus={handleProjFocus}
+                                        onKeyDown={handleProjKeyDown}
                                         onChange={(e) => handleProjChange(e.target.value)}
                                         onBlur={(e) => handleProjBlur(e.target.value)}
                                         className={`${commonClass} h-full overflow-hidden whitespace-pre-wrap break-words leading-snug`}
@@ -8457,7 +8501,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                       <input
                                         type="text"
                                         value={displayProjectName}
-                                        onFocus={() => setFocusedProjectInputId(group.project.id)}
+                                        onFocus={handleProjFocus}
+                                        onKeyDown={handleProjKeyDown}
                                         onChange={(e) => handleProjChange(e.target.value)}
                                         onBlur={(e) => handleProjBlur(e.target.value)}
                                         className={commonClass}
@@ -8608,12 +8653,24 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   const rect = e.currentTarget.getBoundingClientRect();
-                                  setContextMenu({
-                                    type: 'project',
-                                    id: group.project.id,
-                                    x: rect.right - 220,
-                                    y: rect.bottom + 4,
-                                  });
+                                  const isMulti =
+                                    multiSelectedProjectIds.size + multiSelectedItemIds.size >= 2 &&
+                                    multiSelectedProjectIds.has(group.project.id);
+                                  setContextMenu(
+                                    isMulti
+                                      ? {
+                                          type: 'multi',
+                                          id: 'multi',
+                                          x: rect.right - 220,
+                                          y: rect.bottom + 4,
+                                        }
+                                      : {
+                                          type: 'project',
+                                          id: group.project.id,
+                                          x: rect.right - 220,
+                                          y: rect.bottom + 4,
+                                        }
+                                  );
                                 }}
                                 className="p-1 rounded hover:bg-black/5 dark:hover:bg-white/10 text-slate-400 hover:text-[#0C0C09] dark:hover:text-white transition cursor-pointer opacity-70 group-hover:opacity-100"
                                 title="Acciones del proyecto (o clic derecho en la fila)"
@@ -8892,12 +8949,19 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                           onContextMenu={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
-                            setContextMenu({
-                              type: 'task',
-                              id: item.id,
-                              x: e.clientX,
-                              y: e.clientY,
-                            });
+                            const isMulti =
+                              multiSelectedProjectIds.size + multiSelectedItemIds.size >= 2 &&
+                              (multiSelectedItemIds.has(item.id) || effectiveMultiItemIds.has(item.id));
+                            setContextMenu(
+                              isMulti
+                                ? { type: 'multi', id: 'multi', x: e.clientX, y: e.clientY }
+                                : {
+                                    type: 'task',
+                                    id: item.id,
+                                    x: e.clientX,
+                                    y: e.clientY,
+                                  }
+                            );
                           }}
                           onDragStart={(e) => handleDragRowStart(e, item.id)}
                           onDragEnd={handleDragRowEnd}
@@ -8996,10 +9060,12 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 focusedTaskInputId === item.id ||
                                 hoveredNameId === item.id;
                               const isTableWrapTaskName = viewFormat === 'table' && !isFixedRowHeight;
-                              const displayTaskName =
-                                isTaskNameExpanded || !item.name || item.name.length <= displayTruncateLimit
-                                  ? item.name || 'Tarea'
-                                  : item.name.slice(0, displayTruncateLimit) + '…';
+                              const isEditingTaskDraft = editingTaskNameDraft?.id === item.id;
+                              const displayTaskName = isEditingTaskDraft
+                                ? editingTaskNameDraft.value
+                                : isTaskNameExpanded || !item.name || item.name.length <= displayTruncateLimit
+                                ? item.name || 'Tarea'
+                                : item.name.slice(0, displayTruncateLimit) + '…';
 
                               return (
                                 <TaskRowHeader
@@ -9082,26 +9148,40 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                       {isTableWrapTaskName ? `${displayTaskName}\u200B` : displayTaskName}
                                     </span>
                                     {(() => {
-                                      const handleTaskChange = (raw: string) =>
-                                        guardedUpdateItem(
-                                          { ...item, name: raw.replace(/[\r\n]+/g, ' ') },
-                                          false
-                                        );
+                                      const handleTaskFocus = () => {
+                                        setFocusedTaskInputId(item.id);
+                                        setEditingTaskNameDraft({
+                                          id: item.id,
+                                          value: item.name || '',
+                                        });
+                                      };
+                                      const handleTaskChange = (raw: string) => {
+                                        if (!guardProjectUnlocked(item.projectId, 'renombrar tarea de proyecto bloqueado')) {
+                                          return;
+                                        }
+                                        setEditingTaskNameDraft({
+                                          id: item.id,
+                                          value: raw.replace(/[\r\n]+/g, ' '),
+                                        });
+                                      };
                                       const handleTaskBlur = (raw: string) => {
                                         setFocusedTaskInputId(null);
-                                        if (group.project.locked) return;
+                                        const wasCancelled = editingTaskNameDraft?.id !== item.id;
+                                        setEditingTaskNameDraft((prev) =>
+                                          prev?.id === item.id ? null : prev
+                                        );
+                                        if (wasCancelled || group.project.locked) return;
                                         const trimmed = raw.replace(/[\r\n]+/g, ' ').trim();
                                         if (!trimmed) {
-                                          guardedUpdateItem(
-                                            {
-                                              ...item,
-                                              name:
-                                                item.type === 'milestone'
-                                                  ? 'Nuevo Hito'
-                                                  : 'Nueva Tarea',
-                                            },
-                                            false
-                                          );
+                                          const fallbackName =
+                                            item.name?.trim() ||
+                                            (item.type === 'milestone' ? 'Nuevo Hito' : 'Nueva Tarea');
+                                          if (fallbackName !== item.name) {
+                                            guardedUpdateItem(
+                                              { ...item, name: fallbackName },
+                                              false
+                                            );
+                                          }
                                         } else if (
                                           trimmed !== item.name ||
                                           isReleaseAssociatedTask({ name: trimmed, assignee: item.assignee })
@@ -9140,6 +9220,19 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                           }
                                         }
                                       };
+                                      const handleTaskKeyDown = (
+                                        e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>
+                                      ) => {
+                                        if (e.key === 'Enter') {
+                                          e.preventDefault();
+                                          e.currentTarget.blur();
+                                        } else if (e.key === 'Escape') {
+                                          e.preventDefault();
+                                          setEditingTaskNameDraft(null);
+                                          setFocusedTaskInputId(null);
+                                          e.currentTarget.blur();
+                                        }
+                                      };
                                       const commonClass = `col-start-1 row-start-1 w-full min-w-[24px] bg-transparent text-xs font-medium text-[#0C0C09] dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-800 px-1.5 py-0.5 rounded-[2px] outline-none focus:ring-1 focus:ring-[#0C0C09] ${
                                         draggingRowId ? 'pointer-events-none' : ''
                                       }`;
@@ -9148,13 +9241,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                           rows={1}
                                           value={displayTaskName}
                                           style={{ resize: 'none' }}
-                                          onFocus={() => setFocusedTaskInputId(item.id)}
-                                          onKeyDown={(e) => {
-                                            if (e.key === 'Enter') {
-                                              e.preventDefault();
-                                              e.currentTarget.blur();
-                                            }
-                                          }}
+                                          onFocus={handleTaskFocus}
+                                          onKeyDown={handleTaskKeyDown}
                                           onChange={(e) => handleTaskChange(e.target.value)}
                                           onBlur={(e) => handleTaskBlur(e.target.value)}
                                           className={`${commonClass} h-full overflow-hidden whitespace-pre-wrap break-words leading-snug`}
@@ -9165,7 +9253,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                         <input
                                           type="text"
                                           value={displayTaskName}
-                                          onFocus={() => setFocusedTaskInputId(item.id)}
+                                          onFocus={handleTaskFocus}
+                                          onKeyDown={handleTaskKeyDown}
                                           onChange={(e) => handleTaskChange(e.target.value)}
                                           onBlur={(e) => handleTaskBlur(e.target.value)}
                                           className={commonClass}
@@ -9337,12 +9426,24 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   const rect = e.currentTarget.getBoundingClientRect();
-                                  setContextMenu({
-                                    type: 'task',
-                                    id: item.id,
-                                    x: rect.right - 220,
-                                    y: rect.bottom + 4,
-                                  });
+                                  const isMulti =
+                                    multiSelectedProjectIds.size + multiSelectedItemIds.size >= 2 &&
+                                    (multiSelectedItemIds.has(item.id) || effectiveMultiItemIds.has(item.id));
+                                  setContextMenu(
+                                    isMulti
+                                      ? {
+                                          type: 'multi',
+                                          id: 'multi',
+                                          x: rect.right - 220,
+                                          y: rect.bottom + 4,
+                                        }
+                                      : {
+                                          type: 'task',
+                                          id: item.id,
+                                          x: rect.right - 220,
+                                          y: rect.bottom + 4,
+                                        }
+                                  );
                                 }}
                                 className="p-1 rounded-[2px] hover:bg-black/5 dark:hover:bg-white/10 text-[#6B6B66] hover:text-[#0C0C09] dark:hover:text-white transition cursor-pointer opacity-70 group-hover:opacity-100"
                                 title="Acciones del ítem (o clic derecho en la fila)"
@@ -12093,6 +12194,26 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
 
             <button
               type="button"
+              data-testid="multi-select-actions-menu-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                const rect = e.currentTarget.getBoundingClientRect();
+                setContextMenu({
+                  type: 'multi',
+                  id: 'multi',
+                  x: rect.left,
+                  y: Math.max(8, rect.top - 320),
+                });
+              }}
+              title="Abrir menú de acciones para los elementos seleccionados"
+              className="flex items-center gap-1 px-2 py-1 rounded-[4px] border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-950 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 transition cursor-pointer"
+            >
+              <MoreHorizontal className="w-3.5 h-3.5" />
+              <span>Acciones</span>
+            </button>
+
+            <button
+              type="button"
               data-testid="multi-select-clear"
               onClick={clearMultiSelection}
               className="ml-1 px-2 py-1 rounded-[4px] text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
@@ -12309,6 +12430,295 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           const maxTop = typeof window !== 'undefined' ? Math.max(8, window.innerHeight - 340) : 500;
           const menuLeft = Math.max(8, Math.min(contextMenu.x, maxLeft));
           const menuTop = Math.max(8, Math.min(contextMenu.y, maxTop));
+
+          if (contextMenu.type === 'multi') {
+            const lockedProjSet = new Set(projects.filter((p) => p.locked).map((p) => p.id));
+            const selectedProjectsList = projects.filter((p) => multiSelectedProjectIds.has(p.id));
+            const selectedItemsList = items.filter((it) => effectiveMultiItemIds.has(it.id));
+            const directSelectedItemsList = items.filter((it) => multiSelectedItemIds.has(it.id));
+            const unlockedProjects = selectedProjectsList.filter((p) => !p.locked);
+            const unlockedItems = selectedItemsList.filter(
+              (it) => !it.projectId || !lockedProjSet.has(it.projectId)
+            );
+            const unlockedDirectItems = directSelectedItemsList.filter(
+              (it) => !it.projectId || !lockedProjSet.has(it.projectId)
+            );
+            const anyHidden = unlockedItems.some((it) => it.hidden);
+            const anyVisible = unlockedItems.some((it) => !it.hidden);
+            const anyProjectUnlocked = selectedProjectsList.some((p) => !p.locked);
+            const anyProjectLocked = selectedProjectsList.some((p) => p.locked);
+
+            const summaryParts: string[] = [];
+            if (selectedProjectsList.length > 0) {
+              summaryParts.push(
+                `${selectedProjectsList.length} ${
+                  selectedProjectsList.length === 1 ? 'proyecto' : 'proyectos'
+                }`
+              );
+            }
+            if (selectedItemsList.length > 0) {
+              summaryParts.push(
+                `${selectedItemsList.length} ${
+                  selectedItemsList.length === 1 ? 'ítem' : 'ítems'
+                }`
+              );
+            }
+            const summaryLabel = summaryParts.join(' · ') || 'Selección múltiple';
+
+            const applyBatchVisibility = (hidden: boolean) => {
+              const targetIds = new Set(unlockedItems.map((it) => it.id));
+              if (targetIds.size === 0) return;
+              const nextItems = items.map((it) =>
+                targetIds.has(it.id) ? { ...it, hidden } : it
+              );
+              if (onUpdateItems) {
+                onUpdateItems(nextItems, {
+                  actionType: 'edit_item',
+                  actionLabel: hidden ? 'Ocultar Múltiple' : 'Mostrar Múltiple',
+                  description: `${hidden ? 'Ocultar' : 'Mostrar'} ${targetIds.size} ítem(s) en el diagrama`,
+                });
+              } else {
+                for (const it of nextItems) {
+                  if (targetIds.has(it.id)) onUpdateItem(it, false);
+                }
+              }
+              setContextMenu(null);
+            };
+
+            const applyBatchColor = (colorValue: TaskColor) => {
+              for (const proj of unlockedProjects) {
+                guardedChangeProjectColor(proj.id, colorValue);
+              }
+              const itemsToRecolor =
+                unlockedProjects.length > 0 ? unlockedDirectItems : unlockedItems;
+              if (itemsToRecolor.length > 0) {
+                const targetIds = new Set(itemsToRecolor.map((it) => it.id));
+                const nextItems = items.map((it) =>
+                  targetIds.has(it.id) ? { ...it, color: colorValue } : it
+                );
+                if (onUpdateItems) {
+                  onUpdateItems(nextItems, {
+                    actionType: 'edit_item',
+                    actionLabel: 'Color Múltiple',
+                    description: `Cambiar color de ${targetIds.size} ítem(s)`,
+                  });
+                } else {
+                  for (const it of nextItems) {
+                    if (targetIds.has(it.id)) onUpdateItem(it, false);
+                  }
+                }
+              }
+              setContextMenu(null);
+            };
+
+            const applyBatchDelete = () => {
+              const deletedProjIds = new Set<string>();
+              if (onDeleteProject) {
+                for (const proj of unlockedProjects) {
+                  deletedProjIds.add(proj.id);
+                  guardedDeleteProject(proj.id);
+                }
+              }
+              for (const it of unlockedDirectItems) {
+                if (it.projectId && deletedProjIds.has(it.projectId)) continue;
+                guardedDeleteItem(it.id);
+              }
+              clearMultiSelection();
+              setContextMenu(null);
+            };
+
+            const deletableCount =
+              (onDeleteProject ? unlockedProjects.length : 0) +
+              unlockedDirectItems.filter(
+                (it) => !(onDeleteProject && unlockedProjects.some((p) => p.id === it.projectId))
+              ).length;
+
+            return (
+              <div
+                data-testid="wbs-context-menu"
+                data-context-type="multi"
+                style={{ left: menuLeft, top: menuTop }}
+                onClick={(e) => e.stopPropagation()}
+                className="fixed z-[110] w-64 bg-white dark:bg-zinc-900 border border-[#0C0C09] dark:border-zinc-700 rounded-[6px] shadow-2xl py-1.5 text-xs text-[#0C0C09] dark:text-zinc-100 select-none"
+              >
+                <div className="px-3 py-1.5 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between gap-2">
+                  <span className="font-bold truncate">{summaryLabel}</span>
+                  <span className="text-[10px] font-mono text-indigo-600 dark:text-indigo-400 uppercase shrink-0">
+                    Múltiple
+                  </span>
+                </div>
+
+                {effectiveMultiItemIds.size > 0 && (
+                  <div className="px-3 py-2 border-b border-slate-200 dark:border-zinc-800">
+                    <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center gap-1.5">
+                      <MoveHorizontal className="w-3 h-3" />
+                      <span>Desplazar fechas</span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1">
+                      {[
+                        { label: '-7d', days: -7 },
+                        { label: '-1d', days: -1 },
+                        { label: '+1d', days: 1 },
+                        { label: '+7d', days: 7 },
+                      ].map((step) => (
+                        <button
+                          key={step.label}
+                          type="button"
+                          data-testid={`multi-context-shift-${step.days}`}
+                          onClick={() => {
+                            shiftItemsByDays(
+                              effectiveMultiItemIds,
+                              step.days,
+                              `mover selección múltiple (${step.label})`
+                            );
+                            setContextMenu(null);
+                          }}
+                          className="px-1.5 py-1 rounded-[4px] border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-700 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-300 font-mono text-[11px] font-semibold transition cursor-pointer"
+                        >
+                          {step.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {anyVisible && (
+                  <button
+                    type="button"
+                    data-testid="multi-context-hide-btn"
+                    onClick={() => applyBatchVisibility(true)}
+                    className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+                  >
+                    <EyeOff className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                    <span>Ocultar del diagrama</span>
+                  </button>
+                )}
+
+                {anyHidden && (
+                  <button
+                    type="button"
+                    data-testid="multi-context-show-btn"
+                    onClick={() => applyBatchVisibility(false)}
+                    className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <span>Mostrar en el diagrama</span>
+                  </button>
+                )}
+
+                {anyProjectUnlocked && (
+                  <button
+                    type="button"
+                    data-testid="multi-context-lock-projects-btn"
+                    onClick={() => {
+                      for (const proj of selectedProjectsList) {
+                        if (!proj.locked) handleToggleProjectLock(proj, true);
+                      }
+                      setContextMenu(null);
+                    }}
+                    className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+                  >
+                    <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                    <span>Bloquear proyectos</span>
+                  </button>
+                )}
+
+                {anyProjectLocked && (
+                  <button
+                    type="button"
+                    data-testid="multi-context-unlock-projects-btn"
+                    onClick={() => {
+                      for (const proj of selectedProjectsList) {
+                        if (proj.locked) handleToggleProjectLock(proj, false);
+                      }
+                      setContextMenu(null);
+                    }}
+                    className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+                  >
+                    <Unlock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <span>Desbloquear proyectos</span>
+                  </button>
+                )}
+
+                {(unlockedProjects.length > 0 || unlockedItems.length > 0) && (
+                  <>
+                    <div className="my-1 border-t border-slate-200 dark:border-zinc-800" />
+                    <div className="px-3 py-1.5" data-testid="multi-context-color-picker">
+                      <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center gap-1.5">
+                        <Palette className="w-3 h-3" />
+                        <span>
+                          {unlockedProjects.length > 0 && unlockedDirectItems.length === 0
+                            ? 'Color de proyectos'
+                            : 'Color de selección'}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-5 gap-1.5">
+                        {PROJECT_COLORS.map((c) => (
+                          <button
+                            key={c.value}
+                            type="button"
+                            data-testid={`multi-context-color-${c.value}`}
+                            onClick={() => applyBatchColor(c.value)}
+                            title={c.value}
+                            className={`w-5 h-5 rounded-full ${c.bg} flex items-center justify-center transition cursor-pointer hover:scale-110`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {multiSelectedProjectIds.size === 0 && unlockedDirectItems.length > 0 && (
+                  <>
+                    <div className="my-1 border-t border-slate-200 dark:border-zinc-800" />
+                    <button
+                      type="button"
+                      data-testid="multi-context-duplicate-btn"
+                      onClick={() => {
+                        for (const it of unlockedDirectItems) {
+                          guardedDuplicateItem(it);
+                        }
+                        setContextMenu(null);
+                      }}
+                      className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+                    >
+                      <Copy className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                      <span>Duplicar {unlockedDirectItems.length} ítems</span>
+                    </button>
+                  </>
+                )}
+
+                {deletableCount > 0 && (
+                  <>
+                    <div className="my-1 border-t border-slate-200 dark:border-zinc-800" />
+                    <button
+                      type="button"
+                      data-testid="multi-context-delete-btn"
+                      onClick={applyBatchDelete}
+                      className="w-full px-3 py-1.5 text-left hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center gap-2 cursor-pointer font-medium"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>Eliminar selección ({deletableCount})</span>
+                    </button>
+                  </>
+                )}
+
+                <div className="my-1 border-t border-slate-200 dark:border-zinc-800" />
+                <button
+                  type="button"
+                  data-testid="multi-context-clear-btn"
+                  onClick={() => {
+                    clearMultiSelection();
+                    setContextMenu(null);
+                  }}
+                  className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500 dark:text-zinc-400 flex items-center gap-2 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5 shrink-0" />
+                  <span>Limpiar selección</span>
+                </button>
+              </div>
+            );
+          }
 
           if (contextMenu.type === 'project') {
             const targetProject = projects.find((p) => p.id === contextMenu.id);

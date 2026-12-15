@@ -1557,19 +1557,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                     type="text"
                     data-testid={`sidebar-edit-name-${selectedTask.id}`}
                     value={taskName}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setTaskName(val);
-                      if (val.trim()) {
-                        applyTaskUpdate(
-                          {
-                            name: val,
-                            url: resolveElementUrl({ name: val, url: selectedTask.url }),
-                          },
-                          false
-                        );
-                      }
-                    }}
+                    onChange={(e) => setTaskName(e.target.value)}
                     onBlur={() => {
                       const trimmed = taskName.trim() || selectedTask.name;
                       setTaskName(trimmed);
@@ -1585,6 +1573,10 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                     }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
+                        e.preventDefault();
+                        (e.currentTarget as HTMLInputElement).blur();
+                      } else if (e.key === 'Escape') {
+                        setTaskName(selectedTask.name);
                         (e.currentTarget as HTMLInputElement).blur();
                       }
                     }}
@@ -2415,6 +2407,10 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                     }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
+                        e.preventDefault();
+                        (e.currentTarget as HTMLInputElement).blur();
+                      } else if (e.key === 'Escape') {
+                        setProjName(selectedProject.name);
                         (e.currentTarget as HTMLInputElement).blur();
                       }
                     }}

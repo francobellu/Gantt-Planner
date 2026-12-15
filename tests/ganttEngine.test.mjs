@@ -4509,7 +4509,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.65.0', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.65.1', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5324,7 +5324,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.65.0', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.65.1', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5498,7 +5498,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.65.0', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.65.1', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6022,8 +6022,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.65.0
-  assert.equal(pkg.version, '1.65.0', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.65.1
+  assert.equal(pkg.version, '1.65.1', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6113,7 +6113,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.65.0', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.65.1', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6177,7 +6177,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.65.0') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.65.0');
+    assert.ok(settingsHtml.includes('v1.65.1') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.65.1');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6313,14 +6313,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.65.0');
+    assert.strictEqual(mod.APP_VERSION, '1.65.1');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.65.0', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.65.1', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.65.0 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.65.1 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -8065,7 +8065,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.65.0', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.65.1', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8266,7 +8266,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.65.0', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.65.1', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8347,8 +8347,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.65.0 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.65.0 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.65.1 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.65.1 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8359,7 +8359,7 @@ test('Test 75: v1.65.0 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.65.0', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.65.1', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8421,9 +8421,9 @@ test('Test 75: v1.65.0 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.65.0', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.65.0', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.65.0 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.65.1', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.65.1', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.65.1 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8620,7 +8620,7 @@ test('Test 75: v1.65.0 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.65.0 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.65.1 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -19982,5 +19982,144 @@ test('Storage cleanup, UTF-8 deduplicated diagnostics, modular backup export/imp
     await fs.unlink(tmpIdb).catch(() => {});
     await fs.unlink(tmpBackup).catch(() => {});
     await fs.unlink(tmpSettings).catch(() => {});
+  }
+});
+
+test('Name editing preserves trailing spaces/empty draft while typing & multi-selection popup context menu', async () => {
+  const fs = await import('node:fs/promises');
+  const { pathToFileURL } = await import('node:url');
+  const esbuild = await import('esbuild');
+  const React = (await import('react')).default;
+  const { renderToString } = await import('react-dom/server');
+
+  const suffix = `${process.pid}-${Date.now()}`;
+  const tmpGantt = path.resolve(__dirname, `.tmp-gantt-multi-menu-${suffix}.mjs`);
+
+  try {
+    // 1. Source verification for draft-based inline & sidebar name editing (allows trailing spaces & clearing text)
+    const ganttSrc = await fs.readFile(
+      path.resolve(__dirname, '../src/components/GanttWorkspace.tsx'),
+      'utf8'
+    );
+    const panelSrc = await fs.readFile(
+      path.resolve(__dirname, '../src/components/RightSidePanel.tsx'),
+      'utf8'
+    );
+
+    assert.ok(
+      ganttSrc.includes('editingTaskNameDraft') && ganttSrc.includes('editingProjectNameDraft'),
+      'GanttWorkspace must maintain local draft state while editing task/project names inline'
+    );
+    assert.ok(
+      ganttSrc.includes("else if (e.key === 'Escape')"),
+      'GanttWorkspace inline name inputs must support Escape to cancel draft'
+    );
+    assert.ok(
+      panelSrc.includes('onChange={(e) => setTaskName(e.target.value)}'),
+      'RightSidePanel task name input must update local state onChange without trimming mid-typing'
+    );
+
+    // 2. SSR verification of Multi-Selection Popup Context Menu (tasks only vs projects)
+    await esbuild.build({
+      entryPoints: [path.resolve(__dirname, '../src/components/GanttWorkspace.tsx')],
+      outfile: tmpGantt,
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      packages: 'external',
+      jsx: 'automatic',
+    });
+    const ganttMod = await import(`${pathToFileURL(tmpGantt).href}?t=${Date.now()}`);
+
+    const sampleProjects = [
+      { id: 'p1', name: 'Proyecto Alpha', color: 'indigo', locked: false },
+      { id: 'p2', name: 'Proyecto Beta', color: 'emerald', locked: false },
+    ];
+    const sampleItems = [
+      {
+        id: 't1',
+        projectId: 'p1',
+        type: 'task',
+        name: 'Tarea Uno',
+        startDate: '2026-06-01',
+        endDate: '2026-06-05',
+        duration: 5,
+        progress: 20,
+        dependencies: [],
+        wbs: '1.1',
+      },
+      {
+        id: 't2',
+        projectId: 'p1',
+        type: 'task',
+        name: 'Tarea Dos',
+        startDate: '2026-06-06',
+        endDate: '2026-06-10',
+        duration: 5,
+        progress: 40,
+        dependencies: [],
+        wbs: '1.2',
+      },
+    ];
+
+    const baseProps = {
+      projectName: 'Test',
+      projects: sampleProjects,
+      items: sampleItems,
+      zoom: 'day',
+      dayWidth: 32,
+      onChangeDayWidth: () => {},
+      onChangeZoom: () => {},
+      showTable: true,
+      onToggleTable: () => {},
+      selectedItemId: null,
+      onSelectItem: () => {},
+      onUpdateItem: () => {},
+      onUpdateProject: () => {},
+      onDeleteItem: () => {},
+      onDeleteProject: () => {},
+      onDuplicateItem: () => {},
+      onQuickAdd: () => {},
+      onMoveItem: () => {},
+      onChangeProjectColor: () => {},
+      autoCascade: false,
+      onToggleAutoCascade: () => {},
+      arrowVisibility: 'all',
+      onChangeArrowVisibility: () => {},
+      darkMode: false,
+      initialContextMenu: { type: 'multi', id: 'multi', x: 240, y: 240 },
+    };
+
+    // Case A: 2 tasks selected
+    const tasksMenuHtml = renderToString(
+      React.createElement(ganttMod.GanttWorkspace, {
+        ...baseProps,
+        initialMultiSelectedItemIds: ['t1', 't2'],
+      })
+    );
+    assert.ok(tasksMenuHtml.includes('data-context-type="multi"'), 'Must render multi-selection context menu');
+    assert.ok(tasksMenuHtml.includes('data-testid="multi-select-actions-menu-btn"'), 'Action bar must have Acciones button');
+    assert.ok(tasksMenuHtml.includes('data-testid="multi-context-shift-1"'), 'Must include date shift actions');
+    assert.ok(tasksMenuHtml.includes('data-testid="multi-context-hide-btn"'), 'Must include hide-in-diagram action');
+    assert.ok(tasksMenuHtml.includes('data-testid="multi-context-color-picker"'), 'Must include batch color picker');
+    assert.ok(tasksMenuHtml.includes('data-testid="multi-context-duplicate-btn"'), 'Must include batch duplicate for tasks');
+    assert.ok(tasksMenuHtml.includes('data-testid="multi-context-delete-btn"'), 'Must include batch delete');
+    assert.ok(tasksMenuHtml.includes('data-testid="multi-context-clear-btn"'), 'Must include clear selection');
+    assert.ok(!tasksMenuHtml.includes('Editar detalles completos'), 'Must NOT include single-item edit details option');
+    assert.ok(!tasksMenuHtml.includes('Abrir enlace'), 'Must NOT include single-item open link option');
+
+    // Case B: 2 projects selected
+    const projsMenuHtml = renderToString(
+      React.createElement(ganttMod.GanttWorkspace, {
+        ...baseProps,
+        initialMultiSelectedProjectIds: ['p1', 'p2'],
+      })
+    );
+    assert.ok(projsMenuHtml.includes('data-context-type="multi"'));
+    assert.ok(projsMenuHtml.includes('data-testid="multi-context-lock-projects-btn"'), 'Must include lock projects for multi-project selection');
+    assert.ok(!projsMenuHtml.includes('data-testid="multi-context-duplicate-btn"'), 'Must NOT show task duplicate when projects are selected');
+    assert.ok(!projsMenuHtml.includes('Añadir tarea'), 'Must NOT include single-project add task option');
+  } finally {
+    await fs.unlink(tmpGantt).catch(() => {});
   }
 });

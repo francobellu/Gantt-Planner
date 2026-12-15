@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.65.1',
+    date: '15 Dic 2026',
+    title: 'Edición fluida de nombres y menú contextual para selección múltiple',
+    isLatest: true,
+    features: [
+      'Corregida la edición de nombres de tareas y proyectos (tabla WBS y panel lateral) usando borrador local para permitir espacios al final y vaciar el texto sin perder caracteres al escribir',
+      'Añadido menú popup contextual dedicado para selección múltiple (clic derecho, botón ⋯ o botón Acciones en la barra inferior) con solo opciones aplicables a varios elementos (desplazar fechas, mostrar/ocultar, bloquear/desbloquear proyectos, color en lote, duplicar ítems y eliminar selección)',
+    ],
+  },
+  {
     version: '1.65.0',
     date: '14 Dic 2026',
     title: 'Almacenamiento limpio, monitor UTF-8 1:1 y exportación JSON modular',
-    isLatest: true,
     features: [
       'Eliminadas redundancias de almacenamiento (escenarios legacy en IDB/LS, releases duplicados en state v2 y doble conteo de Notas Libres)',
       'Unificado el monitor de almacenamiento en bytes UTF-8 reales para cuadrar 1:1 con el archivo JSON exportado',
