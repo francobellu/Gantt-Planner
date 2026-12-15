@@ -1,8 +1,12 @@
 export const FREE_NOTES_STORAGE_KEY = 'ganttflow_free_notes_v1';
 export const FREE_NOTES_PAGE_WIDTH_STORAGE_KEY = 'ganttflow_free_notes_page_width_v1';
 export const FREE_NOTES_ORG_MODE_STORAGE_KEY = 'ganttflow_free_notes_org_mode_v1';
+export const FREE_NOTES_HIERARCHY_SIZE_STORAGE_KEY = 'ganttflow_free_notes_hierarchy_size_v1';
+export const FREE_NOTES_HIERARCHY_STYLE_STORAGE_KEY = 'ganttflow_free_notes_hierarchy_style_v1';
 
 export type FreeNotesOrganizationMode = 'list' | 'hierarchy';
+export type FreeNotesHierarchySize = 'sm' | 'md' | 'lg';
+export type FreeNotesHierarchyStyle = 'plan' | 'compact';
 
 export interface FreeNotesHierarchyData {
   releases: Array<{
@@ -10,6 +14,7 @@ export interface FreeNotesHierarchyData {
     code: string;
     name: string;
     color?: string;
+    collapsed?: boolean;
     linkedNoteId?: string;
   }>;
   projects: Array<{
@@ -17,6 +22,8 @@ export interface FreeNotesHierarchyData {
     name: string;
     releaseId?: string;
     color?: string;
+    collapsed?: boolean;
+    locked?: boolean;
     projectIndex?: number;
     linkedNoteId?: string;
   }>;
@@ -25,6 +32,8 @@ export interface FreeNotesHierarchyData {
     name: string;
     projectId: string;
     type?: 'task' | 'milestone';
+    color?: string;
+    isExternal?: boolean;
     taskIndex?: number;
     linkedNoteId?: string;
   }>;
@@ -68,6 +77,25 @@ export interface FreeNote {
   linkedEntity?: FreeNoteLinkedEntity;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface FreeNotesHierarchyActions {
+  onToggleReleaseCollapse?: (releaseId: string) => void;
+  onToggleProjectCollapse?: (projectId: string) => void;
+  onMoveItem?: (
+    itemId: string,
+    targetProjectId: string,
+    targetItemId?: string,
+    position?: 'before' | 'after'
+  ) => void;
+  onAssignProjectToRelease?: (projectId: string, releaseId?: string) => void;
+  onChangeProjectColor?: (projectId: string, color: string) => void;
+  onToggleProjectLock?: (projectId: string) => void;
+  onChangeItemColor?: (itemId: string, color: string) => void;
+  onDuplicateItem?: (itemId: string) => void;
+  onDeleteItem?: (itemId: string) => void;
+  onDeleteProject?: (projectId: string) => void;
+  onOpenInGantt?: (entityType: 'release' | 'project' | 'task', entityId: string, label: string) => void;
 }
 
 export interface FreeNoteTemplate {

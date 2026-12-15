@@ -2400,7 +2400,9 @@ export interface HierarchicalTaskNoteNode {
   entityId: string;
   label: string;
   code?: string;
+  color?: string;
   isMilestone: boolean;
+  isExternal?: boolean;
   note: FreeNote;
 }
 
@@ -2409,6 +2411,8 @@ export interface HierarchicalProjectNoteGroup {
   label: string;
   code?: string;
   color?: string;
+  collapsed?: boolean;
+  locked?: boolean;
   note?: FreeNote;
   tasks: HierarchicalTaskNoteNode[];
 }
@@ -2418,6 +2422,7 @@ export interface HierarchicalReleaseNoteGroup {
   code: string;
   label: string;
   color?: string;
+  collapsed?: boolean;
   note?: FreeNote;
   projects: HierarchicalProjectNoteGroup[];
 }
@@ -2484,7 +2489,9 @@ export function buildHierarchicalNoteGroups(
             itNote.linkedEntity?.code ||
             extractTicketCode(it.name) ||
             (it.taskIndex ? `T${it.taskIndex}` : undefined),
+          color: it.color || proj.color,
           isMilestone: it.type === 'milestone',
+          isExternal: it.isExternal,
           note: itNote,
         });
       }
@@ -2498,6 +2505,8 @@ export function buildHierarchicalNoteGroups(
         extractTicketCode(proj.name) ||
         `P${proj.projectIndex ?? idx + 1}`,
       color: proj.color,
+      collapsed: Boolean(proj.collapsed),
+      locked: Boolean(proj.locked),
       note: projNote,
       tasks: taskNodes,
     };
@@ -2520,6 +2529,7 @@ export function buildHierarchicalNoteGroups(
       code: rel.code,
       label: relNote?.title || rel.name || rel.code,
       color: rel.color,
+      collapsed: Boolean(rel.collapsed),
       note: relNote,
       projects: relProjects,
     });

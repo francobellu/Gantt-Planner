@@ -146,7 +146,12 @@ import { CalendarPage } from './components/CalendarPage';
 import { RichChipNavigationContext } from './components/DateChipBadge';
 import { extractCalendarEntriesFromPlan } from './utils/dateDetector';
 import { useFreeNotes } from './hooks/useFreeNotes';
-import type { FreeNote, FreeNoteMentionEntityType, FreeNotesHierarchyData } from './types/notes';
+import type {
+  FreeNote,
+  FreeNoteMentionEntityType,
+  FreeNotesHierarchyActions,
+  FreeNotesHierarchyData,
+} from './types/notes';
 import {
   buildLinkedNoteLookupMap,
   buildMentionCandidates,
@@ -2430,6 +2435,33 @@ export function App({
     [freeNotes.notes, freeNotes.updateNote]
   );
 
+  const [collapsedReleaseIds, setCollapsedReleaseIds] = useState<string[]>(() => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const saved = window.localStorage.getItem('ganttflow_collapsed_releases');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) return parsed.filter((x): x is string => typeof x === 'string');
+        }
+      }
+    } catch {}
+    return [];
+  });
+
+  const handleToggleReleaseCollapse = useCallback((releaseId: string) => {
+    setCollapsedReleaseIds((prev) => {
+      const next = prev.includes(releaseId)
+        ? prev.filter((id) => id !== releaseId)
+        : [...prev, releaseId];
+      try {
+        window.localStorage?.setItem('ganttflow_collapsed_releases', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  const collapsedReleaseSet = useMemo(() => new Set(collapsedReleaseIds), [collapsedReleaseIds]);
+
   const notesPlanHierarchy: FreeNotesHierarchyData = useMemo(
     () => ({
       releases: releases.map((r) => ({
@@ -2437,6 +2469,7 @@ export function App({
         code: r.code,
         name: r.name,
         color: r.color,
+        collapsed: collapsedReleaseSet.has(r.id),
         linkedNoteId: r.linkedNoteId,
       })),
       projects: effectiveProjects.map((p, idx) => ({
@@ -2444,6 +2477,8 @@ export function App({
         name: p.name,
         releaseId: p.releaseId,
         color: p.color,
+        collapsed: Boolean(p.collapsed),
+        locked: Boolean(p.locked),
         projectIndex: p.projectIndex ?? idx + 1,
         linkedNoteId: p.linkedNoteId,
       })),
@@ -2452,12 +2487,46 @@ export function App({
         name: it.name,
         projectId: it.projectId || '',
         type: it.type,
+        color: it.color,
+        isExternal: it.isExternal,
         taskIndex: it.taskIndex,
         linkedNoteId: it.linkedNoteId,
       })),
     }),
-    [releases, effectiveProjects, computedItems]
+    [releases, effectiveProjects, computedItems, collapsedReleaseSet]
   );
+
+  const notesHierarchyActions: FreeNotesHierarchyActions = {
+    onToggleReleaseCollapse: handleToggleReleaseCollapse,
+    onToggleProjectCollapse: (projectId) => handleToggleProjectCollapse(projectId),
+    onMoveItem: (itemId, targetProjectId, targetItemId, position) =>
+      handleMoveItem(itemId, targetItemId || `project:${targetProjectId}`, position || 'after'),
+    onAssignProjectToRelease: (projectId, releaseId) =>
+      handleAssignProjectToRelease(projectId, releaseId),
+    onChangeProjectColor: (projectId, color) =>
+      handleChangeProjectColor(projectId, color as TaskColor),
+    onToggleProjectLock: (projectId) => {
+      const proj = effectiveProjects.find((p) => p.id === projectId);
+      if (!proj) return;
+      handleUpdateProject({ ...proj, locked: !proj.locked });
+    },
+    onChangeItemColor: (itemId, color) => {
+      const target = items.find((it) => it.id === itemId);
+      if (!target) return;
+      handleUpdateInline({ ...target, color: color as TaskColor }, false);
+    },
+    onDuplicateItem: (itemId) => {
+      const target = computedItems.find((it) => it.id === itemId);
+      if (!target) return;
+      handleDuplicateItem(target);
+    },
+    onDeleteItem: (itemId) => handleDeleteItem(itemId),
+    onDeleteProject: (projectId) => handleDeleteProject(projectId),
+    onOpenInGantt: (entityType, entityId, label) => {
+      setUniversalSearchActive(false);
+      handleNavigateFromNoteMention({ id: entityId, entityType, label });
+    },
+  };
 
   const handleUpdateRelease = useCallback((updatedRelease: Release) => {
     setReleases((prev) => prev.map((r) => (r.id === updatedRelease.id ? updatedRelease : r)));
@@ -5044,6 +5113,7 @@ export function App({
             mentionCandidates={noteMentionCandidates}
             liveEntityIds={liveEntityIds}
             planHierarchy={notesPlanHierarchy}
+            hierarchyActions={notesHierarchyActions}
             universalSearchDocs={universalSearchDocs}
             universalSearchActive={universalSearchActive}
             universalSearchFocusSeq={universalSearchFocusSeq}
@@ -5268,6 +5338,8 @@ export function App({
               onUpdateRelease={handleUpdateRelease}
               linkedNoteBridge={linkedNoteBridge}
               ticketTypeRules={ticketTypeRules}
+              externalCollapsedReleaseIds={collapsedReleaseIds}
+              onChangeCollapsedReleaseIds={setCollapsedReleaseIds}
             />
           </>
         )}

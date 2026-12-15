@@ -376,6 +376,8 @@ interface GanttWorkspaceProps {
   linkedNoteBridge?: LinkedNoteBridge;
   onUpdateRelease?: (release: Release) => void;
   ticketTypeRules?: TicketTypeRule[];
+  externalCollapsedReleaseIds?: string[];
+  onChangeCollapsedReleaseIds?: (ids: string[]) => void;
 }
 
 
@@ -800,6 +802,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   linkedNoteBridge,
   onUpdateRelease,
   ticketTypeRules,
+  externalCollapsedReleaseIds,
+  onChangeCollapsedReleaseIds,
 }) => {
   const [internalViewFormat, setInternalViewFormat] = useState<UnifiedViewFormat>(
     initialViewFormat ?? persistedState?.viewFormat ?? 'gantt'
@@ -883,6 +887,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   const [hoveredNameId, setHoveredNameId] = useState<string | null>(null);
   const [activeColorPickerProjId, setActiveColorPickerProjId] = useState<string | null>(null);
   const [collapsedReleaseIds, setCollapsedReleaseIds] = useState<Set<string>>(() => {
+    if (Array.isArray(externalCollapsedReleaseIds)) {
+      return new Set(externalCollapsedReleaseIds);
+    }
     if (Array.isArray(persistedState?.collapsedReleaseIds)) {
       return new Set(persistedState.collapsedReleaseIds);
     }
@@ -897,6 +904,19 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     } catch {}
     return new Set();
   });
+
+  useEffect(() => {
+    if (!Array.isArray(externalCollapsedReleaseIds)) return;
+    setCollapsedReleaseIds((prev) => {
+      if (
+        prev.size === externalCollapsedReleaseIds.length &&
+        externalCollapsedReleaseIds.every((id) => prev.has(id))
+      ) {
+        return prev;
+      }
+      return new Set(externalCollapsedReleaseIds);
+    });
+  }, [externalCollapsedReleaseIds]);
 
   const [expandedFilteredNodes, setExpandedFilteredNodes] = useState<Set<string>>(
     () => new Set(persistedState?.expandedFilteredNodes ?? [])
@@ -949,12 +969,11 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   };
 
   useEffect(() => {
+    const arr = Array.from(collapsedReleaseIds);
     try {
-      localStorage.setItem(
-        'ganttflow_collapsed_releases',
-        JSON.stringify(Array.from(collapsedReleaseIds))
-      );
+      localStorage.setItem('ganttflow_collapsed_releases', JSON.stringify(arr));
     } catch {}
+    onChangeCollapsedReleaseIds?.(arr);
   }, [collapsedReleaseIds]);
 
   const [recentlyExpandedParentIds, setRecentlyExpandedParentIds] = useState<Set<string>>(

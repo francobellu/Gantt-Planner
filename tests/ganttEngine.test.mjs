@@ -4509,7 +4509,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.65.2', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.66.0', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5324,7 +5324,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.65.2', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.66.0', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5498,7 +5498,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.65.2', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.66.0', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6022,8 +6022,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.65.2
-  assert.equal(pkg.version, '1.65.2', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.66.0
+  assert.equal(pkg.version, '1.66.0', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6113,7 +6113,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.65.2', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.66.0', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6177,7 +6177,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.65.2') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.65.2');
+    assert.ok(settingsHtml.includes('v1.66.0') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.66.0');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6313,14 +6313,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.65.2');
+    assert.strictEqual(mod.APP_VERSION, '1.66.0');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.65.2', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.66.0', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.65.2 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.66.0 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -8065,7 +8065,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.65.2', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.66.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8266,7 +8266,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.65.2', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.66.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8347,8 +8347,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.65.2 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.65.2 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.66.0 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.66.0 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8359,7 +8359,7 @@ test('Test 75: v1.65.2 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.65.2', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.66.0', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8421,9 +8421,9 @@ test('Test 75: v1.65.2 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.65.2', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.65.2', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.65.2 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.66.0', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.66.0', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.66.0 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8620,7 +8620,7 @@ test('Test 75: v1.65.2 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.65.2 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.66.0 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -20132,5 +20132,153 @@ test('Name editing preserves trailing spaces/empty draft while typing & multi-se
     );
   } finally {
     await fs.unlink(tmpGantt).catch(() => {});
+  }
+});
+
+test('Notes hierarchy unifies Planificación visual primitives, real colors, S/M/L size, synced collapse, drag-drop & context menu', async () => {
+  const fs = await import('node:fs/promises');
+  const { pathToFileURL } = await import('node:url');
+  const esbuild = await import('esbuild');
+  const React = (await import('react')).default;
+  const { renderToString } = await import('react-dom/server');
+
+  const suffix = `${process.pid}-${Date.now()}`;
+  const tmpNotesEngine = path.resolve(__dirname, `.tmp-notes-hier-eng-${suffix}.mjs`);
+  const tmpSidebar = path.resolve(__dirname, `.tmp-notes-hier-sidebar-${suffix}.mjs`);
+
+  try {
+    await esbuild.build({
+      entryPoints: [path.resolve(__dirname, '../src/utils/notesEngine.ts')],
+      outfile: tmpNotesEngine,
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      packages: 'external',
+    });
+    await esbuild.build({
+      entryPoints: [path.resolve(__dirname, '../src/components/notes/NotionNotesSidebar.tsx')],
+      outfile: tmpSidebar,
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      packages: 'external',
+      jsx: 'automatic',
+    });
+
+    const engineMod = await import(`${pathToFileURL(tmpNotesEngine).href}?t=${Date.now()}`);
+    const sidebarMod = await import(`${pathToFileURL(tmpSidebar).href}?t=${Date.now()}`);
+
+    const sampleNotes = [
+      {
+        id: 'note-p1',
+        title: 'Proyecto Pagos',
+        contentHtml: '<p>Notas proyecto</p>',
+        folder: 'General',
+        tags: [],
+        linkedEntity: { entityType: 'project', entityId: 'p1', code: 'P1' },
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+      {
+        id: 'note-t1',
+        title: 'SCR-12 Integrar API',
+        contentHtml: '<p>Notas tarea</p>',
+        folder: 'General',
+        tags: [],
+        linkedEntity: { entityType: 'task', entityId: 't1', code: 'SCR-12' },
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+      {
+        id: 'note-p2',
+        title: 'Proyecto Oculto',
+        contentHtml: '<p>En release colapsada</p>',
+        folder: 'General',
+        tags: [],
+        linkedEntity: { entityType: 'project', entityId: 'p2', code: 'P2' },
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+    ];
+
+    const sampleHierarchy = {
+      releases: [
+        { id: 'r1', code: 'T-26-12-1', name: 'Release Diciembre', color: 'emerald', collapsed: false },
+        { id: 'r2', code: 'T-27-01-1', name: 'Release Enero', color: 'blue', collapsed: true },
+      ],
+      projects: [
+        { id: 'p1', name: 'Proyecto Pagos', releaseId: 'r1', color: 'rose', collapsed: false, locked: true, linkedNoteId: 'note-p1' },
+        { id: 'p2', name: 'Proyecto Oculto', releaseId: 'r2', color: 'amber', collapsed: false, linkedNoteId: 'note-p2' },
+      ],
+      items: [
+        { id: 't1', name: 'SCR-12 Integrar API', projectId: 'p1', type: 'task', linkedNoteId: 'note-t1' },
+      ],
+    };
+
+    // 1. Engine propagates real colors (task inherits project rose), collapsed & locked
+    const groups = engineMod.buildHierarchicalNoteGroups(sampleNotes, sampleHierarchy);
+    assert.equal(groups.releaseGroups.length, 2);
+    assert.equal(groups.releaseGroups[0].collapsed, false);
+    assert.equal(groups.releaseGroups[1].collapsed, true);
+    assert.equal(groups.releaseGroups[0].projects[0].color, 'rose');
+    assert.equal(groups.releaseGroups[0].projects[0].locked, true);
+    assert.equal(groups.releaseGroups[0].projects[0].tasks[0].color, 'rose', 'Task without own color must inherit parent project color');
+
+    // 2. Sidebar SSR renders Planificación primitives, real colors, style/size controls, and synced collapse
+    const html = renderToString(
+      React.createElement(sidebarMod.NotionNotesSidebar, {
+        notes: sampleNotes,
+        filteredNotes: sampleNotes,
+        activeNote: sampleNotes[0],
+        searchQuery: '',
+        onChangeSearchQuery: () => {},
+        selectedFolder: 'all',
+        onChangeSelectedFolder: () => {},
+        foldersList: ['General'],
+        onSelectNote: () => {},
+        onCreateNote: () => sampleNotes[0],
+        onCreateSubpage: () => {},
+        onReparentNote: () => {},
+        onTogglePinNote: () => {},
+        onDuplicateNote: () => {},
+        onDeleteNote: () => {},
+        onCollapseSidebar: () => {},
+        onBackToGantt: () => {},
+        planHierarchy: sampleHierarchy,
+        hierarchyActions: {
+          onToggleReleaseCollapse: () => {},
+          onToggleProjectCollapse: () => {},
+          onMoveItem: () => {},
+          onAssignProjectToRelease: () => {},
+          onChangeProjectColor: () => {},
+          onChangeItemColor: () => {},
+        },
+        organizationMode: 'hierarchy',
+        width: 280,
+        onChangeWidth: () => {},
+        searchInputRef: { current: null },
+      })
+    );
+
+    assert.ok(html.includes('data-hierarchy-style="plan"'), 'Default hierarchy style must be Planificación');
+    assert.ok(html.includes('data-hierarchy-size="md"'), 'Default hierarchy size must be M');
+    assert.ok(html.includes('data-testid="notes-hierarchy-style-plan"'));
+    assert.ok(html.includes('data-testid="notes-hierarchy-style-compact"'));
+    assert.ok(html.includes('data-testid="notes-hierarchy-size-sm"'));
+    assert.ok(html.includes('data-testid="notes-hierarchy-size-md"'));
+    assert.ok(html.includes('data-testid="notes-hierarchy-size-lg"'));
+    assert.ok(html.includes('data-entity-color="rose"'), 'Project and inheriting task must render real rose color');
+    assert.ok(html.includes('bg-rose-600'), 'Project EntityIdBadge must use real rose badge class');
+    assert.ok(html.includes('data-testid="notes-hierarchy-tree-rail-t1"'), 'Task must reuse shared TreeBranchRail');
+    assert.ok(html.includes('note-list-item-note-p1'), 'Expanded release r1 must render its project p1');
+    assert.ok(!html.includes('note-list-item-note-p2'), 'Collapsed release r2 must hide its project p2 in synced state');
+
+    // 3. App.tsx sync wiring check
+    const appSrc = await fs.readFile(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
+    assert.ok(appSrc.includes('externalCollapsedReleaseIds={collapsedReleaseIds}'));
+    assert.ok(appSrc.includes('hierarchyActions={notesHierarchyActions}'));
+  } finally {
+    await fs.unlink(tmpNotesEngine).catch(() => {});
+    await fs.unlink(tmpSidebar).catch(() => {});
   }
 });

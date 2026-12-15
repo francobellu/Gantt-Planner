@@ -30,6 +30,7 @@ import type {
   FreeNoteMentionCandidate,
   FreeNoteMentionEntityType,
   FreeNotePageWidthConfig,
+  FreeNotesHierarchyActions,
   FreeNotesHierarchyData,
   FreeNotesOrganizationMode,
   FreeNotesViewStateSnapshot,
@@ -102,6 +103,7 @@ export interface FreeNotesPageProps {
   }) => void;
   onBackToGantt: () => void;
   planHierarchy?: FreeNotesHierarchyData;
+  hierarchyActions?: FreeNotesHierarchyActions;
   universalSearchDocs?: UniversalSearchDocument[];
   universalSearchActive?: boolean;
   universalSearchFocusSeq?: number;
@@ -129,6 +131,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   onClickMention,
   onBackToGantt,
   planHierarchy,
+  hierarchyActions,
   universalSearchDocs,
   universalSearchActive = false,
   universalSearchFocusSeq = 0,
@@ -751,6 +754,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
           onCollapseSidebar={() => setSidebarCollapsed(true)}
           onBackToGantt={onBackToGantt}
           planHierarchy={planHierarchy}
+          hierarchyActions={hierarchyActions}
           organizationMode={organizationMode}
           onChangeOrganizationMode={(nextMode) => {
             setOrganizationMode(nextMode);

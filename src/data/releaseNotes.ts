@@ -10,10 +10,21 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.66.0',
+    date: '15 Dic 2026',
+    title: 'Jerarquía de Notas unificada con Planificación, estilos/tamaños configurables y estado sincronizado',
+    isLatest: true,
+    features: [
+      'Reutilizadas las primitivas compartidas de TableRowPrimitives (EntityIdBadge, RowCollapseChevron, TreeBranchRail y colores reales del Gantt) en el árbol jerárquico de Notas sin duplicar diseño',
+      'Añadidos selector de estilo visual (Planificación / Compacto) y tamaño configurable (S / M / L) persistidos en localStorage',
+      'Sincronizado el estado de expansión y colapsado de Releases y Proyectos entre Planificación/Cronograma y la vista de Notas',
+      'Añadidos drag & drop (mover/reordenar tareas y asignar proyectos a releases) y menú contextual con clic derecho en el árbol de Notas reutilizando los handlers de App',
+    ],
+  },
+  {
     version: '1.65.2',
     date: '15 Dic 2026',
     title: 'Cerrar panel derecho al hacer segundo clic sobre la barra',
-    isLatest: true,
     features: [
       'Al hacer clic por segunda vez sobre una barra seleccionada (tarea, proyecto o release) se cierra automáticamente el panel derecho de detalles',
       'Sincronizada la deselección al cerrar el panel derecho con X para que volver a pulsar la misma barra lo reabra al instante',
