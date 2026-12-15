@@ -5807,16 +5807,14 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     setSelectedDepLink(null);
     setSelectedDiagramProjectId(null);
     setSelectedDiagramReleaseId(null);
-    setSelectedItemId((prev) => {
-      const next = prev === itemId ? null : itemId;
-      if (next) {
-        const it = enrichedItemById.get(next);
-        onSelectEntity?.({ type: 'task', id: next, name: it?.name });
-      } else {
-        onSelectEntity?.(null);
-      }
-      return next;
-    });
+    const next = effectiveSelectedItemId === itemId ? null : itemId;
+    setSelectedItemId(next);
+    if (next) {
+      const it = enrichedItemById.get(next);
+      onSelectEntity?.({ type: 'task', id: next, name: it?.name });
+    } else {
+      onSelectEntity?.(null);
+    }
   };
 
   // Handle split pane divider resize

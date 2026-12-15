@@ -5244,6 +5244,8 @@ export function App({
                 if (entity) {
                   setShowCommitsSidebar(true);
                   setRightSidebarTab('details');
+                } else if (rightSidebarTab === 'details') {
+                  setShowCommitsSidebar(false);
                 }
               }}
               useRightSidebarInspector={true}
@@ -5275,7 +5277,12 @@ export function App({
           <RightSidePanel
             activeTab={rightSidebarTab}
             onChangeTab={setRightSidebarTab}
-            onClose={() => setShowCommitsSidebar(false)}
+            onClose={() => {
+              setShowCommitsSidebar(false);
+              if (rightSidebarTab === 'details') {
+                setSelectedEntity(null);
+              }
+            }}
             selectedEntity={selectedEntity}
             onSelectEntity={(entity) => {
               setSelectedEntity(entity);

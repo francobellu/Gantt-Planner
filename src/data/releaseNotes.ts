@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.65.2',
+    date: '15 Dic 2026',
+    title: 'Cerrar panel derecho al hacer segundo clic sobre la barra',
+    isLatest: true,
+    features: [
+      'Al hacer clic por segunda vez sobre una barra seleccionada (tarea, proyecto o release) se cierra automáticamente el panel derecho de detalles',
+      'Sincronizada la deselección al cerrar el panel derecho con X para que volver a pulsar la misma barra lo reabra al instante',
+    ],
+  },
+  {
     version: '1.65.1',
     date: '15 Dic 2026',
     title: 'Edición fluida de nombres y menú contextual para selección múltiple',
-    isLatest: true,
     features: [
       'Corregida la edición de nombres de tareas y proyectos (tabla WBS y panel lateral) usando borrador local para permitir espacios al final y vaciar el texto sin perder caracteres al escribir',
       'Añadido menú popup contextual dedicado para selección múltiple (clic derecho, botón ⋯ o botón Acciones en la barra inferior) con solo opciones aplicables a varios elementos (desplazar fechas, mostrar/ocultar, bloquear/desbloquear proyectos, color en lote, duplicar ítems y eliminar selección)',
