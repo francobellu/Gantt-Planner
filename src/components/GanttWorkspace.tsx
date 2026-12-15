@@ -7511,6 +7511,64 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             </div>
           </div>
 
+          {/* Synchronized Hierarchy Style (Plan / Compacto) & Size (S / M / L) controls — visible in BOTH Planificación (Tabla) and Cronograma (Gantt) */}
+          <div
+            data-testid="gantt-hierarchy-display-controls"
+            data-hierarchy-style={hierarchyStyle}
+            data-hierarchy-size={hierarchySize}
+            className="inline-flex items-center gap-1 shrink-0"
+          >
+            <div
+              className="inline-flex items-center rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-800 p-0.5 text-[10px] font-mono"
+              title="Estilo visual de la jerarquía (sincronizado con Notas)"
+            >
+              <button
+                type="button"
+                data-testid="gantt-hierarchy-style-plan"
+                onClick={() => handleSelectHierarchyStyle('plan')}
+                className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
+                  hierarchyStyle === 'plan'
+                    ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
+                    : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                }`}
+              >
+                Plan
+              </button>
+              <button
+                type="button"
+                data-testid="gantt-hierarchy-style-compact"
+                onClick={() => handleSelectHierarchyStyle('compact')}
+                className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
+                  hierarchyStyle === 'compact'
+                    ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
+                    : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                }`}
+              >
+                Compacto
+              </button>
+            </div>
+            <div
+              className="inline-flex items-center rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-800 p-0.5 text-[10px] font-mono"
+              title="Tamaño de filas (sincronizado con Notas)"
+            >
+              {(['sm', 'md', 'lg'] as const).map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  data-testid={`gantt-hierarchy-size-${sz}`}
+                  onClick={() => handleSelectHierarchySize(sz)}
+                  className={`px-1.5 py-0.5 rounded-[3px] uppercase transition cursor-pointer ${
+                    hierarchySize === sz
+                      ? 'bg-indigo-600 text-white font-bold'
+                      : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                  }`}
+                >
+                  {sz === 'sm' ? 'S' : sz === 'md' ? 'M' : 'L'}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* 2-5. Controles específicos del Timeline (solo en formato Cronograma) */}
           {viewFormat === 'gantt' && (
             <>
@@ -7590,64 +7648,6 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               </div>
             </div>
           )}
-
-          {/* Synchronized Hierarchy Style (Plan / Compacto) & Size (S / M / L) controls */}
-          <div
-            data-testid="gantt-hierarchy-display-controls"
-            data-hierarchy-style={hierarchyStyle}
-            data-hierarchy-size={hierarchySize}
-            className="inline-flex items-center gap-1 shrink-0"
-          >
-            <div
-              className="inline-flex items-center rounded-[3px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-800 p-0.5 text-[10px] font-mono"
-              title="Estilo visual de la jerarquía (sincronizado con Notas)"
-            >
-              <button
-                type="button"
-                data-testid="gantt-hierarchy-style-plan"
-                onClick={() => handleSelectHierarchyStyle('plan')}
-                className={`px-1.5 py-0.5 rounded-[2px] transition cursor-pointer ${
-                  hierarchyStyle === 'plan'
-                    ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
-                    : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
-                }`}
-              >
-                Plan
-              </button>
-              <button
-                type="button"
-                data-testid="gantt-hierarchy-style-compact"
-                onClick={() => handleSelectHierarchyStyle('compact')}
-                className={`px-1.5 py-0.5 rounded-[2px] transition cursor-pointer ${
-                  hierarchyStyle === 'compact'
-                    ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
-                    : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
-                }`}
-              >
-                Compacto
-              </button>
-            </div>
-            <div
-              className="inline-flex items-center rounded-[3px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-800 p-0.5 text-[10px] font-mono"
-              title="Tamaño de filas (sincronizado con Notas)"
-            >
-              {(['sm', 'md', 'lg'] as const).map((sz) => (
-                <button
-                  key={sz}
-                  type="button"
-                  data-testid={`gantt-hierarchy-size-${sz}`}
-                  onClick={() => handleSelectHierarchySize(sz)}
-                  className={`px-1.5 py-0.5 rounded-[2px] uppercase transition cursor-pointer ${
-                    hierarchySize === sz
-                      ? 'bg-indigo-600 text-white font-bold'
-                      : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
-                  }`}
-                >
-                  {sz === 'sm' ? 'S' : sz === 'md' ? 'M' : 'L'}
-                </button>
-              ))}
-            </div>
-          </div>
 
           {/* 4. Hitos de Release Visibles */}
           <div ref={milestonesMenuRef} className="relative group inline-flex items-center" data-dropdown-container="true">

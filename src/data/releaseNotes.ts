@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.68.4',
+    date: '15 Dic 2026',
+    title: 'Mostrar barra Plan/Compacto y S/M/L también en la vista Planificación (Tabla)',
+    isLatest: true,
+    features: [
+      'Movidos los controles de estilo (Plan / Compacto) y tamaño (S / M / L) fuera del bloque exclusivo de Cronograma para que aparezcan en la barra superior tanto en Planificación (Tabla) como en Cronograma (Gantt)',
+    ],
+  },
+  {
     version: '1.68.3',
     date: '15 Dic 2026',
     title: 'Estilo tarjeta redondeada unificado en Planificación, Cronograma y Notas',
-    isLatest: true,
     features: [
       'Aplicado el estilo de tarjetas redondeadas (rounded-[6px] con separación sutil) para las cabeceras de Release tanto en Planificación/Cronograma como en Notas, manteniendo la altura exacta de fila ROW_HEIGHT para alinear barras y flechas SVG',
       'Ajustada la altura compacta S a 36px en ambas vistas',
