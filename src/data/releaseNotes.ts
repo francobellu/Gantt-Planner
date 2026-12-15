@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.68.2',
+    date: '15 Dic 2026',
+    title: 'Alineación píxel a píxel entre jerarquía de Notas y Planificación',
+    isLatest: true,
+    features: [
+      'Unificada la altura exacta S/M/L (38px/50px/62px) mediante la constante compartida HIERARCHY_ROW_HEIGHT_PX en Planificación, Cronograma y Notas',
+      'Eliminados los bordes redondeados y huecos entre releases en el modo Plan de Notas para lograr filas rectangulares continuas idénticas a Planificación, con mismo padding, badges sin recorte y contador N proj',
+    ],
+  },
+  {
     version: '1.68.1',
     date: '15 Dic 2026',
     title: 'Snippets de búsqueda limpios y tarjetas de ocurrencia unificadas con Planificación',
-    isLatest: true,
     features: [
       'Ajustada la prioridad de snippets en universalSearchEngine para mostrar metadatos solo cuando la coincidencia está en un metadato y omitir snippets duplicados con metadatos cuando la coincidencia ya está en el título',
       'Unificadas las tarjetas de ocurrencia en Notas (renderOccurrenceCard) con EntityIdBadge, colores reales del Gantt y títulos en hasta 2 líneas para no truncar coincidencias',

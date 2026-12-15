@@ -170,7 +170,11 @@ export { DEFAULT_GANTT_SEARCH_FIELDS };
 import { ProjectLockedAlertModal } from './ProjectLockedAlertModal';
 import { EntityCommentsDrawer, type EntityCommentsDrawerTarget } from './StatusCommentsPanel';
 import type { LinkedNoteBridge } from './notes/LinkedNoteSeguimientoEditor';
-import type { FreeNotesHierarchySize, FreeNotesHierarchyStyle } from '../types/notes';
+import {
+  HIERARCHY_ROW_HEIGHT_PX,
+  type FreeNotesHierarchySize,
+  type FreeNotesHierarchyStyle,
+} from '../types/notes';
 import { hasVisibleNoteContent } from '../utils/notesEngine';
 import {
   UNIFIED_COLUMNS,
@@ -824,8 +828,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   const hierarchyStyle: FreeNotesHierarchyStyle = hierarchyStyleProp ?? internalHierarchyStyle;
   const hierarchySize: FreeNotesHierarchySize = hierarchySizeProp ?? internalHierarchySize;
   const isCompactHierarchyStyle = hierarchyStyle === 'compact';
-  const ROW_HEIGHT =
-    hierarchySize === 'sm' ? 38 : hierarchySize === 'lg' ? 62 : BASE_ROW_HEIGHT;
+  const ROW_HEIGHT = HIERARCHY_ROW_HEIGHT_PX[hierarchySize] ?? BASE_ROW_HEIGHT;
   const handleSelectHierarchyStyle = (next: FreeNotesHierarchyStyle) => {
     setInternalHierarchyStyle(next);
     onChangeHierarchyStyle?.(next);

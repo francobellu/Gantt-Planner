@@ -34,6 +34,7 @@ import {
 import {
   FREE_NOTES_HIERARCHY_SIZE_STORAGE_KEY,
   FREE_NOTES_HIERARCHY_STYLE_STORAGE_KEY,
+  HIERARCHY_ROW_HEIGHT_PX,
   type FreeNote,
   type FreeNotesHierarchyActions,
   type FreeNotesHierarchyData,
@@ -183,29 +184,21 @@ const MAX_SIDEBAR_WIDTH = 380;
 const HIERARCHY_SIZE_CONFIG: Record<
   FreeNotesHierarchySize,
   {
-    releaseRow: string;
-    projectRow: string;
-    taskRow: string;
-    badgeScale: string;
+    rowHeightPx: number;
+    textCls: string;
   }
 > = {
   sm: {
-    releaseRow: 'h-[28px] text-[11px]',
-    projectRow: 'h-[28px] text-[11.5px]',
-    taskRow: 'h-[26px] text-[11.5px]',
-    badgeScale: 'scale-[0.88] origin-left',
+    rowHeightPx: HIERARCHY_ROW_HEIGHT_PX.sm,
+    textCls: 'text-[11.5px]',
   },
   md: {
-    releaseRow: 'h-[34px] text-xs',
-    projectRow: 'h-[34px] text-xs',
-    taskRow: 'h-[32px] text-xs',
-    badgeScale: '',
+    rowHeightPx: HIERARCHY_ROW_HEIGHT_PX.md,
+    textCls: 'text-xs',
   },
   lg: {
-    releaseRow: 'h-[40px] text-[13px]',
-    projectRow: 'h-[40px] text-[13px]',
-    taskRow: 'h-[36px] text-[13px]',
-    badgeScale: 'scale-[1.06] origin-left',
+    rowHeightPx: HIERARCHY_ROW_HEIGHT_PX.lg,
+    textCls: 'text-[13px]',
   },
 };
 
@@ -1525,16 +1518,20 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                               style={
                                 isPlanStyle
                                   ? {
+                                      height: `${sizeCfg.rowHeightPx}px`,
                                       boxShadow: `inset 3px 0 0 rgba(${projAccent.rgb}, 0.9)`,
                                       backgroundColor: isActive
                                         ? `rgba(${projAccent.rgb}, 0.16)`
                                         : `rgba(${projAccent.rgb}, 0.08)`,
                                     }
-                                  : { paddingLeft: `${6 + depth * 10}px` }
+                                  : {
+                                      height: `${sizeCfg.rowHeightPx}px`,
+                                      paddingLeft: `${6 + depth * 10}px`,
+                                    }
                               }
-                              className={`group ${sizeCfg.projectRow} pr-1.5 flex items-center gap-1.5 transition-colors cursor-pointer ${
+                              className={`group ${sizeCfg.textCls} pr-2 flex items-center gap-2 transition-colors cursor-pointer ${
                                 isPlanStyle
-                                  ? `pl-1 border-b border-[#E2E2DC]/80 dark:border-zinc-800 ${
+                                  ? `px-2.5 border-b border-[#E2E2DC]/80 dark:border-zinc-800 ${
                                       isActive
                                         ? 'ring-1 ring-inset ring-indigo-500 font-bold text-[#0C0C09] dark:text-white'
                                         : 'font-bold text-[#0C0C09] dark:text-zinc-100 hover:brightness-[0.97]'
@@ -1560,7 +1557,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                 <span className="w-6 shrink-0" aria-hidden="true" />
                               )}
 
-                              <span className={`shrink-0 inline-flex items-center ${sizeCfg.badgeScale}`}>
+                              <span className="shrink-0 inline-flex items-center">
                                 <EntityIdBadge
                                   variant="project"
                                   label={proj.code || 'PROY'}
@@ -1699,16 +1696,20 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                     style={
                                       isPlanStyle
                                         ? {
+                                            height: `${sizeCfg.rowHeightPx}px`,
                                             boxShadow: `inset 3px 0 0 rgba(${projAccent.rgb}, 0.65)`,
                                             backgroundColor: taskActive
                                               ? `rgba(${projAccent.rgb}, 0.14)`
                                               : `rgba(${projAccent.rgb}, 0.045)`,
                                           }
-                                        : { paddingLeft: `${18 + (depth + 1) * 10}px` }
+                                        : {
+                                            height: `${sizeCfg.rowHeightPx}px`,
+                                            paddingLeft: `${18 + (depth + 1) * 10}px`,
+                                          }
                                     }
-                                    className={`group relative ${sizeCfg.taskRow} pr-1.5 flex items-center gap-1.5 transition-colors cursor-pointer ${
+                                    className={`group relative ${sizeCfg.textCls} pr-2 flex items-center gap-2 transition-colors cursor-pointer ${
                                       isPlanStyle
-                                        ? `pl-2 ${
+                                        ? `pl-2.5 ${
                                             isLastInProject
                                               ? 'border-b-2'
                                               : 'border-b border-[#EAEAE5] dark:border-zinc-800/80'
@@ -1734,7 +1735,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                         mode="inline"
                                       />
                                     )}
-                                    <span className={`shrink-0 inline-flex items-center ${sizeCfg.badgeScale}`}>
+                                    <span className="shrink-0 inline-flex items-center">
                                       <EntityIdBadge
                                         variant="task"
                                         label={task.code || (task.isMilestone ? 'HITO' : 'TAREA')}
@@ -1759,7 +1760,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                       <>
                         {(hierarchicalGroups.releaseGroups.length > 0 ||
                           hierarchicalGroups.unassignedProjects.length > 0) && (
-                          <div className="space-y-1.5">
+                          <div className={isPlanStyle ? '' : 'space-y-1.5'}>
                             <div className="px-1.5 py-1 flex flex-wrap items-center justify-between gap-1.5">
                               <span className="text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78]">
                                 Cronograma
@@ -1852,7 +1853,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                   key={relKey}
                                   className={
                                     isPlanStyle
-                                      ? 'rounded-[5px] overflow-hidden border border-[#E2E2DC] dark:border-zinc-800 select-none'
+                                      ? 'select-none'
                                       : 'space-y-0.5 select-none'
                                   }
                                 >
@@ -1921,17 +1922,18 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                         if (rel.note) onSelectNote(rel.note.id);
                                         else handleToggleRel(rel.entityId);
                                       }}
-                                      className={`group ${sizeCfg.releaseRow} pl-1 pr-2 flex items-center gap-1.5 font-semibold transition-colors cursor-pointer ${
+                                      style={{ height: `${sizeCfg.rowHeightPx}px` }}
+                                      className={`group ${sizeCfg.textCls} px-2.5 flex items-center gap-2 font-bold transition-colors cursor-pointer ${
                                         isPlanStyle
-                                          ? `bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] ${
+                                          ? `border-y border-[#0C0C09] dark:border-zinc-700 bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] ${
                                               isActive ? 'ring-2 ring-inset ring-indigo-400' : ''
                                             }`
-                                          : `rounded-[6px] ${
+                                          : `rounded-[6px] border-y border-[#E2E2DC] dark:border-zinc-800 ${
                                               isActive
-                                                ? 'bg-white dark:bg-[#2A2A28] border border-indigo-400 dark:border-indigo-600 text-[#191918] dark:text-[#F2F2EF] shadow-xs'
+                                                ? 'bg-indigo-50 text-indigo-950 dark:bg-indigo-950/60 dark:text-indigo-100'
                                                 : isContextOnlyRel
                                                 ? 'text-[#8A8A84] dark:text-[#7D7C78] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
-                                                : 'text-[#37352F] dark:text-[#D5D5D0] hover:bg-black/[0.04] dark:hover:bg-white/[0.055]'
+                                                : 'bg-[#F4F4F1] text-[#0C0C09] dark:bg-zinc-900 dark:text-zinc-100'
                                             }`
                                       } ${isRelDropTarget ? 'ring-2 ring-emerald-400' : ''}`}
                                     >
@@ -1970,6 +1972,17 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                       {relDisplayName && (
                                         <span className="flex-1 min-w-0 truncate font-bold">
                                           {relDisplayName}
+                                        </span>
+                                      )}
+                                      {rel.projects.length > 0 && (
+                                        <span
+                                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono shrink-0 ${
+                                            isPlanStyle
+                                              ? 'bg-white/15 text-white/90 dark:bg-black/10 dark:text-[#0C0C09]/80'
+                                              : 'bg-black/5 text-[#55544E] dark:bg-white/10 dark:text-zinc-300'
+                                          }`}
+                                        >
+                                          {rel.projects.length} proj
                                         </span>
                                       )}
                                     </div>
