@@ -582,7 +582,15 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   }) => {
     const { doc } = res;
     const meta = SOURCE_META[doc.source];
-    const fullSnippet = `${res.snippetBefore}${res.snippetMatch}${res.snippetAfter}`;
+    const fullSnippet = `${res.snippetBefore}${res.snippetMatch}${res.snippetAfter}`.trim();
+    const isPlanEntityCard =
+      doc.source === 'project' || doc.source === 'task' || doc.source === 'milestone';
+    const entityLookupType = doc.source === 'milestone' ? 'task' : doc.source;
+    const realEntityColor =
+      isPlanEntityCard && doc.entityId
+        ? entityColorByKey.get(`${entityLookupType}:${doc.entityId}`) || 'indigo'
+        : undefined;
+    const realEntityAccent = realEntityColor ? getProjectAccent(realEntityColor) : undefined;
 
     return (
       <div
@@ -605,7 +613,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
             : 'bg-transparent border-transparent hover:bg-black/[0.04] dark:hover:bg-white/[0.05]'
         }`}
       >
-        <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex items-start gap-1.5 min-w-0">
           {hasChildren && onToggleExpand && (
             <button
               type="button"
@@ -613,7 +621,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                 e.stopPropagation();
                 onToggleExpand(e);
               }}
-              className="w-[16px] h-[16px] -ml-1 rounded-[4px] flex items-center justify-center shrink-0 hover:bg-black/[0.07] dark:hover:bg-white/[0.08] cursor-pointer opacity-80"
+              className="w-[16px] h-[16px] mt-0.5 -ml-1 rounded-[4px] flex items-center justify-center shrink-0 hover:bg-black/[0.07] dark:hover:bg-white/[0.08] cursor-pointer opacity-80"
               aria-label={isExpanded ? 'Contraer' : 'Expandir'}
             >
               {isExpanded ? (
@@ -623,24 +631,38 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
               )}
             </button>
           )}
-          {meta.icon}
-          <span
-            className={`px-1 py-0 rounded-[3px] text-[9px] font-mono font-bold border shrink-0 ${meta.cls}`}
-          >
-            {meta.label}
-          </span>
-          {doc.code && (
-            <span className="font-mono text-[10px] font-semibold text-[#55544E] dark:text-zinc-300 shrink-0 max-w-[82px] truncate">
-              {doc.code}
+          {isPlanEntityCard && realEntityColor && realEntityAccent ? (
+            <span className="shrink-0 inline-flex items-center scale-[0.9] origin-left">
+              <EntityIdBadge
+                variant={doc.source === 'project' ? 'project' : 'task'}
+                label={doc.code || meta.label}
+                badgeBgClass={realEntityAccent.badgeBg}
+                dataTaskColor={realEntityColor}
+                isMilestone={doc.source === 'milestone'}
+              />
             </span>
+          ) : (
+            <>
+              <span className="mt-0.5 shrink-0">{meta.icon}</span>
+              <span
+                className={`mt-0.5 px-1 py-0 rounded-[3px] text-[9px] font-mono font-bold border shrink-0 ${meta.cls}`}
+              >
+                {meta.label}
+              </span>
+              {doc.code && (
+                <span className="mt-0.5 font-mono text-[10px] font-semibold text-[#55544E] dark:text-zinc-300 shrink-0 max-w-[82px] truncate">
+                  {doc.code}
+                </span>
+              )}
+            </>
           )}
-          <span className="flex-1 min-w-0 text-[12.5px] font-semibold text-[#191918] dark:text-[#F0F0ED] truncate">
+          <span className="flex-1 min-w-0 text-[12px] leading-snug font-semibold text-[#191918] dark:text-[#F0F0ED] line-clamp-2 break-words">
             {renderHighlightedTitle(doc.title, positiveTerms)}
           </span>
           {res.matchCount > 0 && (
             <span
               data-testid={`universal-search-match-count-${doc.id}`}
-              className="px-1.5 py-0 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800 text-[9.5px] font-mono font-bold shrink-0"
+              className="mt-0.5 px-1.5 py-0 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800 text-[9.5px] font-mono font-bold shrink-0"
             >
               {res.matchCount}
             </span>

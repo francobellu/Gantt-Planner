@@ -764,12 +764,28 @@ export function executeUniversalSearch(
     const matches = findTextMatchesForTerms(doc.searchableText, parsed.positiveTerms);
     const firstMatch = matches[0] ?? null;
 
-    // Prefer showing the first occurrence from the body if available, else searchableText
+    // Snippet priority:
+    // 1. Body text match -> snippet strictly from bodyPlainText
+    // 2. Title/code match (without body match) -> no redundant snippet mixing title + metadata
+    // 3. Metadata match (when neither body nor title matched) -> snippet strictly from metadataFields
     const bodyMatches = findTextMatchesForTerms(doc.bodyPlainText, parsed.positiveTerms);
-    const snippet =
-      bodyMatches.length > 0
-        ? buildSnippetAroundRange(doc.bodyPlainText, bodyMatches[0])
-        : buildSnippetAroundRange(doc.searchableText, firstMatch);
+    const titleMatches = findTextMatchesForTerms(
+      `${doc.code ? `${doc.code} ` : ''}${doc.title}`,
+      parsed.positiveTerms
+    );
+    let snippet: { snippetBefore: string; snippetMatch: string; snippetAfter: string };
+    if (bodyMatches.length > 0) {
+      snippet = buildSnippetAroundRange(doc.bodyPlainText, bodyMatches[0]);
+    } else if (titleMatches.length > 0) {
+      snippet = { snippetBefore: '', snippetMatch: '', snippetAfter: '' };
+    } else {
+      const metaText = doc.metadataFields.map((f) => `${f.label}: ${f.value}`).join(' · ');
+      const metaMatches = findTextMatchesForTerms(metaText, parsed.positiveTerms);
+      snippet =
+        metaMatches.length > 0
+          ? buildSnippetAroundRange(metaText, metaMatches[0])
+          : { snippetBefore: '', snippetMatch: '', snippetAfter: '' };
+    }
 
     // Notational Velocity-inspired ranking: exact title/code match > prefix > body match count
     let score = matches.length * 10;

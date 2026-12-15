@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.68.1',
+    date: '15 Dic 2026',
+    title: 'Snippets de búsqueda limpios y tarjetas de ocurrencia unificadas con Planificación',
+    isLatest: true,
+    features: [
+      'Ajustada la prioridad de snippets en universalSearchEngine para mostrar metadatos solo cuando la coincidencia está en un metadato y omitir snippets duplicados con metadatos cuando la coincidencia ya está en el título',
+      'Unificadas las tarjetas de ocurrencia en Notas (renderOccurrenceCard) con EntityIdBadge, colores reales del Gantt y títulos en hasta 2 líneas para no truncar coincidencias',
+    ],
+  },
+  {
     version: '1.68.0',
     date: '15 Dic 2026',
     title: 'Plantillas rápidas de Notas configurables en Ajustes y menos espacio antes de Notas de subelementos',
-    isLatest: true,
     features: [
       'Añadida tarjeta Plantillas rápidas de Notas en Ajustes → General para activar/desactivarlas en notas vacías, crear, editar, eliminar y restaurar plantillas predeterminadas (persistidas en localStorage)',
       'Reducido el espacio vacío entre el editor y Notas de subelementos mediante altura compacta (min-h-[64px]) en notas vinculadas de Release/Proyecto y margen superior ajustado',
