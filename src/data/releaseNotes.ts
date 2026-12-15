@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.69.0',
+    date: '16 Dic 2026',
+    title: 'Algoritmo de búsqueda booleana unificado entre Planificación/Cronograma y Notas',
+    isLatest: true,
+    features: [
+      'Exportado matchesBooleanSearchQuery desde universalSearchEngine y adoptado en tableFilterEngine (Releases, Proyectos y Tareas/Hitos) para compartir exactamente el mismo motor booleano sin acentos (AND, OR, NOT/-, frases exactas y paréntesis) en toda la app',
+      'Incluido el contenido de notas vinculadas de Releases en la búsqueda de Planificación y actualizado el tooltip del buscador',
+    ],
+  },
+  {
     version: '1.68.5',
     date: '16 Dic 2026',
     title: 'Permitir colapsar Releases y Proyectos en la vista Jerarquía de Notas durante búsquedas o filtros',
-    isLatest: true,
     features: [
       'Corregido el bloqueo de expansión forzada (!isFiltering) en NotionNotesSidebar usando un estado temporal filterCollapsedHierarchyKeys que se reinicia al cambiar de búsqueda y permite colapsar/expandir Releases y Proyectos libremente durante búsquedas o filtros sin alterar el estado sincronizado de Planificación',
     ],

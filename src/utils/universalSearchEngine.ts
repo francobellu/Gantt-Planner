@@ -368,7 +368,7 @@ export function parseBooleanSearchQuery(rawQuery: string): ParsedBooleanQuery {
   };
 }
 
-function evaluateAstOnText(node: BooleanQueryNode, normalizedText: string): boolean {
+export function evaluateAstOnText(node: BooleanQueryNode, normalizedText: string): boolean {
   switch (node.type) {
     case 'term':
       return normalizedText.includes(node.normalized);
@@ -385,6 +385,19 @@ function evaluateAstOnText(node: BooleanQueryNode, normalizedText: string): bool
     case 'not':
       return !evaluateAstOnText(node.operand, normalizedText);
   }
+}
+
+/**
+ * Unified boolean + accent-insensitive text matcher shared by both
+ * Notas (Universal Search) and Planificación/Cronograma (Table Hierarchy Filter).
+ * Supports AND (implicit/explicit), OR, NOT / -term, "exact phrases", and (parentheses).
+ */
+export function matchesBooleanSearchQuery(rawText: string, rawQuery: string): boolean {
+  const trimmed = rawQuery.trim();
+  if (!trimmed) return false;
+  const parsed = parseBooleanSearchQuery(trimmed);
+  if (!parsed.ast) return false;
+  return evaluateAstOnText(parsed.ast, normalizeSearchText(rawText));
 }
 
 /**

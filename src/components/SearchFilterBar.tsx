@@ -509,6 +509,7 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
               if (e.key === 'Enter') setPanelOpen(false);
             }}
             placeholder={searchPlaceholder}
+            title='Búsqueda booleana unificada (igual que Notas): soporta AND, OR, -excluir, "frase exacta" y paréntesis (sin acentos)'
             className="flex-1 min-w-0 bg-transparent text-[11px] font-sans font-normal normal-case text-zinc-800 dark:text-zinc-100 placeholder:text-zinc-400 outline-none"
           />
           {hasActiveFilters && (

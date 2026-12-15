@@ -19,6 +19,7 @@ import {
   extractPlainTextFromNoteHtml,
   resolveLinkedNoteForEntity,
 } from './notesEngine';
+import { matchesBooleanSearchQuery } from './universalSearchEngine';
 
 /**
  * Collects unique, trimmed, locale-sorted team/assignee names from items.
@@ -86,7 +87,8 @@ export function matchesTagFilter(
 
 /**
  * Shared project text matcher for both include (query) and exclude (excludeQuery)
- * across Cronograma & Planificación.
+ * across Cronograma & Planificación. Uses the unified boolean + accent-insensitive
+ * search engine shared with Notas (`matchesBooleanSearchQuery`).
  */
 export function matchesProjectTextQuery(
   proj: GanttProject,
@@ -95,38 +97,42 @@ export function matchesProjectTextQuery(
   searchFields: GanttSearchFieldsConfig,
   linkedNotesMap?: Map<string, FreeNote>
 ): boolean {
-  const q = rawQuery.trim().toLowerCase();
+  const q = rawQuery.trim();
   if (!q) return false;
 
-  if (searchFields.name && proj.name.toLowerCase().includes(q)) return true;
-  if (searchFields.description && proj.description && proj.description.toLowerCase().includes(q)) {
-    return true;
-  }
+  const parts: string[] = [];
+  if (searchFields.name && proj.name) parts.push(proj.name);
+  if (searchFields.description && proj.description) parts.push(proj.description);
   if (searchFields.statusComments) {
     const linked = resolveLinkedNoteForEntity(linkedNotesMap, 'project', proj.id, proj.linkedNoteId);
-    if (linked && extractPlainTextFromNoteHtml(linked.contentHtml).toLowerCase().includes(q)) {
-      return true;
+    if (linked) {
+      const plain = extractPlainTextFromNoteHtml(linked.contentHtml);
+      if (plain) parts.push(plain);
     }
-    if (proj.statusComments?.some((c) => c.text.toLowerCase().includes(q))) {
-      return true;
+    if (proj.statusComments?.length) {
+      for (const c of proj.statusComments) {
+        if (c.text) parts.push(c.text);
+      }
     }
   }
-  if (searchFields.platform && proj.platform && proj.platform.toLowerCase().includes(q)) {
-    return true;
+  if (searchFields.platform && proj.platform) parts.push(proj.platform);
+  if (searchFields.displayId && projectIndex !== undefined) {
+    parts.push(`p${projectIndex}`);
+    parts.push(String(projectIndex));
   }
-  if (
-    searchFields.displayId &&
-    projectIndex !== undefined &&
-    (`p${projectIndex}`.includes(q) || String(projectIndex) === q)
-  ) {
-    return true;
+  if (proj.tags?.length) {
+    parts.push(proj.tags.map((t) => `#${t} ${t}`).join(' '));
   }
-  return false;
+  if (proj.ticketType) parts.push(proj.ticketType);
+
+  if (parts.length === 0) return false;
+  return matchesBooleanSearchQuery(parts.join('\n'), q);
 }
 
 /**
  * Shared task/milestone text matcher for both include (query) and exclude (excludeQuery)
- * across Cronograma & Planificación.
+ * across Cronograma & Planificación. Uses the unified boolean + accent-insensitive
+ * search engine shared with Notas (`matchesBooleanSearchQuery`).
  */
 export function matchesItemTextQuery(
   item: ComputedGanttItem,
@@ -135,55 +141,49 @@ export function matchesItemTextQuery(
   allItemsById?: Map<string, ComputedGanttItem>,
   linkedNotesMap?: Map<string, FreeNote>
 ): boolean {
-  const q = rawQuery.trim().toLowerCase();
+  const q = rawQuery.trim();
   if (!q) return false;
 
-  if (searchFields.name && item.name.toLowerCase().includes(q)) return true;
-  if (searchFields.description && item.notes && item.notes.toLowerCase().includes(q)) {
-    return true;
-  }
+  const parts: string[] = [];
+  if (searchFields.name && item.name) parts.push(item.name);
+  if (searchFields.description && item.notes) parts.push(item.notes);
   if (searchFields.statusComments) {
     const linked = resolveLinkedNoteForEntity(linkedNotesMap, 'task', item.id, item.linkedNoteId);
-    if (linked && extractPlainTextFromNoteHtml(linked.contentHtml).toLowerCase().includes(q)) {
-      return true;
+    if (linked) {
+      const plain = extractPlainTextFromNoteHtml(linked.contentHtml);
+      if (plain) parts.push(plain);
     }
-    if (item.statusComments?.some((c) => c.text.toLowerCase().includes(q))) {
-      return true;
-    }
-  }
-  if (searchFields.assignee && item.assignee && item.assignee.toLowerCase().includes(q)) {
-    return true;
-  }
-  if (searchFields.platform && item.platform && item.platform.toLowerCase().includes(q)) {
-    return true;
-  }
-  if (
-    searchFields.displayId &&
-    ((item.displayId && item.displayId.toLowerCase().includes(q)) ||
-      (item.wbsCode && item.wbsCode.toLowerCase().includes(q)))
-  ) {
-    return true;
-  }
-  if (searchFields.predecessors && item.dependencies?.length) {
-    for (const depId of item.dependencies) {
-      if (depId.toLowerCase().includes(q)) return true;
-      const pred = allItemsById?.get(depId);
-      if (pred) {
-        const predDisplayId = pred.displayId || '';
-        const predWbs = pred.wbsCode || String(pred.wbs ?? '');
-        const depType = item.dependencyTypes?.[depId] || 'FS';
-        if (
-          pred.name.toLowerCase().includes(q) ||
-          predDisplayId.toLowerCase().includes(q) ||
-          predWbs.toLowerCase().includes(q) ||
-          depType.toLowerCase().includes(q)
-        ) {
-          return true;
-        }
+    if (item.statusComments?.length) {
+      for (const c of item.statusComments) {
+        if (c.text) parts.push(c.text);
       }
     }
   }
-  return false;
+  if (searchFields.assignee && item.assignee) parts.push(item.assignee);
+  if (searchFields.platform && item.platform) parts.push(item.platform);
+  if (searchFields.displayId) {
+    if (item.displayId) parts.push(item.displayId);
+    if (item.wbsCode) parts.push(item.wbsCode);
+  }
+  if (searchFields.predecessors && item.dependencies?.length) {
+    for (const depId of item.dependencies) {
+      parts.push(depId);
+      const pred = allItemsById?.get(depId);
+      if (pred) {
+        if (pred.name) parts.push(pred.name);
+        if (pred.displayId) parts.push(pred.displayId);
+        if (pred.wbsCode || pred.wbs != null) parts.push(pred.wbsCode || String(pred.wbs));
+        parts.push(item.dependencyTypes?.[depId] || 'FS');
+      }
+    }
+  }
+  if (item.tags?.length) {
+    parts.push(item.tags.map((t) => `#${t} ${t}`).join(' '));
+  }
+  if (item.ticketType) parts.push(item.ticketType);
+
+  if (parts.length === 0) return false;
+  return matchesBooleanSearchQuery(parts.join('\n'), q);
 }
 
 export interface TableHierarchyFilterCriteria {
@@ -297,8 +297,8 @@ export function evaluateTableHierarchyFilter(
     return true;
   });
 
-  const query = criteria.searchQuery.trim().toLowerCase();
-  const excludeQ = criteria.excludeQuery.trim().toLowerCase();
+  const query = criteria.searchQuery.trim();
+  const excludeQ = criteria.excludeQuery.trim();
 
   const hasActiveFilters =
     criteria.typeFilter !== 'all' ||
@@ -319,10 +319,20 @@ export function evaluateTableHierarchyFilter(
 
   const doesReleaseTextMatch = (rel: Release, q: string): boolean => {
     if (!q) return false;
-    if (criteria.searchFields.name && (rel.name || '').toLowerCase().includes(q)) return true;
-    if (criteria.searchFields.displayId && (rel.code || '').toLowerCase().includes(q)) return true;
-    if (criteria.searchFields.name && (rel.code || '').toLowerCase().includes(q)) return true;
-    return false;
+    const parts: string[] = [];
+    if (criteria.searchFields.name && rel.name) parts.push(rel.name);
+    if ((criteria.searchFields.displayId || criteria.searchFields.name) && rel.code) {
+      parts.push(rel.code);
+    }
+    if (criteria.searchFields.statusComments) {
+      const linked = resolveLinkedNoteForEntity(linkedNotesMap, 'release', rel.id, rel.linkedNoteId);
+      if (linked) {
+        const plain = extractPlainTextFromNoteHtml(linked.contentHtml);
+        if (plain) parts.push(plain);
+      }
+    }
+    if (parts.length === 0) return false;
+    return matchesBooleanSearchQuery(parts.join('\n'), q);
   };
 
   const doesProjectDirectMatch = (pg: (typeof allProjectGroups)[number]): boolean => {
@@ -546,26 +556,27 @@ export function evaluateTableHierarchyFilter(
             matchedProjectIds.add(pg.project.id);
           }
         }
-        const hasSubEntityOnlyFilters =
-          criteria.platform !== 'all' ||
-          criteria.alertLevel !== 'all' ||
-          criteria.team !== 'all' ||
-          criteria.tag !== 'all';
-        if (!hasSubEntityOnlyFilters) {
-          const candidateReleaseIds = new Set<string>();
-          for (const pg of scopedProjectGroups) {
-            candidateReleaseIds.add(pg.project.releaseId || '__unassigned__');
-          }
-          for (const relId of candidateReleaseIds) {
-            if (hiddenReleaseSet?.has(relId)) continue;
-            if (allowedReleaseIds && !allowedReleaseIds.has(relId)) continue;
-            const rel = releaseById.get(relId);
-            if (!rel) continue;
-            if (criteria.releaseCode !== 'all' && rel.code !== criteria.releaseCode) continue;
-            if (query && !doesReleaseTextMatch(rel, query)) continue;
-            if (excludeQ && doesReleaseTextMatch(rel, excludeQ)) continue;
-            matchedReleaseIds.add(relId);
-          }
+      }
+      // In both modes, include releases that directly match the release-level text/code filters
+      const hasSubEntityOnlyFilters =
+        criteria.platform !== 'all' ||
+        criteria.alertLevel !== 'all' ||
+        criteria.team !== 'all' ||
+        criteria.tag !== 'all';
+      if (!hasSubEntityOnlyFilters) {
+        const candidateReleaseIds = new Set<string>();
+        for (const pg of scopedProjectGroups) {
+          candidateReleaseIds.add(pg.project.releaseId || '__unassigned__');
+        }
+        for (const relId of candidateReleaseIds) {
+          if (hiddenReleaseSet?.has(relId)) continue;
+          if (allowedReleaseIds && !allowedReleaseIds.has(relId)) continue;
+          const rel = releaseById.get(relId);
+          if (!rel) continue;
+          if (criteria.releaseCode !== 'all' && rel.code !== criteria.releaseCode) continue;
+          if (query && !doesReleaseTextMatch(rel, query)) continue;
+          if (excludeQ && doesReleaseTextMatch(rel, excludeQ)) continue;
+          matchedReleaseIds.add(relId);
         }
       }
     }
