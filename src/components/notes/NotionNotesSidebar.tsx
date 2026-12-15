@@ -256,6 +256,14 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   const [favoritesExpanded, setFavoritesExpanded] = useState(true);
   const [pagesExpanded, setPagesExpanded] = useState(true);
   const [collapsedHierarchyKeys, setCollapsedHierarchyKeys] = useState<Set<string>>(() => new Set());
+  const [filterCollapsedHierarchyKeys, setFilterCollapsedHierarchyKeys] = useState<Set<string>>(
+    () => new Set()
+  );
+
+  // Reset temporary search-mode collapse overrides whenever the search/filter query changes
+  useEffect(() => {
+    setFilterCollapsedHierarchyKeys(new Set());
+  }, [searchQuery, selectedFolder, quickTab]);
   const [internalHierarchyStyle, setInternalHierarchyStyle] = useState<FreeNotesHierarchyStyle>(() => {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
@@ -1387,7 +1395,20 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                     const sizeCfg = HIERARCHY_SIZE_CONFIG[hierarchySize];
                     const isPlanStyle = hierarchyStyle === 'plan';
 
+                    const toggleFilterKey = (key: string) => {
+                      setFilterCollapsedHierarchyKeys((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(key)) next.delete(key);
+                        else next.add(key);
+                        return next;
+                      });
+                    };
+
                     const handleToggleRel = (relEntityId: string) => {
+                      if (isFiltering) {
+                        toggleFilterKey(`rel:${relEntityId}`);
+                        return;
+                      }
                       if (hierarchyActions?.onToggleReleaseCollapse) {
                         hierarchyActions.onToggleReleaseCollapse(relEntityId);
                       } else {
@@ -1396,6 +1417,10 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                     };
 
                     const handleToggleProj = (projEntityId: string) => {
+                      if (isFiltering) {
+                        toggleFilterKey(`proj:${projEntityId}`);
+                        return;
+                      }
                       if (hierarchyActions?.onToggleProjectCollapse) {
                         hierarchyActions.onToggleProjectCollapse(projEntityId);
                       } else {
@@ -1408,11 +1433,11 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                       depth: number
                     ) => {
                       const projKey = `proj:${proj.entityId}`;
-                      const isCollapsed =
-                        !isFiltering &&
-                        (hierarchyActions?.onToggleProjectCollapse
-                          ? Boolean(proj.collapsed)
-                          : collapsedHierarchyKeys.has(projKey));
+                      const isCollapsed = isFiltering
+                        ? filterCollapsedHierarchyKeys.has(projKey)
+                        : hierarchyActions?.onToggleProjectCollapse
+                        ? Boolean(proj.collapsed)
+                        : collapsedHierarchyKeys.has(projKey);
                       const isExpanded = !isCollapsed;
                       const isActive = Boolean(proj.note && activeNote?.id === proj.note.id);
                       const hasTasks = proj.tasks.length > 0;
@@ -1823,11 +1848,11 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
 
                             {hierarchicalGroups.releaseGroups.map((rel) => {
                               const relKey = `rel:${rel.entityId}`;
-                              const isCollapsed =
-                                !isFiltering &&
-                                (hierarchyActions?.onToggleReleaseCollapse
-                                  ? Boolean(rel.collapsed)
-                                  : collapsedHierarchyKeys.has(relKey));
+                              const isCollapsed = isFiltering
+                                ? filterCollapsedHierarchyKeys.has(relKey)
+                                : hierarchyActions?.onToggleReleaseCollapse
+                                ? Boolean(rel.collapsed)
+                                : collapsedHierarchyKeys.has(relKey);
                               const isExpanded = !isCollapsed;
                               const isActive = Boolean(rel.note && activeNote?.id === rel.note.id);
                               const hasProjects = rel.projects.length > 0;

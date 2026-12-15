@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.68.5',
+    date: '16 Dic 2026',
+    title: 'Permitir colapsar Releases y Proyectos en la vista Jerarquía de Notas durante búsquedas o filtros',
+    isLatest: true,
+    features: [
+      'Corregido el bloqueo de expansión forzada (!isFiltering) en NotionNotesSidebar usando un estado temporal filterCollapsedHierarchyKeys que se reinicia al cambiar de búsqueda y permite colapsar/expandir Releases y Proyectos libremente durante búsquedas o filtros sin alterar el estado sincronizado de Planificación',
+    ],
+  },
+  {
     version: '1.68.4',
     date: '15 Dic 2026',
     title: 'Mostrar barra Plan/Compacto y S/M/L también en la vista Planificación (Tabla)',
-    isLatest: true,
     features: [
       'Movidos los controles de estilo (Plan / Compacto) y tamaño (S / M / L) fuera del bloque exclusivo de Cronograma para que aparezcan en la barra superior tanto en Planificación (Tabla) como en Cronograma (Gantt)',
     ],
