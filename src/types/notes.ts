@@ -3,6 +3,8 @@ export const FREE_NOTES_PAGE_WIDTH_STORAGE_KEY = 'ganttflow_free_notes_page_widt
 export const FREE_NOTES_ORG_MODE_STORAGE_KEY = 'ganttflow_free_notes_org_mode_v1';
 export const FREE_NOTES_HIERARCHY_SIZE_STORAGE_KEY = 'ganttflow_free_notes_hierarchy_size_v1';
 export const FREE_NOTES_HIERARCHY_STYLE_STORAGE_KEY = 'ganttflow_free_notes_hierarchy_style_v1';
+export const FREE_NOTE_TEMPLATES_STORAGE_KEY = 'ganttflow_free_note_templates_v1';
+export const SHOW_QUICK_NOTE_TEMPLATES_STORAGE_KEY = 'ganttflow_show_quick_note_templates_v1';
 
 export type FreeNotesOrganizationMode = 'list' | 'hierarchy';
 export type FreeNotesHierarchySize = 'sm' | 'md' | 'lg';

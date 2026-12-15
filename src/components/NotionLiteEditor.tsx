@@ -78,6 +78,8 @@ export interface NotionLiteEditorProps {
   }) => void;
   editorRef?: React.MutableRefObject<Editor | null>;
   compact?: boolean;
+  /** Reduces vertical blank space below empty/short notes (e.g. before sub-element notes) */
+  compactHeight?: boolean;
   searchHighlightTerms?: readonly SearchPositiveTerm[];
   activeSearchMatchIdx?: number;
   onSearchMatchCountChange?: (count: number) => void;
@@ -805,6 +807,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
   onClickMention,
   editorRef,
   compact = false,
+  compactHeight = false,
   searchHighlightTerms,
   activeSearchMatchIdx = 0,
   onSearchMatchCountChange,
@@ -1234,7 +1237,11 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     editorProps: {
       attributes: {
         class: `notion-lite-prosemirror focus:outline-none ${
-          compact ? 'min-h-[150px] pb-3' : 'min-h-[340px] pb-8'
+          compactHeight
+            ? 'min-h-[64px] pb-1'
+            : compact
+            ? 'min-h-[150px] pb-3'
+            : 'min-h-[340px] pb-8'
         }`,
         'data-testid': 'notion-lite-prosemirror',
       },

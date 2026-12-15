@@ -168,6 +168,7 @@ export interface NotionNotesSidebarProps {
   onChangeHierarchyStyle?: (style: FreeNotesHierarchyStyle) => void;
   hierarchySize?: FreeNotesHierarchySize;
   onChangeHierarchySize?: (size: FreeNotesHierarchySize) => void;
+  noteTemplates?: FreeNoteTemplate[];
   organizationMode?: FreeNotesOrganizationMode;
   onChangeOrganizationMode?: (mode: FreeNotesOrganizationMode) => void;
   width: number;
@@ -248,6 +249,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   onChangeHierarchyStyle,
   hierarchySize: hierarchySizeProp,
   onChangeHierarchySize,
+  noteTemplates = FREE_NOTE_TEMPLATES,
   organizationMode = 'list',
   onChangeOrganizationMode,
   width,
@@ -934,7 +936,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                 <div className="px-2 py-1 text-[11px] font-medium text-[#8A8A84] dark:text-[#8E8E8B]">
                   Plantillas rápidas
                 </div>
-                {FREE_NOTE_TEMPLATES.map((tpl) => (
+                {noteTemplates.map((tpl) => (
                   <button
                     key={tpl.id}
                     type="button"

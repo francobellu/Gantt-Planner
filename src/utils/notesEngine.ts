@@ -12,13 +12,94 @@ import type {
   FreeNoteTemplate,
 } from '../types/notes';
 import {
+  FREE_NOTE_TEMPLATES_STORAGE_KEY,
   FREE_NOTES_ORG_MODE_STORAGE_KEY,
   FREE_NOTES_PAGE_WIDTH_STORAGE_KEY,
+  SHOW_QUICK_NOTE_TEMPLATES_STORAGE_KEY,
 } from '../types/notes';
 
 export const DEFAULT_NOTE_FOLDERS = ['General', 'Comités', 'Releases', 'Decisiones', 'Seguimiento'];
 
 export const FREE_NOTE_EMOJI_OPTIONS = ['📝', '📋', '🚀', '📊', '🧭', '💡', '⚠️', '✅', '📌', '🛠️', '🗓️', '📣'];
+
+export function sanitizeFreeNoteTemplates(raw: unknown): FreeNoteTemplate[] {
+  if (!Array.isArray(raw)) return FREE_NOTE_TEMPLATES.map((t) => ({ ...t }));
+  const cleaned: FreeNoteTemplate[] = [];
+  const seenIds = new Set<string>();
+  for (let i = 0; i < raw.length; i += 1) {
+    const entry = raw[i];
+    if (!entry || typeof entry !== 'object') continue;
+    const obj = entry as Record<string, unknown>;
+    const name = typeof obj.name === 'string' ? obj.name.trim() : '';
+    if (!name) continue;
+    const rawId = typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim() : `tpl-custom-${i + 1}`;
+    const id = seenIds.has(rawId) ? `${rawId}-${i + 1}` : rawId;
+    seenIds.add(id);
+    const icon = typeof obj.icon === 'string' && obj.icon.trim() ? obj.icon.trim().slice(0, 8) : '📝';
+    const description = typeof obj.description === 'string' ? obj.description.trim() : '';
+    const folder = typeof obj.folder === 'string' && obj.folder.trim() ? obj.folder.trim() : 'General';
+    const title = typeof obj.title === 'string' && obj.title.trim() ? obj.title.trim() : name;
+    const tags = Array.isArray(obj.tags)
+      ? obj.tags.filter((t): t is string => typeof t === 'string' && t.trim().length > 0).map((t) => t.trim())
+      : [];
+    const contentHtml =
+      typeof obj.contentHtml === 'string' && obj.contentHtml.trim()
+        ? obj.contentHtml
+        : `<h2>${name}</h2><p></p>`;
+    cleaned.push({ id, name, description, icon, folder, tags, title, contentHtml });
+  }
+  return cleaned;
+}
+
+export function loadFreeNoteTemplates(): FreeNoteTemplate[] {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(FREE_NOTE_TEMPLATES_STORAGE_KEY);
+      if (raw !== null) {
+        return sanitizeFreeNoteTemplates(JSON.parse(raw));
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return FREE_NOTE_TEMPLATES.map((t) => ({ ...t }));
+}
+
+export function saveFreeNoteTemplates(templates: FreeNoteTemplate[]): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(
+        FREE_NOTE_TEMPLATES_STORAGE_KEY,
+        JSON.stringify(sanitizeFreeNoteTemplates(templates))
+      );
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadShowQuickNoteTemplates(): boolean {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(SHOW_QUICK_NOTE_TEMPLATES_STORAGE_KEY);
+      if (raw === 'false') return false;
+      if (raw === 'true') return true;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return true;
+}
+
+export function saveShowQuickNoteTemplates(show: boolean): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(SHOW_QUICK_NOTE_TEMPLATES_STORAGE_KEY, String(show));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export const FREE_NOTE_TEMPLATES: FreeNoteTemplate[] = [
   {

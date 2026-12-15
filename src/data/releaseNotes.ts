@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.68.0',
+    date: '15 Dic 2026',
+    title: 'Plantillas rápidas de Notas configurables en Ajustes y menos espacio antes de Notas de subelementos',
+    isLatest: true,
+    features: [
+      'Añadida tarjeta Plantillas rápidas de Notas en Ajustes → General para activar/desactivarlas en notas vacías, crear, editar, eliminar y restaurar plantillas predeterminadas (persistidas en localStorage)',
+      'Reducido el espacio vacío entre el editor y Notas de subelementos mediante altura compacta (min-h-[64px]) en notas vinculadas de Release/Proyecto y margen superior ajustado',
+    ],
+  },
+  {
     version: '1.67.0',
     date: '15 Dic 2026',
     title: 'Estilo y tamaño (S/M/L) sincronizados en Planificación y visibilidad simétrica de Releases',
-    isLatest: true,
     features: [
       'Sincronizados el estilo visual (Plan / Compacto) y el tamaño de filas (S / M / L) entre Planificación, Cronograma y Notas mediante estado compartido en App',
       'Reemplazado ROW_HEIGHT fijo por altura dinámica (38px / 50px / 62px) con barras de Gantt adaptativas y selectores directos en la barra de Cronograma/Planificación',

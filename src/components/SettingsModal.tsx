@@ -59,6 +59,8 @@ import {
   WorkCalendarConfig,
 } from '../types/gantt';
 import { RELEASE_NOTES } from '../data/releaseNotes';
+import type { FreeNoteTemplate } from '../types/notes';
+import { FREE_NOTE_TEMPLATES } from '../utils/notesEngine';
 import { ReleasesModal } from './ReleasesModal';
 import { PlanHistoryPage } from './PlanHistoryPage';
 import { HelpPage } from './HelpPage';
@@ -121,6 +123,10 @@ interface SettingsModalProps {
   lastBackupAt?: string | null;
   commitsCount?: number;
   onClearCommits?: () => void;
+  noteTemplates?: FreeNoteTemplate[];
+  onChangeNoteTemplates?: (next: FreeNoteTemplate[]) => void;
+  showQuickNoteTemplates?: boolean;
+  onToggleShowQuickNoteTemplates?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -175,11 +181,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   lastBackupAt = null,
   commitsCount = 0,
   onClearCommits,
+  noteTemplates = FREE_NOTE_TEMPLATES,
+  onChangeNoteTemplates,
+  showQuickNoteTemplates = true,
+  onToggleShowQuickNoteTemplates,
 }) => {
   const [activeCategory, setActiveCategory] = useState<SettingsCategory>(initialCategory);
   const [categorySearch, setCategorySearch] = useState('');
   const [projectSearch, setProjectSearch] = useState('');
   const [holidayInput, setHolidayInput] = useState('');
+  const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
+  const [tplIcon, setTplIcon] = useState('📝');
+  const [tplName, setTplName] = useState('');
+  const [tplDescription, setTplDescription] = useState('');
+  const [tplContent, setTplContent] = useState('');
   const [storageStats, setStorageStats] = useState<StorageDiagnosticsSnapshot>(() =>
     computeStorageDiagnosticsFromEntries([], [], {
       indexedDbAvailable: isIndexedDbAvailable(),
@@ -1379,6 +1394,234 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                   );
                 })()}
+              </div>
+
+              {/* Card 5: Plantillas rápidas de Notas */}
+              <div
+                data-testid="settings-note-templates-card"
+                className="flex flex-col gap-3 p-4 rounded-[8px] bg-[#F4F4F1]/80 dark:bg-zinc-900/70 border border-[#E2E2DC] dark:border-zinc-800"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 font-bold text-[#0C0C09] dark:text-zinc-100 text-xs">
+                    <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
+                    <span>Plantillas rápidas de Notas</span>
+                  </div>
+                  {onChangeNoteTemplates && (
+                    <button
+                      type="button"
+                      data-testid="settings-reset-note-templates-btn"
+                      onClick={() => {
+                        onChangeNoteTemplates(FREE_NOTE_TEMPLATES.map((t) => ({ ...t })));
+                        setEditingTemplateId(null);
+                        setTplName('');
+                        setTplDescription('');
+                        setTplContent('');
+                        setTplIcon('📝');
+                      }}
+                      className="px-2 py-0.5 rounded text-[10px] font-semibold border border-[#D8D8D2] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-[#555550] dark:text-zinc-300 transition cursor-pointer"
+                    >
+                      Restaurar predeterminadas
+                    </button>
+                  )}
+                </div>
+
+                {/* Toggle show/hide quick templates on empty notes */}
+                <label className="flex items-center justify-between gap-3 px-3 py-2 rounded-[6px] bg-white dark:bg-zinc-950 border border-[#E2E2DC] dark:border-zinc-800 text-[11px] cursor-pointer">
+                  <div>
+                    <div className="font-semibold text-[#0C0C09] dark:text-zinc-200">
+                      Mostrar plantillas rápidas en notas vacías
+                    </div>
+                    <div className="text-[10px] text-[#6B6B66] dark:text-zinc-400">
+                      Si lo desactivas, las notas nuevas o vacías abrirán directamente el editor limpio.
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    data-testid="settings-show-quick-templates-checkbox"
+                    checked={showQuickNoteTemplates}
+                    onChange={() => onToggleShowQuickNoteTemplates?.()}
+                    className="w-4 h-4 accent-indigo-600 rounded cursor-pointer shrink-0"
+                  />
+                </label>
+
+                {/* Configured templates list */}
+                <div className="rounded-[6px] bg-white dark:bg-zinc-950 border border-[#E2E2DC] dark:border-zinc-800 divide-y divide-[#EAEAE5] dark:divide-zinc-800/80">
+                  {noteTemplates.length === 0 ? (
+                    <div className="px-3 py-2.5 text-[11px] text-[#8A8A84] dark:text-zinc-500">
+                      No hay plantillas configuradas. Añade una abajo o restaura las predeterminadas.
+                    </div>
+                  ) : (
+                    noteTemplates.map((tpl) => (
+                      <div
+                        key={tpl.id}
+                        data-testid={`settings-note-template-row-${tpl.id}`}
+                        className="flex items-center justify-between gap-2 px-3 py-2 text-[11px]"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 font-semibold text-[#0C0C09] dark:text-zinc-100">
+                            <span>{tpl.icon}</span>
+                            <span className="truncate">{tpl.name}</span>
+                          </div>
+                          {tpl.description && (
+                            <p className="text-[10px] text-[#6B6B66] dark:text-zinc-400 truncate">
+                              {tpl.description}
+                            </p>
+                          )}
+                        </div>
+                        {onChangeNoteTemplates && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              data-testid={`settings-edit-note-template-${tpl.id}`}
+                              onClick={() => {
+                                setEditingTemplateId(tpl.id);
+                                setTplIcon(tpl.icon || '📝');
+                                setTplName(tpl.name);
+                                setTplDescription(tpl.description || '');
+                                setTplContent(tpl.contentHtml || '');
+                              }}
+                              className="px-2 py-0.5 rounded text-[10px] font-semibold border border-[#D8D8D2] dark:border-zinc-700 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-[#0C0C09] dark:text-zinc-200 cursor-pointer"
+                            >
+                              Editar
+                            </button>
+                            <button
+                              type="button"
+                              data-testid={`settings-delete-note-template-${tpl.id}`}
+                              onClick={() => {
+                                onChangeNoteTemplates(noteTemplates.filter((t) => t.id !== tpl.id));
+                                if (editingTemplateId === tpl.id) {
+                                  setEditingTemplateId(null);
+                                  setTplName('');
+                                  setTplDescription('');
+                                  setTplContent('');
+                                }
+                              }}
+                              className="p-1 rounded text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                              title="Eliminar plantilla"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {/* Add / Edit Template form */}
+                {onChangeNoteTemplates && (
+                  <div className="p-2.5 rounded-[6px] bg-white dark:bg-zinc-950 border border-[#E2E2DC] dark:border-zinc-800 space-y-2">
+                    <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#6B6B66] dark:text-zinc-400">
+                      {editingTemplateId ? 'Editar plantilla' : 'Añadir nueva plantilla'}
+                    </div>
+                    <div className="grid grid-cols-[56px_1fr] gap-2">
+                      <input
+                        type="text"
+                        value={tplIcon}
+                        onChange={(e) => setTplIcon(e.target.value)}
+                        placeholder="📝"
+                        aria-label="Icono de plantilla"
+                        className="px-2 py-1 rounded-[4px] border border-[#D8D8D2] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-center"
+                      />
+                      <input
+                        type="text"
+                        data-testid="settings-note-template-name-input"
+                        value={tplName}
+                        onChange={(e) => setTplName(e.target.value)}
+                        placeholder="Nombre de la plantilla (ej. Revisión de Sprint)"
+                        className="px-2.5 py-1 rounded-[4px] border border-[#D8D8D2] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-[#0C0C09] dark:text-zinc-100"
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      value={tplDescription}
+                      onChange={(e) => setTplDescription(e.target.value)}
+                      placeholder="Descripción breve (opcional)"
+                      className="w-full px-2.5 py-1 rounded-[4px] border border-[#D8D8D2] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-[#0C0C09] dark:text-zinc-100"
+                    />
+                    <textarea
+                      rows={3}
+                      data-testid="settings-note-template-content-input"
+                      value={tplContent}
+                      onChange={(e) => setTplContent(e.target.value)}
+                      placeholder="Contenido inicial (texto por líneas o HTML básico, ej. <h2>Agenda</h2><ul><li>Punto 1</li></ul>)"
+                      className="w-full px-2.5 py-1.5 rounded-[4px] border border-[#D8D8D2] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-mono text-[#0C0C09] dark:text-zinc-100 resize-y"
+                    />
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        data-testid="settings-save-note-template-btn"
+                        disabled={!tplName.trim()}
+                        onClick={() => {
+                          const cleanName = tplName.trim();
+                          if (!cleanName) return;
+                          const rawBody = tplContent.trim();
+                          const contentHtml = !rawBody
+                            ? `<h2>${cleanName}</h2><p></p>`
+                            : rawBody.startsWith('<')
+                            ? rawBody
+                            : rawBody
+                                .split(/\r?\n/)
+                                .map((line) => `<p>${line}</p>`)
+                                .join('');
+                          if (editingTemplateId) {
+                            onChangeNoteTemplates(
+                              noteTemplates.map((t) =>
+                                t.id === editingTemplateId
+                                  ? {
+                                      ...t,
+                                      icon: tplIcon.trim() || '📝',
+                                      name: cleanName,
+                                      title: cleanName,
+                                      description: tplDescription.trim(),
+                                      contentHtml,
+                                    }
+                                  : t
+                              )
+                            );
+                          } else {
+                            onChangeNoteTemplates([
+                              ...noteTemplates,
+                              {
+                                id: `tpl-${Date.now().toString(36)}`,
+                                icon: tplIcon.trim() || '📝',
+                                name: cleanName,
+                                title: cleanName,
+                                description: tplDescription.trim(),
+                                folder: 'General',
+                                tags: [],
+                                contentHtml,
+                              },
+                            ]);
+                          }
+                          setEditingTemplateId(null);
+                          setTplIcon('📝');
+                          setTplName('');
+                          setTplDescription('');
+                          setTplContent('');
+                        }}
+                        className="px-2.5 py-1 rounded-[4px] bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-[11px] font-semibold cursor-pointer transition"
+                      >
+                        {editingTemplateId ? 'Guardar cambios' : 'Añadir plantilla'}
+                      </button>
+                      {editingTemplateId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingTemplateId(null);
+                            setTplIcon('📝');
+                            setTplName('');
+                            setTplDescription('');
+                            setTplContent('');
+                          }}
+                          className="px-2 py-1 rounded-[4px] border border-[#D8D8D2] dark:border-zinc-700 text-[11px] text-[#555550] dark:text-zinc-300 cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}

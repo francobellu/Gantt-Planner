@@ -442,7 +442,7 @@ export const SubElementNotesSection: React.FC<SubElementNotesSectionProps> = ({
       className={
         compact
           ? 'mt-3 pt-3 border-t border-[#E6E6E0] dark:border-zinc-800 space-y-2'
-          : 'mt-8 pt-5 border-t border-[#E6E6E0] dark:border-zinc-800 space-y-3'
+          : 'mt-3 pt-3 border-t border-[#E6E6E0] dark:border-zinc-800 space-y-2.5'
       }
     >
       <button

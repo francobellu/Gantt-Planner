@@ -155,11 +155,16 @@ import {
   type FreeNotesHierarchyData,
   type FreeNotesHierarchySize,
   type FreeNotesHierarchyStyle,
+  type FreeNoteTemplate,
 } from './types/notes';
 import {
   buildLinkedNoteLookupMap,
   buildMentionCandidates,
+  loadFreeNoteTemplates,
+  loadShowQuickNoteTemplates,
   migrateLegacyStatusCommentsToNotes,
+  saveFreeNoteTemplates,
+  saveShowQuickNoteTemplates,
   syncLinkedNoteTitlesFromPlan,
 } from './utils/notesEngine';
 import {
@@ -2471,6 +2476,26 @@ export function App({
     } catch {}
     return 'md';
   });
+
+  const [noteTemplates, setNoteTemplates] = useState<FreeNoteTemplate[]>(() =>
+    loadFreeNoteTemplates()
+  );
+  const [showQuickNoteTemplates, setShowQuickNoteTemplates] = useState<boolean>(() =>
+    loadShowQuickNoteTemplates()
+  );
+
+  const handleChangeNoteTemplates = (next: FreeNoteTemplate[]) => {
+    setNoteTemplates(next);
+    saveFreeNoteTemplates(next);
+  };
+
+  const handleToggleShowQuickNoteTemplates = () => {
+    setShowQuickNoteTemplates((prev) => {
+      const next = !prev;
+      saveShowQuickNoteTemplates(next);
+      return next;
+    });
+  };
 
   useEffect(() => {
     try {
@@ -5156,6 +5181,8 @@ export function App({
             onChangeHierarchyStyle={setHierarchyStyle}
             hierarchySize={hierarchySize}
             onChangeHierarchySize={setHierarchySize}
+            noteTemplates={noteTemplates}
+            showQuickNoteTemplates={showQuickNoteTemplates}
             universalSearchDocs={universalSearchDocs}
             universalSearchActive={universalSearchActive}
             universalSearchFocusSeq={universalSearchFocusSeq}
@@ -5719,6 +5746,10 @@ export function App({
         lastBackupAt={lastBackupAt}
         commitsCount={commits.length}
         onClearCommits={handleClearCommits}
+        noteTemplates={noteTemplates}
+        onChangeNoteTemplates={handleChangeNoteTemplates}
+        showQuickNoteTemplates={showQuickNoteTemplates}
+        onToggleShowQuickNoteTemplates={handleToggleShowQuickNoteTemplates}
       />
 
       {/* Release Notes Modal (Changelog de versiones) */}

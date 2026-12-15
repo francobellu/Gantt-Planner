@@ -110,6 +110,8 @@ export interface FreeNotesPageProps {
   onChangeHierarchyStyle?: (style: FreeNotesHierarchyStyle) => void;
   hierarchySize?: FreeNotesHierarchySize;
   onChangeHierarchySize?: (size: FreeNotesHierarchySize) => void;
+  noteTemplates?: FreeNoteTemplate[];
+  showQuickNoteTemplates?: boolean;
   universalSearchDocs?: UniversalSearchDocument[];
   universalSearchActive?: boolean;
   universalSearchFocusSeq?: number;
@@ -142,6 +144,8 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   onChangeHierarchyStyle,
   hierarchySize,
   onChangeHierarchySize,
+  noteTemplates = FREE_NOTE_TEMPLATES,
+  showQuickNoteTemplates = true,
   universalSearchDocs,
   universalSearchActive = false,
   universalSearchFocusSeq = 0,
@@ -769,6 +773,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
           onChangeHierarchyStyle={onChangeHierarchyStyle}
           hierarchySize={hierarchySize}
           onChangeHierarchySize={onChangeHierarchySize}
+          noteTemplates={noteTemplates}
           organizationMode={organizationMode}
           onChangeOrganizationMode={(nextMode) => {
             setOrganizationMode(nextMode);
@@ -1369,28 +1374,30 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                   <Plus className="w-4 h-4" /> Nueva nota en blanco
                 </button>
               </div>
-              <div
-                data-testid="notes-empty-templates"
-                className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left pt-2"
-              >
-                {FREE_NOTE_TEMPLATES.map((tpl) => (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    data-testid={`note-template-btn-${tpl.id}`}
-                    onClick={() => onCreateNote(tpl)}
-                    className="p-3.5 rounded-[6px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#F9F9F7] dark:bg-zinc-900/60 hover:border-indigo-500 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 transition cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2 font-semibold text-xs">
-                      <span>{tpl.icon}</span>
-                      <span>{tpl.name}</span>
-                    </div>
-                    <p className="mt-1 text-[11px] text-[#6B6B66] dark:text-zinc-400">
-                      {tpl.description}
-                    </p>
-                  </button>
-                ))}
-              </div>
+              {showQuickNoteTemplates && noteTemplates.length > 0 && (
+                <div
+                  data-testid="notes-empty-templates"
+                  className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left pt-2"
+                >
+                  {noteTemplates.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      data-testid={`note-template-btn-${tpl.id}`}
+                      onClick={() => onCreateNote(tpl)}
+                      className="p-3.5 rounded-[6px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#F9F9F7] dark:bg-zinc-900/60 hover:border-indigo-500 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 transition cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2 font-semibold text-xs">
+                        <span>{tpl.icon}</span>
+                        <span>{tpl.name}</span>
+                      </div>
+                      <p className="mt-1 text-[11px] text-[#6B6B66] dark:text-zinc-400">
+                        {tpl.description}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
             <div
@@ -1557,8 +1564,8 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                   )}
                 </div>
 
-                {/* Quick 1-click templates on empty note body */}
-                {isEmptyNoteBody && (
+                {/* Quick 1-click templates on empty note body (configurable in Settings) */}
+                {isEmptyNoteBody && showQuickNoteTemplates && noteTemplates.length > 0 && (
                   <div
                     data-testid="notes-empty-templates"
                     className="mt-4 mb-2 p-3 rounded-[6px] border border-dashed border-[#D8D8D2] dark:border-zinc-800 bg-[#F9F9F7]/80 dark:bg-zinc-900/40"
@@ -1568,7 +1575,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                       <span>Plantillas rápidas de 1 clic (desaparecen al empezar a escribir)</span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {FREE_NOTE_TEMPLATES.map((tpl) => (
+                      {noteTemplates.map((tpl) => (
                         <button
                           key={tpl.id}
                           type="button"
@@ -1604,6 +1611,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                 searchHighlightTerms={activePositiveTerms}
                 activeSearchMatchIdx={activeMatchIdx}
                 onSearchMatchCountChange={setRenderedMatchCount}
+                compactHeight={Boolean(activeNote.linkedEntity && planHierarchy)}
               />
 
               {/* Live descendant sub-element notes for linked Releases and Projects */}
