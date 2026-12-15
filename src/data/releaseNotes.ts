@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.68.3',
+    date: '15 Dic 2026',
+    title: 'Estilo tarjeta redondeada unificado en Planificación, Cronograma y Notas',
+    isLatest: true,
+    features: [
+      'Aplicado el estilo de tarjetas redondeadas (rounded-[6px] con separación sutil) para las cabeceras de Release tanto en Planificación/Cronograma como en Notas, manteniendo la altura exacta de fila ROW_HEIGHT para alinear barras y flechas SVG',
+      'Ajustada la altura compacta S a 36px en ambas vistas',
+    ],
+  },
+  {
     version: '1.68.2',
     date: '15 Dic 2026',
     title: 'Alineación píxel a píxel entre jerarquía de Notas y Planificación',
-    isLatest: true,
     features: [
       'Unificada la altura exacta S/M/L (38px/50px/62px) mediante la constante compartida HIERARCHY_ROW_HEIGHT_PX en Planificación, Cronograma y Notas',
       'Eliminados los bordes redondeados y huecos entre releases en el modo Plan de Notas para lograr filas rectangulares continuas idénticas a Planificación, con mismo padding, badges sin recorte y contador N proj',

@@ -1760,7 +1760,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                       <>
                         {(hierarchicalGroups.releaseGroups.length > 0 ||
                           hierarchicalGroups.unassignedProjects.length > 0) && (
-                          <div className={isPlanStyle ? '' : 'space-y-1.5'}>
+                          <div className="space-y-1.5">
                             <div className="px-1.5 py-1 flex flex-wrap items-center justify-between gap-1.5">
                               <span className="text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78]">
                                 Cronograma
@@ -1853,7 +1853,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                   key={relKey}
                                   className={
                                     isPlanStyle
-                                      ? 'select-none'
+                                      ? 'rounded-[6px] overflow-hidden border border-[#E2E2DC] dark:border-zinc-800 select-none shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
                                       : 'space-y-0.5 select-none'
                                   }
                                 >
@@ -1925,10 +1925,10 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                       style={{ height: `${sizeCfg.rowHeightPx}px` }}
                                       className={`group ${sizeCfg.textCls} px-2.5 flex items-center gap-2 font-bold transition-colors cursor-pointer ${
                                         isPlanStyle
-                                          ? `border-y border-[#0C0C09] dark:border-zinc-700 bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] ${
+                                          ? `bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] ${
                                               isActive ? 'ring-2 ring-inset ring-indigo-400' : ''
                                             }`
-                                          : `rounded-[6px] border-y border-[#E2E2DC] dark:border-zinc-800 ${
+                                          : `rounded-[6px] border border-[#E2E2DC] dark:border-zinc-800 ${
                                               isActive
                                                 ? 'bg-indigo-50 text-indigo-950 dark:bg-indigo-950/60 dark:text-indigo-100'
                                                 : isContextOnlyRel

@@ -12,7 +12,7 @@ export type FreeNotesHierarchyStyle = 'plan' | 'compact';
 
 /** Shared pixel row heights for S / M / L across Planificación, Cronograma and Notas */
 export const HIERARCHY_ROW_HEIGHT_PX: Record<FreeNotesHierarchySize, number> = {
-  sm: 38,
+  sm: 36,
   md: 50,
   lg: 62,
 };

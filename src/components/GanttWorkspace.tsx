@@ -8195,22 +8195,20 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 : {}),
                               ...rowShiftStyle,
                             }}
-                            className={`group/release relative z-20 flex items-stretch shrink-0 text-xs font-bold cursor-pointer ${rowShiftClass} ${
-                              showRowSeparators
-                                ? isCompactHierarchyStyle
-                                  ? 'border-y border-[#E2E2DC] dark:border-zinc-800'
-                                  : 'border-y border-[#0C0C09] dark:border-zinc-700'
-                                : 'border-y-0'
-                            } ${
-                              isCompactHierarchyStyle
-                                ? isReleaseSelected
-                                  ? 'bg-indigo-50 text-indigo-950 dark:bg-indigo-950/60 dark:text-indigo-100'
-                                  : 'bg-[#F4F4F1] text-[#0C0C09] dark:bg-zinc-900 dark:text-zinc-100'
-                                : isReleaseSelected
-                                ? 'bg-[#1E1B4B] text-white dark:bg-indigo-200 dark:text-[#0C0C09]'
-                                : 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
-                            }`}
+                            className={`group/release relative z-20 flex items-stretch shrink-0 text-xs font-bold cursor-pointer py-[3px] px-1 bg-transparent ${rowShiftClass}`}
                           >
+                            {/* Rounded Release Card matching Notas hierarchy card style */}
+                            <div
+                              className={`flex items-stretch flex-1 min-w-0 rounded-[6px] overflow-hidden border shadow-[0_1px_2px_rgba(0,0,0,0.05)] ${
+                                isCompactHierarchyStyle
+                                  ? isReleaseSelected
+                                    ? 'bg-indigo-50 text-indigo-950 border-indigo-300 dark:bg-indigo-950/60 dark:text-indigo-100 dark:border-indigo-700'
+                                    : 'bg-[#F4F4F1] text-[#0C0C09] border-[#E2E2DC] dark:bg-zinc-900 dark:text-zinc-100 dark:border-zinc-800'
+                                  : isReleaseSelected
+                                  ? 'bg-[#1E1B4B] text-white border-[#312C85] dark:bg-indigo-200 dark:text-[#0C0C09] dark:border-indigo-300'
+                                  : 'bg-[#0C0C09] text-white border-[#0C0C09] dark:bg-zinc-100 dark:text-[#0C0C09] dark:border-zinc-200'
+                              }`}
+                            >
                             {/* Frozen Elemento cell for Release */}
                             <div
                               data-unified-col-cell="name"
@@ -8312,6 +8310,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               <span className="px-1 py-0.5 rounded bg-white/20 dark:bg-black/15">
                                 {rGroup.progress}%
                               </span>
+                            </div>
                             </div>
                           </div>
                         );
