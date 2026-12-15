@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.67.0',
+    date: '15 Dic 2026',
+    title: 'Estilo y tamaño (S/M/L) sincronizados en Planificación y visibilidad simétrica de Releases',
+    isLatest: true,
+    features: [
+      'Sincronizados el estilo visual (Plan / Compacto) y el tamaño de filas (S / M / L) entre Planificación, Cronograma y Notas mediante estado compartido en App',
+      'Reemplazado ROW_HEIGHT fijo por altura dinámica (38px / 50px / 62px) con barras de Gantt adaptativas y selectores directos en la barra de Cronograma/Planificación',
+      'Unificada la visibilidad de Releases en ambas vistas: solo se muestran releases no ocultas que tengan sub-elementos asignados o una nota vinculada con contenido no vacío',
+    ],
+  },
+  {
     version: '1.66.0',
     date: '15 Dic 2026',
     title: 'Jerarquía de Notas unificada con Planificación, estilos/tamaños configurables y estado sincronizado',
-    isLatest: true,
     features: [
       'Reutilizadas las primitivas compartidas de TableRowPrimitives (EntityIdBadge, RowCollapseChevron, TreeBranchRail y colores reales del Gantt) en el árbol jerárquico de Notas sin duplicar diseño',
       'Añadidos selector de estilo visual (Planificación / Compacto) y tamaño configurable (S / M / L) persistidos en localStorage',

@@ -32,6 +32,8 @@ import type {
   FreeNotePageWidthConfig,
   FreeNotesHierarchyActions,
   FreeNotesHierarchyData,
+  FreeNotesHierarchySize,
+  FreeNotesHierarchyStyle,
   FreeNotesOrganizationMode,
   FreeNotesViewStateSnapshot,
   FreeNoteTemplate,
@@ -104,6 +106,10 @@ export interface FreeNotesPageProps {
   onBackToGantt: () => void;
   planHierarchy?: FreeNotesHierarchyData;
   hierarchyActions?: FreeNotesHierarchyActions;
+  hierarchyStyle?: FreeNotesHierarchyStyle;
+  onChangeHierarchyStyle?: (style: FreeNotesHierarchyStyle) => void;
+  hierarchySize?: FreeNotesHierarchySize;
+  onChangeHierarchySize?: (size: FreeNotesHierarchySize) => void;
   universalSearchDocs?: UniversalSearchDocument[];
   universalSearchActive?: boolean;
   universalSearchFocusSeq?: number;
@@ -132,6 +138,10 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   onBackToGantt,
   planHierarchy,
   hierarchyActions,
+  hierarchyStyle,
+  onChangeHierarchyStyle,
+  hierarchySize,
+  onChangeHierarchySize,
   universalSearchDocs,
   universalSearchActive = false,
   universalSearchFocusSeq = 0,
@@ -755,6 +765,10 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
           onBackToGantt={onBackToGantt}
           planHierarchy={planHierarchy}
           hierarchyActions={hierarchyActions}
+          hierarchyStyle={hierarchyStyle}
+          onChangeHierarchyStyle={onChangeHierarchyStyle}
+          hierarchySize={hierarchySize}
+          onChangeHierarchySize={onChangeHierarchySize}
           organizationMode={organizationMode}
           onChangeOrganizationMode={(nextMode) => {
             setOrganizationMode(nextMode);

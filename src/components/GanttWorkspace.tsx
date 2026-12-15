@@ -170,6 +170,8 @@ export { DEFAULT_GANTT_SEARCH_FIELDS };
 import { ProjectLockedAlertModal } from './ProjectLockedAlertModal';
 import { EntityCommentsDrawer, type EntityCommentsDrawerTarget } from './StatusCommentsPanel';
 import type { LinkedNoteBridge } from './notes/LinkedNoteSeguimientoEditor';
+import type { FreeNotesHierarchySize, FreeNotesHierarchyStyle } from '../types/notes';
+import { hasVisibleNoteContent } from '../utils/notesEngine';
 import {
   UNIFIED_COLUMNS,
   UnifiedColumnKey,
@@ -378,6 +380,10 @@ interface GanttWorkspaceProps {
   ticketTypeRules?: TicketTypeRule[];
   externalCollapsedReleaseIds?: string[];
   onChangeCollapsedReleaseIds?: (ids: string[]) => void;
+  hierarchyStyle?: FreeNotesHierarchyStyle;
+  onChangeHierarchyStyle?: (style: FreeNotesHierarchyStyle) => void;
+  hierarchySize?: FreeNotesHierarchySize;
+  onChangeHierarchySize?: (size: FreeNotesHierarchySize) => void;
 }
 
 
@@ -421,7 +427,7 @@ type DisplayRow =
       hideTreeRail?: boolean;
     };
 
-const ROW_HEIGHT = 50;
+const BASE_ROW_HEIGHT = 50;
 const HEADER_HEIGHT = 40;
 
 const COLOR_STYLES: Record<
@@ -804,7 +810,30 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   ticketTypeRules,
   externalCollapsedReleaseIds,
   onChangeCollapsedReleaseIds,
+  hierarchyStyle: hierarchyStyleProp,
+  onChangeHierarchyStyle,
+  hierarchySize: hierarchySizeProp,
+  onChangeHierarchySize,
 }) => {
+  const [internalHierarchyStyle, setInternalHierarchyStyle] = useState<FreeNotesHierarchyStyle>(
+    hierarchyStyleProp ?? 'plan'
+  );
+  const [internalHierarchySize, setInternalHierarchySize] = useState<FreeNotesHierarchySize>(
+    hierarchySizeProp ?? 'md'
+  );
+  const hierarchyStyle: FreeNotesHierarchyStyle = hierarchyStyleProp ?? internalHierarchyStyle;
+  const hierarchySize: FreeNotesHierarchySize = hierarchySizeProp ?? internalHierarchySize;
+  const isCompactHierarchyStyle = hierarchyStyle === 'compact';
+  const ROW_HEIGHT =
+    hierarchySize === 'sm' ? 38 : hierarchySize === 'lg' ? 62 : BASE_ROW_HEIGHT;
+  const handleSelectHierarchyStyle = (next: FreeNotesHierarchyStyle) => {
+    setInternalHierarchyStyle(next);
+    onChangeHierarchyStyle?.(next);
+  };
+  const handleSelectHierarchySize = (next: FreeNotesHierarchySize) => {
+    setInternalHierarchySize(next);
+    onChangeHierarchySize?.(next);
+  };
   const [internalViewFormat, setInternalViewFormat] = useState<UnifiedViewFormat>(
     initialViewFormat ?? persistedState?.viewFormat ?? 'gantt'
   );
@@ -4278,11 +4307,45 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           it.projectId &&
           allowedProjIds.has(it.projectId)
       );
-      const releaseGroups = groupItemsByReleaseAndProject(
+      const rawReleaseGroups = groupItemsByReleaseAndProject(
         visibleItems,
         visibleProjects,
         releases
       );
+      const releaseGroups: ComputedReleaseGroup[] = (() => {
+        if (hasActiveFilters || !linkedNoteBridge?.notesMap || !releases || releases.length === 0) {
+          return rawReleaseGroups;
+        }
+        const byRelId = new Map(rawReleaseGroups.map((rg) => [rg.release.id, rg]));
+        const ordered: ComputedReleaseGroup[] = [];
+        for (const rel of releases) {
+          const existing = byRelId.get(rel.id);
+          if (existing) {
+            ordered.push(existing);
+            byRelId.delete(rel.id);
+          } else {
+            const relNote = linkedNoteBridge.notesMap.get(`release:${rel.id}`);
+            if (hasVisibleNoteContent(relNote)) {
+              const span = getReleaseDateSpan(rel);
+              ordered.push({
+                release: rel,
+                projectGroups: [],
+                startDate: span?.startDate || '',
+                endDate: span?.endDate || '',
+                duration: span?.duration || 0,
+                progress: 0,
+                tasksCount: 0,
+                milestonesCount: 0,
+                violationsCount: 0,
+              });
+            }
+          }
+        }
+        for (const remaining of byRelId.values()) {
+          ordered.push(remaining);
+        }
+        return ordered;
+      })();
       for (const rg of releaseGroups) {
         if (hiddenReleaseIds && hiddenReleaseIds.includes(rg.release.id)) {
           continue;
@@ -7525,6 +7588,64 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             </div>
           )}
 
+          {/* Synchronized Hierarchy Style (Plan / Compacto) & Size (S / M / L) controls */}
+          <div
+            data-testid="gantt-hierarchy-display-controls"
+            data-hierarchy-style={hierarchyStyle}
+            data-hierarchy-size={hierarchySize}
+            className="inline-flex items-center gap-1 shrink-0"
+          >
+            <div
+              className="inline-flex items-center rounded-[3px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-800 p-0.5 text-[10px] font-mono"
+              title="Estilo visual de la jerarquía (sincronizado con Notas)"
+            >
+              <button
+                type="button"
+                data-testid="gantt-hierarchy-style-plan"
+                onClick={() => handleSelectHierarchyStyle('plan')}
+                className={`px-1.5 py-0.5 rounded-[2px] transition cursor-pointer ${
+                  hierarchyStyle === 'plan'
+                    ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
+                    : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                }`}
+              >
+                Plan
+              </button>
+              <button
+                type="button"
+                data-testid="gantt-hierarchy-style-compact"
+                onClick={() => handleSelectHierarchyStyle('compact')}
+                className={`px-1.5 py-0.5 rounded-[2px] transition cursor-pointer ${
+                  hierarchyStyle === 'compact'
+                    ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
+                    : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                }`}
+              >
+                Compacto
+              </button>
+            </div>
+            <div
+              className="inline-flex items-center rounded-[3px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-800 p-0.5 text-[10px] font-mono"
+              title="Tamaño de filas (sincronizado con Notas)"
+            >
+              {(['sm', 'md', 'lg'] as const).map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  data-testid={`gantt-hierarchy-size-${sz}`}
+                  onClick={() => handleSelectHierarchySize(sz)}
+                  className={`px-1.5 py-0.5 rounded-[2px] uppercase transition cursor-pointer ${
+                    hierarchySize === sz
+                      ? 'bg-indigo-600 text-white font-bold'
+                      : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                  }`}
+                >
+                  {sz === 'sm' ? 'S' : sz === 'md' ? 'M' : 'L'}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* 4. Hitos de Release Visibles */}
           <div ref={milestonesMenuRef} className="relative group inline-flex items-center" data-dropdown-container="true">
             <button
@@ -8025,7 +8146,11 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                         const { group: rGroup } = row;
                         const isCollapsed = collapsedReleaseIds.has(rGroup.release.id);
                         const isReleaseSelected = effectiveSelectedReleaseId === rGroup.release.id;
-                        const relStickyBg = isReleaseSelected
+                        const relStickyBg = isCompactHierarchyStyle
+                          ? isReleaseSelected
+                            ? 'bg-indigo-50 dark:bg-indigo-950/60'
+                            : 'bg-[#F4F4F1] dark:bg-zinc-900'
+                          : isReleaseSelected
                           ? 'bg-[#1E1B4B] dark:bg-indigo-200'
                           : 'bg-[#0C0C09] dark:bg-zinc-100';
                         return (
@@ -8069,10 +8194,16 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                             }}
                             className={`group/release relative z-20 flex items-stretch shrink-0 text-xs font-bold cursor-pointer ${rowShiftClass} ${
                               showRowSeparators
-                                ? 'border-y border-[#0C0C09] dark:border-zinc-700'
+                                ? isCompactHierarchyStyle
+                                  ? 'border-y border-[#E2E2DC] dark:border-zinc-800'
+                                  : 'border-y border-[#0C0C09] dark:border-zinc-700'
                                 : 'border-y-0'
                             } ${
-                              isReleaseSelected
+                              isCompactHierarchyStyle
+                                ? isReleaseSelected
+                                  ? 'bg-indigo-50 text-indigo-950 dark:bg-indigo-950/60 dark:text-indigo-100'
+                                  : 'bg-[#F4F4F1] text-[#0C0C09] dark:bg-zinc-900 dark:text-zinc-100'
+                                : isReleaseSelected
                                 ? 'bg-[#1E1B4B] text-white dark:bg-indigo-200 dark:text-[#0C0C09]'
                                 : 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
                             }`}
@@ -10917,7 +11048,13 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                             onDoubleClick={() => guardedEditModal(item)}
                             data-timeline-task={item.id}
                             data-multi-selected={isMultiSelectedThis ? 'true' : undefined}
-                            className={`relative h-7 rounded-[4px] border overflow-hidden cursor-grab active:cursor-grabbing shadow-none transition-shadow ${
+                            className={`relative ${
+                              hierarchySize === 'sm'
+                                ? 'h-4'
+                                : hierarchySize === 'lg'
+                                ? 'h-8'
+                                : 'h-7'
+                            } rounded-[4px] border overflow-hidden cursor-grab active:cursor-grabbing shadow-none transition-shadow ${
                               styleTheme.barBg
                             } ${
                               isDraggingThis

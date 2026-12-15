@@ -2523,7 +2523,7 @@ export function buildHierarchicalNoteGroups(
       const pg = buildProjectGroup(proj, idx);
       if (pg) relProjects.push(pg);
     });
-    if (!relNote && relProjects.length === 0) continue;
+    if (relProjects.length === 0 && !hasVisibleNoteContent(relNote)) continue;
     releaseGroups.push({
       entityId: rel.id,
       code: rel.code,
@@ -2563,7 +2563,7 @@ export interface SubElementNoteEntry {
   children: SubElementNoteEntry[];
 }
 
-function hasVisibleNoteContent(note: FreeNote | undefined): boolean {
+export function hasVisibleNoteContent(note: FreeNote | undefined): boolean {
   if (!note) return false;
   const html = note.contentHtml || '';
   if (extractPlainTextFromNoteHtml(html).trim().length > 0) return true;

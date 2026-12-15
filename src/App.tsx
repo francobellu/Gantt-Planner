@@ -146,11 +146,15 @@ import { CalendarPage } from './components/CalendarPage';
 import { RichChipNavigationContext } from './components/DateChipBadge';
 import { extractCalendarEntriesFromPlan } from './utils/dateDetector';
 import { useFreeNotes } from './hooks/useFreeNotes';
-import type {
-  FreeNote,
-  FreeNoteMentionEntityType,
-  FreeNotesHierarchyActions,
-  FreeNotesHierarchyData,
+import {
+  FREE_NOTES_HIERARCHY_SIZE_STORAGE_KEY,
+  FREE_NOTES_HIERARCHY_STYLE_STORAGE_KEY,
+  type FreeNote,
+  type FreeNoteMentionEntityType,
+  type FreeNotesHierarchyActions,
+  type FreeNotesHierarchyData,
+  type FreeNotesHierarchySize,
+  type FreeNotesHierarchyStyle,
 } from './types/notes';
 import {
   buildLinkedNoteLookupMap,
@@ -2448,6 +2452,38 @@ export function App({
     return [];
   });
 
+  const [hierarchyStyle, setHierarchyStyle] = useState<FreeNotesHierarchyStyle>(() => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const saved = window.localStorage.getItem(FREE_NOTES_HIERARCHY_STYLE_STORAGE_KEY);
+        if (saved === 'plan' || saved === 'compact') return saved;
+      }
+    } catch {}
+    return 'plan';
+  });
+
+  const [hierarchySize, setHierarchySize] = useState<FreeNotesHierarchySize>(() => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const saved = window.localStorage.getItem(FREE_NOTES_HIERARCHY_SIZE_STORAGE_KEY);
+        if (saved === 'sm' || saved === 'md' || saved === 'lg') return saved;
+      }
+    } catch {}
+    return 'md';
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage?.setItem(FREE_NOTES_HIERARCHY_STYLE_STORAGE_KEY, hierarchyStyle);
+    } catch {}
+  }, [hierarchyStyle]);
+
+  useEffect(() => {
+    try {
+      window.localStorage?.setItem(FREE_NOTES_HIERARCHY_SIZE_STORAGE_KEY, hierarchySize);
+    } catch {}
+  }, [hierarchySize]);
+
   const handleToggleReleaseCollapse = useCallback((releaseId: string) => {
     setCollapsedReleaseIds((prev) => {
       const next = prev.includes(releaseId)
@@ -2464,14 +2500,16 @@ export function App({
 
   const notesPlanHierarchy: FreeNotesHierarchyData = useMemo(
     () => ({
-      releases: releases.map((r) => ({
-        id: r.id,
-        code: r.code,
-        name: r.name,
-        color: r.color,
-        collapsed: collapsedReleaseSet.has(r.id),
-        linkedNoteId: r.linkedNoteId,
-      })),
+      releases: releases
+        .filter((r) => !hiddenReleaseIds.includes(r.id))
+        .map((r) => ({
+          id: r.id,
+          code: r.code,
+          name: r.name,
+          color: r.color,
+          collapsed: collapsedReleaseSet.has(r.id),
+          linkedNoteId: r.linkedNoteId,
+        })),
       projects: effectiveProjects.map((p, idx) => ({
         id: p.id,
         name: p.name,
@@ -2493,7 +2531,7 @@ export function App({
         linkedNoteId: it.linkedNoteId,
       })),
     }),
-    [releases, effectiveProjects, computedItems, collapsedReleaseSet]
+    [releases, hiddenReleaseIds, effectiveProjects, computedItems, collapsedReleaseSet]
   );
 
   const notesHierarchyActions: FreeNotesHierarchyActions = {
@@ -5114,6 +5152,10 @@ export function App({
             liveEntityIds={liveEntityIds}
             planHierarchy={notesPlanHierarchy}
             hierarchyActions={notesHierarchyActions}
+            hierarchyStyle={hierarchyStyle}
+            onChangeHierarchyStyle={setHierarchyStyle}
+            hierarchySize={hierarchySize}
+            onChangeHierarchySize={setHierarchySize}
             universalSearchDocs={universalSearchDocs}
             universalSearchActive={universalSearchActive}
             universalSearchFocusSeq={universalSearchFocusSeq}
@@ -5340,6 +5382,10 @@ export function App({
               ticketTypeRules={ticketTypeRules}
               externalCollapsedReleaseIds={collapsedReleaseIds}
               onChangeCollapsedReleaseIds={setCollapsedReleaseIds}
+              hierarchyStyle={hierarchyStyle}
+              onChangeHierarchyStyle={setHierarchyStyle}
+              hierarchySize={hierarchySize}
+              onChangeHierarchySize={setHierarchySize}
             />
           </>
         )}

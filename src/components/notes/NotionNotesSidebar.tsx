@@ -164,6 +164,10 @@ export interface NotionNotesSidebarProps {
   onBackToGantt: () => void;
   planHierarchy?: FreeNotesHierarchyData;
   hierarchyActions?: FreeNotesHierarchyActions;
+  hierarchyStyle?: FreeNotesHierarchyStyle;
+  onChangeHierarchyStyle?: (style: FreeNotesHierarchyStyle) => void;
+  hierarchySize?: FreeNotesHierarchySize;
+  onChangeHierarchySize?: (size: FreeNotesHierarchySize) => void;
   organizationMode?: FreeNotesOrganizationMode;
   onChangeOrganizationMode?: (mode: FreeNotesOrganizationMode) => void;
   width: number;
@@ -240,6 +244,10 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   onBackToGantt,
   planHierarchy,
   hierarchyActions,
+  hierarchyStyle: hierarchyStyleProp,
+  onChangeHierarchyStyle,
+  hierarchySize: hierarchySizeProp,
+  onChangeHierarchySize,
   organizationMode = 'list',
   onChangeOrganizationMode,
   width,
@@ -253,7 +261,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   const [favoritesExpanded, setFavoritesExpanded] = useState(true);
   const [pagesExpanded, setPagesExpanded] = useState(true);
   const [collapsedHierarchyKeys, setCollapsedHierarchyKeys] = useState<Set<string>>(() => new Set());
-  const [hierarchyStyle, setHierarchyStyle] = useState<FreeNotesHierarchyStyle>(() => {
+  const [internalHierarchyStyle, setInternalHierarchyStyle] = useState<FreeNotesHierarchyStyle>(() => {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         const saved = window.localStorage.getItem(FREE_NOTES_HIERARCHY_STYLE_STORAGE_KEY);
@@ -262,7 +270,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     } catch {}
     return 'plan';
   });
-  const [hierarchySize, setHierarchySize] = useState<FreeNotesHierarchySize>(() => {
+  const [internalHierarchySize, setInternalHierarchySize] = useState<FreeNotesHierarchySize>(() => {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         const saved = window.localStorage.getItem(FREE_NOTES_HIERARCHY_SIZE_STORAGE_KEY);
@@ -271,6 +279,16 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     } catch {}
     return 'md';
   });
+  const hierarchyStyle: FreeNotesHierarchyStyle = hierarchyStyleProp ?? internalHierarchyStyle;
+  const hierarchySize: FreeNotesHierarchySize = hierarchySizeProp ?? internalHierarchySize;
+  const setHierarchyStyle = (next: FreeNotesHierarchyStyle) => {
+    setInternalHierarchyStyle(next);
+    onChangeHierarchyStyle?.(next);
+  };
+  const setHierarchySize = (next: FreeNotesHierarchySize) => {
+    setInternalHierarchySize(next);
+    onChangeHierarchySize?.(next);
+  };
   const [hierarchyContextMenu, setHierarchyContextMenu] = useState<{
     type: 'release' | 'project' | 'task';
     entityId: string;
