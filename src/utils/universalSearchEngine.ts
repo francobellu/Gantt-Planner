@@ -4,6 +4,7 @@ import type { CalendarDateEntry } from './dateDetector';
 import {
   detectElementTicketType,
   extractTicketCode,
+  getItemEffectiveColor,
 } from './ganttEngine';
 import {
   buildLinkedNoteLookupMap,
@@ -622,7 +623,7 @@ export function buildUniversalSearchIndex(params: {
           : item.type === 'milestone'
           ? 'Hito'
           : 'Tarea',
-        color: item.color || parentProj?.color,
+        color: getItemEffectiveColor(item),
         updatedAt: linkedNote?.updatedAt,
         bodyPlainText,
         previewHtml,

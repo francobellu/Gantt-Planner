@@ -133,6 +133,7 @@ import {
   compareTwoCommits,
   toggleComparedCommitId,
   upsertScenarioInList,
+  getItemEffectiveColor,
 } from './utils/ganttEngine';
 import { GanttWorkspace } from './components/GanttWorkspace';
 import type { UnifiedViewFormat } from './components/UnifiedTableColumns';
@@ -2550,7 +2551,7 @@ export function App({
         name: it.name,
         projectId: it.projectId || '',
         type: it.type,
-        color: it.color,
+        color: getItemEffectiveColor(it),
         isExternal: it.isExternal,
         taskIndex: it.taskIndex,
         linkedNoteId: it.linkedNoteId,

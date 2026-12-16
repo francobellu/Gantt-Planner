@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.69.2',
+    date: '16 Dic 2026',
+    title: 'Sincronizar color de icono de tareas entre Planificación y Notas',
+    isLatest: true,
+    features: [
+      'Pasar dataTaskColor: itemEffectiveColor al EntityIdBadge de tareas en GanttWorkspace para evitar el fallback a índigo con clases hex',
+      'Usar getItemEffectiveColor en notesPlanHierarchy (App) y universalSearchEngine para que Planificación, Cronograma y Notas muestren exactamente el mismo color efectivo por tarea',
+    ],
+  },
+  {
     version: '1.69.1',
     date: '16 Dic 2026',
     title: 'UI de búsqueda booleana unificada entre Planificación y Notas',
-    isLatest: true,
     features: [
       'Componente compartido BooleanSearchInput y BooleanSyntaxBadges reutilizado en Planificación, Cronograma, Informes y Notas',
       'Mismo estilo visual, placeholder booleano y badges activos de sintaxis (frase exacta, AND/OR, NOT y avisos de sintaxis) manteniendo los filtros avanzados propios de Planificación',

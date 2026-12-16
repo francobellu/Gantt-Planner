@@ -9261,6 +9261,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 idBadge={{
                                   label: taskBadgeLabel,
                                   badgeBgClass: badgeBg,
+                                  dataTaskColor: itemEffectiveColor,
                                   progress: item.progress,
                                   isMilestone: item.type === 'milestone',
                                   isExternal: Boolean(item.isExternal),
