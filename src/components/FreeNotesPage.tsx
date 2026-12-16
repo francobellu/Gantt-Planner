@@ -66,10 +66,12 @@ import { SearchContextBanner } from './notes/SearchContextBanner';
 import { computeIndentCollapseLayout } from './notes/tiptapExtensions';
 import { detectHashtagsInText } from '../utils/dateDetector';
 import {
+  ALL_UNIVERSAL_SEARCH_CATEGORIES,
   executeUniversalSearch,
   type SearchPositiveTerm,
   type UniversalSearchCategory,
   type UniversalSearchDocument,
+  type UniversalSearchSourceCategory,
 } from '../utils/universalSearchEngine';
 
 const EMPTY_POSITIVE_TERMS: readonly SearchPositiveTerm[] = [];
@@ -202,7 +204,25 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const [addingTag, setAddingTag] = useState(false);
   const [copyToast, setCopyToast] = useState<string | null>(null);
   const [deletedUndoNote, setDeletedUndoNote] = useState<FreeNote | null>(null);
-  const [universalCategory, setUniversalCategory] = useState<UniversalSearchCategory>('all');
+  const [enabledCategories, setEnabledCategories] = useState<UniversalSearchSourceCategory[]>([
+    ...ALL_UNIVERSAL_SEARCH_CATEGORIES,
+  ]);
+  const universalCategory: UniversalSearchCategory =
+    enabledCategories.length === 1 ? enabledCategories[0] : 'all';
+  const handleToggleUniversalCategory = useCallback((cat: UniversalSearchCategory) => {
+    if (cat === 'all') {
+      setEnabledCategories([...ALL_UNIVERSAL_SEARCH_CATEGORIES]);
+      return;
+    }
+    setEnabledCategories((prev) => {
+      const has = prev.includes(cat);
+      if (has) {
+        const next = prev.filter((c) => c !== cat);
+        return next.length === 0 ? [...ALL_UNIVERSAL_SEARCH_CATEGORIES] : next;
+      }
+      return [...prev, cat];
+    });
+  }, []);
   const [selectedUniversalDocId, setSelectedUniversalDocId] = useState<string | null>(null);
   const [activeMatchIdx, setActiveMatchIdx] = useState(0);
   const [searchScrollSeq, setSearchScrollSeq] = useState(0);
@@ -548,8 +568,8 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
 
   const universalSearchState = useMemo(() => {
     if (!universalSearchDocs) return null;
-    return executeUniversalSearch(universalSearchDocs, searchQuery, universalCategory);
-  }, [universalSearchDocs, searchQuery, universalCategory]);
+    return executeUniversalSearch(universalSearchDocs, searchQuery, enabledCategories);
+  }, [universalSearchDocs, searchQuery, enabledCategories]);
 
   const activeUniversalResult = useMemo(() => {
     if (!universalSearchState || universalSearchState.results.length === 0) return null;
@@ -806,7 +826,9 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
               ? {
                   parsed: universalSearchState.parsed,
                   category: universalCategory,
-                  onChangeCategory: setUniversalCategory,
+                  enabledCategories,
+                  onChangeCategory: handleToggleUniversalCategory,
+                  onToggleCategory: handleToggleUniversalCategory,
                   countsByCategory: universalSearchState.countsByCategory,
                   results: universalSearchState.results,
                   totalOccurrences: universalSearchState.totalOccurrences,

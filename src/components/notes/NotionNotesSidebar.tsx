@@ -62,12 +62,14 @@ import {
   wouldCreateNoteCycle,
 } from '../../utils/notesEngine';
 import {
+  ALL_UNIVERSAL_SEARCH_CATEGORIES,
   findTextMatchesForTerms,
   type ParsedBooleanQuery,
   type SearchPositiveTerm,
   type UniversalSearchCategory,
   type UniversalSearchResult,
   type UniversalSearchSource,
+  type UniversalSearchSourceCategory,
 } from '../../utils/universalSearchEngine';
 
 const SOURCE_META: Record<
@@ -138,7 +140,9 @@ function renderHighlightedTitle(
 export interface UnifiedSidebarSearchProps {
   parsed: ParsedBooleanQuery;
   category: UniversalSearchCategory;
+  enabledCategories?: readonly UniversalSearchSourceCategory[];
   onChangeCategory: (cat: UniversalSearchCategory) => void;
+  onToggleCategory?: (cat: UniversalSearchCategory) => void;
   countsByCategory: Record<UniversalSearchCategory, number>;
   results: UniversalSearchResult[];
   totalOccurrences: number;
@@ -187,7 +191,10 @@ export interface NotionNotesSidebarProps {
 }
 
 const MIN_SIDEBAR_WIDTH = 216;
-const MAX_SIDEBAR_WIDTH = 380;
+const getMaxSidebarWidth = (): number =>
+  typeof window !== 'undefined' && window.innerWidth > 0
+    ? Math.max(600, window.innerWidth - 120)
+    : 1400;
 
 const HIERARCHY_SIZE_CONFIG: Record<
   FreeNotesHierarchySize,
@@ -740,7 +747,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     const handleMove = (moveEvent: MouseEvent) => {
       const next = Math.max(
         MIN_SIDEBAR_WIDTH,
-        Math.min(MAX_SIDEBAR_WIDTH, startWidth + (moveEvent.clientX - startX))
+        Math.min(getMaxSidebarWidth(), startWidth + (moveEvent.clientX - startX))
       );
       onChangeWidth(next);
     };
@@ -1522,17 +1529,29 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           </div>
         )}
 
-        {/* Mode-specific filter strip: Category Pills in Lista/Search vs Inicio/Fijadas/Carpetas in Jerarquía */}
-        {showingFlatList && universalSearch ? (
+        {/* Independent Category Toggle Pills (Todos + Planif. / Notas / Calend.) visible in BOTH Jerarquía and Lista */}
+        {universalSearch && (
           <div
-            data-testid="universal-search-left-pane"
-            className="flex-1 min-h-0 flex flex-col"
+            data-testid="universal-search-category-pills"
+            className="px-2.5 pb-2 grid grid-cols-4 gap-1 shrink-0"
           >
-            <div
-              data-testid="universal-search-category-pills"
-              className="px-2.5 pb-2 grid grid-cols-4 gap-1 shrink-0"
-            >
-              {(
+            {(() => {
+              const activeSet = new Set<UniversalSearchSourceCategory>(
+                universalSearch.enabledCategories && universalSearch.enabledCategories.length > 0
+                  ? universalSearch.enabledCategories
+                  : universalSearch.category === 'all'
+                  ? ALL_UNIVERSAL_SEARCH_CATEGORIES
+                  : [universalSearch.category]
+              );
+              const allEnabled = ALL_UNIVERSAL_SEARCH_CATEGORIES.every((c) => activeSet.has(c));
+              const handleToggle = (catId: UniversalSearchCategory) => {
+                if (universalSearch.onToggleCategory) {
+                  universalSearch.onToggleCategory(catId);
+                } else {
+                  universalSearch.onChangeCategory(catId);
+                }
+              };
+              return (
                 [
                   { id: 'all', label: 'Todos' },
                   { id: 'planning', label: 'Planif.' },
@@ -1540,14 +1559,20 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                   { id: 'calendar', label: 'Calend.' },
                 ] as Array<{ id: UniversalSearchCategory; label: string }>
               ).map((cat) => {
-                const active = universalSearch.category === cat.id;
+                const active = cat.id === 'all' ? allEnabled : activeSet.has(cat.id);
                 const count = universalSearch.countsByCategory[cat.id];
                 return (
                   <button
                     key={cat.id}
                     type="button"
+                    aria-pressed={active}
                     data-testid={`universal-search-cat-${cat.id}`}
-                    onClick={() => universalSearch.onChangeCategory(cat.id)}
+                    onClick={() => handleToggle(cat.id)}
+                    title={
+                      cat.id === 'all'
+                        ? 'Activar todas las categorías'
+                        : `Activar o desactivar ${cat.label} independientemente`
+                    }
                     className={`px-1.5 py-1 rounded-[5px] text-[10.5px] font-medium flex items-center justify-center gap-1 transition cursor-pointer ${
                       active
                         ? 'bg-[#191918] dark:bg-[#ECECE9] text-white dark:text-[#191918] font-semibold'
@@ -1558,9 +1583,17 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                     <span className="font-mono text-[9.5px] opacity-75">{count}</span>
                   </button>
                 );
-              })}
-            </div>
+              });
+            })()}
+          </div>
+        )}
 
+        {/* Mode-specific content: Flat List in Lista vs Tree in Jerarquía */}
+        {showingFlatList && universalSearch ? (
+          <div
+            data-testid="universal-search-left-pane"
+            className="flex-1 min-h-0 flex flex-col"
+          >
             {/* Flat Notational Velocity Results List */}
             <div
               ref={flatListRef}
@@ -2256,10 +2289,25 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                       );
                     };
 
+                    const activeCatSet = universalSearch
+                      ? new Set<UniversalSearchSourceCategory>(
+                          universalSearch.enabledCategories &&
+                            universalSearch.enabledCategories.length > 0
+                            ? universalSearch.enabledCategories
+                            : universalSearch.category === 'all'
+                            ? ALL_UNIVERSAL_SEARCH_CATEGORIES
+                            : [universalSearch.category]
+                        )
+                      : new Set<UniversalSearchSourceCategory>(ALL_UNIVERSAL_SEARCH_CATEGORIES);
+                    const showPlanningCat = activeCatSet.has('planning');
+                    const showNotesCat = activeCatSet.has('notes');
+                    const showCalendarCat = activeCatSet.has('calendar');
+
                     return (
                       <>
-                        {(hierarchicalGroups.releaseGroups.length > 0 ||
-                          hierarchicalGroups.unassignedProjects.length > 0) && (
+                        {showPlanningCat &&
+                          (hierarchicalGroups.releaseGroups.length > 0 ||
+                            hierarchicalGroups.unassignedProjects.length > 0) && (
                           <div className="space-y-1.5">
                             <div className="px-1.5 py-1 flex flex-wrap items-center justify-between gap-1.5">
                               <span className="text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78]">
@@ -2523,7 +2571,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                           </div>
                         )}
 
-                        {(!isHierarchyBooleanSearch || hierarchicalGroups.freeNotesTree.length > 0) && (
+                        {showNotesCat &&
+                          (!isHierarchyBooleanSearch ||
+                            hierarchicalGroups.freeNotesTree.length > 0) && (
                           <div className="space-y-1 pt-1">
                             <div className="px-2 py-1 flex items-center justify-between">
                               <span className="text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78]">
@@ -2566,7 +2616,10 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                         )}
 
                         {/* Matched Calendar entries inside Jerarquía search (exact same occurrence card) */}
-                        {isHierarchyBooleanSearch && matchedCalendarResults.length > 0 && universalSearch && (
+                        {showCalendarCat &&
+                          isHierarchyBooleanSearch &&
+                          matchedCalendarResults.length > 0 &&
+                          universalSearch && (
                           <div
                             data-testid="notes-hierarchy-calendar-matches"
                             className="space-y-1 pt-1 border-t border-[#E8E8E4] dark:border-white/[0.06]"

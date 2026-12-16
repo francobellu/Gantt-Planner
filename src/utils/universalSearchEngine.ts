@@ -21,6 +21,13 @@ export type UniversalSearchSource =
   | 'calendar';
 
 export type UniversalSearchCategory = 'all' | 'planning' | 'notes' | 'calendar';
+export type UniversalSearchSourceCategory = Exclude<UniversalSearchCategory, 'all'>;
+
+export const ALL_UNIVERSAL_SEARCH_CATEGORIES: readonly UniversalSearchSourceCategory[] = [
+  'planning',
+  'notes',
+  'calendar',
+];
 
 export interface UniversalSearchMetadataField {
   label: string;
@@ -731,7 +738,10 @@ function buildSnippetAroundRange(
 export function executeUniversalSearch(
   index: readonly UniversalSearchDocument[],
   rawQuery: string,
-  category: UniversalSearchCategory = 'all'
+  category:
+    | UniversalSearchCategory
+    | readonly UniversalSearchSourceCategory[]
+    | ReadonlySet<UniversalSearchSourceCategory> = 'all'
 ): {
   parsed: ParsedBooleanQuery;
   results: UniversalSearchResult[];
@@ -817,8 +827,19 @@ export function executeUniversalSearch(
     });
   }
 
-  const filtered =
-    category === 'all' ? matchedAll : matchedAll.filter((r) => r.doc.category === category);
+  let filtered: UniversalSearchResult[];
+  if (category === 'all') {
+    filtered = matchedAll;
+  } else if (typeof category === 'string') {
+    filtered = matchedAll.filter((r) => r.doc.category === category);
+  } else {
+    const allowedSet =
+      category instanceof Set ? category : new Set<UniversalSearchSourceCategory>(category);
+    filtered =
+      allowedSet.size === 0 || allowedSet.size >= ALL_UNIVERSAL_SEARCH_CATEGORIES.length
+        ? matchedAll
+        : matchedAll.filter((r) => allowedSet.has(r.doc.category));
+  }
 
   if (parsed.ast) {
     filtered.sort((a, b) => b.score - a.score || a.doc.title.localeCompare(b.doc.title));

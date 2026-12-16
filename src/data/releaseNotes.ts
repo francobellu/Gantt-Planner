@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.71.1',
+    date: '16 Dic 2026',
+    title: 'Conmutadores independientes de categorías en Notas (Jerarquía y Lista) y ampliación libre del panel lateral',
+    isLatest: true,
+    features: [
+      'Los botones Planif., Notas y Calend. ahora son conmutadores independientes visibles tanto en Jerarquía como en Lista (con soporte multi-categoría en executeUniversalSearch)',
+      'Eliminado el límite fijo de 380px en NotionNotesSidebar para permitir ampliar libremente el panel de búsqueda de Notas',
+    ],
+  },
+  {
     version: '1.71.0',
     date: '16 Dic 2026',
     title: 'Modal de previsualización de importación (Clean vs Fusión con visor de diferencias)',
-    isLatest: true,
     features: [
       'Nuevo motor importPreviewEngine.ts y modal ImportPreviewModal.tsx que permite elegir entre Importación limpia (reemplazar todo) o Fusionar con existentes',
       'Muestra conteo detallado de elementos a importar, nuevos y preexistentes (con/sin cambios) y lista las diferencias campo a campo para validación explícita antes de aplicar cambios',
