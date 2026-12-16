@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.70.4',
+    date: '16 Dic 2026',
+    title: 'Excluir metadatos del texto indexado en la búsqueda de Notas',
+    isLatest: true,
+    features: [
+      'buildUniversalSearchIndex en universalSearchEngine.ts ahora indexa solo código, título y cuerpo de las notas (sin concatenar metadatos ni subtítulos), evitando falsas coincidencias fuera del texto visible mientras los filtros avanzados gestionan los metadatos estructurados',
+    ],
+  },
+  {
     version: '1.70.3',
     date: '16 Dic 2026',
     title: 'Mostrar exactamente dónde coincide el término cuando está en el nombre o descripción del elemento',
-    isLatest: true,
     features: [
       'SearchContextBanner ahora muestra y resalta el nombre completo del elemento del Gantt o la descripción donde se produjo la coincidencia cuando el cuerpo de la nota vinculada no contiene el término',
     ],

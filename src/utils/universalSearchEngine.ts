@@ -480,12 +480,9 @@ export function buildUniversalSearchIndex(params: {
       'searchableText' | 'normalizedSearchable' | 'normalizedTitle'
     >
   ): UniversalSearchDocument => {
-    const metaConcat = partial.metadataFields.map((f) => `${f.label}: ${f.value}`).join(' · ');
     const searchableText = [
       partial.code || '',
       partial.title,
-      partial.subtitle || '',
-      metaConcat,
       partial.bodyPlainText,
     ]
       .filter(Boolean)
