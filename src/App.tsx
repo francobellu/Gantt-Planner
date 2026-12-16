@@ -3002,6 +3002,7 @@ export function App({
       ...item,
       id: `${item.type === 'milestone' ? 'm' : 't'}-${Date.now()}`,
       name: `${item.name} (Copia)`,
+      linkedNoteId: undefined,
     });
     const idx = items.findIndex((x) => x.id === item.id);
     const next = [...items];

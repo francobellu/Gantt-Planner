@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.70.5',
+    date: '16 Dic 2026',
+    title: 'Evitar colisión de linkedNoteId al duplicar tareas y auto-reparar notas compartidas',
+    isLatest: true,
+    features: [
+      'resolveLinkedNoteForEntity ahora ignora linkedNoteId pertenecientes a otra entidad para que migrateLegacySeguimientoToNotes separe automáticamente notas compartidas con su título correcto',
+      'handleDuplicateItem limpia linkedNoteId: undefined al duplicar tareas',
+    ],
+  },
+  {
     version: '1.70.4',
     date: '16 Dic 2026',
     title: 'Excluir metadatos del texto indexado en la búsqueda de Notas',
-    isLatest: true,
     features: [
       'buildUniversalSearchIndex en universalSearchEngine.ts ahora indexa solo código, título y cuerpo de las notas (sin concatenar metadatos ni subtítulos), evitando falsas coincidencias fuera del texto visible mientras los filtros avanzados gestionan los metadatos estructurados',
     ],

@@ -2148,16 +2148,21 @@ export function resolveLinkedNoteForEntity(
   linkedNoteId?: string
 ): FreeNote | undefined {
   if (!notesOrMap) return undefined;
+  const isOwnedByOtherEntity = (note: FreeNote): boolean =>
+    Boolean(
+      note.linkedEntity &&
+        (note.linkedEntity.entityType !== entityType || note.linkedEntity.entityId !== entityId)
+    );
   if (notesOrMap instanceof Map) {
     if (linkedNoteId) {
       const byId = notesOrMap.get(linkedNoteId);
-      if (byId) return byId;
+      if (byId && !isOwnedByOtherEntity(byId)) return byId;
     }
     return notesOrMap.get(getLinkedEntityLookupKey(entityType, entityId));
   }
   if (linkedNoteId) {
     const byId = notesOrMap.find((n) => n.id === linkedNoteId);
-    if (byId) return byId;
+    if (byId && !isOwnedByOtherEntity(byId)) return byId;
   }
   return notesOrMap.find(
     (n) => n.linkedEntity?.entityType === entityType && n.linkedEntity?.entityId === entityId
