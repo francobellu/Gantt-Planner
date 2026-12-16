@@ -305,17 +305,17 @@ export const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
                           data-testid={`import-diff-item-${diff.entityType}-${diff.id}`}
                           className="px-3 py-2 space-y-1.5"
                         >
-                          <div className="flex items-center gap-1.5 min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                             <span
                               className={`px-1 py-0 rounded-[3px] text-[9px] font-mono font-bold border shrink-0 ${badge.cls}`}
                             >
                               {badge.label}
                             </span>
-                            <span className="text-xs font-semibold truncate">
+                            <span className="text-xs font-semibold break-words">
                               {diff.name}
                             </span>
                             {diff.parentName && (
-                              <span className="text-[10.5px] text-[#787774] dark:text-zinc-500 truncate">
+                              <span className="text-[10.5px] text-[#787774] dark:text-zinc-500 break-words">
                                 · {diff.parentName}
                               </span>
                             )}
@@ -324,16 +324,16 @@ export const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
                             {diff.fields.map((f, idx) => (
                               <div
                                 key={`${f.field}-${idx}`}
-                                className="flex flex-wrap items-center gap-1.5 text-[11px]"
+                                className="flex flex-wrap items-start gap-1.5 text-[11px]"
                               >
-                                <span className="font-mono text-[10px] text-[#6B6B66] dark:text-zinc-400 min-w-[66px]">
+                                <span className="font-mono text-[10px] text-[#6B6B66] dark:text-zinc-400 min-w-[66px] pt-0.5 shrink-0">
                                   {f.field}:
                                 </span>
-                                <span className="px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 line-through break-all">
+                                <span className="px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 line-through whitespace-pre-wrap break-words">
                                   {f.before}
                                 </span>
-                                <ArrowRight className="w-3 h-3 text-[#8A8A84] shrink-0" />
-                                <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-medium break-all">
+                                <ArrowRight className="w-3 h-3 text-[#8A8A84] shrink-0 mt-1" />
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-medium whitespace-pre-wrap break-words">
                                   {f.after}
                                 </span>
                               </div>

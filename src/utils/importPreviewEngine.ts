@@ -89,10 +89,9 @@ function fmtVal(val: unknown): string {
   return String(val);
 }
 
-function truncateText(text: string, max = 90): string {
-  const clean = text.replace(/\s+/g, ' ').trim();
-  if (!clean) return '—';
-  return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
+function formatFullDiffText(text: string): string {
+  const clean = text.replace(/\r\n/g, '\n').trim();
+  return clean || '—';
 }
 
 function emptyCounts(): ImportCategoryCounts {
@@ -520,8 +519,8 @@ export function analyzeStagedImport(params: {
       if ((existing.title || '').trim() !== (note.title || '').trim()) {
         fields.push({
           field: 'Título',
-          before: truncateText(existing.title),
-          after: truncateText(note.title),
+          before: formatFullDiffText(existing.title || ''),
+          after: formatFullDiffText(note.title || ''),
         });
       }
       const prevPlain = extractPlainTextFromNoteHtml(existing.contentHtml || '');
@@ -529,8 +528,8 @@ export function analyzeStagedImport(params: {
       if (prevPlain !== nextPlain) {
         fields.push({
           field: 'Contenido',
-          before: truncateText(prevPlain, 70),
-          after: truncateText(nextPlain, 70),
+          before: formatFullDiffText(prevPlain),
+          after: formatFullDiffText(nextPlain),
         });
       }
       if ((existing.folder || '') !== (note.folder || '')) {

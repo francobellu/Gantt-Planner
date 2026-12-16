@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.71.2',
+    date: '16 Dic 2026',
+    title: 'Mostrar texto completo sin recortes en las diferencias de importación',
+    isLatest: true,
+    features: [
+      'Eliminado truncateText en importPreviewEngine.ts para que Título y Contenido muestren siempre el texto íntegro antes y después',
+      'Sustituido truncate/break-all por whitespace-pre-wrap break-words en ImportPreviewModal.tsx para mostrar las diferencias completas sin recortes',
+    ],
+  },
+  {
     version: '1.71.1',
     date: '16 Dic 2026',
     title: 'Conmutadores independientes de categorías en Notas (Jerarquía y Lista) y ampliación libre del panel lateral',
-    isLatest: true,
     features: [
       'Los botones Planif., Notas y Calend. ahora son conmutadores independientes visibles tanto en Jerarquía como en Lista (con soporte multi-categoría en executeUniversalSearch)',
       'Eliminado el límite fijo de 380px en NotionNotesSidebar para permitir ampliar libremente el panel de búsqueda de Notas',
