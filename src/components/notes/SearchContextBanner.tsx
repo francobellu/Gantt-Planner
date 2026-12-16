@@ -134,9 +134,70 @@ export const SearchContextBanner: React.FC<SearchContextBannerProps> = ({
               </span>
             </>
           ) : positiveTerms.length > 0 ? (
-            <span className="text-[11px] text-amber-700 dark:text-amber-300/90 font-medium">
-              Coincidencia en título o metadatos
-            </span>
+            (() => {
+              const titleHasMatch =
+                Boolean(doc?.title) &&
+                findTextMatchesForTerms(doc!.title, positiveTerms).length > 0;
+              const codeHasMatch =
+                Boolean(doc?.code) &&
+                findTextMatchesForTerms(doc!.code!, positiveTerms).length > 0;
+              const metaHasMatch = Boolean(
+                doc?.metadataFields.some(
+                  (m) => findTextMatchesForTerms(m.value, positiveTerms).length > 0
+                )
+              );
+              const snippetText = result
+                ? `${result.snippetBefore}${result.snippetMatch}${result.snippetAfter}`.trim()
+                : '';
+              const snippetHasMatch =
+                Boolean(snippetText) &&
+                findTextMatchesForTerms(snippetText, positiveTerms).length > 0;
+
+              if (titleHasMatch && doc) {
+                return (
+                  <span
+                    data-testid="universal-search-match-source"
+                    className="inline-flex items-center flex-wrap gap-1.5 text-[11px] text-amber-800 dark:text-amber-300 font-medium min-w-0"
+                  >
+                    <span className="shrink-0">Coincidencia en nombre:</span>
+                    <span className="px-1.5 py-0.5 rounded-[4px] bg-white dark:bg-zinc-900 border border-amber-300/80 dark:border-amber-800 text-[#191918] dark:text-zinc-100 font-semibold break-words">
+                      {renderHighlightedInline(doc.title, positiveTerms, 'banner-title')}
+                    </span>
+                  </span>
+                );
+              }
+              if (metaHasMatch || codeHasMatch) {
+                return (
+                  <span
+                    data-testid="universal-search-match-source"
+                    className="text-[11px] text-amber-700 dark:text-amber-300/90 font-medium"
+                  >
+                    Coincidencia en metadatos (resaltada abajo)
+                  </span>
+                );
+              }
+              if (snippetHasMatch) {
+                return (
+                  <span
+                    data-testid="universal-search-match-source"
+                    className="inline-flex items-center flex-wrap gap-1.5 text-[11px] text-amber-800 dark:text-amber-300 font-medium min-w-0"
+                  >
+                    <span className="shrink-0">Coincidencia en descripción:</span>
+                    <span className="px-1.5 py-0.5 rounded-[4px] bg-white dark:bg-zinc-900 border border-amber-300/80 dark:border-amber-800 text-[#191918] dark:text-zinc-100 break-words">
+                      {renderHighlightedInline(snippetText, positiveTerms, 'banner-desc')}
+                    </span>
+                  </span>
+                );
+              }
+              return (
+                <span
+                  data-testid="universal-search-match-source"
+                  className="text-[11px] text-amber-700 dark:text-amber-300/90 font-medium"
+                >
+                  Coincidencia en título o metadatos
+                </span>
+              );
+            })()
           ) : (
             <span className="text-[11px] text-[#8A8A84] dark:text-zinc-400 truncate">
               {doc?.subtitle || 'Edición en vivo'}

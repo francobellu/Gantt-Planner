@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.70.3',
+    date: '16 Dic 2026',
+    title: 'Mostrar exactamente dónde coincide el término cuando está en el nombre o descripción del elemento',
+    isLatest: true,
+    features: [
+      'SearchContextBanner ahora muestra y resalta el nombre completo del elemento del Gantt o la descripción donde se produjo la coincidencia cuando el cuerpo de la nota vinculada no contiene el término',
+    ],
+  },
+  {
     version: '1.70.2',
     date: '16 Dic 2026',
     title: 'Auto-scroll garantizado a la primera ocurrencia al clicar en resultados de Notas',
-    isLatest: true,
     features: [
       'Ordenado setContent antes de setSearchHighlights en NotionLiteEditor con doble rAF y auto-expansión de bloques details cerrados',
       'Añadido searchScrollSeq en FreeNotesPage para re-centrar la primera ocurrencia incluso al volver a clicar el elemento ya seleccionado o navegar con F3',
