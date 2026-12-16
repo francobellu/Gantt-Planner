@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 const useIsomorphicLayoutEffect =
   typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -363,6 +363,8 @@ interface GanttWorkspaceProps {
   truncateCharLimit?: number;
   onChangeTruncateCharLimit?: (limit: number) => void;
   initialSearchQuery?: string;
+  sharedSearchQuery?: string;
+  onChangeSharedSearchQuery?: (query: string) => void;
   initialExcludeQuery?: string;
   initialAlertFilter?: 'all' | ProjectAlertLevel;
   initialTypeFilter?: UnifiedRowTypeFilter;
@@ -793,6 +795,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   truncateCharLimit,
   onChangeTruncateCharLimit,
   initialSearchQuery = '',
+  sharedSearchQuery,
+  onChangeSharedSearchQuery,
   initialExcludeQuery = '',
   initialAlertFilter = 'all',
   initialTypeFilter = 'all',
@@ -860,8 +864,18 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     id: string;
     value: string;
   } | null>(null);
-  const [tableSearchQuery, setTableSearchQuery] = useState<string>(
+  const [localTableSearchQuery, setLocalTableSearchQuery] = useState<string>(
     initialSearchQuery || persistedState?.tableSearchQuery || ''
+  );
+  const tableSearchQuery =
+    sharedSearchQuery !== undefined ? sharedSearchQuery : localTableSearchQuery;
+  const setTableSearchQuery = useCallback(
+    (next: React.SetStateAction<string>) => {
+      const resolved = typeof next === 'function' ? next(tableSearchQuery) : next;
+      setLocalTableSearchQuery(resolved);
+      onChangeSharedSearchQuery?.(resolved);
+    },
+    [tableSearchQuery, onChangeSharedSearchQuery]
   );
   const [tableExcludeQuery, setTableExcludeQuery] = useState<string>(
     initialExcludeQuery || persistedState?.tableExcludeQuery || ''

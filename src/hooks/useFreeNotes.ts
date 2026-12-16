@@ -464,6 +464,14 @@ export function useFreeNotes() {
     []
   );
 
+  const replaceAllNotes = useCallback((incomingRaw: unknown): number => {
+    hasLocalEditRef.current = true;
+    const sanitized = mergeImportedFreeNotes([], incomingRaw);
+    setNotes(sanitized.notes);
+    setActiveNoteId(sanitized.notes[0]?.id ?? null);
+    return sanitized.notes.length;
+  }, []);
+
   return {
     notes,
     activeNoteId,
@@ -477,6 +485,7 @@ export function useFreeNotes() {
     restoreNote,
     togglePinNote,
     importNotes,
+    replaceAllNotes,
     isHydrated,
     storageError,
     lastSavedAt,

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import {
   AlertTriangle,
@@ -115,6 +115,8 @@ export interface FreeNotesPageProps {
   universalSearchDocs?: UniversalSearchDocument[];
   universalSearchActive?: boolean;
   universalSearchFocusSeq?: number;
+  sharedSearchQuery?: string;
+  onChangeSharedSearchQuery?: (query: string) => void;
   onOpenUniversalSearch?: () => void;
   onCloseUniversalSearch?: (returnToPrevious?: boolean) => void;
   onCreateLinkedNoteForEntity?: (doc: UniversalSearchDocument) => FreeNote;
@@ -149,6 +151,8 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   universalSearchDocs,
   universalSearchActive = false,
   universalSearchFocusSeq = 0,
+  sharedSearchQuery,
+  onChangeSharedSearchQuery,
   onOpenUniversalSearch,
   onCloseUniversalSearch,
   onCreateLinkedNoteForEntity,
@@ -157,7 +161,16 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   persistedState,
   onPersistState,
 }) => {
-  const [searchQuery, setSearchQuery] = useState(persistedState?.searchQuery ?? '');
+  const [localSearchQuery, setLocalSearchQuery] = useState(persistedState?.searchQuery ?? '');
+  const searchQuery = sharedSearchQuery !== undefined ? sharedSearchQuery : localSearchQuery;
+  const setSearchQuery = useCallback(
+    (next: React.SetStateAction<string>) => {
+      const resolved = typeof next === 'function' ? next(searchQuery) : next;
+      setLocalSearchQuery(resolved);
+      onChangeSharedSearchQuery?.(resolved);
+    },
+    [searchQuery, onChangeSharedSearchQuery]
+  );
   const [selectedFolder, setSelectedFolder] = useState(() => {
     const raw = persistedState?.selectedFolder;
     return !raw || raw === 'Todas' ? 'all' : raw;

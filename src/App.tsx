@@ -38,7 +38,6 @@ import {
   DEFAULT_TRUNCATE_CHAR_LIMIT,
   FocusEntity,
   FreeNotesViewStateSnapshot,
-  GanttImportResult,
   GanttItem,
   GanttProject,
   GanttViewStateSnapshot,
@@ -107,7 +106,6 @@ import {
   calculateEndDateFromDuration,
   getRelatedFocusEntityIds,
   groupItemsByProject,
-  importGanttData,
   isDemoProject,
   isDemoScenario,
   loadTicketTypeRules,
@@ -115,7 +113,6 @@ import {
   saveTicketTypeRules,
   moveTaskItem,
   moveMultipleTaskItems,
-  parseCSVToGanttData,
   parseDateSafe,
   preserveActiveWorkspaceInScenarios,
   propagateProjectChangesToItems,
@@ -136,6 +133,14 @@ import {
   getItemEffectiveColor,
 } from './utils/ganttEngine';
 import { GanttWorkspace } from './components/GanttWorkspace';
+import {
+  analyzeStagedImport,
+  buildCleanGanttWorkspaceFromImport,
+  parseStagedImportFile,
+  type ImportMode,
+  type ImportPreviewAnalysis,
+} from './utils/importPreviewEngine';
+import { ImportPreviewModal } from './components/ImportPreviewModal';
 import type { UnifiedViewFormat } from './components/UnifiedTableColumns';
 import { WorkspaceTabsBar } from './components/WorkspaceTabsBar';
 import { useWorkspaceTabs } from './hooks/useWorkspaceTabs';
@@ -2458,6 +2463,8 @@ export function App({
     return [];
   });
 
+  const [sharedSearchQuery, setSharedSearchQuery] = useState<string>('');
+
   const [hierarchyStyle, setHierarchyStyle] = useState<FreeNotesHierarchyStyle>(() => {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
@@ -4456,180 +4463,214 @@ export function App({
   };
   handleExportJSONRef.current = handleExportJSON;
 
+  const [pendingImportAnalysis, setPendingImportAnalysis] =
+    useState<ImportPreviewAnalysis | null>(null);
+
   const handleImportFile = (file: File) => {
     if (!file) return;
 
     const fileName = file.name || 'archivo';
-    const lowerName = fileName.toLowerCase();
-    const isJson = lowerName.endsWith('.json') || file.type === 'application/json';
-    const isCsv =
-      lowerName.endsWith('.csv') ||
-      lowerName.endsWith('.tsv') ||
-      file.type === 'text/csv' ||
-      file.type === 'text/tab-separated-values' ||
-      file.type === 'application/vnd.ms-excel';
-
     const reader = new FileReader();
     reader.onload = (ev) => {
       try {
         const rawText = String(ev.target?.result || '');
-        const text = rawText.replace(/^\uFEFF/, '').trim();
-        if (!text) {
-          showToast('Error: El archivo está vacío.');
-          return;
-        }
+        const payload = parseStagedImportFile({
+          rawText,
+          fileName,
+          mimeType: file.type,
+        });
+        const analysis = analyzeStagedImport({
+          payload,
+          currentReleases: releases,
+          currentProjects: effectiveProjects,
+          currentItems: items,
+          currentNotes: freeNotes.notes,
+          currentCommitsCount: commits.length,
+          currentHistoryCount: history.length,
+        });
+        setPendingImportAnalysis(analysis);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Error al procesar los datos.';
+        showToast(`Error al importar: ${msg}`);
+      }
+    };
+    reader.onerror = () => {
+      showToast('Error: No se pudo leer el archivo.');
+    };
+    reader.readAsText(file);
+  };
 
-        let result: GanttImportResult | null = null;
-        let importedNotesStats = { addedCount: 0, updatedCount: 0 };
-        let importedReleasesCount = 0;
-        let importedCommitsCount = 0;
-        let importedHistoryCount = 0;
-        let importedPrefsCount = 0;
+  const handleConfirmStagedImport = (mode: ImportMode) => {
+    if (!pendingImportAnalysis) return;
+    const { payload } = pendingImportAnalysis;
+    setPendingImportAnalysis(null);
 
-        if (isJson || (!isCsv && (text.startsWith('{') || text.startsWith('[')))) {
-          try {
-            const parsed = JSON.parse(text);
-            const parsedObj =
-              parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-                ? (parsed as Record<string, unknown>)
-                : null;
+    try {
+      let importedNotesStats = { addedCount: 0, updatedCount: 0 };
+      let replacedNotesCount = 0;
+      let importedReleasesCount = 0;
+      let importedCommitsCount = 0;
+      let importedHistoryCount = 0;
+      let importedPrefsCount = 0;
 
-            if (parsedObj && Array.isArray(parsedObj.freeNotes)) {
-              importedNotesStats = freeNotes.importNotes(parsedObj.freeNotes);
-            }
-            if (parsedObj && Array.isArray(parsedObj.releases)) {
-              const rawRels = parsedObj.releases as Release[];
-              if (rawRels.length > 0 && rawRels[0]?.id && rawRels[0]?.code) {
-                setReleases(rawRels);
-                importedReleasesCount = rawRels.length;
-              }
-            }
-            if (parsedObj && Array.isArray(parsedObj.commits)) {
-              setCommits(parsedObj.commits as PlanCommit[]);
-              importedCommitsCount = parsedObj.commits.length;
-            }
-            if (
-              parsedObj &&
-              parsedObj.commitBaseline &&
-              typeof parsedObj.commitBaseline === 'object'
-            ) {
-              const bl = parsedObj.commitBaseline as Record<string, unknown>;
-              if (Array.isArray(bl.projects) && Array.isArray(bl.items)) {
-                setCommitBaseline({
-                  projects: bl.projects as GanttProject[],
-                  items: bl.items as GanttItem[],
-                });
-              }
-            }
-            if (
-              parsedObj &&
-              Array.isArray(parsedObj.planHistory) &&
-              parsedObj.planHistory.length > 0
-            ) {
-              const nextHist = (parsedObj.planHistory as PlanHistoryEntry[]).slice(-80);
-              setHistory(nextHist);
-              const rawIdx =
-                typeof parsedObj.historyIndex === 'number'
-                  ? parsedObj.historyIndex
-                  : nextHist.length - 1;
-              setHistoryIndex(Math.max(0, Math.min(rawIdx, nextHist.length - 1)));
-              importedHistoryCount = nextHist.length;
-            }
-            if (
-              parsedObj &&
-              parsedObj.preferences &&
-              typeof parsedObj.preferences === 'object' &&
-              !Array.isArray(parsedObj.preferences)
-            ) {
-              const prefsObj = parsedObj.preferences as Record<string, unknown>;
-              importedPrefsCount = applyImportedPreferences(prefsObj);
-              if (prefsObj.ganttflow_theme === 'dark' || prefsObj.ganttflow_theme === 'light') {
-                setDarkMode(prefsObj.ganttflow_theme === 'dark');
-              }
-              if (
-                prefsObj.ganttflow_arrow_visibility === 'all' ||
-                prefsObj.ganttflow_arrow_visibility === 'hover' ||
-                prefsObj.ganttflow_arrow_visibility === 'critical' ||
-                prefsObj.ganttflow_arrow_visibility === 'none'
-              ) {
-                setArrowVisibility(prefsObj.ganttflow_arrow_visibility);
-              }
-              if (
-                prefsObj[RELEASE_GUIDE_VISIBILITY_KEY] === 'all' ||
-                prefsObj[RELEASE_GUIDE_VISIBILITY_KEY] === 'selected' ||
-                prefsObj[RELEASE_GUIDE_VISIBILITY_KEY] === 'none'
-              ) {
-                setReleaseGuideVisibility(prefsObj[RELEASE_GUIDE_VISIBILITY_KEY]);
-              }
-              if (typeof prefsObj.ganttflow_show_row_separators === 'boolean') {
-                setShowRowSeparators(prefsObj.ganttflow_show_row_separators);
-              }
-              if (typeof prefsObj.ganttflow_show_weekend_shading === 'boolean') {
-                setShowWeekendShading(prefsObj.ganttflow_show_weekend_shading);
-              }
-              if (Array.isArray(prefsObj[HIDDEN_RELEASES_STORAGE_KEY])) {
-                setHiddenReleaseIds(prefsObj[HIDDEN_RELEASES_STORAGE_KEY] as string[]);
-              }
-              if (typeof prefsObj[CLEAR_HISTORY_ON_COMMIT_STORAGE_KEY] === 'boolean') {
-                setClearHistoryOnCommit(prefsObj[CLEAR_HISTORY_ON_COMMIT_STORAGE_KEY]);
-              }
-              if (
-                prefsObj[WORK_CALENDAR_STORAGE_KEY] &&
-                typeof prefsObj[WORK_CALENDAR_STORAGE_KEY] === 'object'
-              ) {
-                const wc = prefsObj[WORK_CALENDAR_STORAGE_KEY] as Record<string, unknown>;
-                if (typeof wc.workdaysOnly === 'boolean') {
-                  setWorkCalendar({
-                    workdaysOnly: wc.workdaysOnly,
-                    holidays: Array.isArray(wc.holidays) ? (wc.holidays as string[]) : [],
-                  });
-                }
-              }
-            }
-
-            const hasGanttData =
-              Array.isArray(parsed) ||
-              (parsedObj !== null &&
-                (Array.isArray(parsedObj.items) ||
-                  Array.isArray(parsedObj.tasks) ||
-                  Array.isArray(parsedObj.projects) ||
-                  Array.isArray(parsedObj.savedScenarios) ||
-                  Array.isArray(parsedObj.scenarios)));
-
-            if (hasGanttData) {
-              result = importGanttData(parsed);
-            } else {
-              const parts: string[] = [];
-              if (importedReleasesCount > 0) parts.push(`${importedReleasesCount} releases`);
-              if (importedNotesStats.addedCount + importedNotesStats.updatedCount > 0) {
-                parts.push(
-                  `${importedNotesStats.addedCount} notas nuevas, ${importedNotesStats.updatedCount} actualizadas`
-                );
-              }
-              if (importedCommitsCount > 0) parts.push(`${importedCommitsCount} commits`);
-              if (importedHistoryCount > 0) parts.push(`${importedHistoryCount} entradas historial`);
-              if (importedPrefsCount > 0) parts.push(`${importedPrefsCount} preferencias`);
-              showToast(
-                parts.length > 0
-                  ? `Backup restaurado (${parts.join(' · ')})`
-                  : 'Archivo JSON importado sin cambios nuevos'
-              );
-              return;
-            }
-          } catch (jsonErr) {
-            if (isJson && !isCsv) {
-              const msg = jsonErr instanceof Error ? jsonErr.message : 'JSON inválido';
-              throw new Error(`Error al leer JSON: ${msg}`);
-            }
-            result = parseCSVToGanttData(text, fileName);
-          }
+      if (payload.incomingNotesRaw) {
+        if (mode === 'clean') {
+          replacedNotesCount = freeNotes.replaceAllNotes(payload.incomingNotesRaw);
         } else {
-          result = parseCSVToGanttData(text, fileName);
+          importedNotesStats = freeNotes.importNotes(payload.incomingNotesRaw);
+        }
+      }
+
+      if (payload.incomingReleases.length > 0) {
+        if (mode === 'clean') {
+          setReleases(payload.incomingReleases);
+        } else {
+          setReleases((prev) => {
+            const byId = new Map(prev.map((r) => [r.id, r]));
+            const byCode = new Map(prev.map((r) => [r.code.trim().toLowerCase(), r]));
+            const next = [...prev];
+            for (const rel of payload.incomingReleases) {
+              const existing =
+                byId.get(rel.id) ?? byCode.get(rel.code.trim().toLowerCase());
+              if (existing) {
+                const idx = next.findIndex((x) => x.id === existing.id);
+                if (idx !== -1) next[idx] = { ...existing, ...rel, id: existing.id };
+              } else {
+                next.push(rel);
+              }
+            }
+            return next;
+          });
+        }
+        importedReleasesCount = payload.incomingReleases.length;
+      }
+
+      if (payload.incomingCommits.length > 0) {
+        setCommits(payload.incomingCommits);
+        importedCommitsCount = payload.incomingCommits.length;
+      }
+      if (payload.incomingCommitBaseline) {
+        setCommitBaseline(payload.incomingCommitBaseline);
+      }
+      if (payload.incomingPlanHistory.length > 0) {
+        setHistory(payload.incomingPlanHistory);
+        setHistoryIndex(
+          payload.incomingHistoryIndex ?? payload.incomingPlanHistory.length - 1
+        );
+        importedHistoryCount = payload.incomingPlanHistory.length;
+      }
+      if (payload.incomingPreferences) {
+        const prefsObj = payload.incomingPreferences;
+        importedPrefsCount = applyImportedPreferences(prefsObj);
+        if (prefsObj.ganttflow_theme === 'dark' || prefsObj.ganttflow_theme === 'light') {
+          setDarkMode(prefsObj.ganttflow_theme === 'dark');
+        }
+        if (
+          prefsObj.ganttflow_arrow_visibility === 'all' ||
+          prefsObj.ganttflow_arrow_visibility === 'hover' ||
+          prefsObj.ganttflow_arrow_visibility === 'critical' ||
+          prefsObj.ganttflow_arrow_visibility === 'none'
+        ) {
+          setArrowVisibility(prefsObj.ganttflow_arrow_visibility);
+        }
+        if (
+          prefsObj[RELEASE_GUIDE_VISIBILITY_KEY] === 'all' ||
+          prefsObj[RELEASE_GUIDE_VISIBILITY_KEY] === 'selected' ||
+          prefsObj[RELEASE_GUIDE_VISIBILITY_KEY] === 'none'
+        ) {
+          setReleaseGuideVisibility(prefsObj[RELEASE_GUIDE_VISIBILITY_KEY]);
+        }
+        if (typeof prefsObj.ganttflow_show_row_separators === 'boolean') {
+          setShowRowSeparators(prefsObj.ganttflow_show_row_separators);
+        }
+        if (typeof prefsObj.ganttflow_show_weekend_shading === 'boolean') {
+          setShowWeekendShading(prefsObj.ganttflow_show_weekend_shading);
+        }
+        if (Array.isArray(prefsObj[HIDDEN_RELEASES_STORAGE_KEY])) {
+          setHiddenReleaseIds(prefsObj[HIDDEN_RELEASES_STORAGE_KEY] as string[]);
+        }
+        if (typeof prefsObj[CLEAR_HISTORY_ON_COMMIT_STORAGE_KEY] === 'boolean') {
+          setClearHistoryOnCommit(prefsObj[CLEAR_HISTORY_ON_COMMIT_STORAGE_KEY]);
+        }
+        if (
+          prefsObj[WORK_CALENDAR_STORAGE_KEY] &&
+          typeof prefsObj[WORK_CALENDAR_STORAGE_KEY] === 'object'
+        ) {
+          const wc = prefsObj[WORK_CALENDAR_STORAGE_KEY] as Record<string, unknown>;
+          if (typeof wc.workdaysOnly === 'boolean') {
+            setWorkCalendar({
+              workdaysOnly: wc.workdaysOnly,
+              holidays: Array.isArray(wc.holidays) ? (wc.holidays as string[]) : [],
+            });
+          }
+        }
+      }
+
+      if (!payload.ganttResult) {
+        const parts: string[] = [];
+        if (importedReleasesCount > 0) parts.push(`${importedReleasesCount} releases`);
+        if (mode === 'clean' && replacedNotesCount > 0) {
+          parts.push(`${replacedNotesCount} notas (limpio)`);
+        } else if (importedNotesStats.addedCount + importedNotesStats.updatedCount > 0) {
+          parts.push(
+            `${importedNotesStats.addedCount} notas nuevas, ${importedNotesStats.updatedCount} actualizadas`
+          );
+        }
+        if (importedCommitsCount > 0) parts.push(`${importedCommitsCount} commits`);
+        if (importedHistoryCount > 0) parts.push(`${importedHistoryCount} entradas historial`);
+        if (importedPrefsCount > 0) parts.push(`${importedPrefsCount} preferencias`);
+        showToast(
+          parts.length > 0
+            ? `${mode === 'clean' ? 'Importación limpia' : 'Backup restaurado'} (${parts.join(' · ')})`
+            : 'Archivo JSON importado sin cambios nuevos'
+        );
+        return;
+      }
+
+      const extraParts: string[] = [];
+      if (importedReleasesCount > 0) extraParts.push(`${importedReleasesCount} releases`);
+      if (mode === 'clean' && replacedNotesCount > 0) {
+        extraParts.push(`${replacedNotesCount} notas`);
+      } else if (importedNotesStats.addedCount + importedNotesStats.updatedCount > 0) {
+        extraParts.push(
+          `+${importedNotesStats.addedCount} notas` +
+            (importedNotesStats.updatedCount > 0
+              ? ` (${importedNotesStats.updatedCount} act.)`
+              : '')
+        );
+      }
+      if (importedCommitsCount > 0) extraParts.push(`${importedCommitsCount} commits`);
+      if (importedHistoryCount > 0) extraParts.push(`${importedHistoryCount} historial`);
+      if (importedPrefsCount > 0) extraParts.push(`${importedPrefsCount} prefs`);
+      const extraSuffix = extraParts.length > 0 ? `, ${extraParts.join(', ')}` : '';
+
+      if (mode === 'clean') {
+        const clean = buildCleanGanttWorkspaceFromImport(payload.ganttResult);
+        setProjects(clean.projects);
+        setItems(clean.items);
+        setSelectedProjectIds(clean.projects.map((p) => p.id));
+        setSelectedProjectId('all');
+        setSelectedEntity(null);
+
+        if (importedHistoryCount === 0) {
+          recordPlanChange(
+            'create_item',
+            'Importación limpia',
+            `Importar limpio ${payload.fileName} (${clean.projects.length} proy, ${clean.items.length} tareas)`,
+            clean.items,
+            clean.projects
+          );
         }
 
-        if (!result) return;
-        const merged = mergeImportedGanttData(effectiveProjects, items, result);
-
+        const fit = computeFitToProjectScale(clean.items, 980);
+        if (fit.spanDays > 0) {
+          setDayWidth(fit.dayWidth);
+        }
+        showToast(
+          `Importación limpia completada (${clean.projects.length} proy, ${clean.items.length} tareas${extraSuffix})`
+        );
+      } else {
+        const merged = mergeImportedGanttData(effectiveProjects, items, payload.ganttResult);
         setProjects(merged.projects);
         setItems(merged.items);
         setSelectedProjectIds((prev) => {
@@ -4645,7 +4686,7 @@ export function App({
           recordPlanChange(
             'create_item',
             'Importación',
-            `Importar ${file.name} (+${merged.addedItemsCount} tareas)`,
+            `Importar ${payload.fileName} (+${merged.addedItemsCount} tareas)`,
             merged.items,
             merged.projects
           );
@@ -4655,33 +4696,14 @@ export function App({
         if (fit.spanDays > 0) {
           setDayWidth(fit.dayWidth);
         }
-
-        const extraParts: string[] = [];
-        if (importedReleasesCount > 0) extraParts.push(`${importedReleasesCount} releases`);
-        if (importedNotesStats.addedCount + importedNotesStats.updatedCount > 0) {
-          extraParts.push(
-            `+${importedNotesStats.addedCount} notas` +
-              (importedNotesStats.updatedCount > 0
-                ? ` (${importedNotesStats.updatedCount} act.)`
-                : '')
-          );
-        }
-        if (importedCommitsCount > 0) extraParts.push(`${importedCommitsCount} commits`);
-        if (importedHistoryCount > 0) extraParts.push(`${importedHistoryCount} historial`);
-        if (importedPrefsCount > 0) extraParts.push(`${importedPrefsCount} prefs`);
-        const extraSuffix = extraParts.length > 0 ? `, ${extraParts.join(', ')}` : '';
         showToast(
           `Datos fusionados (+${merged.addedProjectsCount} proy, +${merged.addedItemsCount} tareas nuevas, ${merged.updatedItemsCount} actualizadas${extraSuffix})`
         );
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Error al procesar los datos.';
-        showToast(`Error al importar: ${msg}`);
       }
-    };
-    reader.onerror = () => {
-      showToast('Error: No se pudo leer el archivo.');
-    };
-    reader.readAsText(file);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Error al procesar los datos.';
+      showToast(`Error al importar: ${msg}`);
+    }
   };
 
   const handleImportJSON = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -5191,6 +5213,8 @@ export function App({
             universalSearchDocs={universalSearchDocs}
             universalSearchActive={universalSearchActive}
             universalSearchFocusSeq={universalSearchFocusSeq}
+            sharedSearchQuery={sharedSearchQuery}
+            onChangeSharedSearchQuery={setSharedSearchQuery}
             onOpenUniversalSearch={openUniversalSearch}
             onCloseUniversalSearch={(returnToPrevious = true) =>
               closeUniversalSearch(returnToPrevious)
@@ -5317,6 +5341,8 @@ export function App({
               zoom={zoom}
               dayWidth={dayWidth}
               onChangeDayWidth={handleChangeDayWidth}
+              sharedSearchQuery={sharedSearchQuery}
+              onChangeSharedSearchQuery={setSharedSearchQuery}
               onFitToProject={(pid, opts) => handleFitToProject(pid, true, opts)}
               showCriticalPath={showCriticalPath}
               onToggleCriticalPath={() => setShowCriticalPath((prev) => !prev)}
@@ -5813,6 +5839,15 @@ export function App({
           setHeaderWizardOpen(false);
         }}
       />
+
+      {/* Pre-Import Preview & Clean/Merge Validation Modal */}
+      {pendingImportAnalysis && (
+        <ImportPreviewModal
+          analysis={pendingImportAnalysis}
+          onConfirm={handleConfirmStagedImport}
+          onCancel={() => setPendingImportAnalysis(null)}
+        />
+      )}
 
       {/* Hidden File Input for JSON / CSV Import */}
       <input

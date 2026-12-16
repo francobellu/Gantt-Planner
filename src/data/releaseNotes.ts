@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.71.0',
+    date: '16 Dic 2026',
+    title: 'Modal de previsualización de importación (Clean vs Fusión con visor de diferencias)',
+    isLatest: true,
+    features: [
+      'Nuevo motor importPreviewEngine.ts y modal ImportPreviewModal.tsx que permite elegir entre Importación limpia (reemplazar todo) o Fusionar con existentes',
+      'Muestra conteo detallado de elementos a importar, nuevos y preexistentes (con/sin cambios) y lista las diferencias campo a campo para validación explícita antes de aplicar cambios',
+    ],
+  },
+  {
     version: '1.70.5',
     date: '16 Dic 2026',
     title: 'Evitar colisión de linkedNoteId al duplicar tareas y auto-reparar notas compartidas',
-    isLatest: true,
     features: [
       'resolveLinkedNoteForEntity ahora ignora linkedNoteId pertenecientes a otra entidad para que migrateLegacySeguimientoToNotes separe automáticamente notas compartidas con su título correcto',
       'handleDuplicateItem limpia linkedNoteId: undefined al duplicar tareas',
