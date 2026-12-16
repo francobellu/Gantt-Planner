@@ -25,12 +25,12 @@ import {
   PinOff,
   Plus,
   Rocket,
-  Search,
   SquarePen,
   Trash2,
   Unlock,
   X,
 } from 'lucide-react';
+import { BooleanSearchInput, BooleanSyntaxBadges } from '../BooleanSearchInput';
 import {
   FREE_NOTES_HIERARCHY_SIZE_STORAGE_KEY,
   FREE_NOTES_HIERARCHY_STYLE_STORAGE_KEY,
@@ -987,78 +987,35 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
 
         {/* Persistent Unified Universal Boolean Search Bar */}
         <div className="px-2.5 pb-2 shrink-0 space-y-1.5">
-          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border border-[#DFDFDA] dark:border-[#353533] bg-white/90 dark:bg-[#191918] focus-within:border-indigo-500 dark:focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/15 transition-colors">
-            <Search className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              data-testid={universalSearch ? 'universal-search-input' : 'notes-search-input'}
-              value={searchQuery}
-              onChange={(e) => onChangeSearchQuery(e.target.value)}
-              placeholder={
-                universalSearch
-                  ? 'Buscar… "exacta", AND, OR, -excluir'
-                  : 'Buscar en notas...'
-              }
-              className="flex-1 min-w-0 bg-transparent text-[13px] text-[#191918] dark:text-[#ECECE9] placeholder-[#8A8A84] dark:placeholder-[#7A7975] focus:outline-none"
-            />
-            {searchQuery ? (
-              <button
-                type="button"
-                data-testid="universal-search-clear-btn"
-                aria-label="Limpiar búsqueda"
-                onClick={() => {
-                  onChangeSearchQuery('');
-                  searchInputRef.current?.focus();
-                }}
-                className="text-[#8A8A84] hover:text-[#191918] dark:hover:text-white cursor-pointer shrink-0"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                tabIndex={-1}
-                onClick={() => searchInputRef.current?.focus()}
-                className="px-1.5 py-0.5 rounded-[4px] bg-[#EFEFEA] dark:bg-[#2F2F2D] text-[10px] font-mono font-medium text-[#787774] dark:text-[#969590] leading-none shrink-0 cursor-pointer"
-                title={
-                  universalSearch
-                    ? 'Enfocar búsqueda universal (⌘⇧F o ⌘K)'
-                    : 'Enfocar búsqueda (⌘K)'
-                }
-              >
-                {universalSearch ? '⌘⇧F' : '⌘K'}
-              </button>
-            )}
-          </div>
+          <BooleanSearchInput
+            variant="sidebar"
+            inputRef={searchInputRef}
+            value={searchQuery}
+            onChange={onChangeSearchQuery}
+            inputTestId={universalSearch ? 'universal-search-input' : 'notes-search-input'}
+            clearTestId="universal-search-clear-btn"
+            placeholder={
+              universalSearch
+                ? 'Buscar… "exacta", AND, OR, -excluir'
+                : 'Buscar en notas...'
+            }
+            shortcutHint={universalSearch ? '⌘⇧F' : '⌘K'}
+            shortcutTitle={
+              universalSearch
+                ? 'Enfocar búsqueda universal (⌘⇧F o ⌘K)'
+                : 'Enfocar búsqueda (⌘K)'
+            }
+            parsedQuery={universalSearch?.parsed}
+          />
 
           {/* Active boolean syntax hints + summary count when searching or in Lista mode */}
           {(showingFlatList || trimmedQuery.length > 0) && universalSearch && (
             <div className="flex items-center justify-between gap-1 px-0.5 text-[10px] text-[#787774] dark:text-[#969590]">
-              <div className="flex items-center gap-1 flex-wrap">
-                {universalSearch.parsed.hasExactPhrase && (
-                  <span className="px-1 py-0 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-mono">
-                    "exacta"
-                  </span>
-                )}
-                {universalSearch.parsed.hasBooleanOperators && (
-                  <span className="px-1 py-0 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-mono">
-                    AND/OR
-                  </span>
-                )}
-                {universalSearch.parsed.hasNegation && (
-                  <span className="px-1 py-0 rounded bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-mono">
-                    NOT
-                  </span>
-                )}
-                {universalSearch.parsed.warning ? (
-                  <span className="text-amber-600 dark:text-amber-400 font-medium">
-                    ⚠ {universalSearch.parsed.warning}
-                  </span>
-                ) : !trimmedQuery ? (
-                  <span>↑↓ navegar · Enter editar · F3 coinc.</span>
-                ) : null}
-              </div>
+              <BooleanSyntaxBadges
+                parsed={universalSearch.parsed}
+                trimmedQuery={trimmedQuery}
+                emptyHint="↑↓ navegar · Enter editar · F3 coinc."
+              />
               <span
                 data-testid="universal-search-summary-count"
                 className="font-mono shrink-0"

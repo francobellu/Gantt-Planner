@@ -7,7 +7,6 @@ import {
   Filter,
   Pencil,
   Plus,
-  Search,
   SlidersHorizontal,
   Smartphone,
   Tag,
@@ -18,6 +17,7 @@ import {
 import { ProjectAlertLevel, ProjectPlatform, Release } from '../types/gantt';
 import { AndroidIcon, AppleIosIcon } from './PlatformIcons';
 import { SAVED_FILTERS_STORAGE_KEY, useSavedFilters } from '../hooks/useSavedFilters';
+import { BooleanSearchInput } from './BooleanSearchInput';
 
 export interface GanttSearchFieldsConfig {
   name: boolean;
@@ -189,7 +189,7 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
   showParentsToggle = true,
   showParentsReadOnly = false,
   onClearFilters,
-  searchPlaceholder = 'Buscar proyecto o tarea...',
+  searchPlaceholder = 'Buscar… "exacta", AND, OR, -excluir',
   searchInputClassName,
   initialShowSearchFieldsMenu = false,
   initialShowAdvancedPanel = false,
@@ -490,69 +490,59 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
       data-testid={`${testIdPrefix}-unified-filter-bar`}
       className="flex items-center gap-1.5 min-w-0 flex-wrap"
     >
-      {/* Gmail-style Unified Search Pill + Advanced Filter Panel */}
+      {/* Unified Boolean Search Input + Gmail-style Advanced Filter Panel */}
       <div ref={panelContainerRef} className="relative flex items-center min-w-0 max-w-full shrink-0">
-        <div
-          className={`flex items-center gap-1.5 pl-2.5 pr-2 rounded-full border bg-white dark:bg-zinc-800 h-7 max-w-full transition ${
-            panelOpen || hasActiveFilters
-              ? 'border-[#0C0C09] dark:border-indigo-400 shadow-xs'
-              : 'border-zinc-300 dark:border-zinc-700 hover:border-zinc-400 dark:hover:border-zinc-500'
-          } ${searchInputClassName || (testIdPrefix === 'reports' ? 'w-52 sm:w-72' : 'w-44 sm:w-64')}`}
-        >
-          <Search className="w-3.5 h-3.5 text-zinc-400 shrink-0 pointer-events-none" />
-          <input
-            type="text"
-            data-testid={`${testIdPrefix}-search-input`}
-            value={searchQuery}
-            onChange={(e) => onChangeSearchQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') setPanelOpen(false);
-            }}
-            placeholder={searchPlaceholder}
-            title='Búsqueda booleana unificada (igual que Notas): soporta AND, OR, -excluir, "frase exacta" y paréntesis (sin acentos)'
-            className="flex-1 min-w-0 bg-transparent text-[11px] font-sans font-normal normal-case text-zinc-800 dark:text-zinc-100 placeholder:text-zinc-400 outline-none"
-          />
-          {hasActiveFilters && (
+        <BooleanSearchInput
+          variant="toolbar"
+          value={searchQuery}
+          onChange={onChangeSearchQuery}
+          showClear={hasActiveFilters}
+          onClear={() => {
+            setBuiltInActiveId(null);
+            onClearFilters();
+          }}
+          clearTitle="Limpiar búsqueda y filtros"
+          inputTestId={`${testIdPrefix}-search-input`}
+          clearTestId={`${testIdPrefix}-search-clear-btn`}
+          placeholder={searchPlaceholder}
+          title='Búsqueda booleana unificada (igual que Notas): soporta AND, OR, -excluir, "frase exacta" y paréntesis (sin acentos)'
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') setPanelOpen(false);
+          }}
+          showInlineSyntaxBadges
+          active={panelOpen || hasActiveFilters}
+          containerClassName={`h-7 max-w-full ${
+            searchInputClassName || (testIdPrefix === 'reports' ? 'w-56 sm:w-76' : 'w-48 sm:w-68')
+          }`}
+          rightSlot={
             <button
               type="button"
-              data-testid={`${testIdPrefix}-search-clear-btn`}
+              data-testid={`${testIdPrefix}-advanced-filters-btn`}
               onClick={() => {
-                setBuiltInActiveId(null);
-                onClearFilters();
+                if (!panelOpen) refreshBuiltInFilters();
+                setPanelOpen((prev) => !prev);
+                setShowSaveRow(false);
               }}
-              className="p-0.5 rounded-full text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer shrink-0"
-              title="Limpiar búsqueda y filtros"
+              className={`h-5 px-1.5 rounded-[5px] flex items-center justify-center gap-1 transition cursor-pointer shrink-0 ${
+                panelOpen || activeCriteriaCount > 0
+                  ? 'bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300'
+                  : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-700 hover:text-zinc-800 dark:hover:text-zinc-100'
+              }`}
+              title="Mostrar opciones de búsqueda, filtros y columnas"
+              aria-label="Opciones de búsqueda y filtros"
             >
-              <X className="w-3 h-3" />
+              <SlidersHorizontal className="w-3 h-3 shrink-0" />
+              {activeCriteriaCount > 0 && (
+                <span
+                  data-testid={`${testIdPrefix}-active-filters-count`}
+                  className="min-w-[14px] h-[14px] px-1 rounded-full bg-indigo-600 text-white text-[9px] font-mono font-bold flex items-center justify-center leading-none"
+                >
+                  {activeCriteriaCount}
+                </span>
+              )}
             </button>
-          )}
-          <button
-            type="button"
-            data-testid={`${testIdPrefix}-advanced-filters-btn`}
-            onClick={() => {
-              if (!panelOpen) refreshBuiltInFilters();
-              setPanelOpen((prev) => !prev);
-              setShowSaveRow(false);
-            }}
-            className={`h-5 px-1.5 rounded-full flex items-center justify-center gap-1 transition cursor-pointer shrink-0 ${
-              panelOpen || activeCriteriaCount > 0
-                ? 'bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300'
-                : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-700 hover:text-zinc-800 dark:hover:text-zinc-100'
-            }`}
-            title="Mostrar opciones de búsqueda, filtros y columnas"
-            aria-label="Opciones de búsqueda y filtros"
-          >
-            <SlidersHorizontal className="w-3 h-3 shrink-0" />
-            {activeCriteriaCount > 0 && (
-              <span
-                data-testid={`${testIdPrefix}-active-filters-count`}
-                className="min-w-[14px] h-[14px] px-1 rounded-full bg-indigo-600 text-white text-[9px] font-mono font-bold flex items-center justify-center leading-none"
-              >
-                {activeCriteriaCount}
-              </span>
-            )}
-          </button>
-        </div>
+          }
+        />
 
         {/* Hidden fallback select for backward compatibility with existing ReportsView tests */}
         {testIdPrefix === 'reports' && (

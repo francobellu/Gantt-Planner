@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.69.1',
+    date: '16 Dic 2026',
+    title: 'UI de búsqueda booleana unificada entre Planificación y Notas',
+    isLatest: true,
+    features: [
+      'Componente compartido BooleanSearchInput y BooleanSyntaxBadges reutilizado en Planificación, Cronograma, Informes y Notas',
+      'Mismo estilo visual, placeholder booleano y badges activos de sintaxis (frase exacta, AND/OR, NOT y avisos de sintaxis) manteniendo los filtros avanzados propios de Planificación',
+    ],
+  },
+  {
     version: '1.69.0',
     date: '16 Dic 2026',
     title: 'Algoritmo de búsqueda booleana unificado entre Planificación/Cronograma y Notas',
-    isLatest: true,
     features: [
       'Exportado matchesBooleanSearchQuery desde universalSearchEngine y adoptado en tableFilterEngine (Releases, Proyectos y Tareas/Hitos) para compartir exactamente el mismo motor booleano sin acentos (AND, OR, NOT/-, frases exactas y paréntesis) en toda la app',
       'Incluido el contenido de notas vinculadas de Releases en la búsqueda de Planificación y actualizado el tooltip del buscador',
