@@ -192,6 +192,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const [universalCategory, setUniversalCategory] = useState<UniversalSearchCategory>('all');
   const [selectedUniversalDocId, setSelectedUniversalDocId] = useState<string | null>(null);
   const [activeMatchIdx, setActiveMatchIdx] = useState(0);
+  const [searchScrollSeq, setSearchScrollSeq] = useState(0);
   const [renderedMatchCount, setRenderedMatchCount] = useState(0);
 
   const editorRef = useRef<Editor | null>(null);
@@ -610,6 +611,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
             ? (prev - 1 + renderedMatchCount) % renderedMatchCount
             : (prev + 1) % renderedMatchCount
         );
+        setSearchScrollSeq((n) => n + 1);
         return;
       }
 
@@ -720,6 +722,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const handleSelectUniversalDoc = (docId: string) => {
     setSelectedUniversalDocId(docId);
     setActiveMatchIdx(0);
+    setSearchScrollSeq((n) => n + 1);
     const matchDoc = universalSearchState?.results.find((r) => r.doc.id === docId)?.doc;
     if (!matchDoc) return;
     if (matchDoc.linkedNoteId) {
@@ -755,6 +758,10 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
           foldersList={foldersList}
           onSelectNote={(id) => {
             setSelectedUniversalDocId(null);
+            if (searchQuery.trim().length > 0) {
+              setActiveMatchIdx(0);
+              setSearchScrollSeq((n) => n + 1);
+            }
             onSelectNote(id);
           }}
           onCreateNote={onCreateNote}
@@ -1292,7 +1299,10 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
             positiveTerms={activePositiveTerms}
             activeMatchIdx={activeMatchIdx}
             matchCount={renderedMatchCount}
-            onChangeActiveMatchIdx={setActiveMatchIdx}
+            onChangeActiveMatchIdx={(nextIdx) => {
+              setActiveMatchIdx(nextIdx);
+              setSearchScrollSeq((n) => n + 1);
+            }}
             onCreateLinkedNoteForDoc={
               onCreateLinkedNoteForEntity
                 ? (doc) => {
@@ -1610,6 +1620,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                 editorRef={editorRef}
                 searchHighlightTerms={activePositiveTerms}
                 activeSearchMatchIdx={activeMatchIdx}
+                searchScrollSeq={searchScrollSeq}
                 onSearchMatchCountChange={setRenderedMatchCount}
                 compactHeight={Boolean(activeNote.linkedEntity && planHierarchy)}
               />

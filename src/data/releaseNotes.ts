@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.70.2',
+    date: '16 Dic 2026',
+    title: 'Auto-scroll garantizado a la primera ocurrencia al clicar en resultados de Notas',
+    isLatest: true,
+    features: [
+      'Ordenado setContent antes de setSearchHighlights en NotionLiteEditor con doble rAF y auto-expansión de bloques details cerrados',
+      'Añadido searchScrollSeq en FreeNotesPage para re-centrar la primera ocurrencia incluso al volver a clicar el elemento ya seleccionado o navegar con F3',
+    ],
+  },
+  {
     version: '1.70.1',
     date: '16 Dic 2026',
     title: 'Quitar previews de snippets en búsqueda universal de Notas y fijar altura uniforme',
-    isLatest: true,
     features: [
       'Eliminados los textos de vista previa (snippets) en las tarjetas de búsqueda universal y filas de árbol de NotionNotesSidebar',
       'Las tarjetas de resultados ahora mantienen exactamente la misma altura configurable (S/M/L: 36/50/62 px) y tamaño de badge que Planificación',

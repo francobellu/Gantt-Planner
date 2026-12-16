@@ -82,6 +82,7 @@ export interface NotionLiteEditorProps {
   compactHeight?: boolean;
   searchHighlightTerms?: readonly SearchPositiveTerm[];
   activeSearchMatchIdx?: number;
+  searchScrollSeq?: number;
   onSearchMatchCountChange?: (count: number) => void;
 }
 
@@ -810,6 +811,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
   compactHeight = false,
   searchHighlightTerms,
   activeSearchMatchIdx = 0,
+  searchScrollSeq = 0,
   onSearchMatchCountChange,
 }) => {
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -1333,24 +1335,6 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
 
   useEffect(() => {
     if (!editor) return;
-    const terms = searchHighlightTerms ?? [];
-    editor.commands.setSearchHighlights(terms, activeSearchMatchIdx);
-    const count = getSearchHighlightMatchCount(editor);
-    onSearchMatchCountChangeRef.current?.(count);
-
-    if (terms.length > 0 && count > 0) {
-      const clampedIdx = Math.max(0, Math.min(activeSearchMatchIdx, count - 1));
-      window.requestAnimationFrame(() => {
-        const el = editor.view.dom.querySelector<HTMLElement>(
-          `[data-search-match-idx="${clampedIdx}"]`
-        );
-        el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      });
-    }
-  }, [editor, searchHighlightTerms, activeSearchMatchIdx, contentHtml]);
-
-  useEffect(() => {
-    if (!editor) return;
     if (contentHtml !== lastEmittedHtmlRef.current) {
       lastEmittedHtmlRef.current = contentHtml;
       editor.commands.setContent(contentHtml || '<p></p>', { emitUpdate: false });
@@ -1360,6 +1344,50 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
       setRenderTick((t) => t + 1);
     }
   }, [contentHtml, editor]);
+
+  useEffect(() => {
+    if (!editor) return;
+    const terms = searchHighlightTerms ?? [];
+    editor.commands.setSearchHighlights(terms, activeSearchMatchIdx);
+    const count = getSearchHighlightMatchCount(editor);
+    onSearchMatchCountChangeRef.current?.(count);
+
+    if (terms.length === 0 || count === 0) return;
+
+    const clampedIdx = Math.max(0, Math.min(activeSearchMatchIdx, count - 1));
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        const el =
+          editor.view.dom.querySelector<HTMLElement>(
+            `[data-search-match-idx="${clampedIdx}"]`
+          ) ||
+          editor.view.dom.querySelector<HTMLElement>(
+            '[data-search-match-active="true"], .nv-search-match'
+          );
+        if (!el) return;
+        // Expand any closed ancestor <details> or Tiptap detailsContent so the occurrence is visible
+        let ancestor: HTMLElement | null = el.parentElement;
+        while (ancestor && ancestor !== editor.view.dom) {
+          if (ancestor.tagName === 'DETAILS' && !(ancestor as HTMLDetailsElement).open) {
+            (ancestor as HTMLDetailsElement).open = true;
+          }
+          if (ancestor.getAttribute('data-type') === 'detailsContent' && ancestor.hasAttribute('hidden')) {
+            const toggleBtn = ancestor.parentElement?.querySelector<HTMLButtonElement>('button');
+            toggleBtn?.click();
+          }
+          ancestor = ancestor.parentElement;
+        }
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      });
+    });
+
+    return () => {
+      if (raf1) window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, [editor, searchHighlightTerms, activeSearchMatchIdx, searchScrollSeq, contentHtml]);
 
   useEffect(() => {
     if (!editor || typeof document === 'undefined') return;
