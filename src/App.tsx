@@ -2545,6 +2545,8 @@ export function App({
         locked: Boolean(p.locked),
         projectIndex: p.projectIndex ?? idx + 1,
         linkedNoteId: p.linkedNoteId,
+        platform: p.platform,
+        alertLevel: p.alertLevel,
       })),
       items: computedItems.map((it) => ({
         id: it.id,
@@ -2555,6 +2557,7 @@ export function App({
         isExternal: it.isExternal,
         taskIndex: it.taskIndex,
         linkedNoteId: it.linkedNoteId,
+        assignee: it.assignee,
       })),
     }),
     [releases, hiddenReleaseIds, effectiveProjects, computedItems, collapsedReleaseSet]

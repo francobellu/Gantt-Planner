@@ -485,6 +485,7 @@ export interface ReleaseRowHeaderProps {
   showToggle?: boolean;
   onToggleCollapse: () => void;
   toggleTestId: string;
+  codeBadgeTestId?: string;
   nameTestId?: string;
   violationsCount: number;
   violationsTestId: string;
@@ -521,6 +522,7 @@ export const ReleaseRowHeader: React.FC<ReleaseRowHeaderProps> = ({
   showToggle = true,
   onToggleCollapse,
   toggleTestId,
+  codeBadgeTestId,
   nameTestId,
   violationsCount,
   violationsTestId,
@@ -558,7 +560,10 @@ export const ReleaseRowHeader: React.FC<ReleaseRowHeaderProps> = ({
           onClick={onToggleCollapse}
         />
       )}
-      <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-white/20 dark:bg-black/10 shrink-0">
+      <span
+        data-testid={codeBadgeTestId}
+        className="inline-flex items-center gap-1 font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-white/20 dark:bg-black/10 shrink-0"
+      >
         <Rocket className="w-3 h-3 text-emerald-400 dark:text-emerald-600 shrink-0" aria-hidden="true" />
         {releaseCode}
       </span>
@@ -730,7 +735,7 @@ export const ProjectRowHeader: React.FC<ProjectRowHeaderProps> = ({
 }) => (
   <div
     style={style}
-    className={`h-full min-h-[50px] flex items-center gap-2 pl-1 min-w-0 ${className}`}
+    className={`h-full min-h-0 flex items-center gap-2 pl-1 min-w-0 ${className}`}
   >
     {multiSelectSlot}
 
@@ -835,7 +840,7 @@ export const TaskRowHeader: React.FC<TaskRowHeaderProps> = ({
 }) => (
   <div
     style={style}
-    className={`h-full min-h-[50px] flex items-center gap-2 ${
+    className={`h-full min-h-0 flex items-center gap-2 ${
       treeRail ? 'pl-7' : 'pl-1'
     } min-w-0 ${className}`}
   >

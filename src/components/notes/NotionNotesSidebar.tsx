@@ -25,6 +25,7 @@ import {
   PinOff,
   Plus,
   Rocket,
+  SlidersHorizontal,
   SquarePen,
   Trash2,
   Unlock,
@@ -45,7 +46,13 @@ import {
 } from '../../types/notes';
 import { PROJECT_COLORS, type TaskColor } from '../../types/gantt';
 import { getProjectAccent, PROJECT_ACCENT_COLORS } from '../../utils/themeTokens';
-import { EntityIdBadge, RowCollapseChevron, TreeBranchRail } from '../TableRowPrimitives';
+import {
+  EntityIdBadge,
+  ProjectRowHeader,
+  ReleaseRowHeader,
+  RowCollapseChevron,
+  TaskRowHeader,
+} from '../TableRowPrimitives';
 import {
   buildFreeNoteTree,
   buildHierarchicalNoteGroups,
@@ -176,6 +183,7 @@ export interface NotionNotesSidebarProps {
   onChangeWidth: (width: number) => void;
   searchInputRef: React.RefObject<HTMLInputElement>;
   universalSearch?: UnifiedSidebarSearchProps | null;
+  initialShowAdvancedFilters?: boolean;
 }
 
 const MIN_SIDEBAR_WIDTH = 216;
@@ -249,6 +257,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   onChangeWidth,
   searchInputRef,
   universalSearch,
+  initialShowAdvancedFilters = false,
 }) => {
   const [quickTab, setQuickTab] = useState<QuickTab>('all');
   const [showFolderStrip, setShowFolderStrip] = useState<boolean>(selectedFolder !== 'all');
@@ -313,6 +322,122 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     entityId: string;
     position?: 'before' | 'after';
   } | null>(null);
+  const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(initialShowAdvancedFilters);
+  const [filterType, setFilterType] = useState<'all' | 'RELEASE' | 'PROYECTO' | 'TAREA' | 'HITO'>('all');
+  const [filterRelease, setFilterRelease] = useState<string>('all');
+  const [filterPlatform, setFilterPlatform] = useState<'all' | 'iOS' | 'Android' | 'iOS/Android'>('all');
+  const [filterAlert, setFilterAlert] = useState<'all' | 0 | 1 | 2 | 3>('all');
+  const [filterTeam, setFilterTeam] = useState<string>('all');
+  const advancedFiltersRef = useRef<HTMLDivElement | null>(null);
+
+  const activeStructuredFiltersCount =
+    (filterType !== 'all' ? 1 : 0) +
+    (filterRelease !== 'all' ? 1 : 0) +
+    (filterPlatform !== 'all' ? 1 : 0) +
+    (filterAlert !== 'all' ? 1 : 0) +
+    (filterTeam !== 'all' ? 1 : 0);
+
+  const clearStructuredFilters = () => {
+    setFilterType('all');
+    setFilterRelease('all');
+    setFilterPlatform('all');
+    setFilterAlert('all');
+    setFilterTeam('all');
+  };
+
+  useEffect(() => {
+    if (!advancedFiltersOpen) return;
+    const handlePointerDown = (ev: MouseEvent) => {
+      if (
+        advancedFiltersRef.current &&
+        !advancedFiltersRef.current.contains(ev.target as Node)
+      ) {
+        setAdvancedFiltersOpen(false);
+      }
+    };
+    const handleKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setAdvancedFiltersOpen(false);
+    };
+    window.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      window.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [advancedFiltersOpen]);
+
+  const availableTeams = useMemo(() => {
+    if (!planHierarchy) return [] as string[];
+    const set = new Set<string>();
+    for (const it of planHierarchy.items) {
+      const a = it.assignee?.trim();
+      if (a) set.add(a);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'es'));
+  }, [planHierarchy]);
+
+  const planMetaMaps = useMemo(() => {
+    const projectById = new Map<
+      string,
+      { releaseId?: string; platform?: string; alertLevel?: number }
+    >();
+    const itemById = new Map<
+      string,
+      { projectId: string; type?: 'task' | 'milestone'; assignee?: string }
+    >();
+    if (planHierarchy) {
+      for (const p of planHierarchy.projects) {
+        projectById.set(p.id, {
+          releaseId: p.releaseId,
+          platform: p.platform,
+          alertLevel: p.alertLevel,
+        });
+      }
+      for (const it of planHierarchy.items) {
+        itemById.set(it.id, {
+          projectId: it.projectId,
+          type: it.type,
+          assignee: it.assignee,
+        });
+      }
+    }
+    return { projectById, itemById };
+  }, [planHierarchy]);
+
+  const matchesStructuredFilters = (
+    kind: 'release' | 'project' | 'task' | 'milestone',
+    entityId: string
+  ): boolean => {
+    if (activeStructuredFiltersCount === 0) return true;
+    if (kind === 'release') {
+      if (filterType !== 'all' && filterType !== 'RELEASE') return false;
+      if (filterRelease !== 'all' && entityId !== filterRelease) return false;
+      if (filterPlatform !== 'all' || filterAlert !== 'all' || filterTeam !== 'all') return false;
+      return true;
+    }
+    if (kind === 'project') {
+      const proj = planMetaMaps.projectById.get(entityId);
+      if (filterType !== 'all' && filterType !== 'PROYECTO') return false;
+      if (filterRelease !== 'all' && proj?.releaseId !== filterRelease) return false;
+      if (filterPlatform !== 'all' && proj?.platform !== filterPlatform) return false;
+      if (filterAlert !== 'all' && (proj?.alertLevel ?? 0) !== filterAlert) return false;
+      if (filterTeam !== 'all') return false;
+      return true;
+    }
+    const item = planMetaMaps.itemById.get(entityId);
+    const parentProj = item ? planMetaMaps.projectById.get(item.projectId) : undefined;
+    const isMilestone = kind === 'milestone' || item?.type === 'milestone';
+    if (filterType !== 'all') {
+      if (filterType === 'HITO' && !isMilestone) return false;
+      if (filterType === 'TAREA' && isMilestone) return false;
+      if (filterType === 'RELEASE' || filterType === 'PROYECTO') return false;
+    }
+    if (filterRelease !== 'all' && parentProj?.releaseId !== filterRelease) return false;
+    if (filterPlatform !== 'all' && parentProj?.platform !== filterPlatform) return false;
+    if (filterAlert !== 'all' && (parentProj?.alertLevel ?? 0) !== filterAlert) return false;
+    if (filterTeam !== 'all' && (item?.assignee?.trim() || '') !== filterTeam) return false;
+    return true;
+  };
 
   useEffect(() => {
     try {
@@ -468,7 +593,11 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     };
   }, [templatesOpen, openRowMenu]);
 
-  const isFiltering = Boolean(searchQuery.trim()) || selectedFolder !== 'all' || quickTab === 'pinned';
+  const isFiltering =
+    Boolean(searchQuery.trim()) ||
+    selectedFolder !== 'all' ||
+    quickTab === 'pinned' ||
+    activeStructuredFiltersCount > 0;
 
   const displayedNotes = useMemo(() => {
     if (isHierarchyBooleanSearch) {
@@ -495,13 +624,88 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     [displayedNotes]
   );
 
-  const hierarchicalGroups = useMemo(
-    () =>
-      organizationMode === 'hierarchy' && planHierarchy
-        ? buildHierarchicalNoteGroups(displayedNotes, planHierarchy)
-        : null,
-    [organizationMode, planHierarchy, displayedNotes]
-  );
+  const hierarchicalGroups = useMemo(() => {
+    if (organizationMode !== 'hierarchy' || !planHierarchy) return null;
+    const base = buildHierarchicalNoteGroups(displayedNotes, planHierarchy);
+    if (activeStructuredFiltersCount === 0) return base;
+
+    const filterProjectGroup = (proj: (typeof base.unassignedProjects)[number]) => {
+      const projMatches = matchesStructuredFilters('project', proj.entityId);
+      const matchingTasks = proj.tasks.filter((t) =>
+        matchesStructuredFilters(t.isMilestone ? 'milestone' : 'task', t.entityId)
+      );
+      if (!projMatches && matchingTasks.length === 0) return null;
+      return {
+        ...proj,
+        tasks: matchingTasks,
+      };
+    };
+
+    const nextReleaseGroups = base.releaseGroups
+      .map((rel) => {
+        if (filterRelease !== 'all' && rel.entityId !== filterRelease) return null;
+        const relMatches = matchesStructuredFilters('release', rel.entityId);
+        const nextProjects = rel.projects
+          .map(filterProjectGroup)
+          .filter((p): p is NonNullable<typeof p> => p !== null);
+        if (!relMatches && nextProjects.length === 0) return null;
+        return {
+          ...rel,
+          projects: nextProjects,
+        };
+      })
+      .filter((r): r is NonNullable<typeof r> => r !== null);
+
+    const nextUnassigned =
+      filterRelease !== 'all'
+        ? []
+        : base.unassignedProjects
+            .map(filterProjectGroup)
+            .filter((p): p is NonNullable<typeof p> => p !== null);
+
+    return {
+      ...base,
+      releaseGroups: nextReleaseGroups,
+      unassignedProjects: nextUnassigned,
+    };
+  }, [
+    organizationMode,
+    planHierarchy,
+    displayedNotes,
+    activeStructuredFiltersCount,
+    filterType,
+    filterRelease,
+    filterPlatform,
+    filterAlert,
+    filterTeam,
+    planMetaMaps,
+  ]);
+
+  const filteredUniversalResults = useMemo(() => {
+    if (!universalSearch) return [];
+    if (activeStructuredFiltersCount === 0) return universalSearch.results;
+    return universalSearch.results.filter((res) => {
+      const { doc } = res;
+      if (
+        doc.source === 'release' ||
+        doc.source === 'project' ||
+        doc.source === 'task' ||
+        doc.source === 'milestone'
+      ) {
+        return matchesStructuredFilters(doc.source, doc.entityId);
+      }
+      return false;
+    });
+  }, [
+    universalSearch,
+    activeStructuredFiltersCount,
+    filterType,
+    filterRelease,
+    filterPlatform,
+    filterAlert,
+    filterTeam,
+    planMetaMaps,
+  ]);
 
   const toggleHierarchyKey = (key: string) => {
     setCollapsedHierarchyKeys((prev) => {
@@ -985,13 +1189,23 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           </div>
         </div>
 
-        {/* Persistent Unified Universal Boolean Search Bar */}
-        <div className="px-2.5 pb-2 shrink-0 space-y-1.5">
+        {/* Persistent Unified Universal Boolean Search Bar + Structured Filters Popover */}
+        <div ref={advancedFiltersRef} className="relative px-2.5 pb-2 shrink-0 space-y-1.5">
           <BooleanSearchInput
             variant="sidebar"
             inputRef={searchInputRef}
             value={searchQuery}
             onChange={onChangeSearchQuery}
+            showClear={Boolean(searchQuery) || activeStructuredFiltersCount > 0}
+            onClear={() => {
+              onChangeSearchQuery('');
+              clearStructuredFilters();
+            }}
+            clearTitle={
+              activeStructuredFiltersCount > 0
+                ? 'Limpiar búsqueda y filtros'
+                : 'Limpiar búsqueda'
+            }
             inputTestId={universalSearch ? 'universal-search-input' : 'notes-search-input'}
             clearTestId="universal-search-clear-btn"
             placeholder={
@@ -1006,7 +1220,266 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                 : 'Enfocar búsqueda (⌘K)'
             }
             parsedQuery={universalSearch?.parsed}
+            active={advancedFiltersOpen || activeStructuredFiltersCount > 0}
+            rightSlot={
+              planHierarchy ? (
+                <button
+                  type="button"
+                  data-testid="notes-advanced-filters-btn"
+                  onClick={() => setAdvancedFiltersOpen((prev) => !prev)}
+                  className={`h-5 px-1.5 rounded-[5px] flex items-center justify-center gap-1 transition cursor-pointer shrink-0 ${
+                    advancedFiltersOpen || activeStructuredFiltersCount > 0
+                      ? 'bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300'
+                      : 'text-[#787774] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-[#191918] dark:hover:text-zinc-100'
+                  }`}
+                  title="Filtros avanzados (Tipo, Release, Plataforma, Equipo, Alerta)"
+                  aria-label="Filtros avanzados de búsqueda"
+                >
+                  <SlidersHorizontal className="w-3 h-3 shrink-0" />
+                  {activeStructuredFiltersCount > 0 && (
+                    <span
+                      data-testid="notes-active-filters-count"
+                      className="min-w-[14px] h-[14px] px-1 rounded-full bg-indigo-600 text-white text-[9px] font-mono font-bold flex items-center justify-center leading-none"
+                    >
+                      {activeStructuredFiltersCount}
+                    </span>
+                  )}
+                </button>
+              ) : undefined
+            }
           />
+
+          {/* Gmail-style Structured Advanced Filters Popover for Notes */}
+          {planHierarchy && advancedFiltersOpen && (
+            <div
+              data-testid="notes-advanced-filters-panel"
+              className="absolute left-2.5 right-2.5 top-full mt-1 z-50 min-w-[260px] max-w-[360px] rounded-[8px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-2xl text-[11px] font-sans overflow-hidden"
+            >
+              <div className="flex items-center justify-between px-3 py-2 border-b border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8] dark:bg-zinc-900">
+                <span className="font-bold text-xs text-[#0C0C09] dark:text-zinc-100 flex items-center gap-1.5">
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                  <span>Filtros avanzados</span>
+                </span>
+                <div className="flex items-center gap-2">
+                  {activeStructuredFiltersCount > 0 && (
+                    <button
+                      type="button"
+                      data-testid="notes-advanced-filters-clear-btn"
+                      onClick={clearStructuredFilters}
+                      className="text-[10.5px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                    >
+                      Limpiar
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setAdvancedFiltersOpen(false)}
+                    className="p-0.5 rounded text-[#787774] hover:text-[#191918] dark:hover:text-white cursor-pointer"
+                    aria-label="Cerrar filtros avanzados"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-3 space-y-2.5 max-h-[65vh] overflow-y-auto">
+                {/* Tipo */}
+                <div className="space-y-1">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#787774] dark:text-zinc-400">
+                    Tipo
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {(
+                      [
+                        { id: 'all', label: 'Todos' },
+                        { id: 'RELEASE', label: 'Release' },
+                        { id: 'PROYECTO', label: 'Proyecto' },
+                        { id: 'TAREA', label: 'Tarea' },
+                        { id: 'HITO', label: 'Hito' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-testid={`notes-filter-type-${opt.id}`}
+                        onClick={() => setFilterType(opt.id)}
+                        className={`px-2 py-0.5 rounded-[5px] text-[10.5px] font-medium border transition cursor-pointer ${
+                          filterType === opt.id
+                            ? 'bg-[#191918] dark:bg-[#ECECE9] text-white dark:text-[#191918] border-[#191918] dark:border-[#ECECE9]'
+                            : 'bg-white dark:bg-zinc-800 text-[#55544E] dark:text-zinc-300 border-[#DFDFDA] dark:border-zinc-700 hover:border-zinc-400'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Release */}
+                {planHierarchy.releases.length > 0 && (
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="notes-filter-release-select"
+                      className="block text-[10px] font-mono uppercase tracking-wider text-[#787774] dark:text-zinc-400"
+                    >
+                      Release
+                    </label>
+                    <select
+                      id="notes-filter-release-select"
+                      data-testid="notes-filter-release-select"
+                      value={filterRelease}
+                      onChange={(e) => setFilterRelease(e.target.value)}
+                      className="w-full px-2 py-1 rounded-[5px] border border-[#DFDFDA] dark:border-zinc-700 bg-white dark:bg-zinc-800 text-[11px] text-[#191918] dark:text-zinc-100 focus:outline-none focus:border-indigo-500"
+                    >
+                      <option value="all">Todas las releases</option>
+                      {planHierarchy.releases.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.code}
+                          {r.name && r.name !== r.code ? ` · ${r.name}` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {/* Plataforma */}
+                <div className="space-y-1">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#787774] dark:text-zinc-400">
+                    Plataforma
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {(['all', 'iOS', 'Android', 'iOS/Android'] as const).map((plat) => (
+                      <button
+                        key={plat}
+                        type="button"
+                        data-testid={`notes-filter-platform-${plat}`}
+                        onClick={() => setFilterPlatform(plat)}
+                        className={`px-2 py-0.5 rounded-[5px] text-[10.5px] font-medium border transition cursor-pointer ${
+                          filterPlatform === plat
+                            ? 'bg-[#191918] dark:bg-[#ECECE9] text-white dark:text-[#191918] border-[#191918] dark:border-[#ECECE9]'
+                            : 'bg-white dark:bg-zinc-800 text-[#55544E] dark:text-zinc-300 border-[#DFDFDA] dark:border-zinc-700 hover:border-zinc-400'
+                        }`}
+                      >
+                        {plat === 'all' ? 'Todas' : plat}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Equipo */}
+                {availableTeams.length > 0 && (
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="notes-filter-team-select"
+                      className="block text-[10px] font-mono uppercase tracking-wider text-[#787774] dark:text-zinc-400"
+                    >
+                      Equipo / Responsable
+                    </label>
+                    <select
+                      id="notes-filter-team-select"
+                      data-testid="notes-filter-team-select"
+                      value={filterTeam}
+                      onChange={(e) => setFilterTeam(e.target.value)}
+                      className="w-full px-2 py-1 rounded-[5px] border border-[#DFDFDA] dark:border-zinc-700 bg-white dark:bg-zinc-800 text-[11px] text-[#191918] dark:text-zinc-100 focus:outline-none focus:border-indigo-500"
+                    >
+                      <option value="all">Todos los equipos</option>
+                      {availableTeams.map((team) => (
+                        <option key={team} value={team}>
+                          {team}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {/* Alerta */}
+                <div className="space-y-1">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#787774] dark:text-zinc-400">
+                    Nivel de alerta
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {(['all', 0, 1, 2, 3] as const).map((lvl) => (
+                      <button
+                        key={String(lvl)}
+                        type="button"
+                        data-testid={`notes-filter-alert-${lvl}`}
+                        onClick={() => setFilterAlert(lvl)}
+                        className={`px-2 py-0.5 rounded-[5px] text-[10.5px] font-medium border transition cursor-pointer ${
+                          filterAlert === lvl
+                            ? 'bg-[#191918] dark:bg-[#ECECE9] text-white dark:text-[#191918] border-[#191918] dark:border-[#ECECE9]'
+                            : 'bg-white dark:bg-zinc-800 text-[#55544E] dark:text-zinc-300 border-[#DFDFDA] dark:border-zinc-700 hover:border-zinc-400'
+                        }`}
+                      >
+                        {lvl === 'all' ? 'Todas' : `N${lvl}`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Active structured filter chips */}
+          {activeStructuredFiltersCount > 0 && (
+            <div
+              data-testid="notes-active-filter-chips"
+              className="flex flex-wrap items-center gap-1 px-0.5"
+            >
+              {filterType !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setFilterType('all')}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[10px] font-mono cursor-pointer hover:opacity-80"
+                >
+                  <span>{filterType}</span>
+                  <X className="w-2.5 h-2.5" />
+                </button>
+              )}
+              {filterRelease !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setFilterRelease('all')}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-mono cursor-pointer hover:opacity-80"
+                >
+                  <span>
+                    {planHierarchy?.releases.find((r) => r.id === filterRelease)?.code ||
+                      filterRelease}
+                  </span>
+                  <X className="w-2.5 h-2.5" />
+                </button>
+              )}
+              {filterPlatform !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setFilterPlatform('all')}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 text-[10px] font-mono cursor-pointer hover:opacity-80"
+                >
+                  <span>{filterPlatform}</span>
+                  <X className="w-2.5 h-2.5" />
+                </button>
+              )}
+              {filterTeam !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setFilterTeam('all')}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 text-[10px] font-mono cursor-pointer hover:opacity-80"
+                >
+                  <span>{filterTeam}</span>
+                  <X className="w-2.5 h-2.5" />
+                </button>
+              )}
+              {filterAlert !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setFilterAlert('all')}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[10px] font-mono cursor-pointer hover:opacity-80"
+                >
+                  <span>Alerta N{filterAlert}</span>
+                  <X className="w-2.5 h-2.5" />
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Active boolean syntax hints + summary count when searching or in Lista mode */}
           {(showingFlatList || trimmedQuery.length > 0) && universalSearch && (
@@ -1020,8 +1493,8 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                 data-testid="universal-search-summary-count"
                 className="font-mono shrink-0"
               >
-                {universalSearch.results.length}{' '}
-                {universalSearch.results.length === 1 ? 'elem.' : 'elems.'}
+                {filteredUniversalResults.length}{' '}
+                {filteredUniversalResults.length === 1 ? 'elem.' : 'elems.'}
                 {trimmedQuery && universalSearch.totalOccurrences > 0
                   ? ` · ${universalSearch.totalOccurrences} coinc.`
                   : ''}
@@ -1111,7 +1584,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
               data-testid="universal-search-results-list"
               className="flex-1 overflow-y-auto px-2 pb-3 space-y-1"
             >
-              {universalSearch.results.length === 0 ? (
+              {filteredUniversalResults.length === 0 ? (
                 <div className="px-3 py-8 text-center space-y-3">
                   <p className="text-xs text-[#6B6B66] dark:text-zinc-400">
                     Sin resultados para{' '}
@@ -1136,7 +1609,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                   )}
                 </div>
               ) : (
-                universalSearch.results.map((res) => {
+                filteredUniversalResults.map((res) => {
                   const { doc } = res;
                   const isSelected =
                     universalSearch.selectedDocId === doc.id ||
@@ -1513,7 +1986,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                               }
                               className={`group ${sizeCfg.textCls} pr-2 flex items-center gap-2 transition-colors cursor-pointer ${
                                 isPlanStyle
-                                  ? `px-2.5 border-b border-[#E2E2DC]/80 dark:border-zinc-800 ${
+                                  ? `px-1 border-b border-[#0C0C09] dark:border-zinc-700 ${
                                       isActive
                                         ? 'ring-1 ring-inset ring-indigo-500 font-bold text-[#0C0C09] dark:text-white'
                                         : 'font-bold text-[#0C0C09] dark:text-zinc-100 hover:brightness-[0.97]'
@@ -1527,35 +2000,72 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                     }`
                               } ${isProjDropTarget ? 'ring-2 ring-indigo-500' : ''}`}
                             >
-                              {hasTasks ? (
-                                <RowCollapseChevron
-                                  testId={`notes-hierarchy-project-toggle-${proj.entityId}`}
+                              {isPlanStyle ? (
+                                <ProjectRowHeader
+                                  showDragHandle={Boolean(
+                                    hierarchyActions?.onAssignProjectToRelease
+                                  )}
+                                  showCollapseToggle={hasTasks}
                                   isCollapsed={isCollapsed}
-                                  variant="project"
-                                  style={{ color: projAccent.hex }}
-                                  onClick={() => handleToggleProj(proj.entityId)}
+                                  collapseTestId={`notes-hierarchy-project-toggle-${proj.entityId}`}
+                                  collapseColorHex={projAccent.hex}
+                                  onToggleCollapse={() => handleToggleProj(proj.entityId)}
+                                  idBadge={{
+                                    variant: 'project',
+                                    label: proj.code || 'PROY',
+                                    badgeBgClass: projAccent.badgeBg,
+                                    testId: proj.note
+                                      ? `note-linked-entity-badge-${proj.note.id}`
+                                      : undefined,
+                                  }}
+                                  nameSlot={
+                                    <span className="flex-1 min-w-0 truncate">{proj.label}</span>
+                                  }
+                                  trailingSlot={
+                                    proj.locked ? (
+                                      <Lock
+                                        className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0"
+                                        aria-label="Proyecto bloqueado"
+                                      />
+                                    ) : undefined
+                                  }
+                                  className="flex-1"
                                 />
                               ) : (
-                                <span className="w-6 shrink-0" aria-hidden="true" />
-                              )}
+                                <>
+                                  {hasTasks ? (
+                                    <RowCollapseChevron
+                                      testId={`notes-hierarchy-project-toggle-${proj.entityId}`}
+                                      isCollapsed={isCollapsed}
+                                      variant="project"
+                                      style={{ color: projAccent.hex }}
+                                      onClick={() => handleToggleProj(proj.entityId)}
+                                    />
+                                  ) : (
+                                    <span className="w-6 shrink-0" aria-hidden="true" />
+                                  )}
 
-                              <span className="shrink-0 inline-flex items-center">
-                                <EntityIdBadge
-                                  variant="project"
-                                  label={proj.code || 'PROY'}
-                                  badgeBgClass={projAccent.badgeBg}
-                                  testId={
-                                    proj.note ? `note-linked-entity-badge-${proj.note.id}` : undefined
-                                  }
-                                />
-                              </span>
+                                  <span className="shrink-0 inline-flex items-center">
+                                    <EntityIdBadge
+                                      variant="project"
+                                      label={proj.code || 'PROY'}
+                                      badgeBgClass={projAccent.badgeBg}
+                                      testId={
+                                        proj.note
+                                          ? `note-linked-entity-badge-${proj.note.id}`
+                                          : undefined
+                                      }
+                                    />
+                                  </span>
 
-                              <span className="flex-1 min-w-0 truncate">{proj.label}</span>
-                              {proj.locked && (
-                                <Lock
-                                  className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0"
-                                  aria-label="Proyecto bloqueado"
-                                />
+                                  <span className="flex-1 min-w-0 truncate">{proj.label}</span>
+                                  {proj.locked && (
+                                    <Lock
+                                      className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0"
+                                      aria-label="Proyecto bloqueado"
+                                    />
+                                  )}
+                                </>
                               )}
                             </div>
                           )}
@@ -1691,7 +2201,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                     }
                                     className={`group relative ${sizeCfg.textCls} pr-2 flex items-center gap-2 transition-colors cursor-pointer ${
                                       isPlanStyle
-                                        ? `pl-2.5 ${
+                                        ? `${
                                             isLastInProject
                                               ? 'border-b-2'
                                               : 'border-b border-[#EAEAE5] dark:border-zinc-800/80'
@@ -1709,26 +2219,51 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                       isTaskDropAfter ? 'border-b-2 border-b-indigo-500' : ''
                                     }`}
                                   >
-                                    {isPlanStyle && (
-                                      <TreeBranchRail
-                                        testId={`notes-hierarchy-tree-rail-${task.entityId}`}
-                                        isLastInProject={isLastInProject}
-                                        accentRgb={projAccent.rgb}
-                                        mode="inline"
+                                    {isPlanStyle ? (
+                                      <TaskRowHeader
+                                        treeRail={{
+                                          testId: `notes-hierarchy-tree-rail-${task.entityId}`,
+                                          isLastInProject,
+                                          accentRgb: projAccent.rgb,
+                                        }}
+                                        showDragHandle={Boolean(hierarchyActions?.onMoveItem)}
+                                        idBadge={{
+                                          variant: 'task',
+                                          label:
+                                            task.code || (task.isMilestone ? 'HITO' : 'TAREA'),
+                                          badgeBgClass: taskAccent.badgeBg,
+                                          dataTaskColor: taskColor,
+                                          isMilestone: task.isMilestone,
+                                          isExternal: task.isExternal,
+                                          testId: `note-linked-entity-badge-${task.note.id}`,
+                                        }}
+                                        nameSlot={
+                                          <span className="flex-1 min-w-0 truncate">
+                                            {task.label}
+                                          </span>
+                                        }
+                                        className="flex-1"
                                       />
+                                    ) : (
+                                      <>
+                                        <span className="shrink-0 inline-flex items-center">
+                                          <EntityIdBadge
+                                            variant="task"
+                                            label={
+                                              task.code || (task.isMilestone ? 'HITO' : 'TAREA')
+                                            }
+                                            badgeBgClass={taskAccent.badgeBg}
+                                            dataTaskColor={taskColor}
+                                            isMilestone={task.isMilestone}
+                                            isExternal={task.isExternal}
+                                            testId={`note-linked-entity-badge-${task.note.id}`}
+                                          />
+                                        </span>
+                                        <span className="flex-1 min-w-0 truncate">
+                                          {task.label}
+                                        </span>
+                                      </>
                                     )}
-                                    <span className="shrink-0 inline-flex items-center">
-                                      <EntityIdBadge
-                                        variant="task"
-                                        label={task.code || (task.isMilestone ? 'HITO' : 'TAREA')}
-                                        badgeBgClass={taskAccent.badgeBg}
-                                        dataTaskColor={taskColor}
-                                        isMilestone={task.isMilestone}
-                                        isExternal={task.isExternal}
-                                        testId={`note-linked-entity-badge-${task.note.id}`}
-                                      />
-                                    </span>
-                                    <span className="flex-1 min-w-0 truncate">{task.label}</span>
                                   </div>
                                 );
                               })}
@@ -1905,12 +2440,12 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                         else handleToggleRel(rel.entityId);
                                       }}
                                       style={{ height: `${sizeCfg.rowHeightPx}px` }}
-                                      className={`group ${sizeCfg.textCls} px-2.5 flex items-center gap-2 font-bold transition-colors cursor-pointer ${
+                                      className={`group/release ${sizeCfg.textCls} flex items-center gap-2 font-bold transition-colors cursor-pointer ${
                                         isPlanStyle
-                                          ? `bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] ${
+                                          ? `px-1 bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] ${
                                               isActive ? 'ring-2 ring-inset ring-indigo-400' : ''
                                             }`
-                                          : `rounded-[6px] border border-[#E2E2DC] dark:border-zinc-800 ${
+                                          : `px-2.5 rounded-[6px] border border-[#E2E2DC] dark:border-zinc-800 ${
                                               isActive
                                                 ? 'bg-indigo-50 text-indigo-950 dark:bg-indigo-950/60 dark:text-indigo-100'
                                                 : isContextOnlyRel
@@ -1919,53 +2454,67 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                             }`
                                       } ${isRelDropTarget ? 'ring-2 ring-emerald-400' : ''}`}
                                     >
-                                      {hasProjects ? (
-                                        <RowCollapseChevron
-                                          testId={`notes-hierarchy-release-toggle-${rel.entityId}`}
+                                      {isPlanStyle ? (
+                                        <ReleaseRowHeader
+                                          releaseId={rel.entityId}
+                                          releaseCode={rel.code}
+                                          releaseName={relDisplayName}
                                           isCollapsed={isCollapsed}
-                                          variant={isPlanStyle ? 'release' : 'project'}
-                                          onClick={() => handleToggleRel(rel.entityId)}
+                                          showToggle={hasProjects}
+                                          onToggleCollapse={() => handleToggleRel(rel.entityId)}
+                                          toggleTestId={`notes-hierarchy-release-toggle-${rel.entityId}`}
+                                          codeBadgeTestId={
+                                            rel.note
+                                              ? `note-linked-entity-badge-${rel.note.id}`
+                                              : undefined
+                                          }
+                                          violationsCount={0}
+                                          violationsTestId={`notes-hierarchy-release-violations-${rel.entityId}`}
+                                          projectsCount={rel.projects.length}
+                                          tasksCount={rel.projects.reduce(
+                                            (acc, p) => acc + p.tasks.length,
+                                            0
+                                          )}
+                                          projCountTestId={`notes-hierarchy-release-count-${rel.entityId}`}
+                                          className="flex-1 h-full pr-1"
                                         />
                                       ) : (
-                                        <span className="w-6 shrink-0" aria-hidden="true" />
-                                      )}
-                                      <span
-                                        data-testid={
-                                          rel.note
-                                            ? `note-linked-entity-badge-${rel.note.id}`
-                                            : undefined
-                                        }
-                                        className={`inline-flex items-center gap-1 font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
-                                          isPlanStyle
-                                            ? 'bg-white/20 dark:bg-black/10'
-                                            : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                                        }`}
-                                      >
-                                        <Rocket
-                                          className={`w-3 h-3 shrink-0 ${
-                                            isPlanStyle
-                                              ? 'text-emerald-400 dark:text-emerald-600'
-                                              : 'text-emerald-600 dark:text-emerald-400'
-                                          }`}
-                                          aria-hidden="true"
-                                        />
-                                        {rel.code}
-                                      </span>
-                                      {relDisplayName && (
-                                        <span className="flex-1 min-w-0 truncate font-bold">
-                                          {relDisplayName}
-                                        </span>
-                                      )}
-                                      {rel.projects.length > 0 && (
-                                        <span
-                                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono shrink-0 ${
-                                            isPlanStyle
-                                              ? 'bg-white/15 text-white/90 dark:bg-black/10 dark:text-[#0C0C09]/80'
-                                              : 'bg-black/5 text-[#55544E] dark:bg-white/10 dark:text-zinc-300'
-                                          }`}
-                                        >
-                                          {rel.projects.length} proj
-                                        </span>
+                                        <>
+                                          {hasProjects ? (
+                                            <RowCollapseChevron
+                                              testId={`notes-hierarchy-release-toggle-${rel.entityId}`}
+                                              isCollapsed={isCollapsed}
+                                              variant="project"
+                                              onClick={() => handleToggleRel(rel.entityId)}
+                                            />
+                                          ) : (
+                                            <span className="w-6 shrink-0" aria-hidden="true" />
+                                          )}
+                                          <span
+                                            data-testid={
+                                              rel.note
+                                                ? `note-linked-entity-badge-${rel.note.id}`
+                                                : undefined
+                                            }
+                                            className="inline-flex items-center gap-1 font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded shrink-0 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                                          >
+                                            <Rocket
+                                              className="w-3 h-3 shrink-0 text-emerald-600 dark:text-emerald-400"
+                                              aria-hidden="true"
+                                            />
+                                            {rel.code}
+                                          </span>
+                                          {relDisplayName && (
+                                            <span className="flex-1 min-w-0 truncate font-bold">
+                                              {relDisplayName}
+                                            </span>
+                                          )}
+                                          {rel.projects.length > 0 && (
+                                            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono shrink-0 bg-black/5 text-[#55544E] dark:bg-white/10 dark:text-zinc-300">
+                                              {rel.projects.length} proj
+                                            </span>
+                                          )}
+                                        </>
                                       )}
                                     </div>
                                   )}

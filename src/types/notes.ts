@@ -35,6 +35,8 @@ export interface FreeNotesHierarchyData {
     locked?: boolean;
     projectIndex?: number;
     linkedNoteId?: string;
+    platform?: string;
+    alertLevel?: number;
   }>;
   items: Array<{
     id: string;
@@ -45,6 +47,7 @@ export interface FreeNotesHierarchyData {
     isExternal?: boolean;
     taskIndex?: number;
     linkedNoteId?: string;
+    assignee?: string;
   }>;
 }
 

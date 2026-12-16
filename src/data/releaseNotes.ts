@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.70.0',
+    date: '16 Dic 2026',
+    title: 'Unificación del árbol de Cronograma y filtros avanzados en el panel izquierdo de Notas',
+    isLatest: true,
+    features: [
+      'Fase 1: las filas de Release, Proyecto y Tarea en Notas (estilo Plan) ahora renderizan exactamente los mismos componentes ReleaseRowHeader, ProjectRowHeader y TaskRowHeader de TableRowPrimitives',
+      'Fase 2: añadido botón y popover de filtros avanzados (Tipo, Release, Plataforma, Equipo y Alerta) con chips activos en la barra de búsqueda de Notas',
+    ],
+  },
+  {
     version: '1.69.2',
     date: '16 Dic 2026',
     title: 'Sincronizar color de icono de tareas entre Planificación y Notas',
-    isLatest: true,
     features: [
       'Pasar dataTaskColor: itemEffectiveColor al EntityIdBadge de tareas en GanttWorkspace para evitar el fallback a índigo con clases hex',
       'Usar getItemEffectiveColor en notesPlanHierarchy (App) y universalSearchEngine para que Planificación, Cronograma y Notas muestren exactamente el mismo color efectivo por tarea',
