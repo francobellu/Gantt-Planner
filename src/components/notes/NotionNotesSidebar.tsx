@@ -787,7 +787,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   }) => {
     const { doc } = res;
     const meta = SOURCE_META[doc.source];
-    const fullSnippet = `${res.snippetBefore}${res.snippetMatch}${res.snippetAfter}`.trim();
+    const cardSizeCfg = HIERARCHY_SIZE_CONFIG[hierarchySize];
     const isPlanEntityCard =
       doc.source === 'project' || doc.source === 'task' || doc.source === 'milestone';
     const entityLookupType = doc.source === 'milestone' ? 'task' : doc.source;
@@ -811,73 +811,71 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
             onClick();
           }
         }}
-        style={indentPx > 0 ? { marginLeft: `${indentPx}px` } : undefined}
-        className={`text-left px-2.5 py-2 rounded-[7px] border transition cursor-pointer space-y-1 ${
+        style={{
+          height: `${cardSizeCfg.rowHeightPx}px`,
+          ...(indentPx > 0 ? { marginLeft: `${indentPx}px` } : {}),
+        }}
+        className={`text-left px-2.5 rounded-[7px] border transition cursor-pointer flex items-center gap-1.5 min-w-0 ${cardSizeCfg.textCls} ${
           isSelected
             ? 'bg-white dark:bg-[#2A2A28] border-indigo-400 dark:border-indigo-600 shadow-xs'
             : 'bg-transparent border-transparent hover:bg-black/[0.04] dark:hover:bg-white/[0.05]'
         }`}
       >
-        <div className="flex items-start gap-1.5 min-w-0">
-          {hasChildren && onToggleExpand && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleExpand(e);
-              }}
-              className="w-[16px] h-[16px] mt-0.5 -ml-1 rounded-[4px] flex items-center justify-center shrink-0 hover:bg-black/[0.07] dark:hover:bg-white/[0.08] cursor-pointer opacity-80"
-              aria-label={isExpanded ? 'Contraer' : 'Expandir'}
-            >
-              {isExpanded ? (
-                <ChevronDown className="w-3 h-3" />
-              ) : (
-                <ChevronRight className="w-3 h-3" />
-              )}
-            </button>
-          )}
-          {isPlanEntityCard && realEntityColor && realEntityAccent ? (
-            <span className="shrink-0 inline-flex items-center scale-[0.9] origin-left">
-              <EntityIdBadge
-                variant={doc.source === 'project' ? 'project' : 'task'}
-                label={doc.code || meta.label}
-                badgeBgClass={realEntityAccent.badgeBg}
-                dataTaskColor={realEntityColor}
-                isMilestone={doc.source === 'milestone'}
-              />
-            </span>
-          ) : (
-            <>
-              <span className="mt-0.5 shrink-0">{meta.icon}</span>
-              <span
-                className={`mt-0.5 px-1 py-0 rounded-[3px] text-[9px] font-mono font-bold border shrink-0 ${meta.cls}`}
-              >
-                {meta.label}
-              </span>
-              {doc.code && (
-                <span className="mt-0.5 font-mono text-[10px] font-semibold text-[#55544E] dark:text-zinc-300 shrink-0 max-w-[82px] truncate">
-                  {doc.code}
-                </span>
-              )}
-            </>
-          )}
-          <span className="flex-1 min-w-0 text-[12px] leading-snug font-semibold text-[#191918] dark:text-[#F0F0ED] line-clamp-2 break-words">
-            {renderHighlightedTitle(doc.title, positiveTerms)}
+        {hasChildren && onToggleExpand && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleExpand(e);
+            }}
+            className="w-[16px] h-[16px] -ml-1 rounded-[4px] flex items-center justify-center shrink-0 hover:bg-black/[0.07] dark:hover:bg-white/[0.08] cursor-pointer opacity-80"
+            aria-label={isExpanded ? 'Contraer' : 'Expandir'}
+          >
+            {isExpanded ? (
+              <ChevronDown className="w-3 h-3" />
+            ) : (
+              <ChevronRight className="w-3 h-3" />
+            )}
+          </button>
+        )}
+        {isPlanEntityCard && realEntityColor && realEntityAccent ? (
+          <span className="shrink-0 inline-flex items-center">
+            <EntityIdBadge
+              variant={doc.source === 'project' ? 'project' : 'task'}
+              label={doc.code || meta.label}
+              badgeBgClass={realEntityAccent.badgeBg}
+              dataTaskColor={realEntityColor}
+              isMilestone={doc.source === 'milestone'}
+            />
           </span>
-          {res.matchCount > 0 && (
+        ) : (
+          <>
+            <span className="shrink-0">{meta.icon}</span>
             <span
-              data-testid={`universal-search-match-count-${doc.id}`}
-              className="mt-0.5 px-1.5 py-0 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800 text-[9.5px] font-mono font-bold shrink-0"
+              className={`px-1 py-0 rounded-[3px] text-[9px] font-mono font-bold border shrink-0 ${meta.cls}`}
             >
-              {res.matchCount}
+              {meta.label}
             </span>
-          )}
-        </div>
-
-        {fullSnippet && (
-          <p className="text-[11px] leading-snug text-[#6B6B66] dark:text-[#989792] line-clamp-2 break-words">
-            {renderHighlightedTitle(fullSnippet, positiveTerms)}
-          </p>
+            {doc.code && (
+              <span className="font-mono text-[10px] font-semibold text-[#55544E] dark:text-zinc-300 shrink-0 max-w-[82px] truncate">
+                {doc.code}
+              </span>
+            )}
+          </>
+        )}
+        <span
+          className="flex-1 min-w-0 font-semibold text-[#191918] dark:text-[#F0F0ED] truncate"
+          title={doc.title}
+        >
+          {renderHighlightedTitle(doc.title, positiveTerms)}
+        </span>
+        {res.matchCount > 0 && (
+          <span
+            data-testid={`universal-search-match-count-${doc.id}`}
+            className="px-1.5 py-0 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800 text-[9.5px] font-mono font-bold shrink-0"
+          >
+            {res.matchCount}
+          </span>
         )}
       </div>
     );
@@ -1063,21 +1061,6 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
             </button>
           </div>
         </div>
-
-        {matchRes && (matchRes.snippetBefore || matchRes.snippetMatch || matchRes.snippetAfter) && (
-          <p
-            style={{ paddingLeft: `${28 + depth * 14}px` }}
-            className="pr-2 pb-1 text-[10.5px] leading-snug text-[#6B6B66] dark:text-[#989792] line-clamp-2 break-words"
-          >
-            {matchRes.snippetBefore}
-            {matchRes.snippetMatch && (
-              <mark className="bg-amber-200/95 dark:bg-amber-500/40 text-[#0C0C09] dark:text-white font-semibold rounded-[2px] px-0.5">
-                {matchRes.snippetMatch}
-              </mark>
-            )}
-            {matchRes.snippetAfter}
-          </p>
-        )}
 
         {/* Children / Empty expansion hint */}
         {isExpanded && hasChildren && (

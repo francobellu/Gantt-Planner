@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.70.1',
+    date: '16 Dic 2026',
+    title: 'Quitar previews de snippets en búsqueda universal de Notas y fijar altura uniforme',
+    isLatest: true,
+    features: [
+      'Eliminados los textos de vista previa (snippets) en las tarjetas de búsqueda universal y filas de árbol de NotionNotesSidebar',
+      'Las tarjetas de resultados ahora mantienen exactamente la misma altura configurable (S/M/L: 36/50/62 px) y tamaño de badge que Planificación',
+    ],
+  },
+  {
     version: '1.70.0',
     date: '16 Dic 2026',
     title: 'Unificación del árbol de Cronograma y filtros avanzados en el panel izquierdo de Notas',
-    isLatest: true,
     features: [
       'Fase 1: las filas de Release, Proyecto y Tarea en Notas (estilo Plan) ahora renderizan exactamente los mismos componentes ReleaseRowHeader, ProjectRowHeader y TaskRowHeader de TableRowPrimitives',
       'Fase 2: añadido botón y popover de filtros avanzados (Tipo, Release, Plataforma, Equipo y Alerta) con chips activos en la barra de búsqueda de Notas',
