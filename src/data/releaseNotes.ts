@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.72.6',
+    date: '17 Dic 2026',
+    title: 'Regla de verificación e invariantes UI y skill de testing SSR',
+    isLatest: true,
+    features: [
+      'Añade la skill .agents/skills/gantt-testing-and-ui-verification/SKILL.md para tests SSR/esbuild y verificación en navegador',
+      'añade la regla .agents/rules/verification-and-ui-invariants.md con guardrails de verificación factual e invariantes de createdAt y tarjetas de diff en Commits',
+    ],
+  },
+  {
     version: '1.72.5',
     date: '17 Dic 2026',
     title: 'Fecha de creación (createdAt) y tarjetas de diff en Commits más claras',
-    isLatest: true,
     features: [
       'Añade fecha de creación (createdAt) a proyectos y tareas al crear, duplicar o importar y la muestra en el Inspector (Detalles)',
       'mejora las tarjetas de cambios y comparación de commits mostrando tipo explícito (Tarea creada / Proyecto creado / Hito creado), sin flechas \'— →\' en elementos nuevos y sin truncar fechas completas',
