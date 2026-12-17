@@ -244,18 +244,31 @@ export function buildCleanGanttWorkspaceFromImport(importResult: GanttImportResu
   const seenProjIds = new Set<string>();
   const seenItemIds = new Set<string>();
 
+  const importTimestamp = new Date().toISOString();
   for (const sc of sourceScenarios) {
     const incomingProjects = Array.isArray(sc.projects) ? sc.projects : [];
     const incomingItems = Array.isArray(sc.items) ? sc.items : [];
     for (let i = 0; i < incomingProjects.length; i++) {
-      const clean = sanitizeProject(incomingProjects[i], projects.length + i);
+      const clean = sanitizeProject(
+        {
+          ...incomingProjects[i],
+          createdAt: incomingProjects[i]?.createdAt || importTimestamp,
+        },
+        projects.length + i
+      );
       if (!seenProjIds.has(clean.id)) {
         seenProjIds.add(clean.id);
         projects.push(clean);
       }
     }
     for (let i = 0; i < incomingItems.length; i++) {
-      const clean = sanitizeGanttItem(incomingItems[i], items.length + i);
+      const clean = sanitizeGanttItem(
+        {
+          ...incomingItems[i],
+          createdAt: incomingItems[i]?.createdAt || importTimestamp,
+        },
+        items.length + i
+      );
       if (!seenItemIds.has(clean.id)) {
         seenItemIds.add(clean.id);
         items.push(clean);

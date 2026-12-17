@@ -3015,6 +3015,7 @@ export function App({
       id: `${item.type === 'milestone' ? 'm' : 't'}-${Date.now()}`,
       name: `${item.name} (Copia)`,
       linkedNoteId: undefined,
+      createdAt: new Date().toISOString(),
     });
     const idx = items.findIndex((x) => x.id === item.id);
     const next = [...items];
@@ -3136,6 +3137,7 @@ export function App({
         dependencies: [],
         slack: 0,
         color: 'amber',
+        createdAt: new Date().toISOString(),
       });
       const nextItems = [...items, newMilestone];
       setItems(nextItems);
@@ -3184,6 +3186,7 @@ export function App({
     const resolvedReleaseId = hasExplicitRelease
       ? newProj.releaseId || undefined
       : releases[0]?.id || 'rel-t-26-12-1';
+    const nowIso = new Date().toISOString();
     const clean = {
       ...sanitizeProject(
         {
@@ -3194,6 +3197,7 @@ export function App({
           releaseId: resolvedReleaseId,
           platform: newProj?.platform || detectPlatformFromName(newProj?.name) || 'iOS/Android',
           ...newProj,
+          createdAt: newProj?.createdAt || nowIso,
           isDemo: false,
         },
         effectiveProjects.length
@@ -3239,6 +3243,7 @@ export function App({
       color: clean.color || 'indigo',
       releaseId: clean.releaseId,
       platform: clean.platform,
+      createdAt: nowIso,
     };
     const nextItems = [...items, digiTask];
     setItems(nextItems);
@@ -3258,6 +3263,7 @@ export function App({
       effectiveProjects.reduce((max, p, i) => Math.max(max, p.projectIndex || i + 1), 0) + 1;
     const baseProj = payload.project || {};
     const wizardReleaseId = baseProj.releaseId || undefined;
+    const nowIso = new Date().toISOString();
     const clean = {
       ...sanitizeProject(
         {
@@ -3271,6 +3277,7 @@ export function App({
             baseProj.color && baseProj.color !== 'indigo'
               ? baseProj.color
               : suggestProjectColor(effectiveProjects, wizardReleaseId),
+          createdAt: baseProj.createdAt || nowIso,
           isDemo: false,
         },
         effectiveProjects.length
@@ -3305,6 +3312,7 @@ export function App({
         releaseId: clean.releaseId,
         platform: st.platform || detectPlatformFromName(st.name) || clean.platform,
         assignee: st.assignee || undefined,
+        createdAt: nowIso,
       })
     );
 
@@ -3358,6 +3366,7 @@ export function App({
       color: project.color || 'indigo',
       releaseId: project.releaseId || targetRelease?.id,
       platform: project.platform,
+      createdAt: new Date().toISOString(),
     };
     const nextItems = [...items, relTask];
     setItems(nextItems);
@@ -3417,6 +3426,7 @@ export function App({
       customColor: true,
       releaseId: project.releaseId,
       platform: project.platform,
+      createdAt: new Date().toISOString(),
     };
 
     const nextItems = [...items, newTask];
@@ -3478,6 +3488,7 @@ export function App({
       color: project.color || 'amber',
       releaseId: project.releaseId,
       platform: project.platform,
+      createdAt: new Date().toISOString(),
     });
 
     const nextItems = [...items, newMilestone];
@@ -3514,6 +3525,7 @@ export function App({
           platform: 'iOS/Android',
           collapsed: false,
           isDemo: false,
+          createdAt: new Date().toISOString(),
         },
         effectiveProjects.length
       );
@@ -3553,6 +3565,7 @@ export function App({
       color: targetProj.color || 'indigo',
       releaseId: undefined,
       platform: targetProj.platform,
+      createdAt: new Date().toISOString(),
     };
 
     const nextItems = [...items, newTask];

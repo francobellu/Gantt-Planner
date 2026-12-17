@@ -44,6 +44,7 @@ import {
   calculateEndDateFromDuration,
   collectAllTags,
   extractTicketCode,
+  formatCreatedAtDisplay,
   formatDateDisplay,
   getTeamColor,
   GroupedEntityHistorySummary,
@@ -1514,6 +1515,16 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                         </span>
                       )}
                     </div>
+                    {selectedTask.createdAt && formatCreatedAtDisplay(selectedTask.createdAt) && (
+                      <div
+                        data-testid="sidebar-task-created-at"
+                        className="mt-1 text-[10px] font-mono text-[#6B6B66] dark:text-zinc-400"
+                        title={`Fecha de creación registrada: ${selectedTask.createdAt}`}
+                      >
+                        {taskType === 'milestone' ? 'Creado:' : 'Creada:'}{' '}
+                        {formatCreatedAtDisplay(selectedTask.createdAt)}
+                      </div>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -2362,6 +2373,15 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                         </span>
                       )}
                     </div>
+                    {selectedProject.createdAt && formatCreatedAtDisplay(selectedProject.createdAt) && (
+                      <div
+                        data-testid="sidebar-project-created-at"
+                        className="mt-1 text-[10px] font-mono text-[#6B6B66] dark:text-zinc-400"
+                        title={`Fecha de creación registrada: ${selectedProject.createdAt}`}
+                      >
+                        Creado: {formatCreatedAtDisplay(selectedProject.createdAt)}
+                      </div>
+                    )}
                   </div>
                   {onDeleteProject && (
                     <button

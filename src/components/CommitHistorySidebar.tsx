@@ -29,12 +29,36 @@ interface CommitHistorySidebarProps {
   onClose: () => void;
 }
 
-const CHANGE_BADGE_LABELS: Record<HistoryEntityChange['changeType'], string> = {
-  created: 'Creada',
-  deleted: 'Eliminada',
-  updated: 'Modificada',
-  reordered: 'Reordenada',
-};
+function formatChangeBadgeLabel(
+  entityType: HistoryEntityChange['entityType'],
+  changeType: HistoryEntityChange['changeType']
+): string {
+  if (entityType === 'project') {
+    const map: Record<HistoryEntityChange['changeType'], string> = {
+      created: 'Proyecto creado',
+      deleted: 'Proyecto eliminado',
+      updated: 'Proyecto modificado',
+      reordered: 'Proyecto reordenado',
+    };
+    return map[changeType];
+  }
+  if (entityType === 'milestone') {
+    const map: Record<HistoryEntityChange['changeType'], string> = {
+      created: 'Hito creado',
+      deleted: 'Hito eliminado',
+      updated: 'Hito modificado',
+      reordered: 'Hito reordenado',
+    };
+    return map[changeType];
+  }
+  const map: Record<HistoryEntityChange['changeType'], string> = {
+    created: 'Tarea creada',
+    deleted: 'Tarea eliminada',
+    updated: 'Tarea modificada',
+    reordered: 'Tarea reordenada',
+  };
+  return map[changeType];
+}
 
 const CHANGE_BADGE_CLASSES: Record<HistoryEntityChange['changeType'], string> = {
   created:
@@ -97,29 +121,45 @@ const EntityChangeList: React.FC<{
                 CHANGE_BADGE_CLASSES[ec.changeType]
               }`}
             >
-              {CHANGE_BADGE_LABELS[ec.changeType]}
+              {formatChangeBadgeLabel(ec.entityType, ec.changeType)}
             </span>
           </div>
 
           {ec.changes.length > 0 && (
             <div className="mt-1.5 flex flex-wrap gap-1">
-              {ec.changes.map((chg, ci) => (
-                <span
-                  key={`${chg.field}-${ci}`}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] bg-white dark:bg-zinc-950 border border-[#E2E2DC] dark:border-zinc-800 text-[10px] font-mono text-[#0C0C09] dark:text-zinc-300"
-                >
-                  <span className="font-semibold text-[#6B6B66] dark:text-zinc-400">
-                    {chg.field}:
+              {ec.changes.map((chg, ci) => {
+                const isCreatedField = ec.changeType === 'created' && chg.before === '—';
+                const isDeletedField = ec.changeType === 'deleted' && chg.after === '—';
+                return (
+                  <span
+                    key={`${chg.field}-${ci}`}
+                    className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5 px-1.5 py-0.5 rounded-[3px] bg-white dark:bg-zinc-950 border border-[#E2E2DC] dark:border-zinc-800 text-[10px] font-mono text-[#0C0C09] dark:text-zinc-300 max-w-full"
+                  >
+                    <span className="font-semibold text-[#6B6B66] dark:text-zinc-400">
+                      {chg.field}:
+                    </span>
+                    {isCreatedField ? (
+                      <span className="font-bold text-indigo-700 dark:text-indigo-300 break-words">
+                        {chg.after}
+                      </span>
+                    ) : isDeletedField ? (
+                      <span className="line-through opacity-65 break-words">
+                        {chg.before}
+                      </span>
+                    ) : (
+                      <>
+                        <span className="line-through opacity-60 break-words" title={chg.before}>
+                          {chg.before}
+                        </span>
+                        <span>→</span>
+                        <span className="font-bold text-indigo-700 dark:text-indigo-300 break-words" title={chg.after}>
+                          {chg.after}
+                        </span>
+                      </>
+                    )}
                   </span>
-                  <span className="line-through opacity-60 max-w-[90px] truncate" title={chg.before}>
-                    {chg.before}
-                  </span>
-                  <span>→</span>
-                  <span className="font-bold text-indigo-700 dark:text-indigo-300 max-w-[110px] truncate" title={chg.after}>
-                    {chg.after}
-                  </span>
-                </span>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

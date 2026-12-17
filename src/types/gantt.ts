@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.72.4';
+export const APP_VERSION = '1.72.5';
 
 export const DEFAULT_TRUNCATE_CHAR_LIMIT = 37;
 export const TRUNCATE_LIMIT_STORAGE_KEY = 'ganttflow_truncate_char_limit';
@@ -119,6 +119,7 @@ export interface GanttProject {
   linkedNoteId?: string; // ID of the linked FreeNote serving as this project's Seguimiento
   ticketType?: string; // Optional manual classification override (e.g. DIGI, SCR, SSM)
   updated?: boolean; // Flag indicating whether this project has been marked as updated
+  createdAt?: string; // ISO-8601 timestamp when this project was created
 }
 
 export interface GanttItem {
@@ -149,6 +150,7 @@ export interface GanttItem {
   linkedNoteId?: string; // ID of the linked FreeNote serving as this task/milestone's Seguimiento
   ticketType?: string; // Optional manual classification override (e.g. DIGI, SCR, SSM)
   updated?: boolean; // Flag indicating whether this task/milestone has been marked as updated
+  createdAt?: string; // ISO-8601 timestamp when this task/milestone was created
 }
 
 export interface ComputedGanttItem extends GanttItem {

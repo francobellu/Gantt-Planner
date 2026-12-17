@@ -1127,6 +1127,28 @@ export function formatTagsForExport(tags?: string[]): string {
   return tags.map((t) => `#${normalizeTag(t)}`).join(', ');
 }
 
+function sanitizeCreatedAt(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const parsed = Date.parse(trimmed);
+  if (Number.isNaN(parsed)) return undefined;
+  return trimmed;
+}
+
+export function formatCreatedAtDisplay(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('es-ES', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 export function sanitizeProject(
   raw: Partial<GanttProject>,
   fallbackIndex = 0
@@ -1153,6 +1175,7 @@ export function sanitizeProject(
     typeof raw.ticketType === 'string' && raw.ticketType.trim()
       ? raw.ticketType.trim().toUpperCase().slice(0, 16)
       : undefined;
+  const createdAt = sanitizeCreatedAt(raw.createdAt);
 
   let projectIndex: number | undefined;
   if (
@@ -1186,6 +1209,7 @@ export function sanitizeProject(
     ...(statusComments ? { statusComments } : {}),
     ...(linkedNoteId ? { linkedNoteId } : {}),
     ...(ticketType ? { ticketType } : {}),
+    ...(createdAt ? { createdAt } : {}),
     collapsed: Boolean(raw.collapsed),
     isDemo: isDemoProject({ ...raw, id }),
   };
@@ -1527,6 +1551,7 @@ export function sanitizeGanttItem(
     typeof raw.ticketType === 'string' && raw.ticketType.trim()
       ? raw.ticketType.trim().toUpperCase().slice(0, 16)
       : undefined;
+  const createdAt = sanitizeCreatedAt(raw.createdAt);
   const result: GanttItem = {
     id,
     name: resolvedName,
@@ -1565,6 +1590,7 @@ export function sanitizeGanttItem(
     ...(linkedNoteId ? { linkedNoteId } : {}),
     ...(ticketType ? { ticketType } : {}),
     ...(raw.updated ? { updated: true } : {}),
+    ...(createdAt ? { createdAt } : {}),
   };
 
   if (!isExternalMilestone && raw.projectId != null && String(raw.projectId).trim()) {
@@ -4649,6 +4675,7 @@ export function mergeImportedGanttData(
     sanitizeGanttItem(it, idx)
   );
 
+  const importTimestamp = new Date().toISOString();
   const mergedProjectIds: string[] = [];
   let addedProjectsCount = 0;
   let updatedProjectsCount = 0;
@@ -4693,6 +4720,7 @@ export function mergeImportedGanttData(
       const finalProject: GanttProject = {
         ...cleanProj,
         id: finalProjId,
+        createdAt: cleanProj.createdAt || importTimestamp,
         isDemo: isDemoProject({ ...cleanProj, id: finalProjId }),
       };
       mergedProjects.push(finalProject);
@@ -4712,6 +4740,7 @@ export function mergeImportedGanttData(
         color: 'indigo',
         collapsed: false,
         isDemo: false,
+        createdAt: importTimestamp,
       };
       mergedProjects.push(fallbackProj);
       mergedProjectIds.push(fallbackProj.id);
@@ -4762,6 +4791,7 @@ export function mergeImportedGanttData(
             ...cleanItem,
             id: existing.id,
             projectId: resolvedProjId,
+            createdAt: existing.createdAt || cleanItem.createdAt,
           },
           existingIdx: existingInSameProjIdx,
         });
@@ -4781,6 +4811,7 @@ export function mergeImportedGanttData(
             ...cleanItem,
             id: finalItemId,
             projectId: resolvedProjId,
+            createdAt: cleanItem.createdAt || importTimestamp,
           },
           existingIdx: -1,
         });

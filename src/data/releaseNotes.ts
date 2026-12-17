@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.72.5',
+    date: '17 Dic 2026',
+    title: 'Fecha de creación (createdAt) y tarjetas de diff en Commits más claras',
+    isLatest: true,
+    features: [
+      'Añade fecha de creación (createdAt) a proyectos y tareas al crear, duplicar o importar y la muestra en el Inspector (Detalles)',
+      'mejora las tarjetas de cambios y comparación de commits mostrando tipo explícito (Tarea creada / Proyecto creado / Hito creado), sin flechas \'— →\' en elementos nuevos y sin truncar fechas completas',
+    ],
+  },
+  {
     version: '1.72.4',
     date: '17 Dic 2026',
     title: 'Glosario oficial de elementos de UI',
-    isLatest: true,
     features: [
       'Añade a AGENTS.md el glosario oficial de elementos de UI y el esquema visual ASCII de la interfaz como referencia compartida',
     ],
