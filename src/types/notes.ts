@@ -147,4 +147,6 @@ export interface FreeNotesViewStateSnapshot {
   pageWidthMode?: FreeNotePageWidthMode;
   pageWidthPx?: number;
   organizationMode?: FreeNotesOrganizationMode;
+  enabledCategories?: Array<'planning' | 'notes' | 'calendar'>;
+  detailPaneMode?: 'note' | 'timeline';
 }

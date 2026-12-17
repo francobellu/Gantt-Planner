@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.72.3',
+    date: '17 Dic 2026',
+    title: 'Persistir el estado de los botones de Jerarquía en Notas al cambiar de vista',
+    isLatest: true,
+    features: [
+      'Guardados y restaurados enabledCategories (Todos/Planif./Notas/Calend.) y detailPaneMode (Cronograma/Nota) en FreeNotesViewStateSnapshot para que no se reinicien al navegar entre Planificación y Notas',
+    ],
+  },
+  {
     version: '1.72.2',
     date: '17 Dic 2026',
     title: 'Ajustar scroll externo y ocultar filas vacías en Cronograma embebido en Notas',
-    isLatest: true,
     features: [
       'Expone externalVerticalScrollRef en GanttWorkspace para sincronizar scroll vertical',
       'oculta las filas empty-project cuando embeddedInNotes está activo',

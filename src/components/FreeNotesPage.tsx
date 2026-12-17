@@ -221,11 +221,15 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const [addingTag, setAddingTag] = useState(false);
   const [copyToast, setCopyToast] = useState<string | null>(null);
   const [deletedUndoNote, setDeletedUndoNote] = useState<FreeNote | null>(null);
-  const [enabledCategories, setEnabledCategories] = useState<UniversalSearchSourceCategory[]>(() =>
-    initialEnabledCategories && initialEnabledCategories.length > 0
-      ? [...initialEnabledCategories]
-      : [...ALL_UNIVERSAL_SEARCH_CATEGORIES]
-  );
+  const [enabledCategories, setEnabledCategories] = useState<UniversalSearchSourceCategory[]>(() => {
+    if (initialEnabledCategories && initialEnabledCategories.length > 0) {
+      return [...initialEnabledCategories];
+    }
+    if (persistedState?.enabledCategories && persistedState.enabledCategories.length > 0) {
+      return [...persistedState.enabledCategories];
+    }
+    return [...ALL_UNIVERSAL_SEARCH_CATEGORIES];
+  });
   const universalCategory: UniversalSearchCategory =
     enabledCategories.length === 1 ? enabledCategories[0] : 'all';
   const isPlanningOnlyInHierarchy =
@@ -251,11 +255,15 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const [searchScrollSeq, setSearchScrollSeq] = useState(0);
   const [detailPaneMode, setDetailPaneMode] = useState<'note' | 'timeline'>(() => {
     if (initialDetailPaneMode) return initialDetailPaneMode;
+    if (persistedState?.detailPaneMode) return persistedState.detailPaneMode;
     return isPlanningOnlyInHierarchy && Boolean(renderGanttTimeline) ? 'timeline' : 'note';
   });
+  const prevIsPlanningOnlyRef = useRef<boolean>(isPlanningOnlyInHierarchy);
 
   useEffect(() => {
     if (!renderGanttTimeline) return;
+    if (prevIsPlanningOnlyRef.current === isPlanningOnlyInHierarchy) return;
+    prevIsPlanningOnlyRef.current = isPlanningOnlyInHierarchy;
     setDetailPaneMode(isPlanningOnlyInHierarchy ? 'timeline' : 'note');
   }, [isPlanningOnlyInHierarchy, renderGanttTimeline]);
   const [renderedMatchCount, setRenderedMatchCount] = useState(0);
@@ -306,6 +314,8 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
       pageWidthMode: pageWidthConfig.mode,
       pageWidthPx: pageWidthConfig.customWidthPx,
       organizationMode,
+      enabledCategories,
+      detailPaneMode,
     });
   }, [
     activeNoteId,
@@ -316,6 +326,8 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     sidebarWidth,
     pageWidthConfig,
     organizationMode,
+    enabledCategories,
+    detailPaneMode,
   ]);
 
   useEffect(() => {
