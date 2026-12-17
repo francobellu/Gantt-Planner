@@ -26,3 +26,7 @@ dist-ssr
 # Vercel
 .vercel
 .env*.local
+
+# Playwright
+playwright-report/
+test-results/
