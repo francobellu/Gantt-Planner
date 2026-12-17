@@ -159,6 +159,7 @@ import {
   type FreeNoteMentionEntityType,
   DEFAULT_NOTES_STRUCTURED_FILTERS,
   type FreeNotesHierarchyActions,
+  type FreeNotesHierarchyDisplay,
   type FreeNotesHierarchyData,
   type FreeNotesHierarchySize,
   type FreeNotesHierarchyStyle,
@@ -2638,6 +2639,7 @@ export function App({
         linkedNoteId: p.linkedNoteId,
         platform: p.platform,
         alertLevel: p.alertLevel,
+        url: p.url,
       })),
       items: computedItems.map((it) => ({
         id: it.id,
@@ -2649,6 +2651,8 @@ export function App({
         taskIndex: it.taskIndex,
         linkedNoteId: it.linkedNoteId,
         assignee: it.assignee,
+        hidden: it.hidden,
+        url: it.url,
       })),
     }),
     [releases, hiddenReleaseIds, effectiveProjects, computedItems, collapsedReleaseSet]
@@ -2684,6 +2688,184 @@ export function App({
       setUniversalSearchActive(false);
       handleNavigateFromNoteMention({ id: entityId, entityType, label });
     },
+    onRenameProject: (projectId, name) => {
+      const proj = guardAppProjectUnlocked(projectId, 'renombrar el proyecto');
+      const trimmed = name.trim();
+      if (!proj || !trimmed || trimmed === proj.name) return;
+      handleUpdateProject({ ...proj, name: trimmed });
+    },
+    onRenameItem: (itemId, name) => {
+      const target = items.find((it) => it.id === itemId);
+      const trimmed = name.trim();
+      if (!target || !trimmed || trimmed === target.name) return;
+      if (target.projectId && !guardAppProjectUnlocked(target.projectId, 'renombrar la tarea')) return;
+      handleUpdateInline({ ...target, name: trimmed }, false);
+    },
+    onCreateTaskInProject: (projectId) => handleCreateTaskDirect(projectId),
+    onCreateProjectInRelease: (releaseId) => handleCreateProject({ releaseId }),
+    onOpenDetails: (entityType, entityId, label) => {
+      setSelectedEntity({ type: entityType, id: entityId, name: label });
+      setShowCommitsSidebar(true);
+      setRightSidebarTab('details');
+    },
+    onToggleItemHidden: (itemId) => {
+      const target = items.find((it) => it.id === itemId);
+      if (!target) return;
+      if (target.projectId && !guardAppProjectUnlocked(target.projectId, 'ocultar la tarea')) return;
+      handleUpdateInline({ ...target, hidden: !target.hidden }, false);
+    },
+    onToggleReleaseHidden: (releaseId) => handleToggleHideRelease(releaseId),
+    onFocusEntity: (entityType, entityId, label) =>
+      handleSetFocusEntity({ type: entityType, id: entityId, name: label } as FocusEntity),
+    onAutoColorTasks: (projectId) => handleAutoColorTasks(projectId),
+    onShiftItemsDates: (itemIds, days) => {
+      const ids = new Set(itemIds);
+      if (days === 0 || ids.size === 0) return;
+      for (const id of ids) {
+        const t = items.find((it) => it.id === id);
+        const lockedProj = t ? getLockedProjectForItem(t, effectiveProjects) : undefined;
+        if (lockedProj) {
+          setAppLockedAlert({ project: lockedProj, attemptedAction: 'mover selección múltiple' });
+          return;
+        }
+      }
+      const nextItems = items.map((it) => {
+        if (!ids.has(it.id)) return it;
+        const newStart = formatDateISO(addDays(parseDateSafe(it.startDate), days));
+        const newEnd =
+          it.type === 'milestone'
+            ? newStart
+            : calculateEndDateFromDuration(newStart, Math.max(1, it.duration), 'task');
+        return { ...it, startDate: newStart, endDate: newEnd };
+      });
+      handleUpdateItems(nextItems, {
+        actionType: 'edit_item',
+        actionLabel: 'Mover Múltiple',
+        description: `Mover ${ids.size} elemento(s) juntos (${days > 0 ? '+' : ''}${days}d)`,
+      });
+    },
+    onSetItemsHidden: (itemIds, hidden) => {
+      const lockedSet = new Set(effectiveProjects.filter((p) => p.locked).map((p) => p.id));
+      const ids = new Set(
+        items.filter((it) => itemIds.includes(it.id) && !(it.projectId && lockedSet.has(it.projectId))).map((it) => it.id)
+      );
+      if (ids.size === 0) return;
+      handleUpdateItems(
+        items.map((it) => (ids.has(it.id) ? { ...it, hidden } : it)),
+        {
+          actionType: 'edit_item',
+          actionLabel: hidden ? 'Ocultar Múltiple' : 'Mostrar Múltiple',
+          description: `${hidden ? 'Ocultar' : 'Mostrar'} ${ids.size} ítem(s) en el diagrama`,
+        }
+      );
+    },
+    onSetProjectsLocked: (projectIds, locked) => {
+      const ids = new Set(projectIds);
+      const nextProjects = effectiveProjects.map((p) => (ids.has(p.id) ? { ...p, locked } : p));
+      setProjects(nextProjects);
+      recordPlanChange(
+        'toggle_project_lock',
+        'Bloqueo Proyecto',
+        `${locked ? 'Bloquear' : 'Desbloquear'} ${ids.size} proyecto(s)`,
+        items,
+        nextProjects
+      );
+    },
+    onChangeSelectionColor: (projectIds, itemIds, color) => {
+      const unlockedProjects = effectiveProjects.filter((p) => projectIds.includes(p.id) && !p.locked);
+      for (const proj of unlockedProjects) handleChangeProjectColor(proj.id, color as TaskColor);
+      const lockedSet = new Set(effectiveProjects.filter((p) => p.locked).map((p) => p.id));
+      const ids = new Set(
+        items.filter((it) => itemIds.includes(it.id) && !(it.projectId && lockedSet.has(it.projectId))).map((it) => it.id)
+      );
+      if (ids.size === 0) return;
+      handleUpdateItems(
+        items.map((it) => (ids.has(it.id) ? { ...it, color: color as TaskColor } : it)),
+        {
+          actionType: 'edit_item',
+          actionLabel: 'Color Múltiple',
+          description: `Cambiar color de ${ids.size} ítem(s)`,
+        }
+      );
+    },
+    onDuplicateItems: (itemIds) => {
+      const ids = new Set(itemIds);
+      const stamp = Date.now();
+      let n = 0;
+      const next: GanttItem[] = [];
+      for (const it of items) {
+        next.push(it);
+        if (ids.has(it.id)) {
+          next.push(
+            sanitizeGanttItem({
+              ...it,
+              id: `${it.type === 'milestone' ? 'm' : 't'}-${stamp}-${n++}`,
+              name: `${it.name} (Copia)`,
+              linkedNoteId: undefined,
+              createdAt: new Date().toISOString(),
+            })
+          );
+        }
+      }
+      if (n === 0) return;
+      setItems(next);
+      recordPlanChange('duplicate_item', 'Duplicación', `Duplicar ${n} elemento(s)`, next, effectiveProjects);
+    },
+    onDeleteSelection: (projectIds, itemIds) => {
+      const lockedSet = new Set(effectiveProjects.filter((p) => p.locked).map((p) => p.id));
+      const delProjects = new Set(projectIds.filter((id) => !lockedSet.has(id)));
+      const delItems = new Set(
+        items
+          .filter(
+            (it) =>
+              itemIds.includes(it.id) &&
+              !(it.projectId && (lockedSet.has(it.projectId) || delProjects.has(it.projectId)))
+          )
+          .map((it) => it.id)
+      );
+      if (delProjects.size === 0 && delItems.size === 0) return;
+      if (typeof window !== 'undefined' && window.confirm) {
+        if (
+          !window.confirm(
+            `¿Eliminar ${delProjects.size} proyecto(s) y ${delItems.size} tarea(s) seleccionadas? Esta acción no se puede deshacer.`
+          )
+        )
+          return;
+      }
+      const remainingProjects = effectiveProjects.filter((p) => !delProjects.has(p.id));
+      const nextItems = items
+        .filter((it) => !delItems.has(it.id) && !(it.projectId && delProjects.has(it.projectId)))
+        .map((it) => ({ ...it, dependencies: it.dependencies.filter((d) => !delItems.has(d)) }));
+      setProjects(remainingProjects);
+      setItems(nextItems);
+      setSelectedEntity(null);
+      recordPlanChange(
+        'delete_item',
+        'Eliminación múltiple',
+        `Eliminar ${delProjects.size} proyecto(s) y ${delItems.size} tarea(s)`,
+        nextItems,
+        remainingProjects
+      );
+    },
+  };
+
+  const [notesMultiline, setNotesMultiline] = useState<boolean>(() => {
+    try {
+      return window.localStorage?.getItem('ganttflow_notes_hierarchy_multiline') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage?.setItem('ganttflow_notes_hierarchy_multiline', String(notesMultiline));
+    } catch {}
+  }, [notesMultiline]);
+  const notesHierarchyDisplay: FreeNotesHierarchyDisplay = {
+    showRowSeparators,
+    onToggleRowSeparators: () => setShowRowSeparators((prev) => !prev),
+    multiline: notesMultiline,
+    onToggleMultiline: () => setNotesMultiline((prev) => !prev),
   };
 
   const handleUpdateRelease = useCallback((updatedRelease: Release) => {
@@ -5444,6 +5626,7 @@ export function App({
             liveEntityIds={liveEntityIds}
             planHierarchy={notesPlanHierarchy}
             hierarchyActions={notesHierarchyActions}
+            hierarchyDisplay={notesHierarchyDisplay}
             hierarchyStyle={hierarchyStyle}
             onChangeHierarchyStyle={setHierarchyStyle}
             hierarchySize={hierarchySize}

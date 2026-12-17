@@ -31,6 +31,7 @@ import type {
   FreeNoteMentionEntityType,
   FreeNotePageWidthConfig,
   FreeNotesHierarchyActions,
+  FreeNotesHierarchyDisplay,
   FreeNotesHierarchyData,
   FreeNotesHierarchySize,
   FreeNotesHierarchyStyle,
@@ -110,6 +111,7 @@ export interface FreeNotesPageProps {
   onBackToGantt: () => void;
   planHierarchy?: FreeNotesHierarchyData;
   hierarchyActions?: FreeNotesHierarchyActions;
+  hierarchyDisplay?: FreeNotesHierarchyDisplay;
   hierarchyStyle?: FreeNotesHierarchyStyle;
   onChangeHierarchyStyle?: (style: FreeNotesHierarchyStyle) => void;
   hierarchySize?: FreeNotesHierarchySize;
@@ -156,6 +158,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   onBackToGantt,
   planHierarchy,
   hierarchyActions,
+  hierarchyDisplay,
   hierarchyStyle,
   onChangeHierarchyStyle,
   hierarchySize,
@@ -1162,6 +1165,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
           onBackToGantt={onBackToGantt}
           planHierarchy={planHierarchy}
           hierarchyActions={hierarchyActions}
+          hierarchyDisplay={hierarchyDisplay}
           hierarchyStyle={hierarchyStyle}
           onChangeHierarchyStyle={onChangeHierarchyStyle}
           hierarchySize={hierarchySize}

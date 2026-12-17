@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.75.0',
+    date: '18 Dic 2026',
+    title: 'Paridad del panel izquierdo de Planificación en Notas',
+    isLatest: true,
+    features: [
+      'Replica en la lista de la Página de Notas las funcionalidades del panel izquierdo de Planificación: edición inline, menú contextual completo (URL, bloqueo, visibilidad, color, enfoque, duplicar), multiselección con acciones en lote, botones rápidos de creación, separadores/multilínea y barra de estado',
+    ],
+  },
+  {
     version: '1.74.1',
     date: '17 Dic 2026',
     title: 'Preservar posición de scroll y toggles entre Planificación y Notas',
-    isLatest: true,
     features: [
       'Mantiene automáticamente el scroll vertical y horizontal al cambiar entre Planificación (Cronograma) y la Página de Notas en ambos sentidos',
       'preserva todos los botones y toggles de visualización (S/M/L, Plan/Compacto, separadores, fines de semana, ruta crítica, hitos de release y zoom) entre vistas y recargas',

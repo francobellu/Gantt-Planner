@@ -10,6 +10,15 @@ import {
   CornerUpLeft,
   Diamond,
   Ellipsis,
+  Eye,
+  EyeOff,
+  Link2,
+  Pencil,
+  Sparkles,
+  Target,
+  Rows3,
+  WrapText,
+  MoveHorizontal,
   ExternalLink,
   FileText,
   Folder,
@@ -40,6 +49,7 @@ import {
   type FreeNote,
   type FreeNotesHierarchyActions,
   type FreeNotesHierarchyData,
+  type FreeNotesHierarchyDisplay,
   type FreeNotesHierarchySize,
   type FreeNotesHierarchyStyle,
   type FreeNotesOrganizationMode,
@@ -178,6 +188,7 @@ export interface NotionNotesSidebarProps {
   onBackToGantt: () => void;
   planHierarchy?: FreeNotesHierarchyData;
   hierarchyActions?: FreeNotesHierarchyActions;
+  hierarchyDisplay?: FreeNotesHierarchyDisplay;
   hierarchyStyle?: FreeNotesHierarchyStyle;
   onChangeHierarchyStyle?: (style: FreeNotesHierarchyStyle) => void;
   hierarchySize?: FreeNotesHierarchySize;
@@ -261,6 +272,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   onBackToGantt,
   planHierarchy,
   hierarchyActions,
+  hierarchyDisplay,
   hierarchyStyle: hierarchyStyleProp,
   onChangeHierarchyStyle,
   hierarchySize: hierarchySizeProp,
@@ -349,9 +361,34 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     color?: string;
     locked?: boolean;
     isCollapsed?: boolean;
+    url?: string;
+    hidden?: boolean;
     x: number;
     y: number;
   } | null>(null);
+  const [renamingEntity, setRenamingEntity] = useState<{
+    kind: 'project' | 'task';
+    id: string;
+  } | null>(null);
+  const renameDoneRef = useRef(false);
+  const [selProjectIds, setSelProjectIds] = useState<Set<string>>(() => new Set());
+  const [selItemIds, setSelItemIds] = useState<Set<string>>(() => new Set());
+  const selAnchorRef = useRef<{ kind: 'project' | 'task'; id: string } | null>(null);
+  const [multiColorOpen, setMultiColorOpen] = useState(false);
+  const showRowSeparators = hierarchyDisplay?.showRowSeparators ?? true;
+  const isMultiline = hierarchyDisplay?.multiline ?? false;
+  const multiSelectEnabled = Boolean(
+    hierarchyActions?.onSetItemsHidden ||
+      hierarchyActions?.onShiftItemsDates ||
+      hierarchyActions?.onDeleteSelection
+  );
+  const clearHierarchySelection = () => {
+    setSelProjectIds(new Set());
+    setSelItemIds(new Set());
+    setMultiColorOpen(false);
+    selAnchorRef.current = null;
+  };
+  const hasHierarchySelection = selProjectIds.size + selItemIds.size > 0;
   const [draggingHierarchyItem, setDraggingHierarchyItem] = useState<{
     kind: 'project' | 'task';
     entityId: string;
@@ -1160,6 +1197,435 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
 
   const menuNote = openRowMenu ? notes.find((n) => n.id === openRowMenu.noteId) ?? null : null;
 
+  // --- Planificación parity: metadata, selection, rename, status bar ---
+  const hierarchyItemMeta = useMemo(() => {
+    const map = new Map<string, FreeNotesHierarchyData['items'][number]>();
+    for (const it of planHierarchy?.items ?? []) map.set(it.id, it);
+    return map;
+  }, [planHierarchy]);
+  const hierarchyProjectMeta = useMemo(() => {
+    const map = new Map<string, FreeNotesHierarchyData['projects'][number]>();
+    for (const p of planHierarchy?.projects ?? []) map.set(p.id, p);
+    return map;
+  }, [planHierarchy]);
+
+  const startRename = (kind: 'project' | 'task', id: string, locked?: boolean, label?: string) => {
+    if (kind === 'project' && locked) {
+      // Host guard shows the "Proyecto bloqueado" alert.
+      hierarchyActions?.onRenameProject?.(id, label ?? '');
+      return;
+    }
+    const itemProjectId = kind === 'task' ? hierarchyItemMeta.get(id)?.projectId : undefined;
+    if (itemProjectId && hierarchyProjectMeta.get(itemProjectId)?.locked) {
+      hierarchyActions?.onRenameItem?.(id, label ?? '');
+      return;
+    }
+    if (kind === 'project' ? !hierarchyActions?.onRenameProject : !hierarchyActions?.onRenameItem) return;
+    renameDoneRef.current = false;
+    setRenamingEntity({ kind, id });
+  };
+  const commitRename = (kind: 'project' | 'task', id: string, value: string) => {
+    if (renameDoneRef.current) return;
+    renameDoneRef.current = true;
+    setRenamingEntity(null);
+    if (kind === 'project') hierarchyActions?.onRenameProject?.(id, value);
+    else hierarchyActions?.onRenameItem?.(id, value);
+  };
+  const cancelRename = () => {
+    renameDoneRef.current = true;
+    setRenamingEntity(null);
+  };
+
+  const getOrderedHierarchyRows = () => {
+    const out: Array<{ kind: 'project' | 'task'; id: string }> = [];
+    if (!hierarchicalGroups) return out;
+    const pushProj = (p: HierarchicalProjectNoteGroup) => {
+      out.push({ kind: 'project', id: p.entityId });
+      if (!p.collapsed) for (const t of p.tasks) out.push({ kind: 'task', id: t.entityId });
+    };
+    for (const r of hierarchicalGroups.releaseGroups) r.projects.forEach(pushProj);
+    hierarchicalGroups.unassignedProjects.forEach(pushProj);
+    return out;
+  };
+  const toggleHierarchySelect = (kind: 'project' | 'task', id: string, shiftKey = false) => {
+    const anchor = selAnchorRef.current;
+    const nextP = new Set(selProjectIds);
+    const nextI = new Set(selItemIds);
+    if (shiftKey && anchor) {
+      const rows = getOrderedHierarchyRows();
+      const a = rows.findIndex((r) => r.kind === anchor.kind && r.id === anchor.id);
+      const b = rows.findIndex((r) => r.kind === kind && r.id === id);
+      if (a >= 0 && b >= 0) {
+        const [lo, hi] = a < b ? [a, b] : [b, a];
+        for (const r of rows.slice(lo, hi + 1)) (r.kind === 'project' ? nextP : nextI).add(r.id);
+        setSelProjectIds(nextP);
+        setSelItemIds(nextI);
+        return;
+      }
+    }
+    const target = kind === 'project' ? nextP : nextI;
+    if (target.has(id)) target.delete(id);
+    else target.add(id);
+    selAnchorRef.current = { kind, id };
+    setSelProjectIds(nextP);
+    setSelItemIds(nextI);
+  };
+  const effectiveSelItemIds = useMemo(() => {
+    const ids = new Set(selItemIds);
+    if (selProjectIds.size > 0) {
+      for (const it of planHierarchy?.items ?? []) {
+        if (selProjectIds.has(it.projectId)) ids.add(it.id);
+      }
+    }
+    return Array.from(ids);
+  }, [selItemIds, selProjectIds, planHierarchy]);
+  const selectedProjectsAllLocked =
+    selProjectIds.size > 0 &&
+    Array.from(selProjectIds).every((id) => hierarchyProjectMeta.get(id)?.locked);
+  const selectedItemsAllHidden =
+    effectiveSelItemIds.length > 0 &&
+    effectiveSelItemIds.every((id) => hierarchyItemMeta.get(id)?.hidden);
+
+  const renderDisplayToggles = () =>
+    hierarchyDisplay ? (
+      <div className="inline-flex items-center gap-1" data-testid="notes-hierarchy-display-toggles">
+        <button
+          type="button"
+          data-testid="notes-hierarchy-row-separators-toggle"
+          aria-pressed={showRowSeparators}
+          onClick={() => hierarchyDisplay.onToggleRowSeparators?.()}
+          title="Mostrar/ocultar separadores de fila (sincronizado con Planificación)"
+          className={`p-1 rounded-[4px] border transition cursor-pointer ${
+            showRowSeparators
+              ? 'bg-[#0C0C09] text-white border-[#0C0C09] dark:bg-zinc-100 dark:text-[#0C0C09]'
+              : 'border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-400 bg-white/80 dark:bg-zinc-900'
+          }`}
+        >
+          <Rows3 className="w-3 h-3" />
+        </button>
+        <button
+          type="button"
+          data-testid="notes-hierarchy-multiline-toggle"
+          aria-pressed={isMultiline}
+          onClick={() => hierarchyDisplay.onToggleMultiline?.()}
+          title="Nombres multilínea"
+          className={`p-1 rounded-[4px] border transition cursor-pointer ${
+            isMultiline
+              ? 'bg-[#0C0C09] text-white border-[#0C0C09] dark:bg-zinc-100 dark:text-[#0C0C09]'
+              : 'border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-400 bg-white/80 dark:bg-zinc-900'
+          }`}
+        >
+          <WrapText className="w-3 h-3" />
+        </button>
+      </div>
+    ) : null;
+
+  const statusCounts = (() => {
+    if (!planHierarchy || !hierarchicalGroups) return null;
+    let shownProjects = 0;
+    let shownTasks = 0;
+    let shownMilestones = 0;
+    const countProj = (p: HierarchicalProjectNoteGroup) => {
+      shownProjects += 1;
+      for (const t of p.tasks) {
+        if (t.isMilestone) shownMilestones += 1;
+        else shownTasks += 1;
+      }
+    };
+    for (const r of hierarchicalGroups.releaseGroups) r.projects.forEach(countProj);
+    hierarchicalGroups.unassignedProjects.forEach(countProj);
+    return {
+      releases: [hierarchicalGroups.releaseGroups.length, planHierarchy.releases.length],
+      projects: [shownProjects, planHierarchy.projects.length],
+      tasks: [shownTasks, planHierarchy.items.filter((i) => i.type !== 'milestone').length],
+      milestones: [shownMilestones, planHierarchy.items.filter((i) => i.type === 'milestone').length],
+    } as Record<'releases' | 'projects' | 'tasks' | 'milestones', [number, number]>;
+  })();
+  const statusChips: Array<{ key: string; label: string; clear: () => void }> = [];
+  if (trimmedQuery) {
+    statusChips.push({ key: 'query', label: `Búsqueda: ${trimmedQuery}`, clear: () => onChangeSearchQuery('') });
+  }
+  if (filterType !== 'all') statusChips.push({ key: 'type', label: `Tipo: ${filterType}`, clear: () => setFilterType('all') });
+  if (filterRelease !== 'all') {
+    statusChips.push({
+      key: 'release',
+      label: `Release: ${planHierarchy?.releases.find((r) => r.id === filterRelease)?.code || filterRelease}`,
+      clear: () => setFilterRelease('all'),
+    });
+  }
+  if (filterPlatform !== 'all') statusChips.push({ key: 'platform', label: `Plat: ${filterPlatform}`, clear: () => setFilterPlatform('all') });
+  if (filterAlert !== 'all') statusChips.push({ key: 'alert', label: `Alerta: ${filterAlert}`, clear: () => setFilterAlert('all') });
+  if (filterTeam !== 'all') statusChips.push({ key: 'team', label: `Equipo: ${filterTeam}`, clear: () => setFilterTeam('all') });
+
+  const renderHierarchyStatusBar = () => {
+    if (!statusCounts || !activeCategorySet.has('planning')) return null;
+    const entries: Array<[string, [number, number]]> = [
+      ['Releases', statusCounts.releases],
+      ['Proyectos', statusCounts.projects],
+      ['Tareas', statusCounts.tasks],
+      ['Hitos', statusCounts.milestones],
+    ];
+    return (
+      <div
+        data-testid="notes-hierarchy-status-bar"
+        className="px-2.5 py-1 border-t border-[#E2E2DC] dark:border-zinc-800 bg-[#F4F4F1]/70 dark:bg-zinc-900/60 shrink-0 text-[10px] font-mono text-[#6B6B66] dark:text-zinc-400 space-y-1"
+      >
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+          {entries.map(([label, [shown, total]]) => (
+            <span key={label} data-testid={`notes-status-${label.toLowerCase()}`}>
+              {label}{' '}
+              <strong className="text-[#0C0C09] dark:text-zinc-100">
+                {shown}/{total}
+              </strong>
+            </span>
+          ))}
+        </div>
+        {statusChips.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1" data-testid="notes-status-filter-chips">
+            {statusChips.map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                data-testid={`notes-status-chip-${chip.key}`}
+                onClick={chip.clear}
+                title="Quitar filtro"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 cursor-pointer"
+              >
+                <span className="truncate max-w-[110px]">{chip.label}</span>
+                <X className="w-2.5 h-2.5" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderMultiSelectBar = () => {
+    if (!hasHierarchySelection || !multiSelectEnabled) return null;
+    const a = hierarchyActions!;
+    const btn =
+      'px-1.5 py-0.5 rounded-[4px] border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-[10.5px] font-semibold text-zinc-700 dark:text-zinc-200 transition cursor-pointer disabled:opacity-40';
+    return (
+      <div
+        data-testid="notes-multi-select-bar"
+        className="px-2 py-1.5 border-t border-[#E2E2DC] dark:border-zinc-800 bg-white dark:bg-zinc-900 shrink-0 text-xs space-y-1"
+      >
+        <div className="flex items-center gap-1.5 font-semibold text-zinc-900 dark:text-zinc-100">
+          <MoveHorizontal className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+          <span data-testid="notes-multi-select-count">
+            {effectiveSelItemIds.length} {effectiveSelItemIds.length === 1 ? 'tarea' : 'tareas'}
+            {selProjectIds.size > 0
+              ? ` · ${selProjectIds.size} ${selProjectIds.size === 1 ? 'proyecto' : 'proyectos'}`
+              : ''}
+          </span>
+          <button
+            type="button"
+            data-testid="notes-multi-select-clear"
+            onClick={clearHierarchySelection}
+            className="ml-auto text-[10.5px] font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
+          >
+            Limpiar
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-1">
+          {a.onShiftItemsDates &&
+            [-7, -1, 1, 7].map((d) => (
+              <button
+                key={d}
+                type="button"
+                data-testid={`notes-multi-shift-${d}`}
+                disabled={effectiveSelItemIds.length === 0}
+                onClick={() => a.onShiftItemsDates!(effectiveSelItemIds, d)}
+                title={`Desplazar selección ${d > 0 ? '+' : ''}${d}d`}
+                className={`${btn} font-mono`}
+              >
+                {d > 0 ? '+' : ''}
+                {d}d
+              </button>
+            ))}
+          {a.onSetItemsHidden && (
+            <button
+              type="button"
+              data-testid="notes-multi-toggle-hidden"
+              disabled={effectiveSelItemIds.length === 0}
+              onClick={() => a.onSetItemsHidden!(effectiveSelItemIds, !selectedItemsAllHidden)}
+              className={btn}
+              title={selectedItemsAllHidden ? 'Mostrar tareas' : 'Ocultar tareas'}
+            >
+              {selectedItemsAllHidden ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+            </button>
+          )}
+          {a.onSetProjectsLocked && selProjectIds.size > 0 && (
+            <button
+              type="button"
+              data-testid="notes-multi-toggle-lock"
+              onClick={() =>
+                a.onSetProjectsLocked!(Array.from(selProjectIds), !selectedProjectsAllLocked)
+              }
+              className={btn}
+              title={selectedProjectsAllLocked ? 'Desbloquear proyectos' : 'Bloquear proyectos'}
+            >
+              {selectedProjectsAllLocked ? <Unlock className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
+            </button>
+          )}
+          {a.onChangeSelectionColor && (
+            <button
+              type="button"
+              data-testid="notes-multi-color-btn"
+              onClick={() => setMultiColorOpen((v) => !v)}
+              className={btn}
+              title="Color"
+            >
+              <Palette className="w-3 h-3" />
+            </button>
+          )}
+          {a.onDuplicateItems && (
+            <button
+              type="button"
+              data-testid="notes-multi-duplicate"
+              disabled={effectiveSelItemIds.length === 0}
+              onClick={() => {
+                a.onDuplicateItems!(effectiveSelItemIds);
+                clearHierarchySelection();
+              }}
+              className={btn}
+              title="Duplicar"
+            >
+              <Copy className="w-3 h-3" />
+            </button>
+          )}
+          {a.onDeleteSelection && (
+            <button
+              type="button"
+              data-testid="notes-multi-delete"
+              onClick={() => {
+                a.onDeleteSelection!(Array.from(selProjectIds), Array.from(selItemIds));
+                clearHierarchySelection();
+              }}
+              className={`${btn} text-rose-600 dark:text-rose-400`}
+              title="Eliminar selección"
+            >
+              <Trash2 className="w-3 h-3" />
+            </button>
+          )}
+        </div>
+        {multiColorOpen && a.onChangeSelectionColor && (
+          <div className="flex flex-wrap gap-1.5 pt-0.5" data-testid="notes-multi-color-palette">
+            {PROJECT_COLORS.map((c) => (
+              <button
+                key={c.value}
+                type="button"
+                title={c.value}
+                onClick={() => {
+                  a.onChangeSelectionColor!(Array.from(selProjectIds), Array.from(selItemIds), c.value);
+                  setMultiColorOpen(false);
+                }}
+                className={`w-4 h-4 rounded-full ${c.bg} cursor-pointer hover:scale-110 transition`}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderQuickAddButton = (testId: string, title: string, onClick: () => void) => (
+    <button
+      type="button"
+      data-testid={testId}
+      title={title}
+      aria-label={title}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      onDoubleClick={(e) => e.stopPropagation()}
+      className="shrink-0 w-5 h-5 rounded-[4px] inline-flex items-center justify-center opacity-0 group-hover:opacity-100 group-hover/release:opacity-100 focus:opacity-100 bg-black/10 dark:bg-white/15 hover:bg-indigo-600 hover:text-white transition cursor-pointer"
+    >
+      <Plus className="w-3 h-3" />
+    </button>
+  );
+
+  const renderRowCheckbox = (kind: 'project' | 'task', id: string) => {
+    if (!multiSelectEnabled) return null;
+    const checked = (kind === 'project' ? selProjectIds : selItemIds).has(id);
+    return (
+      <input
+        type="checkbox"
+        data-testid={`notes-multi-select-${kind}-${id}`}
+        aria-label="Seleccionar fila"
+        checked={checked}
+        onChange={() => {}}
+        onClick={(e) => {
+          e.stopPropagation();
+          toggleHierarchySelect(kind, id, e.shiftKey);
+        }}
+        onDoubleClick={(e) => e.stopPropagation()}
+        className={`shrink-0 w-3 h-3 cursor-pointer accent-indigo-600 ${
+          checked || hasHierarchySelection ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+        }`}
+      />
+    );
+  };
+
+  const renderHierarchyName = (
+    kind: 'project' | 'task',
+    id: string,
+    label: string,
+    locked?: boolean
+  ) => {
+    if (renamingEntity?.kind === kind && renamingEntity.id === id) {
+      return (
+        <input
+          autoFocus
+          data-testid={`notes-hierarchy-rename-input-${id}`}
+          defaultValue={label}
+          onFocus={(e) => e.currentTarget.select()}
+          onClick={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') commitRename(kind, id, e.currentTarget.value);
+            else if (e.key === 'Escape') cancelRename();
+          }}
+          onBlur={(e) => commitRename(kind, id, e.currentTarget.value)}
+          className="flex-1 min-w-0 px-1 py-0.5 rounded-[3px] border border-indigo-500 bg-white dark:bg-zinc-900 text-inherit font-normal outline-none"
+        />
+      );
+    }
+    return (
+      <span
+        data-testid={`notes-hierarchy-name-${id}`}
+        onDoubleClick={(e) => {
+          if (!hierarchyActions?.onRenameProject && !hierarchyActions?.onRenameItem) return;
+          e.stopPropagation();
+          startRename(kind, id, locked, label);
+        }}
+        className={`flex-1 min-w-0 ${
+          isMultiline ? 'whitespace-normal break-words leading-tight line-clamp-2' : 'truncate'
+        }`}
+      >
+        {label}
+      </span>
+    );
+  };
+
+  const withSelectionClick = (
+    e: React.MouseEvent,
+    kind: 'project' | 'task',
+    id: string,
+    fallback: () => void
+  ) => {
+    if (multiSelectEnabled && (e.metaKey || e.ctrlKey || e.shiftKey)) {
+      e.preventDefault();
+      toggleHierarchySelect(kind, id, e.shiftKey);
+      return;
+    }
+    fallback();
+  };
+
   return (
     <div className="relative flex h-full shrink-0">
       <aside
@@ -1890,6 +2356,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                   </button>
                 ))}
               </div>
+              {renderDisplayToggles()}
             </div>
           </div>
         )}
@@ -2098,11 +2565,15 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                   : `notes-hierarchy-project-${proj.entityId}`
                               }
                               data-entity-color={projColor}
-                              draggable={Boolean(hierarchyActions?.onAssignProjectToRelease)}
-                              onDragStart={(e) => {
-                                e.stopPropagation();
-                                setDraggingHierarchyItem({
-                                  kind: 'project',
+                              draggable={
+                                 Boolean(hierarchyActions?.onAssignProjectToRelease) &&
+                                 !(renamingEntity?.kind === 'project' && renamingEntity.id === proj.entityId)
+                               }
+                               data-multi-selected={selProjectIds.has(proj.entityId) ? 'true' : undefined}
+                               onDragStart={(e) => {
+                                 e.stopPropagation();
+                                 setDraggingHierarchyItem({
+                                   kind: 'project',
                                   entityId: proj.entityId,
                                 });
                                 e.dataTransfer.effectAllowed = 'move';
@@ -2151,14 +2622,17 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                   color: projColor,
                                   locked: proj.locked,
                                   isCollapsed,
-                                  x: e.clientX,
-                                  y: e.clientY,
-                                });
-                              }}
-                              onClick={() => {
-                                if (proj.note) onSelectNote(proj.note.id);
-                                else handleToggleProj(proj.entityId);
-                              }}
+                                   url: hierarchyProjectMeta.get(proj.entityId)?.url,
+                                   x: e.clientX,
+                                   y: e.clientY,
+                                 });
+                               }}
+                               onClick={(e) =>
+                                 withSelectionClick(e, 'project', proj.entityId, () => {
+                                   if (proj.note) onSelectNote(proj.note.id);
+                                   else handleToggleProj(proj.entityId);
+                                 })
+                               }
                               style={
                                 isPlanStyle
                                   ? {
@@ -2187,7 +2661,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                         ? 'text-[#8A8A84] dark:text-[#7D7C78] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
                                         : 'text-[#37352F] dark:text-[#E5E5E0] hover:bg-black/[0.04] dark:hover:bg-white/[0.055] font-medium'
                                     }`
-                              } ${isProjDropTarget ? 'ring-2 ring-indigo-500' : ''}`}
+                              } ${isProjDropTarget ? 'ring-2 ring-indigo-500' : ''} ${
+                                 selProjectIds.has(proj.entityId) ? 'outline outline-1 -outline-offset-1 outline-indigo-500 bg-indigo-500/10' : ''
+                               } ${!isPlanStyle && showRowSeparators ? 'border-b border-[#E2E2DC] dark:border-zinc-800' : ''}`}
                             >
                               {isPlanStyle ? (
                                 <ProjectRowHeader
@@ -2207,17 +2683,24 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                       ? `note-linked-entity-badge-${proj.note.id}`
                                       : undefined,
                                   }}
-                                  nameSlot={
-                                    <span className="flex-1 min-w-0 truncate">{proj.label}</span>
-                                  }
-                                  trailingSlot={
-                                    proj.locked ? (
-                                      <Lock
-                                        className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0"
-                                        aria-label="Proyecto bloqueado"
-                                      />
-                                    ) : undefined
-                                  }
+                                  nameSlot={renderHierarchyName('project', proj.entityId, proj.label, proj.locked)}
+                                   trailingSlot={
+                                     <>
+                                       {proj.locked && (
+                                         <Lock
+                                           className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0"
+                                           aria-label="Proyecto bloqueado"
+                                         />
+                                       )}
+                                       {hierarchyActions?.onCreateTaskInProject &&
+                                         renderQuickAddButton(
+                                           `notes-hierarchy-add-task-${proj.entityId}`,
+                                           'Nueva tarea',
+                                           () => hierarchyActions.onCreateTaskInProject!(proj.entityId)
+                                         )}
+                                       {renderRowCheckbox('project', proj.entityId)}
+                                     </>
+                                   }
                                   className="flex-1"
                                 />
                               ) : (
@@ -2247,13 +2730,20 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                     />
                                   </span>
 
-                                  <span className="flex-1 min-w-0 truncate">{proj.label}</span>
-                                  {proj.locked && (
-                                    <Lock
-                                      className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0"
-                                      aria-label="Proyecto bloqueado"
-                                    />
-                                  )}
+                                  {renderHierarchyName('project', proj.entityId, proj.label, proj.locked)}
+                                   {proj.locked && (
+                                     <Lock
+                                       className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0"
+                                       aria-label="Proyecto bloqueado"
+                                     />
+                                   )}
+                                   {hierarchyActions?.onCreateTaskInProject &&
+                                     renderQuickAddButton(
+                                       `notes-hierarchy-add-task-${proj.entityId}`,
+                                       'Nueva tarea',
+                                       () => hierarchyActions.onCreateTaskInProject!(proj.entityId)
+                                     )}
+                                   {renderRowCheckbox('project', proj.entityId)}
                                 </>
                               )}
                             </div>
@@ -2300,7 +2790,12 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                     key={task.note.id}
                                     data-testid={`note-list-item-${task.note.id}`}
                                     data-entity-color={taskColor}
-                                    draggable={Boolean(hierarchyActions?.onMoveItem)}
+                                    draggable={
+                                      Boolean(hierarchyActions?.onMoveItem) &&
+                                      !(renamingEntity?.kind === 'task' && renamingEntity.id === task.entityId)
+                                    }
+                                    data-multi-selected={selItemIds.has(task.entityId) ? 'true' : undefined}
+                                    data-hidden-item={hierarchyItemMeta.get(task.entityId)?.hidden ? 'true' : undefined}
                                     onDragStart={(e) => {
                                       e.stopPropagation();
                                       setDraggingHierarchyItem({
@@ -2369,11 +2864,17 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                         label: task.label,
                                         noteId: task.note.id,
                                         color: taskColor,
+                                        url: hierarchyItemMeta.get(task.entityId)?.url,
+                                        hidden: hierarchyItemMeta.get(task.entityId)?.hidden,
                                         x: e.clientX,
                                         y: e.clientY,
                                       });
                                     }}
-                                    onClick={() => onSelectNote(task.note.id)}
+                                    onClick={(e) =>
+                                      withSelectionClick(e, 'task', task.entityId, () =>
+                                        onSelectNote(task.note.id)
+                                      )
+                                    }
                                     style={
                                       isPlanStyle
                                         ? {
@@ -2391,10 +2892,12 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                     className={`group relative ${sizeCfg.textCls} pr-2 flex items-center gap-2 transition-colors cursor-pointer ${
                                       isPlanStyle
                                         ? `${
-                                            isLastInProject
-                                              ? 'border-b-2'
-                                              : 'border-b border-[#EAEAE5] dark:border-zinc-800/80'
-                                          } ${
+  isLastInProject
+    ? 'border-b-2'
+    : showRowSeparators
+    ? 'border-b border-[#EAEAE5] dark:border-zinc-800/80'
+    : 'border-b border-transparent'
+} ${
                                             taskActive
                                               ? 'ring-1 ring-inset ring-indigo-500 font-semibold text-[#0C0C09] dark:text-white'
                                               : 'text-[#0C0C09] dark:text-zinc-200 hover:brightness-[0.97]'
@@ -2404,7 +2907,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                               ? 'bg-white dark:bg-[#2A2A28] border border-indigo-400 dark:border-indigo-600 text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-xs'
                                               : 'text-[#55544E] dark:text-[#A5A4A0] hover:bg-black/[0.04] dark:hover:bg-white/[0.055] hover:text-[#191918] dark:hover:text-[#ECECE9]'
                                           }`
-                                    } ${isTaskDropBefore ? 'border-t-2 border-t-indigo-500' : ''} ${
+                                    } ${selItemIds.has(task.entityId) ? 'outline outline-1 -outline-offset-1 outline-indigo-500 bg-indigo-500/10' : ''} ${
+  hierarchyItemMeta.get(task.entityId)?.hidden ? 'opacity-50' : ''
+} ${!isPlanStyle && showRowSeparators ? 'border-b border-[#E2E2DC] dark:border-zinc-800' : ''} ${isTaskDropBefore ? 'border-t-2 border-t-indigo-500' : ''} ${
                                       isTaskDropAfter ? 'border-b-2 border-b-indigo-500' : ''
                                     }`}
                                   >
@@ -2426,13 +2931,17 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                           isExternal: task.isExternal,
                                           testId: `note-linked-entity-badge-${task.note.id}`,
                                         }}
-                                        nameSlot={
-                                          <span className="flex-1 min-w-0 truncate">
-                                            {task.label}
-                                          </span>
-                                        }
-                                        className="flex-1"
-                                      />
+                                        nameSlot={renderHierarchyName('task', task.entityId, task.label)}
+trailingSlot={
+  <>
+    {hierarchyItemMeta.get(task.entityId)?.hidden && (
+      <EyeOff className="w-3 h-3 text-zinc-500 shrink-0" aria-label="Oculta en el diagrama" />
+    )}
+    {renderRowCheckbox('task', task.entityId)}
+  </>
+}
+className="flex-1"
+/>
                                     ) : (
                                       <>
                                         <span className="shrink-0 inline-flex items-center">
@@ -2448,10 +2957,12 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                             testId={`note-linked-entity-badge-${task.note.id}`}
                                           />
                                         </span>
-                                        <span className="flex-1 min-w-0 truncate">
-                                          {task.label}
-                                        </span>
-                                      </>
+                                        {renderHierarchyName('task', task.entityId, task.label)}
+{hierarchyItemMeta.get(task.entityId)?.hidden && (
+  <EyeOff className="w-3 h-3 text-zinc-500 shrink-0" aria-label="Oculta en el diagrama" />
+)}
+{renderRowCheckbox('task', task.entityId)}
+</>
                                     )}
                                   </div>
                                 );
@@ -2555,6 +3066,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                     </button>
                                   ))}
                                 </div>
+                                {renderDisplayToggles()}
                               </div>
                             </div>
                             )}
@@ -2735,11 +3247,17 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                           {rel.projects.length > 0 && (
                                             <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono shrink-0 bg-black/5 text-[#55544E] dark:bg-white/10 dark:text-zinc-300">
                                               {rel.projects.length} proj
-                                            </span>
-                                          )}
-                                        </>
-                                      )}
-                                    </div>
+</span>
+)}
+</>
+)}
+{hierarchyActions?.onCreateProjectInRelease &&
+  renderQuickAddButton(
+    `notes-hierarchy-add-project-${rel.entityId}`,
+    'Nuevo proyecto',
+    () => hierarchyActions.onCreateProjectInRelease!(rel.entityId)
+  )}
+</div>
                                   )}
                                   {isExpanded && hasProjects && (
                                     <div className={isPlanStyle ? '' : 'space-y-1 pl-1'}>
@@ -2940,6 +3458,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           </>
         )}
 
+        {organizationMode === 'hierarchy' && renderMultiSelectBar()}
+        {organizationMode === 'hierarchy' && renderHierarchyStatusBar()}
+
         {/* Quiet Bottom Footer */}
         <div className="px-2 py-2 border-t border-[#E8E8E4] dark:border-white/[0.06] shrink-0">
           <button
@@ -3081,8 +3602,157 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
               </button>
             )}
 
-            {hierarchyActions?.onOpenInGantt && (
-              <button
+            {hierarchyContextMenu.url && (
+  <button
+    type="button"
+    data-testid="notes-ctx-open-url"
+    onClick={() => {
+      window.open(hierarchyContextMenu.url, '_blank', 'noopener,noreferrer');
+      setHierarchyContextMenu(null);
+    }}
+    className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+  >
+    <Link2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+    <span>Abrir URL</span>
+  </button>
+)}
+
+{hierarchyActions?.onOpenDetails && (
+  <button
+    type="button"
+    data-testid="notes-ctx-details"
+    onClick={() => {
+      hierarchyActions.onOpenDetails!(
+        hierarchyContextMenu.type,
+        hierarchyContextMenu.entityId,
+        hierarchyContextMenu.label
+      );
+      setHierarchyContextMenu(null);
+    }}
+    className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+  >
+    <SquarePen className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+    <span>Detalles / Editar</span>
+  </button>
+)}
+
+{hierarchyContextMenu.type !== 'release' &&
+  (hierarchyActions?.onRenameProject || hierarchyActions?.onRenameItem) && (
+    <button
+      type="button"
+      data-testid="notes-ctx-rename"
+      onClick={() => {
+        const m = hierarchyContextMenu;
+        setHierarchyContextMenu(null);
+        startRename(m.type === 'project' ? 'project' : 'task', m.entityId, m.locked, m.label);
+      }}
+      className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+    >
+      <Pencil className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+      <span>Renombrar</span>
+    </button>
+  )}
+
+{hierarchyActions?.onFocusEntity && (
+  <button
+    type="button"
+    data-testid="notes-ctx-focus"
+    onClick={() => {
+      hierarchyActions.onFocusEntity!(
+        hierarchyContextMenu.type,
+        hierarchyContextMenu.entityId,
+        hierarchyContextMenu.label
+      );
+      setHierarchyContextMenu(null);
+    }}
+    className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+  >
+    <Target className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+    <span>Modo Enfoque</span>
+  </button>
+)}
+
+{hierarchyContextMenu.type === 'task' && hierarchyActions?.onToggleItemHidden && (
+  <button
+    type="button"
+    data-testid="notes-ctx-toggle-hidden"
+    onClick={() => {
+      hierarchyActions.onToggleItemHidden!(hierarchyContextMenu.entityId);
+      setHierarchyContextMenu(null);
+    }}
+    className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+  >
+    {hierarchyContextMenu.hidden ? (
+      <Eye className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+    ) : (
+      <EyeOff className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+    )}
+    <span>{hierarchyContextMenu.hidden ? 'Mostrar tarea' : 'Ocultar tarea'}</span>
+  </button>
+)}
+
+{hierarchyContextMenu.type === 'release' && hierarchyActions?.onToggleReleaseHidden && (
+  <button
+    type="button"
+    data-testid="notes-ctx-hide-release"
+    onClick={() => {
+      hierarchyActions.onToggleReleaseHidden!(hierarchyContextMenu.entityId);
+      setHierarchyContextMenu(null);
+    }}
+    className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+  >
+    <EyeOff className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+    <span>Ocultar release</span>
+  </button>
+)}
+
+{hierarchyContextMenu.type === 'release' && hierarchyActions?.onCreateProjectInRelease && (
+  <button
+    type="button"
+    data-testid="notes-ctx-new-project"
+    onClick={() => {
+      hierarchyActions.onCreateProjectInRelease!(hierarchyContextMenu.entityId);
+      setHierarchyContextMenu(null);
+    }}
+    className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+  >
+    <Plus className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+    <span>Nuevo proyecto</span>
+  </button>
+)}
+
+{hierarchyContextMenu.type === 'project' && hierarchyActions?.onCreateTaskInProject && (
+  <button
+    type="button"
+    data-testid="notes-ctx-new-task"
+    onClick={() => {
+      hierarchyActions.onCreateTaskInProject!(hierarchyContextMenu.entityId);
+      setHierarchyContextMenu(null);
+    }}
+    className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+  >
+    <Plus className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+    <span>Nueva tarea</span>
+  </button>
+)}
+
+{hierarchyContextMenu.type === 'project' && hierarchyActions?.onAutoColorTasks && (
+  <button
+    type="button"
+    data-testid="notes-ctx-autocolor"
+    onClick={() => {
+      hierarchyActions.onAutoColorTasks!(hierarchyContextMenu.entityId);
+      setHierarchyContextMenu(null);
+    }}
+    className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+  >
+    <Sparkles className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+    <span>Autocolorear tareas</span>
+  </button>
+)}
+
+{hierarchyActions?.onOpenInGantt && (
+<button
                 type="button"
                 onClick={() => {
                   hierarchyActions.onOpenInGantt!(

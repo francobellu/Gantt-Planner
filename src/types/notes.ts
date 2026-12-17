@@ -53,6 +53,7 @@ export interface FreeNotesHierarchyData {
     linkedNoteId?: string;
     platform?: string;
     alertLevel?: number;
+    url?: string;
   }>;
   items: Array<{
     id: string;
@@ -64,6 +65,8 @@ export interface FreeNotesHierarchyData {
     taskIndex?: number;
     linkedNoteId?: string;
     assignee?: string;
+    hidden?: boolean;
+    url?: string;
   }>;
 }
 
@@ -124,6 +127,33 @@ export interface FreeNotesHierarchyActions {
   onDeleteItem?: (itemId: string) => void;
   onDeleteProject?: (projectId: string) => void;
   onOpenInGantt?: (entityType: 'release' | 'project' | 'task', entityId: string, label: string) => void;
+  /** Inline rename (respects locked projects in the host handler). */
+  onRenameProject?: (projectId: string, name: string) => void;
+  onRenameItem?: (itemId: string, name: string) => void;
+  /** Quick-create shortcuts. */
+  onCreateTaskInProject?: (projectId: string) => void;
+  onCreateProjectInRelease?: (releaseId: string) => void;
+  /** Detalles / Editar (opens Inspector). */
+  onOpenDetails?: (entityType: 'release' | 'project' | 'task', entityId: string, label: string) => void;
+  onToggleItemHidden?: (itemId: string) => void;
+  onToggleReleaseHidden?: (releaseId: string) => void;
+  onFocusEntity?: (entityType: 'release' | 'project' | 'task', entityId: string, label: string) => void;
+  onAutoColorTasks?: (projectId: string) => void;
+  /** Batch handlers (multi-selection action bar). */
+  onShiftItemsDates?: (itemIds: string[], days: number) => void;
+  onSetItemsHidden?: (itemIds: string[], hidden: boolean) => void;
+  onSetProjectsLocked?: (projectIds: string[], locked: boolean) => void;
+  onChangeSelectionColor?: (projectIds: string[], itemIds: string[], color: string) => void;
+  onDuplicateItems?: (itemIds: string[]) => void;
+  onDeleteSelection?: (projectIds: string[], itemIds: string[]) => void;
+}
+
+/** Display toggles shared with Planificación (row separators / multiline names). */
+export interface FreeNotesHierarchyDisplay {
+  showRowSeparators: boolean;
+  onToggleRowSeparators?: () => void;
+  multiline: boolean;
+  onToggleMultiline?: () => void;
 }
 
 export interface FreeNoteTemplate {

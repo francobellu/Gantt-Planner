@@ -371,4 +371,71 @@ test.describe('Gantt-Planner E2E Smoke Suite', () => {
     await expect(page.getByTestId('header-toggle-weekend-shading-btn')).toHaveAttribute('aria-pressed', toggledWeekendPressed!);
     await expect(page.getByTestId('header-toggle-critical-path-btn')).toHaveAttribute('aria-pressed', toggledCriticalPressed!);
   });
+  test('8. Notas left panel reaches parity with Planificación WBS: toggles, rename, context menu, multi-select, quick-create, status bar', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByTestId('gantt-workspace-root')).toBeVisible();
+    const sepBefore = await page.getByTestId('header-toggle-row-separators-btn').getAttribute('aria-pressed');
+
+    await page.getByTestId('header-notes-btn').click();
+    await expect(page.getByTestId('free-notes-page')).toBeVisible();
+    await page.getByTestId('notes-org-mode-hierarchy').click();
+    await expect(page.getByTestId('notes-hierarchy-tree')).toBeVisible();
+
+    // Status bar with counts
+    const statusBar = page.getByTestId('notes-hierarchy-status-bar');
+    await expect(statusBar).toBeVisible();
+    await expect(page.getByTestId('notes-status-proyectos')).toBeVisible();
+
+    // Row separators toggle is synced with Planificación
+    const sepToggle = page.getByTestId('notes-hierarchy-row-separators-toggle');
+    await expect(sepToggle).toHaveAttribute('aria-pressed', sepBefore!);
+    await sepToggle.click();
+    await expect(sepToggle).toHaveAttribute('aria-pressed', sepBefore === 'true' ? 'false' : 'true');
+    await page.getByTestId('notes-hierarchy-multiline-toggle').click();
+    await expect(page.getByTestId('notes-hierarchy-multiline-toggle')).toHaveAttribute('aria-pressed', 'true');
+
+    // Inline rename: Escape cancels, Enter saves
+    const firstName = page.locator('[data-testid^="notes-hierarchy-name-"]').first();
+    await expect(firstName).toBeVisible();
+    const nameTestId = (await firstName.getAttribute('data-testid'))!;
+    const entityId = nameTestId.replace('notes-hierarchy-name-', '');
+    const originalName = (await firstName.textContent())!.trim();
+    await firstName.dblclick();
+    const input = page.getByTestId(`notes-hierarchy-rename-input-${entityId}`);
+    if (await input.count()) {
+      await input.fill('Nombre descartado');
+      await input.press('Escape');
+      await expect(page.getByTestId(nameTestId)).toHaveText(originalName);
+      await page.getByTestId(nameTestId).dblclick();
+      await page.getByTestId(`notes-hierarchy-rename-input-${entityId}`).fill('Renombrado E2E');
+      await page.getByTestId(`notes-hierarchy-rename-input-${entityId}`).press('Enter');
+      await expect(page.getByTestId(nameTestId)).toHaveText('Renombrado E2E');
+    }
+
+    // Context menu parity
+    await page.getByTestId(nameTestId).click({ button: 'right' });
+    const menu = page.getByTestId('notes-hierarchy-context-menu');
+    await expect(menu).toBeVisible();
+    await expect(page.getByTestId('notes-ctx-details')).toBeVisible();
+    await expect(page.getByTestId('notes-ctx-focus')).toBeVisible();
+    await expect(page.getByTestId('notes-ctx-rename')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+
+    // Multi-selection + action bar
+    const checkboxes = page.locator('[data-testid^="notes-multi-select-"]');
+    await expect(checkboxes.first()).toBeAttached();
+    await checkboxes.first().click({ force: true });
+    await expect(page.getByTestId('notes-multi-select-bar')).toBeVisible();
+    await expect(page.getByTestId('notes-multi-shift-7')).toBeVisible();
+    await page.getByTestId('notes-multi-select-clear').click();
+    await expect(page.getByTestId('notes-multi-select-bar')).toBeHidden();
+
+    // Quick-create task on first project row
+    const addTask = page.locator('[data-testid^="notes-hierarchy-add-task-"]').first();
+    await expect(addTask).toBeAttached();
+    const tasksBefore = await page.getByTestId('notes-status-tareas').textContent();
+    await addTask.click({ force: true });
+    await expect(page.getByTestId('notes-status-tareas')).not.toHaveText(tasksBefore!);
+  });
 });
