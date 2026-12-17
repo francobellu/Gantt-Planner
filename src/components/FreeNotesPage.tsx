@@ -127,6 +127,7 @@ export interface FreeNotesPageProps {
     entity: { type: 'release' | 'project' | 'task'; id: string } | null
   ) => void;
   initialDetailPaneMode?: 'note' | 'timeline';
+  initialEnabledCategories?: UniversalSearchSourceCategory[];
   onOpenUniversalSearch?: () => void;
   onCloseUniversalSearch?: (returnToPrevious?: boolean) => void;
   onCreateLinkedNoteForEntity?: (doc: UniversalSearchDocument) => FreeNote;
@@ -168,6 +169,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   renderGanttTimeline,
   onSelectPlanningEntity,
   initialDetailPaneMode,
+  initialEnabledCategories,
   onOpenUniversalSearch,
   onCloseUniversalSearch,
   onCreateLinkedNoteForEntity,
@@ -217,11 +219,17 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const [addingTag, setAddingTag] = useState(false);
   const [copyToast, setCopyToast] = useState<string | null>(null);
   const [deletedUndoNote, setDeletedUndoNote] = useState<FreeNote | null>(null);
-  const [enabledCategories, setEnabledCategories] = useState<UniversalSearchSourceCategory[]>([
-    ...ALL_UNIVERSAL_SEARCH_CATEGORIES,
-  ]);
+  const [enabledCategories, setEnabledCategories] = useState<UniversalSearchSourceCategory[]>(() =>
+    initialEnabledCategories && initialEnabledCategories.length > 0
+      ? [...initialEnabledCategories]
+      : [...ALL_UNIVERSAL_SEARCH_CATEGORIES]
+  );
   const universalCategory: UniversalSearchCategory =
     enabledCategories.length === 1 ? enabledCategories[0] : 'all';
+  const isPlanningOnlyInHierarchy =
+    organizationMode === 'hierarchy' &&
+    enabledCategories.length === 1 &&
+    enabledCategories[0] === 'planning';
   const handleToggleUniversalCategory = useCallback((cat: UniversalSearchCategory) => {
     if (cat === 'all') {
       setEnabledCategories([...ALL_UNIVERSAL_SEARCH_CATEGORIES]);
@@ -241,12 +249,13 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const [searchScrollSeq, setSearchScrollSeq] = useState(0);
   const [detailPaneMode, setDetailPaneMode] = useState<'note' | 'timeline'>(() => {
     if (initialDetailPaneMode) return initialDetailPaneMode;
-    return organizationMode === 'hierarchy' &&
-      Boolean(renderGanttTimeline) &&
-      (sharedSearchQuery ?? persistedState?.searchQuery ?? '').trim().length > 0
-      ? 'timeline'
-      : 'note';
+    return isPlanningOnlyInHierarchy && Boolean(renderGanttTimeline) ? 'timeline' : 'note';
   });
+
+  useEffect(() => {
+    if (!renderGanttTimeline) return;
+    setDetailPaneMode(isPlanningOnlyInHierarchy ? 'timeline' : 'note');
+  }, [isPlanningOnlyInHierarchy, renderGanttTimeline]);
   const [renderedMatchCount, setRenderedMatchCount] = useState(0);
 
   const editorRef = useRef<Editor | null>(null);
@@ -787,8 +796,10 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
           ? 'project'
           : 'task';
       onSelectPlanningEntity?.({ type: entityType, id: matchDoc.entityId });
-      if (organizationMode === 'hierarchy' && searchQuery.trim().length > 0 && renderGanttTimeline) {
+      if (isPlanningOnlyInHierarchy && renderGanttTimeline) {
         setDetailPaneMode('timeline');
+      } else {
+        setDetailPaneMode('note');
       }
     } else {
       setDetailPaneMode('note');
@@ -805,7 +816,9 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     activeNote?.linkedEntity || activeUniversalResult?.doc.category === 'planning'
   );
   const showEmbeddedTimeline = Boolean(
-    renderGanttTimeline && detailPaneMode === 'timeline' && isCurrentSelectionPlanning
+    renderGanttTimeline &&
+      detailPaneMode === 'timeline' &&
+      (isPlanningOnlyInHierarchy || isCurrentSelectionPlanning)
   );
 
   const showSearchBanner = Boolean(
@@ -843,12 +856,10 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                 type: clickedNote.linkedEntity.entityType,
                 id: clickedNote.linkedEntity.entityId,
               });
-              if (
-                organizationMode === 'hierarchy' &&
-                searchQuery.trim().length > 0 &&
-                renderGanttTimeline
-              ) {
+              if (isPlanningOnlyInHierarchy && renderGanttTimeline) {
                 setDetailPaneMode('timeline');
+              } else {
+                setDetailPaneMode('note');
               }
             } else {
               setDetailPaneMode('note');

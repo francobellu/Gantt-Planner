@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.72.1',
+    date: '17 Dic 2026',
+    title: 'Mostrar Cronograma Gantt automáticamente en Notas solo cuando Planif. es el único conmutador activo en Jerarquía',
+    isLatest: true,
+    features: [
+      'En FreeNotesPage, el panel derecho cambia automáticamente a Cronograma Gantt únicamente cuando en Jerarquía está activo solo el conmutador Planif.',
+      'si Notas o Calend. también están activos, mantiene el editor de Nota por defecto',
+    ],
+  },
+  {
     version: '1.72.0',
     date: '17 Dic 2026',
     title: 'Cronología Gantt reutilizada en el panel derecho de Notas (Jerarquía) con conmutador Cronograma | Nota',
-    isLatest: true,
     features: [
       'Añadido modo embeddedInNotes (viewFormat=\'gantt\', showTable=false) y filtros estructurados externos en GanttWorkspace sin duplicar código',
       'Conmutador Cronograma | Nota en FreeNotesPage que muestra por defecto la cronología Gantt al buscar resultados de Planificación en Jerarquía (manteniendo el editor para notas libres)',
