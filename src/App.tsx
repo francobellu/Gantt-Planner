@@ -5353,7 +5353,7 @@ export function App({
             structuredFilters={notesStructuredFilters}
             onChangeStructuredFilters={setNotesStructuredFilters}
             onSelectPlanningEntity={(entity) => setSelectedEntity(entity)}
-            renderGanttTimeline={() =>
+            renderGanttTimeline={(externalVerticalScrollRef) =>
               renderGanttWorkspace({
                 embeddedInNotes: true,
                 viewFormat: 'gantt',
@@ -5363,6 +5363,7 @@ export function App({
                 externalPlatformFilter: notesStructuredFilters.platform,
                 externalAlertFilter: notesStructuredFilters.alertLevel,
                 externalTeamFilter: notesStructuredFilters.team,
+                externalVerticalScrollRef,
                 onSelectEntity: (entity) => setSelectedEntity(entity),
               })
             }

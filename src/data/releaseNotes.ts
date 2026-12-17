@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.72.2',
+    date: '17 Dic 2026',
+    title: 'Ajustar scroll externo y ocultar filas vacías en Cronograma embebido en Notas',
+    isLatest: true,
+    features: [
+      'Expone externalVerticalScrollRef en GanttWorkspace para sincronizar scroll vertical',
+      'oculta las filas empty-project cuando embeddedInNotes está activo',
+    ],
+  },
+  {
     version: '1.72.1',
     date: '17 Dic 2026',
     title: 'Mostrar Cronograma Gantt automáticamente en Notas solo cuando Planif. es el único conmutador activo en Jerarquía',
-    isLatest: true,
     features: [
       'En FreeNotesPage, el panel derecho cambia automáticamente a Cronograma Gantt únicamente cuando en Jerarquía está activo solo el conmutador Planif.',
       'si Notas o Calend. también están activos, mantiene el editor de Nota por defecto',

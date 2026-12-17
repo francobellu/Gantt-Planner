@@ -371,6 +371,7 @@ interface GanttWorkspaceProps {
   externalPlatformFilter?: 'all' | ProjectPlatform;
   externalAlertFilter?: 'all' | ProjectAlertLevel;
   externalTeamFilter?: string;
+  externalVerticalScrollRef?: React.MutableRefObject<HTMLDivElement | null>;
   initialExcludeQuery?: string;
   initialAlertFilter?: 'all' | ProjectAlertLevel;
   initialTypeFilter?: UnifiedRowTypeFilter;
@@ -809,6 +810,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   externalPlatformFilter,
   externalAlertFilter,
   externalTeamFilter,
+  externalVerticalScrollRef,
   initialExcludeQuery = '',
   initialAlertFilter = 'all',
   initialTypeFilter = 'all',
@@ -1716,6 +1718,16 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   const depPopoverRef = useRef<HTMLElement>(null);
   const cronogramaToolbarRef = useRef<HTMLDivElement>(null);
   const splitPaneRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (externalVerticalScrollRef) {
+      externalVerticalScrollRef.current = splitPaneRef.current;
+    }
+    return () => {
+      if (externalVerticalScrollRef && externalVerticalScrollRef.current === splitPaneRef.current) {
+        externalVerticalScrollRef.current = null;
+      }
+    };
+  }, [externalVerticalScrollRef]);
   const tableHeaderRef = useRef<HTMLDivElement>(null);
   const calendarHeaderRef = useRef<HTMLDivElement>(null);
   const [timelineViewportSize, setTimelineViewportSize] = useState<{
@@ -4494,7 +4506,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               recentlyCollapsedParentIds.has(`proj:${group.project.id}`)
             ) {
               if (group.items.length === 0) {
-                if (showProjectHeaderRow) {
+                if (!embeddedInNotes && showProjectHeaderRow) {
                   rows.push({
                     kind: 'empty-project',
                     rowId: `empty-proj-${group.project.id}`,
@@ -4564,7 +4576,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             recentlyCollapsedParentIds.has(`proj:${group.project.id}`)
           ) {
             if (group.items.length === 0) {
-              if (showProjectHeaderRow) {
+              if (!embeddedInNotes && showProjectHeaderRow) {
                 rows.push({
                   kind: 'empty-project',
                   rowId: `empty-proj-${group.project.id}`,

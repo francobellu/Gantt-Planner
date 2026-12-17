@@ -192,6 +192,9 @@ export interface NotionNotesSidebarProps {
   initialShowAdvancedFilters?: boolean;
   structuredFilters?: NotesStructuredFilters;
   onChangeStructuredFilters?: (next: NotesStructuredFilters) => void;
+  isSyncedWithTimeline?: boolean;
+  hierarchyScrollRef?: React.RefObject<HTMLDivElement>;
+  syncedTopSpacerPx?: number;
 }
 
 const MIN_SIDEBAR_WIDTH = 216;
@@ -271,6 +274,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   initialShowAdvancedFilters = false,
   structuredFilters: controlledStructuredFilters,
   onChangeStructuredFilters,
+  isSyncedWithTimeline = false,
+  hierarchyScrollRef,
+  syncedTopSpacerPx = 0,
 }) => {
   const [quickTab, setQuickTab] = useState<QuickTab>('all');
   const [showFolderStrip, setShowFolderStrip] = useState<boolean>(selectedFolder !== 'all');
@@ -1666,7 +1672,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           </div>
         ) : (
           <>
-        {/* Notion Pill Tabs Row: Inicio / Fijadas / Carpetas */}
+        {/* Notion Pill Tabs Row: Inicio / Fijadas / Carpetas (hidden when locked 1:1 with Gantt timeline) */}
+        {!isSyncedWithTimeline && (
+        <>
         <div className="px-2.5 pb-2 flex items-center gap-1 shrink-0">
           <button
             type="button"
@@ -1751,9 +1759,83 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
             ))}
           </div>
         )}
+        </>
+        )}
+
+        {/* Fixed non-scrolling Cronograma style/size bar when locked 1:1 with Gantt timeline */}
+        {isSyncedWithTimeline && (
+          <div className="px-2.5 py-1 border-y border-[#E2E2DC] dark:border-zinc-800 bg-[#F4F4F1]/70 dark:bg-zinc-900/60 flex items-center justify-between gap-1.5 shrink-0">
+            <span className="text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78]">
+              Cronograma
+            </span>
+            <div className="flex items-center gap-1">
+              <div
+                className="inline-flex items-center rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white/80 dark:bg-zinc-900 p-0.5 text-[9.5px] font-mono"
+                title="Estilo visual de la jerarquía"
+              >
+                <button
+                  type="button"
+                  data-testid="notes-hierarchy-style-plan"
+                  onClick={() => setHierarchyStyle('plan')}
+                  className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
+                    hierarchyStyle === 'plan'
+                      ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
+                      : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                  }`}
+                >
+                  Plan
+                </button>
+                <button
+                  type="button"
+                  data-testid="notes-hierarchy-style-compact"
+                  onClick={() => setHierarchyStyle('compact')}
+                  className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
+                    hierarchyStyle === 'compact'
+                      ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
+                      : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                  }`}
+                >
+                  Compacto
+                </button>
+              </div>
+              <div
+                className="inline-flex items-center rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white/80 dark:bg-zinc-900 p-0.5 text-[9.5px] font-mono"
+                title="Tamaño de los elementos en la jerarquía"
+              >
+                {(['sm', 'md', 'lg'] as const).map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    data-testid={`notes-hierarchy-size-${sz}`}
+                    onClick={() => setHierarchySize(sz)}
+                    className={`px-1.5 py-0.5 rounded-[3px] uppercase transition cursor-pointer ${
+                      hierarchySize === sz
+                        ? 'bg-indigo-600 text-white font-bold'
+                        : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                    }`}
+                  >
+                    {sz === 'sm' ? 'S' : sz === 'md' ? 'M' : 'L'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Scrollable Hierarchical Workspace Tree */}
-        <div className="flex-1 overflow-y-auto px-2 pb-3 space-y-3">
+        <div
+          ref={hierarchyScrollRef}
+          data-testid="notes-hierarchy-scroll-container"
+          data-synced-with-timeline={isSyncedWithTimeline ? 'true' : undefined}
+          style={
+            isSyncedWithTimeline && syncedTopSpacerPx > 0
+              ? { paddingTop: `${syncedTopSpacerPx}px` }
+              : undefined
+          }
+          className={`flex-1 overflow-y-auto ${
+            isSyncedWithTimeline ? 'px-0 pb-0 space-y-0' : 'px-2 pb-3 space-y-3'
+          }`}
+        >
           {noteTree.length === 0 && matchedCalendarResults.length === 0 ? (
             <div className="px-3 py-8 text-center text-[12.5px] text-[#8A8A84] dark:text-[#7D7C78] space-y-2.5">
               <p>
@@ -1800,7 +1882,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           ) : (
             <>
               {/* Pinned / Favorites section */}
-              {!isFiltering && pinnedShortcuts.length > 0 && (
+              {!isSyncedWithTimeline && !isFiltering && pinnedShortcuts.length > 0 && (
                 <div className="space-y-0.5">
                   <button
                     type="button"
@@ -2327,7 +2409,8 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                         {showPlanningCat &&
                           (hierarchicalGroups.releaseGroups.length > 0 ||
                             hierarchicalGroups.unassignedProjects.length > 0) && (
-                          <div className="space-y-1.5">
+                          <div className={isSyncedWithTimeline ? 'space-y-0' : 'space-y-1.5'}>
+                            {!isSyncedWithTimeline && (
                             <div className="px-1.5 py-1 flex flex-wrap items-center justify-between gap-1.5">
                               <span className="text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78]">
                                 Cronograma
@@ -2387,6 +2470,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                 </div>
                               </div>
                             </div>
+                            )}
 
                             {hierarchicalGroups.releaseGroups.map((rel) => {
                               const relKey = `rel:${rel.entityId}`;
@@ -2419,7 +2503,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                 <div
                                   key={relKey}
                                   className={
-                                    isPlanStyle
+                                    isSyncedWithTimeline
+                                      ? 'select-none'
+                                      : isPlanStyle
                                       ? 'rounded-[6px] overflow-hidden border border-[#E2E2DC] dark:border-zinc-800 select-none shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
                                       : 'space-y-0.5 select-none'
                                   }
@@ -2578,10 +2664,12 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                             })}
 
                             {hierarchicalGroups.unassignedProjects.length > 0 && (
-                              <div className="space-y-1 pt-1">
-                                <div className="px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider text-[#8A8A84] dark:text-[#7D7C78]">
-                                  Sin Release
-                                </div>
+                              <div className={isSyncedWithTimeline ? 'space-y-0' : 'space-y-1 pt-1'}>
+                                {!isSyncedWithTimeline && (
+                                  <div className="px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider text-[#8A8A84] dark:text-[#7D7C78]">
+                                    Sin Release
+                                  </div>
+                                )}
                                 {hierarchicalGroups.unassignedProjects.map((p) =>
                                   renderProjectGroup(p, 0)
                                 )}

@@ -122,7 +122,9 @@ export interface FreeNotesPageProps {
   onChangeSharedSearchQuery?: (query: string) => void;
   structuredFilters?: NotesStructuredFilters;
   onChangeStructuredFilters?: (next: NotesStructuredFilters) => void;
-  renderGanttTimeline?: () => React.ReactNode;
+  renderGanttTimeline?: (
+    externalVerticalScrollRef?: React.MutableRefObject<HTMLDivElement | null>
+  ) => React.ReactNode;
   onSelectPlanningEntity?: (
     entity: { type: 'release' | 'project' | 'task'; id: string } | null
   ) => void;
@@ -262,6 +264,10 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const widthMenuRef = useRef<HTMLDivElement | null>(null);
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
+  const notesHierarchyScrollRef = useRef<HTMLDivElement>(null);
+  const embeddedGanttScrollRef = useRef<HTMLDivElement | null>(null);
+  const [syncedLeftTopSpacerPx, setSyncedLeftTopSpacerPx] = useState(0);
+  const [syncedRightTopOffsetPx, setSyncedRightTopOffsetPx] = useState(0);
   const pageResizeCleanupRef = useRef<(() => void) | null>(null);
   const restoredNoteRef = useRef(false);
   const onPersistStateRef = useRef(onPersistState);
@@ -821,6 +827,107 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
       (isPlanningOnlyInHierarchy || isCurrentSelectionPlanning)
   );
 
+  // Bidirectional vertical scroll + exact Y-alignment between Notes hierarchy sidebar and embedded Gantt timeline
+  useEffect(() => {
+    if (!showEmbeddedTimeline) {
+      setSyncedLeftTopSpacerPx(0);
+      setSyncedRightTopOffsetPx(0);
+      return;
+    }
+
+    let rafId = 0;
+    let cleanupListeners: (() => void) | null = null;
+    let ro: ResizeObserver | null = null;
+
+    const attach = () => {
+      const leftEl = notesHierarchyScrollRef.current;
+      const rightEl = embeddedGanttScrollRef.current;
+      if (!leftEl || !rightEl) return;
+
+      const recomputeOffset = () => {
+        const leftRect = leftEl.getBoundingClientRect();
+        const rightRect = rightEl.getBoundingClientRect();
+        const calHeader = rightEl.querySelector<HTMLElement>(
+          '[data-testid="timeline-calendar-header"]'
+        );
+        const calHeaderHeight = calHeader ? calHeader.getBoundingClientRect().height : 60;
+        const rightPaneEl = rightEl.closest<HTMLElement>('[data-testid="notes-embedded-gantt-pane"]');
+        const currentRightPad = rightPaneEl
+          ? parseFloat(window.getComputedStyle(rightPaneEl).paddingTop) || 0
+          : 0;
+        const rawRightRowsTop = rightRect.top - currentRightPad + calHeaderHeight;
+        const delta = Math.round(rawRightRowsTop - leftRect.top);
+        if (delta > 0) {
+          setSyncedLeftTopSpacerPx(delta);
+          setSyncedRightTopOffsetPx(0);
+        } else if (delta < 0) {
+          setSyncedLeftTopSpacerPx(0);
+          setSyncedRightTopOffsetPx(-delta);
+        } else {
+          setSyncedLeftTopSpacerPx(0);
+          setSyncedRightTopOffsetPx(0);
+        }
+      };
+
+      recomputeOffset();
+
+      let syncingFrom: 'left' | 'right' | null = null;
+      let clearSyncRaf = 0;
+
+      const onLeftScroll = () => {
+        if (syncingFrom === 'right') return;
+        syncingFrom = 'left';
+        if (Math.abs(rightEl.scrollTop - leftEl.scrollTop) > 0.5) {
+          rightEl.scrollTop = leftEl.scrollTop;
+        }
+        if (clearSyncRaf) window.cancelAnimationFrame(clearSyncRaf);
+        clearSyncRaf = window.requestAnimationFrame(() => {
+          syncingFrom = null;
+        });
+      };
+
+      const onRightScroll = () => {
+        if (syncingFrom === 'left') return;
+        syncingFrom = 'right';
+        if (Math.abs(leftEl.scrollTop - rightEl.scrollTop) > 0.5) {
+          leftEl.scrollTop = rightEl.scrollTop;
+        }
+        if (clearSyncRaf) window.cancelAnimationFrame(clearSyncRaf);
+        clearSyncRaf = window.requestAnimationFrame(() => {
+          syncingFrom = null;
+        });
+      };
+
+      leftEl.addEventListener('scroll', onLeftScroll, { passive: true });
+      rightEl.addEventListener('scroll', onRightScroll, { passive: true });
+      window.addEventListener('resize', recomputeOffset);
+
+      if (typeof ResizeObserver !== 'undefined') {
+        ro = new ResizeObserver(recomputeOffset);
+        ro.observe(leftEl);
+        ro.observe(rightEl);
+      }
+
+      // Align initial scroll position immediately
+      rightEl.scrollTop = leftEl.scrollTop;
+
+      cleanupListeners = () => {
+        leftEl.removeEventListener('scroll', onLeftScroll);
+        rightEl.removeEventListener('scroll', onRightScroll);
+        window.removeEventListener('resize', recomputeOffset);
+        if (clearSyncRaf) window.cancelAnimationFrame(clearSyncRaf);
+        ro?.disconnect();
+      };
+    };
+
+    rafId = window.requestAnimationFrame(attach);
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      cleanupListeners?.();
+    };
+  }, [showEmbeddedTimeline, sidebarWidth, hierarchySize, searchQuery, structuredFilters]);
+
   const showSearchBanner = Boolean(
     universalSearchState &&
       (searchQuery.trim().length > 0 ||
@@ -892,6 +999,9 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
           searchInputRef={searchInputRef}
           structuredFilters={structuredFilters}
           onChangeStructuredFilters={onChangeStructuredFilters}
+          isSyncedWithTimeline={showEmbeddedTimeline}
+          hierarchyScrollRef={notesHierarchyScrollRef}
+          syncedTopSpacerPx={syncedLeftTopSpacerPx}
           universalSearch={
             universalSearchState
               ? {
@@ -1435,9 +1545,14 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
         {showEmbeddedTimeline && renderGanttTimeline ? (
           <div
             data-testid="notes-embedded-gantt-pane"
+            style={
+              syncedRightTopOffsetPx > 0
+                ? { paddingTop: `${syncedRightTopOffsetPx}px` }
+                : undefined
+            }
             className="flex-1 min-h-0 flex flex-col overflow-hidden"
           >
-            {renderGanttTimeline()}
+            {renderGanttTimeline(embeddedGanttScrollRef)}
           </div>
         ) : (
         <>
