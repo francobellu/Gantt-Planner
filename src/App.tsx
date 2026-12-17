@@ -157,11 +157,13 @@ import {
   FREE_NOTES_HIERARCHY_STYLE_STORAGE_KEY,
   type FreeNote,
   type FreeNoteMentionEntityType,
+  DEFAULT_NOTES_STRUCTURED_FILTERS,
   type FreeNotesHierarchyActions,
   type FreeNotesHierarchyData,
   type FreeNotesHierarchySize,
   type FreeNotesHierarchyStyle,
   type FreeNoteTemplate,
+  type NotesStructuredFilters,
 } from './types/notes';
 import {
   buildLinkedNoteLookupMap,
@@ -2464,6 +2466,9 @@ export function App({
   });
 
   const [sharedSearchQuery, setSharedSearchQuery] = useState<string>('');
+  const [notesStructuredFilters, setNotesStructuredFilters] = useState<NotesStructuredFilters>(
+    DEFAULT_NOTES_STRUCTURED_FILTERS
+  );
 
   const [hierarchyStyle, setHierarchyStyle] = useState<FreeNotesHierarchyStyle>(() => {
     try {
@@ -4754,6 +4759,136 @@ export function App({
     }
   };
 
+  const embeddedReleaseCodeFilter =
+    notesStructuredFilters.releaseId === 'all'
+      ? 'all'
+      : releases.find((r) => r.id === notesStructuredFilters.releaseId)?.code ?? 'all';
+
+  const renderGanttWorkspace = (
+    overrides?: Partial<React.ComponentProps<typeof GanttWorkspace>>
+  ) => (
+    <GanttWorkspace
+      key={workspaceTabs.activeTab.id}
+      items={computedItems}
+      projects={effectiveProjects}
+      releases={releases}
+      releaseGuideVisibility={releaseGuideVisibility}
+      groupingMode={groupingMode}
+      onToggleGroupingMode={() =>
+        setGroupingMode((prev) => (prev === 'release' ? 'project' : 'release'))
+      }
+      onOpenReleasesModal={() => openSettings('releases')}
+      groupByProject={groupByProject}
+      selectedProjectId={selectedProjectId}
+      selectedProjectIds={selectedProjectIds}
+      zoom={zoom}
+      dayWidth={dayWidth}
+      onChangeDayWidth={handleChangeDayWidth}
+      sharedSearchQuery={sharedSearchQuery}
+      onChangeSharedSearchQuery={setSharedSearchQuery}
+      onFitToProject={(pid, opts) => handleFitToProject(pid, true, opts)}
+      showCriticalPath={showCriticalPath}
+      onToggleCriticalPath={() => setShowCriticalPath((prev) => !prev)}
+      onScrollToToday={scrollToToday}
+      showMetricsDrawer={showMetricsDrawer}
+      onToggleMetricsDrawer={() => setShowMetricsDrawer((prev) => !prev)}
+      metricsToggleBtnRef={metricsToggleBtnRef}
+      showCpmFloat={showCpmFloat}
+      autoCascade={autoCascade}
+      arrowVisibility={arrowVisibility}
+      onChangeArrowVisibility={setArrowVisibility}
+      onUpdateItem={handleUpdateInline}
+      onUpdateItems={handleUpdateItems}
+      onReorderItem={handleReorderItem}
+      onMoveItem={handleMoveItem}
+      onMoveItems={handleMoveItems}
+      onEditModal={handleOpenEditModal}
+      onDeleteItem={handleDeleteItem}
+      onDuplicateItem={handleDuplicateItem}
+      onQuickAdd={handleOpenCreateModal}
+      onToggleGroupByProject={() => setGroupByProject((prev) => !prev)}
+      onToggleProjectCollapse={handleToggleProjectCollapse}
+      onUpdateProject={handleUpdateProject}
+      onReorderProject={handleReorderProject}
+      onMoveProject={handleMoveProject}
+      onMergeProjects={handleRequestMergeProjects}
+      onMoveProjectToRelease={handleAssignProjectToRelease}
+      onChangeProjectColor={handleChangeProjectColor}
+      onAutoColorProjects={handleAutoColorProjects}
+      onAutoColorTasks={handleAutoColorTasks}
+      onDeleteProject={handleDeleteProject}
+      onCreateProject={handleCreateProject}
+      onCreateDigiTask={handleCreateDigiTask}
+      onCreateTaskDirect={handleCreateTaskDirect}
+      onCreateUnassignedTask={handleCreateUnassignedTask}
+      duplicateAlerts={duplicateAlerts}
+      onOpenWarnings={(subTab, entityId) => {
+        setShowCommitsSidebar(true);
+        setRightSidebarTab('warnings');
+        if (subTab) {
+          setWarningsSubTab(subTab);
+          setFocusedWarningTarget(entityId ? { subTab, entityId, nonce: Date.now() } : null);
+        }
+      }}
+      onSetProjectsCollapsedInRelease={handleSetProjectsCollapsedInRelease}
+      scrollContainerRef={scrollContainerRef}
+      showTable={showTable}
+      onToggleShowTable={() => setShowTable((prev) => !prev)}
+      onCycleLayoutMode={cycleLayoutMode}
+      layoutCycleDirection={layoutCycleDirection}
+      showRowSeparators={showRowSeparators}
+      onToggleRowSeparators={() => setShowRowSeparators((prev) => !prev)}
+      showWeekendShading={showWeekendShading}
+      onToggleWeekendShading={() => setShowWeekendShading((prev) => !prev)}
+      hiddenReleaseIds={hiddenReleaseIds}
+      onToggleHideRelease={handleToggleHideRelease}
+      onResetHiddenReleases={handleResetHiddenReleases}
+      truncateCharLimit={truncateCharLimit}
+      onChangeTruncateCharLimit={setTruncateCharLimit}
+      isFocusMode={isFocusMode}
+      focusEntity={focusEntity}
+      onExitFocusMode={handleExitFocusMode}
+      onSetFocusEntity={handleSetFocusEntity}
+      selectedEntity={selectedEntity}
+      onSelectEntity={(entity) => {
+        setSelectedEntity(entity);
+        if (entity) {
+          setShowCommitsSidebar(true);
+          setRightSidebarTab('details');
+        } else if (rightSidebarTab === 'details') {
+          setShowCommitsSidebar(false);
+        }
+      }}
+      useRightSidebarInspector={true}
+      selectedPlatform={selectedPlatform}
+      onChangeSelectedPlatform={setSelectedPlatform}
+      baselineSnapshot={baselineSnapshot}
+      workCalendar={workCalendar}
+      viewFormat={viewFormat}
+      onChangeViewFormat={switchViewFormat}
+      beforeViewFormatChangeRef={beforeViewFormatChangeRef}
+      onOpenSavedFilterInNewTab={(filter) => {
+        if (currentView !== 'gantt') setCurrentView('gantt');
+        workspaceTabs.openSavedFilterInNewTab(filter);
+      }}
+      registerFilteredExcelGetter={(getter) => {
+        filteredExcelGetterRef.current = getter;
+      }}
+      persistedState={workspaceTabs.activeTab.viewState}
+      onPersistState={(snap) => handlePersistGanttViewStateForTab(workspaceTabs.activeTab.id, snap)}
+      onUpdateRelease={handleUpdateRelease}
+      linkedNoteBridge={linkedNoteBridge}
+      ticketTypeRules={ticketTypeRules}
+      externalCollapsedReleaseIds={collapsedReleaseIds}
+      onChangeCollapsedReleaseIds={setCollapsedReleaseIds}
+      hierarchyStyle={hierarchyStyle}
+      onChangeHierarchyStyle={setHierarchyStyle}
+      hierarchySize={hierarchySize}
+      onChangeHierarchySize={setHierarchySize}
+      {...overrides}
+    />
+  );
+
   return (
     <div
       className={`${
@@ -5215,6 +5350,22 @@ export function App({
             universalSearchFocusSeq={universalSearchFocusSeq}
             sharedSearchQuery={sharedSearchQuery}
             onChangeSharedSearchQuery={setSharedSearchQuery}
+            structuredFilters={notesStructuredFilters}
+            onChangeStructuredFilters={setNotesStructuredFilters}
+            onSelectPlanningEntity={(entity) => setSelectedEntity(entity)}
+            renderGanttTimeline={() =>
+              renderGanttWorkspace({
+                embeddedInNotes: true,
+                viewFormat: 'gantt',
+                showTable: false,
+                externalTypeFilter: notesStructuredFilters.type,
+                externalReleaseFilter: embeddedReleaseCodeFilter,
+                externalPlatformFilter: notesStructuredFilters.platform,
+                externalAlertFilter: notesStructuredFilters.alertLevel,
+                externalTeamFilter: notesStructuredFilters.team,
+                onSelectEntity: (entity) => setSelectedEntity(entity),
+              })
+            }
             onOpenUniversalSearch={openUniversalSearch}
             onCloseUniversalSearch={(returnToPrevious = true) =>
               closeUniversalSearch(returnToPrevious)
@@ -5326,125 +5477,7 @@ export function App({
             )}
 
             {/* Interactive Split-Pane Gantt Chart & WBS Table with Project Grouping */}
-            <GanttWorkspace
-              key={workspaceTabs.activeTab.id}
-              items={computedItems}
-              projects={effectiveProjects}
-              releases={releases}
-              releaseGuideVisibility={releaseGuideVisibility}
-              groupingMode={groupingMode}
-              onToggleGroupingMode={() => setGroupingMode((prev) => (prev === 'release' ? 'project' : 'release'))}
-              onOpenReleasesModal={() => openSettings('releases')}
-              groupByProject={groupByProject}
-              selectedProjectId={selectedProjectId}
-              selectedProjectIds={selectedProjectIds}
-              zoom={zoom}
-              dayWidth={dayWidth}
-              onChangeDayWidth={handleChangeDayWidth}
-              sharedSearchQuery={sharedSearchQuery}
-              onChangeSharedSearchQuery={setSharedSearchQuery}
-              onFitToProject={(pid, opts) => handleFitToProject(pid, true, opts)}
-              showCriticalPath={showCriticalPath}
-              onToggleCriticalPath={() => setShowCriticalPath((prev) => !prev)}
-              onScrollToToday={scrollToToday}
-              showMetricsDrawer={showMetricsDrawer}
-              onToggleMetricsDrawer={() => setShowMetricsDrawer((prev) => !prev)}
-              metricsToggleBtnRef={metricsToggleBtnRef}
-              showCpmFloat={showCpmFloat}
-              autoCascade={autoCascade}
-              arrowVisibility={arrowVisibility}
-              onChangeArrowVisibility={setArrowVisibility}
-              onUpdateItem={handleUpdateInline}
-              onUpdateItems={handleUpdateItems}
-              onReorderItem={handleReorderItem}
-              onMoveItem={handleMoveItem}
-              onMoveItems={handleMoveItems}
-              onEditModal={handleOpenEditModal}
-              onDeleteItem={handleDeleteItem}
-              onDuplicateItem={handleDuplicateItem}
-              onQuickAdd={handleOpenCreateModal}
-              onToggleGroupByProject={() => setGroupByProject((prev) => !prev)}
-              onToggleProjectCollapse={handleToggleProjectCollapse}
-              onUpdateProject={handleUpdateProject}
-              onReorderProject={handleReorderProject}
-              onMoveProject={handleMoveProject}
-              onMergeProjects={handleRequestMergeProjects}
-              onMoveProjectToRelease={handleAssignProjectToRelease}
-              onChangeProjectColor={handleChangeProjectColor}
-              onAutoColorProjects={handleAutoColorProjects}
-              onAutoColorTasks={handleAutoColorTasks}
-              onDeleteProject={handleDeleteProject}
-              onCreateProject={handleCreateProject}
-              onCreateDigiTask={handleCreateDigiTask}
-              onCreateTaskDirect={handleCreateTaskDirect}
-              onCreateUnassignedTask={handleCreateUnassignedTask}
-              duplicateAlerts={duplicateAlerts}
-              onOpenWarnings={(subTab, entityId) => {
-                setShowCommitsSidebar(true);
-                setRightSidebarTab('warnings');
-                if (subTab) {
-                  setWarningsSubTab(subTab);
-                  setFocusedWarningTarget(
-                    entityId ? { subTab, entityId, nonce: Date.now() } : null
-                  );
-                }
-              }}
-              onSetProjectsCollapsedInRelease={handleSetProjectsCollapsedInRelease}
-              scrollContainerRef={scrollContainerRef}
-              showTable={showTable}
-              onToggleShowTable={() => setShowTable((prev) => !prev)}
-              onCycleLayoutMode={cycleLayoutMode}
-              layoutCycleDirection={layoutCycleDirection}
-              showRowSeparators={showRowSeparators}
-              onToggleRowSeparators={() => setShowRowSeparators((prev) => !prev)}
-              showWeekendShading={showWeekendShading}
-              onToggleWeekendShading={() => setShowWeekendShading((prev) => !prev)}
-              hiddenReleaseIds={hiddenReleaseIds}
-              onToggleHideRelease={handleToggleHideRelease}
-              onResetHiddenReleases={handleResetHiddenReleases}
-              truncateCharLimit={truncateCharLimit}
-              onChangeTruncateCharLimit={setTruncateCharLimit}
-              isFocusMode={isFocusMode}
-              focusEntity={focusEntity}
-              onExitFocusMode={handleExitFocusMode}
-              onSetFocusEntity={handleSetFocusEntity}
-              selectedEntity={selectedEntity}
-              onSelectEntity={(entity) => {
-                setSelectedEntity(entity);
-                if (entity) {
-                  setShowCommitsSidebar(true);
-                  setRightSidebarTab('details');
-                } else if (rightSidebarTab === 'details') {
-                  setShowCommitsSidebar(false);
-                }
-              }}
-              useRightSidebarInspector={true}
-              selectedPlatform={selectedPlatform}
-              onChangeSelectedPlatform={setSelectedPlatform}
-              baselineSnapshot={baselineSnapshot}
-              workCalendar={workCalendar}
-              viewFormat={viewFormat}
-              onChangeViewFormat={switchViewFormat}
-              beforeViewFormatChangeRef={beforeViewFormatChangeRef}
-              onOpenSavedFilterInNewTab={(filter) => {
-                if (currentView !== 'gantt') setCurrentView('gantt');
-                workspaceTabs.openSavedFilterInNewTab(filter);
-              }}
-              registerFilteredExcelGetter={(getter) => {
-                filteredExcelGetterRef.current = getter;
-              }}
-              persistedState={workspaceTabs.activeTab.viewState}
-              onPersistState={(snap) => handlePersistGanttViewStateForTab(workspaceTabs.activeTab.id, snap)}
-              onUpdateRelease={handleUpdateRelease}
-              linkedNoteBridge={linkedNoteBridge}
-              ticketTypeRules={ticketTypeRules}
-              externalCollapsedReleaseIds={collapsedReleaseIds}
-              onChangeCollapsedReleaseIds={setCollapsedReleaseIds}
-              hierarchyStyle={hierarchyStyle}
-              onChangeHierarchyStyle={setHierarchyStyle}
-              hierarchySize={hierarchySize}
-              onChangeHierarchySize={setHierarchySize}
-            />
+            {renderGanttWorkspace()}
           </>
         )}
         </main>

@@ -37,6 +37,7 @@ import type {
   FreeNotesOrganizationMode,
   FreeNotesViewStateSnapshot,
   FreeNoteTemplate,
+  NotesStructuredFilters,
 } from '../types/notes';
 import {
   countWordsAndChars,
@@ -119,6 +120,13 @@ export interface FreeNotesPageProps {
   universalSearchFocusSeq?: number;
   sharedSearchQuery?: string;
   onChangeSharedSearchQuery?: (query: string) => void;
+  structuredFilters?: NotesStructuredFilters;
+  onChangeStructuredFilters?: (next: NotesStructuredFilters) => void;
+  renderGanttTimeline?: () => React.ReactNode;
+  onSelectPlanningEntity?: (
+    entity: { type: 'release' | 'project' | 'task'; id: string } | null
+  ) => void;
+  initialDetailPaneMode?: 'note' | 'timeline';
   onOpenUniversalSearch?: () => void;
   onCloseUniversalSearch?: (returnToPrevious?: boolean) => void;
   onCreateLinkedNoteForEntity?: (doc: UniversalSearchDocument) => FreeNote;
@@ -155,6 +163,11 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   universalSearchFocusSeq = 0,
   sharedSearchQuery,
   onChangeSharedSearchQuery,
+  structuredFilters,
+  onChangeStructuredFilters,
+  renderGanttTimeline,
+  onSelectPlanningEntity,
+  initialDetailPaneMode,
   onOpenUniversalSearch,
   onCloseUniversalSearch,
   onCreateLinkedNoteForEntity,
@@ -226,6 +239,14 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const [selectedUniversalDocId, setSelectedUniversalDocId] = useState<string | null>(null);
   const [activeMatchIdx, setActiveMatchIdx] = useState(0);
   const [searchScrollSeq, setSearchScrollSeq] = useState(0);
+  const [detailPaneMode, setDetailPaneMode] = useState<'note' | 'timeline'>(() => {
+    if (initialDetailPaneMode) return initialDetailPaneMode;
+    return organizationMode === 'hierarchy' &&
+      Boolean(renderGanttTimeline) &&
+      (sharedSearchQuery ?? persistedState?.searchQuery ?? '').trim().length > 0
+      ? 'timeline'
+      : 'note';
+  });
   const [renderedMatchCount, setRenderedMatchCount] = useState(0);
 
   const editorRef = useRef<Editor | null>(null);
@@ -758,6 +779,20 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     setSearchScrollSeq((n) => n + 1);
     const matchDoc = universalSearchState?.results.find((r) => r.doc.id === docId)?.doc;
     if (!matchDoc) return;
+    if (matchDoc.category === 'planning') {
+      const entityType: 'release' | 'project' | 'task' =
+        matchDoc.source === 'release'
+          ? 'release'
+          : matchDoc.source === 'project'
+          ? 'project'
+          : 'task';
+      onSelectPlanningEntity?.({ type: entityType, id: matchDoc.entityId });
+      if (organizationMode === 'hierarchy' && searchQuery.trim().length > 0 && renderGanttTimeline) {
+        setDetailPaneMode('timeline');
+      }
+    } else {
+      setDetailPaneMode('note');
+    }
     if (matchDoc.linkedNoteId) {
       onSelectNote(matchDoc.linkedNoteId);
     } else if (matchDoc.category === 'planning' && onCreateLinkedNoteForEntity) {
@@ -765,6 +800,13 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
       onSelectNote(created.id);
     }
   };
+
+  const isCurrentSelectionPlanning = Boolean(
+    activeNote?.linkedEntity || activeUniversalResult?.doc.category === 'planning'
+  );
+  const showEmbeddedTimeline = Boolean(
+    renderGanttTimeline && detailPaneMode === 'timeline' && isCurrentSelectionPlanning
+  );
 
   const showSearchBanner = Boolean(
     universalSearchState &&
@@ -795,6 +837,22 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
               setActiveMatchIdx(0);
               setSearchScrollSeq((n) => n + 1);
             }
+            const clickedNote = notes.find((n) => n.id === id);
+            if (clickedNote?.linkedEntity) {
+              onSelectPlanningEntity?.({
+                type: clickedNote.linkedEntity.entityType,
+                id: clickedNote.linkedEntity.entityId,
+              });
+              if (
+                organizationMode === 'hierarchy' &&
+                searchQuery.trim().length > 0 &&
+                renderGanttTimeline
+              ) {
+                setDetailPaneMode('timeline');
+              }
+            } else {
+              setDetailPaneMode('note');
+            }
             onSelectNote(id);
           }}
           onCreateNote={onCreateNote}
@@ -821,6 +879,8 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
           width={sidebarWidth}
           onChangeWidth={setSidebarWidth}
           searchInputRef={searchInputRef}
+          structuredFilters={structuredFilters}
+          onChangeStructuredFilters={onChangeStructuredFilters}
           universalSearch={
             universalSearchState
               ? {
@@ -851,6 +911,39 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
         {/* Top Note Utility Bar */}
         <div className="shrink-0 h-11 px-4 border-b border-[#EAEAE5] dark:border-white/[0.06] flex items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 min-w-0">
+            {renderGanttTimeline && isCurrentSelectionPlanning && (
+              <div
+                data-testid="notes-detail-mode-toggle"
+                className="inline-flex items-center p-0.5 rounded-[6px] bg-black/[0.045] dark:bg-[#262625] border border-black/[0.05] dark:border-white/[0.06] text-[11px] shrink-0"
+              >
+                <button
+                  type="button"
+                  data-testid="notes-detail-mode-timeline"
+                  aria-pressed={showEmbeddedTimeline}
+                  onClick={() => setDetailPaneMode('timeline')}
+                  className={`px-2 py-0.5 rounded-[4px] transition cursor-pointer ${
+                    showEmbeddedTimeline
+                      ? 'bg-white dark:bg-[#343432] text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-2xs'
+                      : 'text-[#6B6B66] dark:text-[#989792] hover:text-[#191918] dark:hover:text-[#ECECE9]'
+                  }`}
+                >
+                  Cronograma
+                </button>
+                <button
+                  type="button"
+                  data-testid="notes-detail-mode-note"
+                  aria-pressed={!showEmbeddedTimeline}
+                  onClick={() => setDetailPaneMode('note')}
+                  className={`px-2 py-0.5 rounded-[4px] transition cursor-pointer ${
+                    !showEmbeddedTimeline
+                      ? 'bg-white dark:bg-[#343432] text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-2xs'
+                      : 'text-[#6B6B66] dark:text-[#989792] hover:text-[#191918] dark:hover:text-[#ECECE9]'
+                  }`}
+                >
+                  Nota
+                </button>
+              </div>
+            )}
             {(sidebarCollapsed || focusMode) && (
               <button
                 type="button"
@@ -1327,6 +1420,16 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
           )}
         </div>
 
+        {/* Embedded Gantt Timeline (reuses GanttWorkspace 100%) vs Live Note Editor */}
+        {showEmbeddedTimeline && renderGanttTimeline ? (
+          <div
+            data-testid="notes-embedded-gantt-pane"
+            className="flex-1 min-h-0 flex flex-col overflow-hidden"
+          >
+            {renderGanttTimeline()}
+          </div>
+        ) : (
+        <>
         {/* Contextual Universal Search Occurrence Navigator + Metadata + Calendar Card */}
         {showSearchBanner && universalSearchState && (
           <SearchContextBanner
@@ -1675,6 +1778,8 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
             </div>
           )}
         </div>
+        </>
+        )}
       </section>
 
       {/* Soft-delete Undo Toast */}

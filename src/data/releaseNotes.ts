@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.72.0',
+    date: '17 Dic 2026',
+    title: 'Cronología Gantt reutilizada en el panel derecho de Notas (Jerarquía) con conmutador Cronograma | Nota',
+    isLatest: true,
+    features: [
+      'Añadido modo embeddedInNotes (viewFormat=\'gantt\', showTable=false) y filtros estructurados externos en GanttWorkspace sin duplicar código',
+      'Conmutador Cronograma | Nota en FreeNotesPage que muestra por defecto la cronología Gantt al buscar resultados de Planificación en Jerarquía (manteniendo el editor para notas libres)',
+      'Filtros avanzados (Tipo, Release, Plataforma, Equipo, Alerta) sincronizados desde App.tsx entre el panel izquierdo de Notas y el Gantt embebido',
+    ],
+  },
+  {
     version: '1.71.2',
     date: '16 Dic 2026',
     title: 'Mostrar texto completo sin recortes en las diferencias de importación',
-    isLatest: true,
     features: [
       'Eliminado truncateText en importPreviewEngine.ts para que Título y Contenido muestren siempre el texto íntegro antes y después',
       'Sustituido truncate/break-all por whitespace-pre-wrap break-words en ImportPreviewModal.tsx para mostrar las diferencias completas sin recortes',

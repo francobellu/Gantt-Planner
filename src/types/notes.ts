@@ -10,6 +10,22 @@ export type FreeNotesOrganizationMode = 'list' | 'hierarchy';
 export type FreeNotesHierarchySize = 'sm' | 'md' | 'lg';
 export type FreeNotesHierarchyStyle = 'plan' | 'compact';
 
+export interface NotesStructuredFilters {
+  type: 'all' | 'RELEASE' | 'PROYECTO' | 'TAREA' | 'HITO';
+  releaseId: string;
+  platform: 'all' | 'iOS' | 'Android' | 'iOS/Android';
+  alertLevel: 'all' | 0 | 1 | 2 | 3;
+  team: string;
+}
+
+export const DEFAULT_NOTES_STRUCTURED_FILTERS: NotesStructuredFilters = {
+  type: 'all',
+  releaseId: 'all',
+  platform: 'all',
+  alertLevel: 'all',
+  team: 'all',
+};
+
 /** Shared pixel row heights for S / M / L across Planificación, Cronograma and Notas */
 export const HIERARCHY_ROW_HEIGHT_PX: Record<FreeNotesHierarchySize, number> = {
   sm: 36,

@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { BooleanSearchInput, BooleanSyntaxBadges } from '../BooleanSearchInput';
 import {
+  DEFAULT_NOTES_STRUCTURED_FILTERS,
   FREE_NOTES_HIERARCHY_SIZE_STORAGE_KEY,
   FREE_NOTES_HIERARCHY_STYLE_STORAGE_KEY,
   HIERARCHY_ROW_HEIGHT_PX,
@@ -43,6 +44,7 @@ import {
   type FreeNotesHierarchyStyle,
   type FreeNotesOrganizationMode,
   type FreeNoteTemplate,
+  type NotesStructuredFilters,
 } from '../../types/notes';
 import { PROJECT_COLORS, type TaskColor } from '../../types/gantt';
 import { getProjectAccent, PROJECT_ACCENT_COLORS } from '../../utils/themeTokens';
@@ -188,6 +190,8 @@ export interface NotionNotesSidebarProps {
   searchInputRef: React.RefObject<HTMLInputElement>;
   universalSearch?: UnifiedSidebarSearchProps | null;
   initialShowAdvancedFilters?: boolean;
+  structuredFilters?: NotesStructuredFilters;
+  onChangeStructuredFilters?: (next: NotesStructuredFilters) => void;
 }
 
 const MIN_SIDEBAR_WIDTH = 216;
@@ -265,6 +269,8 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   searchInputRef,
   universalSearch,
   initialShowAdvancedFilters = false,
+  structuredFilters: controlledStructuredFilters,
+  onChangeStructuredFilters,
 }) => {
   const [quickTab, setQuickTab] = useState<QuickTab>('all');
   const [showFolderStrip, setShowFolderStrip] = useState<boolean>(selectedFolder !== 'all');
@@ -330,11 +336,27 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     position?: 'before' | 'after';
   } | null>(null);
   const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(initialShowAdvancedFilters);
-  const [filterType, setFilterType] = useState<'all' | 'RELEASE' | 'PROYECTO' | 'TAREA' | 'HITO'>('all');
-  const [filterRelease, setFilterRelease] = useState<string>('all');
-  const [filterPlatform, setFilterPlatform] = useState<'all' | 'iOS' | 'Android' | 'iOS/Android'>('all');
-  const [filterAlert, setFilterAlert] = useState<'all' | 0 | 1 | 2 | 3>('all');
-  const [filterTeam, setFilterTeam] = useState<string>('all');
+  const [localStructuredFilters, setLocalStructuredFilters] = useState<NotesStructuredFilters>(
+    DEFAULT_NOTES_STRUCTURED_FILTERS
+  );
+  const activeStructuredFilters = controlledStructuredFilters ?? localStructuredFilters;
+  const updateStructuredFilters = (patch: Partial<NotesStructuredFilters>) => {
+    const next: NotesStructuredFilters = { ...activeStructuredFilters, ...patch };
+    setLocalStructuredFilters(next);
+    onChangeStructuredFilters?.(next);
+  };
+  const filterType = activeStructuredFilters.type;
+  const setFilterType = (type: NotesStructuredFilters['type']) => updateStructuredFilters({ type });
+  const filterRelease = activeStructuredFilters.releaseId;
+  const setFilterRelease = (releaseId: string) => updateStructuredFilters({ releaseId });
+  const filterPlatform = activeStructuredFilters.platform;
+  const setFilterPlatform = (platform: NotesStructuredFilters['platform']) =>
+    updateStructuredFilters({ platform });
+  const filterAlert = activeStructuredFilters.alertLevel;
+  const setFilterAlert = (alertLevel: NotesStructuredFilters['alertLevel']) =>
+    updateStructuredFilters({ alertLevel });
+  const filterTeam = activeStructuredFilters.team;
+  const setFilterTeam = (team: string) => updateStructuredFilters({ team });
   const advancedFiltersRef = useRef<HTMLDivElement | null>(null);
 
   const activeStructuredFiltersCount =
@@ -345,11 +367,8 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     (filterTeam !== 'all' ? 1 : 0);
 
   const clearStructuredFilters = () => {
-    setFilterType('all');
-    setFilterRelease('all');
-    setFilterPlatform('all');
-    setFilterAlert('all');
-    setFilterTeam('all');
+    setLocalStructuredFilters(DEFAULT_NOTES_STRUCTURED_FILTERS);
+    onChangeStructuredFilters?.(DEFAULT_NOTES_STRUCTURED_FILTERS);
   };
 
   useEffect(() => {

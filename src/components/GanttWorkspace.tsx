@@ -365,6 +365,12 @@ interface GanttWorkspaceProps {
   initialSearchQuery?: string;
   sharedSearchQuery?: string;
   onChangeSharedSearchQuery?: (query: string) => void;
+  embeddedInNotes?: boolean;
+  externalTypeFilter?: UnifiedRowTypeFilter;
+  externalReleaseFilter?: string;
+  externalPlatformFilter?: 'all' | ProjectPlatform;
+  externalAlertFilter?: 'all' | ProjectAlertLevel;
+  externalTeamFilter?: string;
   initialExcludeQuery?: string;
   initialAlertFilter?: 'all' | ProjectAlertLevel;
   initialTypeFilter?: UnifiedRowTypeFilter;
@@ -797,6 +803,12 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   initialSearchQuery = '',
   sharedSearchQuery,
   onChangeSharedSearchQuery,
+  embeddedInNotes = false,
+  externalTypeFilter,
+  externalReleaseFilter,
+  externalPlatformFilter,
+  externalAlertFilter,
+  externalTeamFilter,
   initialExcludeQuery = '',
   initialAlertFilter = 'all',
   initialTypeFilter = 'all',
@@ -888,19 +900,25 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     ...(persistedState?.searchFields || {}),
     ...(initialSearchFields || {}),
   }));
-  const [tableTypeFilter, setTableTypeFilter] = useState<UnifiedRowTypeFilter>(
+  const [localTableTypeFilter, setTableTypeFilter] = useState<UnifiedRowTypeFilter>(
     initialTypeFilter !== 'all'
       ? initialTypeFilter
       : persistedState?.tableTypeFilter ?? 'all'
   );
-  const [tableReleaseFilter, setTableReleaseFilter] = useState<string>(
+  const tableTypeFilter =
+    externalTypeFilter !== undefined ? externalTypeFilter : localTableTypeFilter;
+  const [localTableReleaseFilter, setTableReleaseFilter] = useState<string>(
     initialReleaseFilter !== 'all'
       ? initialReleaseFilter
       : persistedState?.tableReleaseFilter ?? 'all'
   );
-  const [tableTeamFilter, setTableTeamFilter] = useState<string>(
+  const tableReleaseFilter =
+    externalReleaseFilter !== undefined ? externalReleaseFilter : localTableReleaseFilter;
+  const [localTableTeamFilter, setTableTeamFilter] = useState<string>(
     persistedState?.tableTeamFilter ?? 'all'
   );
+  const tableTeamFilter =
+    externalTeamFilter !== undefined ? externalTeamFilter : localTableTeamFilter;
   const [tableTagFilter, setTableTagFilter] = useState<string>(
     persistedState?.tableTagFilter ?? 'all'
   );
@@ -910,14 +928,18 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   const availableTeams = useMemo(() => collectAvailableTeams(items), [items]);
   const availableTags = useMemo(() => collectAllTags(projects, items), [projects, items]);
 
-  const [tablePlatformFilter, setTablePlatformFilter] = useState<'all' | ProjectPlatform>(
+  const [localTablePlatformFilter, setTablePlatformFilter] = useState<'all' | ProjectPlatform>(
     persistedState?.tablePlatformFilter ?? 'all'
   );
-  const [tableAlertFilter, setTableAlertFilter] = useState<'all' | ProjectAlertLevel>(
+  const tablePlatformFilter =
+    externalPlatformFilter !== undefined ? externalPlatformFilter : localTablePlatformFilter;
+  const [localTableAlertFilter, setTableAlertFilter] = useState<'all' | ProjectAlertLevel>(
     initialAlertFilter !== 'all'
       ? initialAlertFilter
       : persistedState?.tableAlertFilter ?? 'all'
   );
+  const tableAlertFilter =
+    externalAlertFilter !== undefined ? externalAlertFilter : localTableAlertFilter;
 
   const activePlatformFilter: 'all' | ProjectPlatform =
     tablePlatformFilter !== 'all'
@@ -7154,6 +7176,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       data-testid="gantt-workspace-root"
       data-view-format={viewFormat}
       data-layout-mode={layoutMode}
+      data-embedded-in-notes={embeddedInNotes ? 'true' : undefined}
       className="flex flex-col flex-1 w-full min-h-0 bg-white dark:bg-[#0C0C09] rounded-none border-0 shadow-none overflow-hidden"
     >
       {/* Barra de Herramientas Unificada (altura mínima 42px; se adapta sin recortar cuando hay poco ancho) */}
@@ -7163,6 +7186,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         className="min-h-[42px] py-1 px-3 bg-[#F4F4F1] dark:bg-zinc-900 border-b border-[#0C0C09] dark:border-zinc-800 flex items-center justify-between flex-wrap shrink-0 select-none gap-2 z-40"
       >
         {/* Left Side: Ping-Pong Layout Switcher (Tabla ↔ Dividida ↔ Cronograma) & Unified Search / Filter Bar */}
+        {!embeddedInNotes ? (
         <div className="flex items-center gap-2 min-w-0 flex-1 flex-nowrap">
           {(() => {
             const layoutMeta =
@@ -7295,10 +7319,21 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             }}
           />
         </div>
+        ) : (
+          <div className="flex items-center gap-2 min-w-0 text-[11px] font-mono text-[#6B6B66] dark:text-zinc-400">
+            <span className="font-semibold text-[#0C0C09] dark:text-zinc-100">Cronograma Gantt</span>
+            {tableSearchQuery.trim() && (
+              <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 truncate max-w-[180px]">
+                «{tableSearchQuery.trim()}»
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Right Side: Unified Columns/Presets Picker + Mode-Specific Controls */}
         <div className="flex items-center gap-1.5 shrink-0">
           {/* Unified Column & Preset Picker (works in BOTH Tabla and Cronograma!) */}
+          {!embeddedInNotes && (
           <div ref={columnsMenuRef} className="relative" data-dropdown-container="true">
             <button
               type="button"
@@ -7480,6 +7515,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               </div>
             )}
           </div>
+          )}
 
           {/* Multiline toggle in Tabla format */}
           {viewFormat === 'table' && (
@@ -7526,6 +7562,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           </div>
 
           {/* Synchronized Hierarchy Style (Plan / Compacto) & Size (S / M / L) controls — visible in BOTH Planificación (Tabla) and Cronograma (Gantt) */}
+          {!embeddedInNotes && (
           <div
             data-testid="gantt-hierarchy-display-controls"
             data-hierarchy-style={hierarchyStyle}
@@ -7582,6 +7619,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               ))}
             </div>
           </div>
+          )}
 
           {/* 2-5. Controles específicos del Timeline (solo en formato Cronograma) */}
           {viewFormat === 'gantt' && (

@@ -4509,7 +4509,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.71.2', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.72.0', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5324,7 +5324,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.71.2', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.72.0', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5498,7 +5498,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.71.2', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.72.0', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6022,8 +6022,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.71.2
-  assert.equal(pkg.version, '1.71.2', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.72.0
+  assert.equal(pkg.version, '1.72.0', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6113,7 +6113,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.71.2', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.72.0', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6177,7 +6177,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.71.2') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.71.2');
+    assert.ok(settingsHtml.includes('v1.72.0') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.72.0');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6313,14 +6313,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.71.2');
+    assert.strictEqual(mod.APP_VERSION, '1.72.0');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.71.2', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.72.0', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.71.2 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.72.0 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -8065,7 +8065,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.71.2', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.72.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8266,7 +8266,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.71.2', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.72.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8347,8 +8347,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.71.2 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.71.2 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.72.0 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.72.0 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8359,7 +8359,7 @@ test('Test 75: v1.71.2 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.71.2', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.72.0', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8421,9 +8421,9 @@ test('Test 75: v1.71.2 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.71.2', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.71.2', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.71.2 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.72.0', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.72.0', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.72.0 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8620,7 +8620,7 @@ test('Test 75: v1.71.2 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.71.2 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.72.0 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -20133,7 +20133,7 @@ test('Name editing preserves trailing spaces/empty draft while typing & multi-se
     // 3. Second click on a selected bar closes the right details panel cleanly
     const appSrc = await fs.readFile(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
     assert.ok(
-      appSrc.includes("else if (rightSidebarTab === 'details') {\n                  setShowCommitsSidebar(false);"),
+      /else if \(rightSidebarTab === 'details'\) \{\s*setShowCommitsSidebar\(false\);/.test(appSrc),
       'Deselecting an entity must close the right sidebar when viewing Details'
     );
     assert.ok(
@@ -21707,5 +21707,150 @@ test('Notes category toggles (independent multi-select in Jerarquía & Lista) an
   } finally {
     await fs.unlink(tmpSearch).catch(() => {});
     await fs.unlink(tmpSidebar).catch(() => {});
+  }
+});
+
+test('Notes Jerarquía embedded Gantt timeline reuses GanttWorkspace (showTable=false) with Cronograma | Nota toggle and synced filters', async () => {
+  const fs = await import('node:fs/promises');
+  const esbuild = await import('esbuild');
+  const React = (await import('react')).default;
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { pathToFileURL } = await import('node:url');
+
+  const suffix = `${process.pid}-${Date.now()}`;
+  const tmpGantt = path.resolve(__dirname, `.tmp-embedded-gantt-${suffix}.mjs`);
+  const tmpNotes = path.resolve(__dirname, `.tmp-notes-embedded-gantt-${suffix}.mjs`);
+  try {
+    await esbuild.build({
+      entryPoints: [path.resolve(__dirname, '../src/components/GanttWorkspace.tsx')],
+      bundle: true,
+      platform: 'node',
+      format: 'esm',
+      outfile: tmpGantt,
+      packages: 'external',
+    });
+    await esbuild.build({
+      entryPoints: [path.resolve(__dirname, '../src/components/FreeNotesPage.tsx')],
+      bundle: true,
+      platform: 'node',
+      format: 'esm',
+      outfile: tmpNotes,
+      packages: 'external',
+    });
+
+    const { GanttWorkspace } = await import(pathToFileURL(tmpGantt).href);
+    const { FreeNotesPage } = await import(pathToFileURL(tmpNotes).href);
+
+    // 1. GanttWorkspace in embeddedInNotes mode renders timeline-only without duplicate search or hierarchy controls
+    const ganttHtml = renderToStaticMarkup(
+      React.createElement(GanttWorkspace, {
+        items: [
+          {
+            id: 't1',
+            projectId: 'p1',
+            type: 'task',
+            name: 'DIGI-23360 Actualización Arxan',
+            startDate: '2026-12-01',
+            endDate: '2026-12-10',
+            duration: 10,
+            progress: 20,
+            dependencies: [],
+            wbs: '1.1',
+          },
+        ],
+        projects: [{ id: 'p1', name: 'HDEV: Arxan', color: 'indigo', releaseId: 'r1' }],
+        releases: [{ id: 'r1', code: 'T_26.12.1', name: 'Diciembre', milestones: [] }],
+        zoom: 'week',
+        dayWidth: 16,
+        sharedSearchQuery: 'arxan',
+        embeddedInNotes: true,
+        viewFormat: 'gantt',
+        showTable: false,
+        onUpdateItem: () => {},
+        onDeleteItem: () => {},
+        onDuplicateItem: () => {},
+        onQuickAdd: () => {},
+        onEditModal: () => {},
+      })
+    );
+    assert.ok(ganttHtml.includes('data-embedded-in-notes="true"'), 'Embedded GanttWorkspace must expose data-embedded-in-notes');
+    assert.ok(ganttHtml.includes('data-layout-mode="timeline"'), 'Embedded GanttWorkspace must run in timeline-only layoutMode');
+    assert.ok(!ganttHtml.includes('data-testid="table-search-input"'), 'Embedded GanttWorkspace must hide redundant search bar');
+    assert.ok(!ganttHtml.includes('data-testid="gantt-hierarchy-display-controls"'), 'Embedded GanttWorkspace must hide redundant hierarchy controls');
+
+    // 2. FreeNotesPage defaults to Cronograma timeline pane when searching in Jerarquía on a planning note
+    const planningNote = {
+      id: 'note-t1',
+      title: 'DIGI-23360 Actualización Arxan',
+      contentHtml: '<p>Detalle Arxan</p>',
+      folder: 'Seguimiento',
+      tags: [],
+      linkedEntity: { entityType: 'task', entityId: 't1', code: 'DIGI-23360' },
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    const notesTimelineHtml = renderToStaticMarkup(
+      React.createElement(FreeNotesPage, {
+        notes: [planningNote],
+        activeNoteId: planningNote.id,
+        onSelectNote: () => {},
+        onCreateNote: () => planningNote,
+        onUpdateNote: () => {},
+        onDuplicateNote: () => {},
+        onDeleteNote: () => {},
+        onTogglePinNote: () => {},
+        mentionCandidates: [],
+        onClickMention: () => {},
+        onBackToGantt: () => {},
+        sharedSearchQuery: 'arxan',
+        persistedState: { organizationMode: 'hierarchy' },
+        renderGanttTimeline: () => React.createElement('div', { 'data-testid': 'mock-reused-gantt' }, 'Gantt'),
+      })
+    );
+    assert.ok(notesTimelineHtml.includes('data-testid="notes-detail-mode-toggle"'), 'Planning note must render Cronograma | Nota toggle');
+    assert.ok(notesTimelineHtml.includes('data-testid="notes-embedded-gantt-pane"'), 'Jerarquía search on planning note must default to embedded Gantt pane');
+    assert.ok(notesTimelineHtml.includes('data-testid="mock-reused-gantt"'), 'Embedded Gantt pane must render the reused GanttWorkspace slot');
+
+    // 3. Free note (not linked to planning) keeps live note editor even when renderGanttTimeline is supplied
+    const freeNote = {
+      id: 'note-free-1',
+      title: 'Nota libre Arxan',
+      contentHtml: '<p>Texto libre</p>',
+      folder: 'General',
+      tags: [],
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    const freeNoteHtml = renderToStaticMarkup(
+      React.createElement(FreeNotesPage, {
+        notes: [freeNote],
+        activeNoteId: freeNote.id,
+        onSelectNote: () => {},
+        onCreateNote: () => freeNote,
+        onUpdateNote: () => {},
+        onDuplicateNote: () => {},
+        onDeleteNote: () => {},
+        onTogglePinNote: () => {},
+        mentionCandidates: [],
+        onClickMention: () => {},
+        onBackToGantt: () => {},
+        sharedSearchQuery: 'arxan',
+        persistedState: { organizationMode: 'hierarchy' },
+        renderGanttTimeline: () => React.createElement('div', { 'data-testid': 'mock-reused-gantt' }, 'Gantt'),
+      })
+    );
+    assert.ok(!freeNoteHtml.includes('data-testid="notes-embedded-gantt-pane"'), 'Free note must render note editor, not Gantt pane');
+
+    // 4. App.tsx reuses renderGanttWorkspace in FreeNotesPage without duplicating Gantt logic
+    const appSrc = await fs.readFile(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
+    assert.ok(
+      appSrc.includes('renderGanttWorkspace') &&
+        appSrc.includes('embeddedInNotes: true') &&
+        appSrc.includes('showTable: false'),
+      'App.tsx must reuse renderGanttWorkspace for the embedded Gantt timeline in Notes'
+    );
+  } finally {
+    await fs.unlink(tmpGantt).catch(() => {});
+    await fs.unlink(tmpNotes).catch(() => {});
   }
 });
