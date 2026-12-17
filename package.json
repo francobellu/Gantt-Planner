@@ -1,7 +1,7 @@
 {
   "name": "gantt-planner",
   "private": true,
-  "version": "1.73.0",
+  "version": "1.74.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,6 +9,7 @@
     "prepare": "git config core.hooksPath .githooks || true",
     "test": "node --test tests/ganttEngine.test.mjs",
     "test:e2e": "playwright test",
+    "docs:glossary": "node scripts/capture-ui-glossary.mjs",
     "version:patch": "node scripts/bump-version.mjs patch",
     "version:minor": "node scripts/bump-version.mjs minor",
     "version:major": "node scripts/bump-version.mjs major",

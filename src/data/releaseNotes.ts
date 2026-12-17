@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.74.0',
+    date: '17 Dic 2026',
+    title: 'Glosario visual completo con capturas de los 41 elementos de UI',
+    isLatest: true,
+    features: [
+      'Añade docs/UI_GLOSSARY.md con capturas reales PNG de cada uno de los 41 elementos de la interfaz en docs/ui-glossary/images/ y el script reproducible scripts/capture-ui-glossary.mjs (npm run docs:glossary)',
+    ],
+  },
+  {
     version: '1.73.0',
     date: '17 Dic 2026',
     title: 'Conmutador Todos en Notas y suite E2E Playwright',
-    isLatest: true,
     features: [
       'Convierte el botón Todos de la Página de Notas en un conmutador real con estado vacío limpio',
       'añade suite E2E smoke con Playwright (5 flujos críticos en Chromium via npm run test:e2e)',
