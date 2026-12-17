@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.72.4',
+    date: '17 Dic 2026',
+    title: 'Glosario oficial de elementos de UI',
+    isLatest: true,
+    features: [
+      'Añade a AGENTS.md el glosario oficial de elementos de UI y el esquema visual ASCII de la interfaz como referencia compartida',
+    ],
+  },
+  {
     version: '1.72.3',
     date: '17 Dic 2026',
     title: 'Persistir el estado de los botones de Jerarquía en Notas al cambiar de vista',
-    isLatest: true,
     features: [
       'Guardados y restaurados enabledCategories (Todos/Planif./Notas/Calend.) y detailPaneMode (Cronograma/Nota) en FreeNotesViewStateSnapshot para que no se reinicien al navegar entre Planificación y Notas',
     ],
