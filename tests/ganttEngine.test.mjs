@@ -22067,3 +22067,270 @@ test('createdAt metadata on projects/tasks (sanitize, import, Inspector) and cle
     await fs.unlink(tmpSidebar).catch(() => {});
   }
 });
+
+test('Notes "Todos" category pill acts as a true toggle switch (all on <-> all off) without falling back to all 3 when empty', async () => {
+  const fs = await import('node:fs/promises');
+  const esbuild = await import('esbuild');
+  const React = (await import('react')).default;
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { pathToFileURL } = await import('node:url');
+
+  const suffix = `${process.pid}-${Date.now()}`;
+  const tmpSearch = path.resolve(__dirname, `.tmp-todos-toggle-search-${suffix}.mjs`);
+  const tmpSidebar = path.resolve(__dirname, `.tmp-todos-toggle-sidebar-${suffix}.mjs`);
+  const tmpNotesPage = path.resolve(__dirname, `.tmp-todos-toggle-page-${suffix}.mjs`);
+  try {
+    await Promise.all([
+      esbuild.build({
+        entryPoints: [path.resolve(__dirname, '../src/utils/universalSearchEngine.ts')],
+        bundle: true,
+        platform: 'node',
+        format: 'esm',
+        outfile: tmpSearch,
+        packages: 'external',
+      }),
+      esbuild.build({
+        entryPoints: [path.resolve(__dirname, '../src/components/notes/NotionNotesSidebar.tsx')],
+        bundle: true,
+        platform: 'node',
+        format: 'esm',
+        outfile: tmpSidebar,
+        packages: 'external',
+      }),
+      esbuild.build({
+        entryPoints: [path.resolve(__dirname, '../src/components/FreeNotesPage.tsx')],
+        bundle: true,
+        platform: 'node',
+        format: 'esm',
+        outfile: tmpNotesPage,
+        packages: 'external',
+      }),
+    ]);
+
+    const searchMod = await import(pathToFileURL(tmpSearch).href);
+    const { NotionNotesSidebar } = await import(pathToFileURL(tmpSidebar).href);
+    const { FreeNotesPage } = await import(pathToFileURL(tmpNotesPage).href);
+
+    // 1. Pure state transitions for toggleUniversalSearchCategory
+    const all3 = ['planning', 'notes', 'calendar'];
+    assert.deepEqual(
+      searchMod.toggleUniversalSearchCategory(all3, 'all'),
+      [],
+      'Clicking Todos when all 3 are active must turn all off ([])'
+    );
+    assert.deepEqual(
+      searchMod.toggleUniversalSearchCategory([], 'all'),
+      all3,
+      'Clicking Todos when 0 are active must turn all 3 on'
+    );
+    assert.deepEqual(
+      searchMod.toggleUniversalSearchCategory(['notes'], 'all'),
+      all3,
+      'Clicking Todos when 1 category is active must turn all 3 on'
+    );
+    assert.deepEqual(
+      searchMod.toggleUniversalSearchCategory(['planning', 'calendar'], 'all'),
+      all3,
+      'Clicking Todos when 2 categories are active must turn all 3 on'
+    );
+    assert.deepEqual(
+      searchMod.toggleUniversalSearchCategory([], 'notes'),
+      ['notes'],
+      'Clicking an individual pill while 0 are active must turn just that one on'
+    );
+    assert.deepEqual(
+      searchMod.toggleUniversalSearchCategory([], 'planning'),
+      ['planning'],
+      'Clicking Planif. while 0 are active must turn just planning on'
+    );
+    assert.deepEqual(
+      searchMod.toggleUniversalSearchCategory(['notes'], 'notes'),
+      [],
+      'Turning off the last active individual pill must yield [] instead of resetting to all 3'
+    );
+
+    // 2. executeUniversalSearch with [] must return 0 results while preserving countsByCategory
+    const sampleDocs = searchMod.buildUniversalSearchIndex({
+      notes: [
+        {
+          id: 'n-free',
+          title: 'Nota libre',
+          contentHtml: '<p>Contenido libre</p>',
+          folder: 'General',
+          tags: [],
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+      projects: [{ id: 'p1', name: 'Proyecto Alpha', color: 'indigo' }],
+      items: [],
+      releases: [],
+      calendarEntries: [],
+    });
+    const emptySearchRes = searchMod.executeUniversalSearch(sampleDocs, '', []);
+    assert.equal(emptySearchRes.results.length, 0, 'executeUniversalSearch with [] must return 0 results');
+    assert.equal(emptySearchRes.totalOccurrences, 0);
+    assert.ok(emptySearchRes.countsByCategory.all >= 2, 'countsByCategory must still reflect total docs per category');
+    assert.equal(emptySearchRes.countsByCategory.planning, 1);
+    assert.equal(emptySearchRes.countsByCategory.notes, 1);
+
+    // 3. NotionNotesSidebar SSR with enabledCategories=[] in Jerarquía & Lista modes
+    const freeNote = {
+      id: 'n-free',
+      title: 'Nota libre',
+      contentHtml: '<p>Contenido</p>',
+      folder: 'General',
+      tags: [],
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    const baseSidebarProps = {
+      notes: [freeNote],
+      filteredNotes: [freeNote],
+      activeNote: freeNote,
+      searchQuery: '',
+      onChangeSearchQuery: () => {},
+      selectedFolder: 'all',
+      onChangeSelectedFolder: () => {},
+      foldersList: ['General'],
+      onSelectNote: () => {},
+      onCreateNote: () => freeNote,
+      onCreateSubpage: () => {},
+      onReparentNote: () => {},
+      onDeleteNote: () => {},
+      onDuplicateNote: () => {},
+      onTogglePinNote: () => {},
+      onCollapseSidebar: () => {},
+      onBackToGantt: () => {},
+      width: 340,
+      onChangeWidth: () => {},
+      searchInputRef: { current: null },
+      planHierarchy: {
+        releases: [],
+        projects: [{ id: 'p1', name: 'Proyecto Alpha', color: 'indigo' }],
+        items: [],
+      },
+      universalSearch: {
+        parsed: searchMod.parseBooleanSearchQuery(''),
+        category: 'all',
+        enabledCategories: [],
+        onChangeCategory: () => {},
+        onToggleCategory: () => {},
+        countsByCategory: { all: 2, planning: 1, notes: 1, calendar: 0 },
+        results: sampleDocs.map((doc) => ({
+          doc,
+          matchCount: 0,
+          firstMatch: null,
+          matches: [],
+          snippetBefore: '',
+          snippetMatch: '',
+          snippetAfter: '',
+          score: 0,
+        })),
+        totalOccurrences: 0,
+        selectedDocId: null,
+        onSelectResult: () => {},
+        onCreateNoteFromQuery: () => {},
+      },
+    };
+
+    const hierEmptyHtml = renderToStaticMarkup(
+      React.createElement(NotionNotesSidebar, {
+        ...baseSidebarProps,
+        organizationMode: 'hierarchy',
+      })
+    );
+    for (const catId of ['all', 'planning', 'notes', 'calendar']) {
+      const btnMatch = hierEmptyHtml.match(
+        new RegExp(`<button[^>]*aria-pressed="(true|false)"[^>]*data-testid="universal-search-cat-${catId}"`)
+      );
+      assert.ok(btnMatch, `Pill ${catId} must render`);
+      assert.equal(btnMatch[1], 'false', `Pill ${catId} must be inactive (aria-pressed="false") when enabledCategories=[]`);
+    }
+    assert.ok(
+      hierEmptyHtml.includes('data-testid="universal-search-empty-categories"') &&
+        hierEmptyHtml.includes('Ninguna categoría activa'),
+      'Jerarquía mode must show clean empty state when 0 categories are active'
+    );
+    assert.ok(
+      !hierEmptyHtml.includes('notes-hierarchy-project-toggle-p1'),
+      'Jerarquía mode must not render planning rows when enabledCategories=[]'
+    );
+    assert.ok(
+      hierEmptyHtml.includes('title="Activar todas las categorías"'),
+      'Todos pill tooltip must offer activating all categories when inactive'
+    );
+
+    const listEmptyHtml = renderToStaticMarkup(
+      React.createElement(NotionNotesSidebar, {
+        ...baseSidebarProps,
+        organizationMode: 'list',
+      })
+    );
+    assert.ok(
+      listEmptyHtml.includes('data-testid="universal-search-empty-categories"') &&
+        listEmptyHtml.includes('Ninguna categoría activa'),
+      'Lista mode must show clean empty state when 0 categories are active'
+    );
+    assert.ok(
+      listEmptyHtml.includes('0 elems.'),
+      'Lista mode summary count must show 0 elems. when enabledCategories=[]'
+    );
+
+    const allOnHtml = renderToStaticMarkup(
+      React.createElement(NotionNotesSidebar, {
+        ...baseSidebarProps,
+        organizationMode: 'hierarchy',
+        universalSearch: {
+          ...baseSidebarProps.universalSearch,
+          enabledCategories: all3,
+        },
+      })
+    );
+    for (const catId of ['all', 'planning', 'notes', 'calendar']) {
+      const btnMatch = allOnHtml.match(
+        new RegExp(`<button[^>]*aria-pressed="(true|false)"[^>]*data-testid="universal-search-cat-${catId}"`)
+      );
+      assert.ok(btnMatch, `Pill ${catId} must render when all active`);
+      assert.equal(btnMatch[1], 'true', `Pill ${catId} must be active (aria-pressed="true") when all 3 are enabled`);
+    }
+    assert.ok(
+      allOnHtml.includes('title="Desactivar todas las categorías"'),
+      'Todos pill tooltip must offer deactivating all categories when all 3 are active'
+    );
+
+    // 4. FreeNotesPage preserves [] from both initialEnabledCategories and persistedState without fallback
+    const pageEmptyHtml = renderToStaticMarkup(
+      React.createElement(FreeNotesPage, {
+        notes: [freeNote],
+        activeNoteId: freeNote.id,
+        onSelectNote: () => {},
+        onCreateNote: () => freeNote,
+        onUpdateNote: () => {},
+        onDuplicateNote: () => {},
+        onDeleteNote: () => {},
+        onTogglePinNote: () => {},
+        mentionCandidates: [],
+        onClickMention: () => {},
+        onBackToGantt: () => {},
+        universalSearchDocs: sampleDocs,
+        persistedState: {
+          organizationMode: 'list',
+          enabledCategories: [],
+        },
+      })
+    );
+    assert.ok(
+      pageEmptyHtml.includes('data-testid="universal-search-empty-categories"'),
+      'FreeNotesPage must preserve persistedState.enabledCategories=[] without falling back to all 3'
+    );
+    const pageAllBtn = pageEmptyHtml.match(
+      /<button[^>]*aria-pressed="(true|false)"[^>]*data-testid="universal-search-cat-all"/
+    );
+    assert.ok(pageAllBtn && pageAllBtn[1] === 'false', 'FreeNotesPage Todos pill must be inactive when persistedState.enabledCategories=[]');
+  } finally {
+    await fs.unlink(tmpSearch).catch(() => {});
+    await fs.unlink(tmpSidebar).catch(() => {});
+    await fs.unlink(tmpNotesPage).catch(() => {});
+  }
+});

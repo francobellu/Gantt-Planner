@@ -69,6 +69,7 @@ import { detectHashtagsInText } from '../utils/dateDetector';
 import {
   ALL_UNIVERSAL_SEARCH_CATEGORIES,
   executeUniversalSearch,
+  toggleUniversalSearchCategory,
   type SearchPositiveTerm,
   type UniversalSearchCategory,
   type UniversalSearchDocument,
@@ -222,10 +223,10 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const [copyToast, setCopyToast] = useState<string | null>(null);
   const [deletedUndoNote, setDeletedUndoNote] = useState<FreeNote | null>(null);
   const [enabledCategories, setEnabledCategories] = useState<UniversalSearchSourceCategory[]>(() => {
-    if (initialEnabledCategories && initialEnabledCategories.length > 0) {
+    if (Array.isArray(initialEnabledCategories)) {
       return [...initialEnabledCategories];
     }
-    if (persistedState?.enabledCategories && persistedState.enabledCategories.length > 0) {
+    if (Array.isArray(persistedState?.enabledCategories)) {
       return [...persistedState.enabledCategories];
     }
     return [...ALL_UNIVERSAL_SEARCH_CATEGORIES];
@@ -237,18 +238,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     enabledCategories.length === 1 &&
     enabledCategories[0] === 'planning';
   const handleToggleUniversalCategory = useCallback((cat: UniversalSearchCategory) => {
-    if (cat === 'all') {
-      setEnabledCategories([...ALL_UNIVERSAL_SEARCH_CATEGORIES]);
-      return;
-    }
-    setEnabledCategories((prev) => {
-      const has = prev.includes(cat);
-      if (has) {
-        const next = prev.filter((c) => c !== cat);
-        return next.length === 0 ? [...ALL_UNIVERSAL_SEARCH_CATEGORIES] : next;
-      }
-      return [...prev, cat];
-    });
+    setEnabledCategories((prev) => toggleUniversalSearchCategory(prev, cat));
   }, []);
   const [selectedUniversalDocId, setSelectedUniversalDocId] = useState<string | null>(null);
   const [activeMatchIdx, setActiveMatchIdx] = useState(0);

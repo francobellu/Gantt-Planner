@@ -29,6 +29,29 @@ export const ALL_UNIVERSAL_SEARCH_CATEGORIES: readonly UniversalSearchSourceCate
   'calendar',
 ];
 
+/**
+ * Pure toggle transition for the Notes category pills (Todos + Planif. / Notas / Calend.).
+ * - Clicking "all" (Todos) acts as a true switch:
+ *   - When all 3 categories are active -> turns all off ([]).
+ *   - When 0, 1, or 2 categories are active -> turns all 3 on.
+ * - Clicking an individual category toggles only that category independently,
+ *   allowing 0 active categories ([]) without silently resetting to all 3.
+ */
+export function toggleUniversalSearchCategory(
+  current: readonly UniversalSearchSourceCategory[],
+  target: UniversalSearchCategory
+): UniversalSearchSourceCategory[] {
+  const uniqueCurrent = ALL_UNIVERSAL_SEARCH_CATEGORIES.filter((c) => current.includes(c));
+  if (target === 'all') {
+    const allEnabled = uniqueCurrent.length === ALL_UNIVERSAL_SEARCH_CATEGORIES.length;
+    return allEnabled ? [] : [...ALL_UNIVERSAL_SEARCH_CATEGORIES];
+  }
+  if (uniqueCurrent.includes(target)) {
+    return uniqueCurrent.filter((c) => c !== target);
+  }
+  return ALL_UNIVERSAL_SEARCH_CATEGORIES.filter((c) => c === target || uniqueCurrent.includes(c));
+}
+
 export interface UniversalSearchMetadataField {
   label: string;
   value: string;
@@ -836,7 +859,9 @@ export function executeUniversalSearch(
     const allowedSet =
       category instanceof Set ? category : new Set<UniversalSearchSourceCategory>(category);
     filtered =
-      allowedSet.size === 0 || allowedSet.size >= ALL_UNIVERSAL_SEARCH_CATEGORIES.length
+      allowedSet.size === 0
+        ? []
+        : allowedSet.size >= ALL_UNIVERSAL_SEARCH_CATEGORIES.length
         ? matchedAll
         : matchedAll.filter((r) => allowedSet.has(r.doc.category));
   }

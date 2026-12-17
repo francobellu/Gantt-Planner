@@ -713,8 +713,24 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     planMetaMaps,
   ]);
 
+  const activeCategorySet = useMemo(() => {
+    if (!universalSearch) {
+      return new Set<UniversalSearchSourceCategory>(ALL_UNIVERSAL_SEARCH_CATEGORIES);
+    }
+    if (universalSearch.enabledCategories !== undefined) {
+      return new Set<UniversalSearchSourceCategory>(universalSearch.enabledCategories);
+    }
+    return new Set<UniversalSearchSourceCategory>(
+      universalSearch.category === 'all'
+        ? ALL_UNIVERSAL_SEARCH_CATEGORIES
+        : [universalSearch.category]
+    );
+  }, [universalSearch]);
+
+  const noCategoriesActive = Boolean(universalSearch && activeCategorySet.size === 0);
+
   const filteredUniversalResults = useMemo(() => {
-    if (!universalSearch) return [];
+    if (!universalSearch || noCategoriesActive) return [];
     if (activeStructuredFiltersCount === 0) return universalSearch.results;
     return universalSearch.results.filter((res) => {
       const { doc } = res;
@@ -730,6 +746,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     });
   }, [
     universalSearch,
+    noCategoriesActive,
     activeStructuredFiltersCount,
     filterType,
     filterRelease,
@@ -1561,14 +1578,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
             className="px-2.5 pb-2 grid grid-cols-4 gap-1 shrink-0"
           >
             {(() => {
-              const activeSet = new Set<UniversalSearchSourceCategory>(
-                universalSearch.enabledCategories && universalSearch.enabledCategories.length > 0
-                  ? universalSearch.enabledCategories
-                  : universalSearch.category === 'all'
-                  ? ALL_UNIVERSAL_SEARCH_CATEGORIES
-                  : [universalSearch.category]
+              const allEnabled = ALL_UNIVERSAL_SEARCH_CATEGORIES.every((c) =>
+                activeCategorySet.has(c)
               );
-              const allEnabled = ALL_UNIVERSAL_SEARCH_CATEGORIES.every((c) => activeSet.has(c));
               const handleToggle = (catId: UniversalSearchCategory) => {
                 if (universalSearch.onToggleCategory) {
                   universalSearch.onToggleCategory(catId);
@@ -1584,7 +1596,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                   { id: 'calendar', label: 'Calend.' },
                 ] as Array<{ id: UniversalSearchCategory; label: string }>
               ).map((cat) => {
-                const active = cat.id === 'all' ? allEnabled : activeSet.has(cat.id);
+                const active = cat.id === 'all' ? allEnabled : activeCategorySet.has(cat.id);
                 const count = universalSearch.countsByCategory[cat.id];
                 return (
                   <button
@@ -1595,7 +1607,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                     onClick={() => handleToggle(cat.id)}
                     title={
                       cat.id === 'all'
-                        ? 'Activar todas las categorías'
+                        ? allEnabled
+                          ? 'Desactivar todas las categorías'
+                          : 'Activar todas las categorías'
                         : `Activar o desactivar ${cat.label} independientemente`
                     }
                     className={`px-1.5 py-1 rounded-[5px] text-[10.5px] font-medium flex items-center justify-center gap-1 transition cursor-pointer ${
@@ -1626,29 +1640,61 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
               className="flex-1 overflow-y-auto px-2 pb-3 space-y-1"
             >
               {filteredUniversalResults.length === 0 ? (
-                <div className="px-3 py-8 text-center space-y-3">
-                  <p className="text-xs text-[#6B6B66] dark:text-zinc-400">
-                    Sin resultados para{' '}
-                    <strong className="text-[#191918] dark:text-zinc-100">
-                      &ldquo;{trimmedQuery}&rdquo;
-                    </strong>
-                  </p>
-                  {trimmedQuery && (
+                noCategoriesActive ? (
+                  <div
+                    data-testid="universal-search-empty-categories"
+                    className="px-3 py-8 text-center space-y-2.5"
+                  >
+                    <p className="text-xs font-medium text-[#6B6B66] dark:text-zinc-400">
+                      Ninguna categoría activa
+                    </p>
+                    <p className="text-[11px] text-[#8A8A84] dark:text-zinc-500">
+                      Activa Planif., Notas, Calend. o pulsa Todos para ver elementos.
+                    </p>
                     <button
                       type="button"
-                      data-testid="universal-search-create-note-btn"
+                      data-testid="universal-search-reactivate-all-btn"
                       onClick={() =>
-                        universalSearch.onCreateNoteFromQuery(
-                          trimmedQuery.replace(/^"+|"+$/g, '')
-                        )
+                        universalSearch.onToggleCategory
+                          ? universalSearch.onToggleCategory('all')
+                          : universalSearch.onChangeCategory('all')
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer transition shadow-xs"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] bg-[#191918] dark:bg-[#ECECE9] text-white dark:text-[#191918] text-[11px] font-medium cursor-pointer transition hover:opacity-90"
                     >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Crear nota &ldquo;{trimmedQuery.slice(0, 28)}&rdquo;</span>
+                      <span>Activar todas</span>
                     </button>
-                  )}
-                </div>
+                  </div>
+                ) : (
+                  <div className="px-3 py-8 text-center space-y-3">
+                    <p className="text-xs text-[#6B6B66] dark:text-zinc-400">
+                      {trimmedQuery ? (
+                        <>
+                          Sin resultados para{' '}
+                          <strong className="text-[#191918] dark:text-zinc-100">
+                            &ldquo;{trimmedQuery}&rdquo;
+                          </strong>
+                        </>
+                      ) : (
+                        'Sin resultados'
+                      )}
+                    </p>
+                    {trimmedQuery && (
+                      <button
+                        type="button"
+                        data-testid="universal-search-create-note-btn"
+                        onClick={() =>
+                          universalSearch.onCreateNoteFromQuery(
+                            trimmedQuery.replace(/^"+|"+$/g, '')
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer transition shadow-xs"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Crear nota &ldquo;{trimmedQuery.slice(0, 28)}&rdquo;</span>
+                      </button>
+                    )}
+                  </div>
+                )
               ) : (
                 filteredUniversalResults.map((res) => {
                   const { doc } = res;
@@ -2390,22 +2436,37 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                       );
                     };
 
-                    const activeCatSet = universalSearch
-                      ? new Set<UniversalSearchSourceCategory>(
-                          universalSearch.enabledCategories &&
-                            universalSearch.enabledCategories.length > 0
-                            ? universalSearch.enabledCategories
-                            : universalSearch.category === 'all'
-                            ? ALL_UNIVERSAL_SEARCH_CATEGORIES
-                            : [universalSearch.category]
-                        )
-                      : new Set<UniversalSearchSourceCategory>(ALL_UNIVERSAL_SEARCH_CATEGORIES);
-                    const showPlanningCat = activeCatSet.has('planning');
-                    const showNotesCat = activeCatSet.has('notes');
-                    const showCalendarCat = activeCatSet.has('calendar');
+                    const showPlanningCat = activeCategorySet.has('planning');
+                    const showNotesCat = activeCategorySet.has('notes');
+                    const showCalendarCat = activeCategorySet.has('calendar');
 
                     return (
                       <>
+                        {noCategoriesActive && universalSearch && (
+                          <div
+                            data-testid="universal-search-empty-categories"
+                            className="px-3 py-8 text-center space-y-2.5"
+                          >
+                            <p className="text-xs font-medium text-[#6B6B66] dark:text-zinc-400">
+                              Ninguna categoría activa
+                            </p>
+                            <p className="text-[11px] text-[#8A8A84] dark:text-zinc-500">
+                              Activa Planif., Notas, Calend. o pulsa Todos para ver elementos.
+                            </p>
+                            <button
+                              type="button"
+                              data-testid="universal-search-reactivate-all-btn"
+                              onClick={() =>
+                                universalSearch.onToggleCategory
+                                  ? universalSearch.onToggleCategory('all')
+                                  : universalSearch.onChangeCategory('all')
+                              }
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] bg-[#191918] dark:bg-[#ECECE9] text-white dark:text-[#191918] text-[11px] font-medium cursor-pointer transition hover:opacity-90"
+                            >
+                              <span>Activar todas</span>
+                            </button>
+                          </div>
+                        )}
                         {showPlanningCat &&
                           (hierarchicalGroups.releaseGroups.length > 0 ||
                             hierarchicalGroups.unassignedProjects.length > 0) && (
@@ -2757,6 +2818,30 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                       </>
                     );
                   })()}
+                </div>
+              ) : noCategoriesActive && universalSearch ? (
+                <div
+                  data-testid="universal-search-empty-categories"
+                  className="px-3 py-8 text-center space-y-2.5"
+                >
+                  <p className="text-xs font-medium text-[#6B6B66] dark:text-zinc-400">
+                    Ninguna categoría activa
+                  </p>
+                  <p className="text-[11px] text-[#8A8A84] dark:text-zinc-500">
+                    Activa Planif., Notas, Calend. o pulsa Todos para ver elementos.
+                  </p>
+                  <button
+                    type="button"
+                    data-testid="universal-search-reactivate-all-btn"
+                    onClick={() =>
+                      universalSearch.onToggleCategory
+                        ? universalSearch.onToggleCategory('all')
+                        : universalSearch.onChangeCategory('all')
+                    }
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] bg-[#191918] dark:bg-[#ECECE9] text-white dark:text-[#191918] text-[11px] font-medium cursor-pointer transition hover:opacity-90"
+                  >
+                    <span>Activar todas</span>
+                  </button>
                 </div>
               ) : (
                 <div className="space-y-0.5">
