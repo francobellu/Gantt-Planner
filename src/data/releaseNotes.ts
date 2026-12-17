@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.73.0',
+    date: '17 Dic 2026',
+    title: 'Conmutador Todos en Notas y suite E2E Playwright',
+    isLatest: true,
+    features: [
+      'Convierte el botón Todos de la Página de Notas en un conmutador real con estado vacío limpio',
+      'añade suite E2E smoke con Playwright (5 flujos críticos en Chromium via npm run test:e2e)',
+    ],
+  },
+  {
     version: '1.72.6',
     date: '17 Dic 2026',
     title: 'Regla de verificación e invariantes UI y skill de testing SSR',
-    isLatest: true,
     features: [
       'Añade la skill .agents/skills/gantt-testing-and-ui-verification/SKILL.md para tests SSR/esbuild y verificación en navegador',
       'añade la regla .agents/rules/verification-and-ui-invariants.md con guardrails de verificación factual e invariantes de createdAt y tarjetas de diff en Commits',
