@@ -701,7 +701,10 @@ export function App({
   const handlePersistFreeNotesViewState = (snapshot: FreeNotesViewStateSnapshot) => {
     pageViewStateRef.current = {
       ...pageViewStateRef.current,
-      notes: snapshot,
+      notes: {
+        ...pageViewStateRef.current.notes,
+        ...snapshot,
+      },
     };
     savePersistedPageViewStates(pageViewStateRef.current);
   };
@@ -1511,15 +1514,55 @@ export function App({
     }
   });
 
-  const [zoom, setZoom] = useState<ZoomLevel>('day');
+  const hasSavedDayWidthRef = useRef<boolean>(false);
   const [dayWidth, setDayWidth] = useState<number>(() => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const raw = window.localStorage.getItem('ganttflow_day_width');
+        if (raw !== null) {
+          const parsed = Number(raw);
+          if (Number.isFinite(parsed) && parsed >= 4 && parsed <= 180) {
+            hasSavedDayWidthRef.current = true;
+            return parsed;
+          }
+        }
+      }
+    } catch {}
     const fit = computeFitToProjectScale(initialState.items, 980);
     return fit.spanDays > 45 ? fit.dayWidth : DEFAULT_DAY_WIDTH;
   });
-  const [showCriticalPath, setShowCriticalPath] = useState<boolean>(true);
-  const [showCpmFloat, setShowCpmFloat] = useState<boolean>(false);
+  const [zoom, setZoom] = useState<ZoomLevel>(() => {
+    const matched = resolveZoomPresetFromDayWidth(dayWidth);
+    return matched !== 'custom' ? matched : 'day';
+  });
+  const [showCriticalPath, setShowCriticalPath] = useState<boolean>(() => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const saved = window.localStorage.getItem('ganttflow_show_critical_path');
+        if (saved !== null) return saved !== 'false';
+      }
+    } catch {}
+    return true;
+  });
+  const [showCpmFloat, setShowCpmFloat] = useState<boolean>(() => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const saved = window.localStorage.getItem('ganttflow_show_cpm_float');
+        if (saved !== null) return saved === 'true';
+      }
+    } catch {}
+    return false;
+  });
   const [autoCascade, setAutoCascade] = useState<boolean>(true);
-  const [groupByProject, setGroupByProject] = useState<boolean>(true);
+  const [groupByProject, setGroupByProject] = useState<boolean>(() => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const saved = window.localStorage.getItem('ganttflow_group_by_project');
+        if (saved !== null) return saved !== 'false';
+      }
+    } catch {}
+    return true;
+  });
   const [selectedProjectId, setSelectedProjectId] = useState<string>('all');
   const [arrowVisibility, setArrowVisibility] = useState<ArrowVisibility>(() => {
     try {
@@ -1530,6 +1573,30 @@ export function App({
     } catch {}
     return 'all';
   });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('ganttflow_day_width', String(dayWidth));
+    } catch {}
+  }, [dayWidth]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('ganttflow_show_critical_path', String(showCriticalPath));
+    } catch {}
+  }, [showCriticalPath]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('ganttflow_show_cpm_float', String(showCpmFloat));
+    } catch {}
+  }, [showCpmFloat]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('ganttflow_group_by_project', String(groupByProject));
+    } catch {}
+  }, [groupByProject]);
 
   useEffect(() => {
     try {
@@ -1576,9 +1643,21 @@ export function App({
   });
 
   const [groupingMode, setGroupingMode] = useState<GroupingMode>(() => {
-    if (initialGroupingMode && initialGroupingMode !== 'project') return initialGroupingMode;
+    if (initialGroupingMode) return initialGroupingMode;
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const saved = window.localStorage.getItem('ganttflow_grouping_mode');
+        if (saved === 'release' || saved === 'project') return saved;
+      }
+    } catch {}
     return 'release';
   });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('ganttflow_grouping_mode', groupingMode);
+    } catch {}
+  }, [groupingMode]);
 
   const [showReleasesModal, setShowReleasesModal] = useState<boolean>(initialReleasesModalOpen || false);
   const [settingsCategory, setSettingsCategory] = useState<SettingsCategory>(
@@ -4305,27 +4384,40 @@ export function App({
     }
   };
 
-  // Auto-fit or reset scale on scenario switch / mount
+  // Auto-fit or reset scale on initial mount ONLY when no persisted dayWidth / scrollLeft exists
   useEffect(() => {
+    const savedScrollLeft =
+      workspaceTabs.activeTab.viewState.timelineScrollLeft ??
+      pageViewStateRef.current.gantt?.timelineScrollLeft ??
+      0;
+    const hasSavedScroll = typeof savedScrollLeft === 'number' && savedScrollLeft > 0;
+    if (hasSavedDayWidthRef.current && hasSavedScroll) {
+      return;
+    }
+
     const container = scrollContainerRef.current;
     const viewportW = container && container.clientWidth > 0 ? container.clientWidth : 980;
     const fit = computeFitToProjectScale(computedItems, viewportW, {
       projectId: selectedProjectId,
     });
     if (fit.spanDays > 45) {
-      setDayWidth(fit.dayWidth);
-      const matched = resolveZoomPresetFromDayWidth(fit.dayWidth);
-      if (matched !== 'custom') setZoom(matched);
-      if (container) {
+      if (!hasSavedDayWidthRef.current) {
+        setDayWidth(fit.dayWidth);
+        const matched = resolveZoomPresetFromDayWidth(fit.dayWidth);
+        if (matched !== 'custom') setZoom(matched);
+      }
+      if (container && !hasSavedScroll) {
         requestAnimationFrame(() => {
           container.scrollLeft = fit.scrollLeft;
         });
       }
     } else {
       const targetWidth = DEFAULT_DAY_WIDTH;
-      setDayWidth(targetWidth);
-      setZoom('day');
-      if (container && computedItems.length > 0) {
+      if (!hasSavedDayWidthRef.current) {
+        setDayWidth(targetWidth);
+        setZoom('day');
+      }
+      if (container && computedItems.length > 0 && !hasSavedScroll) {
         const { timelineStart } = computeTimelineBounds(computedItems);
         let earliest = parseDateSafe(computedItems[0].startDate);
         for (const it of computedItems) {
@@ -5377,6 +5469,24 @@ export function App({
                 externalAlertFilter: notesStructuredFilters.alertLevel,
                 externalTeamFilter: notesStructuredFilters.team,
                 externalVerticalScrollRef,
+                persistedState: {
+                  timelineScrollLeft: pageViewStateRef.current.notes?.embeddedTimelineScrollLeft ?? 0,
+                  timelineScrollTop: pageViewStateRef.current.notes?.embeddedTimelineScrollTop ?? 0,
+                  windowScrollY: pageViewStateRef.current.notes?.embeddedTimelineScrollTop ?? 0,
+                },
+                onPersistState: (embeddedSnap) => {
+                  const prevNotes = pageViewStateRef.current.notes;
+                  if (!prevNotes) return;
+                  pageViewStateRef.current = {
+                    ...pageViewStateRef.current,
+                    notes: {
+                      ...prevNotes,
+                      embeddedTimelineScrollLeft: embeddedSnap.timelineScrollLeft,
+                      embeddedTimelineScrollTop: embeddedSnap.timelineScrollTop,
+                    },
+                  };
+                  savePersistedPageViewStates(pageViewStateRef.current);
+                },
                 onSelectEntity: (entity) => setSelectedEntity(entity),
               })
             }

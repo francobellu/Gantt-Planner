@@ -1306,7 +1306,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         const saved = window.localStorage.getItem('ganttflow_visible_milestone_keys');
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
+          if (Array.isArray(parsed)) {
             return new Set(parsed.map((k: string) => String(k).toLowerCase()));
           }
         }
@@ -3917,14 +3917,18 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   // Persist & restore Cronograma view state across page navigation
   const onPersistStateRef = useRef(onPersistState);
   onPersistStateRef.current = onPersistState;
+  const hasRestoredScrollRef = useRef<boolean>(false);
+  const isRestoringScrollRef = useRef<boolean>(false);
   const lastScrollSnapshotRef = useRef<{
     timelineScrollLeft: number;
     timelineScrollTop: number;
+    tableScrollLeft: number;
     windowScrollY: number;
   }>({
     timelineScrollLeft: persistedState?.timelineScrollLeft ?? 0,
-    timelineScrollTop: persistedState?.timelineScrollTop ?? 0,
-    windowScrollY: persistedState?.windowScrollY ?? 0,
+    timelineScrollTop: persistedState?.timelineScrollTop ?? persistedState?.windowScrollY ?? 0,
+    tableScrollLeft: persistedState?.tableScrollLeft ?? 0,
+    windowScrollY: persistedState?.windowScrollY ?? persistedState?.timelineScrollTop ?? 0,
   });
 
   const currentViewStateRef = useRef<GanttViewStateSnapshot>({
@@ -3955,10 +3959,25 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     multiSelectedProjectIds: Array.from(multiSelectedProjectIds),
     timelineScrollLeft: lastScrollSnapshotRef.current.timelineScrollLeft,
     timelineScrollTop: lastScrollSnapshotRef.current.timelineScrollTop,
+    tableScrollLeft: lastScrollSnapshotRef.current.tableScrollLeft,
     windowScrollY: lastScrollSnapshotRef.current.windowScrollY,
   });
 
   useEffect(() => {
+    const canReadDomScroll = hasRestoredScrollRef.current && !isRestoringScrollRef.current;
+    const nextLeft =
+      canReadDomScroll && scrollContainerRef.current
+        ? scrollContainerRef.current.scrollLeft
+        : lastScrollSnapshotRef.current.timelineScrollLeft;
+    const nextTop =
+      canReadDomScroll && splitPaneRef.current
+        ? splitPaneRef.current.scrollTop
+        : lastScrollSnapshotRef.current.timelineScrollTop;
+    const nextTableLeft =
+      canReadDomScroll && tableRootRef.current
+        ? tableRootRef.current.scrollLeft
+        : lastScrollSnapshotRef.current.tableScrollLeft;
+
     const snapshot: GanttViewStateSnapshot = {
       viewFormat,
       showTable,
@@ -3985,12 +4004,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       selectedDiagramReleaseId,
       multiSelectedItemIds: Array.from(multiSelectedItemIds),
       multiSelectedProjectIds: Array.from(multiSelectedProjectIds),
-      timelineScrollLeft:
-        scrollContainerRef.current?.scrollLeft ?? lastScrollSnapshotRef.current.timelineScrollLeft,
-      timelineScrollTop:
-        splitPaneRef.current?.scrollTop ?? lastScrollSnapshotRef.current.timelineScrollTop,
-      windowScrollY:
-        splitPaneRef.current?.scrollTop ?? lastScrollSnapshotRef.current.windowScrollY,
+      timelineScrollLeft: nextLeft,
+      timelineScrollTop: nextTop,
+      tableScrollLeft: nextTableLeft,
+      windowScrollY: nextTop,
     };
     currentViewStateRef.current = snapshot;
     onPersistStateRef.current?.(snapshot);
@@ -4023,15 +4040,19 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     scrollContainerRef,
   ]);
 
-  useEffect(() => {
+  // Restore saved scroll positions synchronously before paint + one rAF fallback after layout
+  useIsomorphicLayoutEffect(() => {
     if (typeof window === 'undefined') return;
-    const container = scrollContainerRef.current;
-    const verticalScroller = splitPaneRef.current;
+    const savedLeft = lastScrollSnapshotRef.current.timelineScrollLeft;
+    const savedTop = lastScrollSnapshotRef.current.timelineScrollTop;
+    const savedTableLeft = lastScrollSnapshotRef.current.tableScrollLeft;
 
-    const savedLeft = persistedState?.timelineScrollLeft;
-    const savedTop = persistedState?.timelineScrollTop || persistedState?.windowScrollY;
+    const applySavedScroll = () => {
+      const container = scrollContainerRef.current;
+      const verticalScroller = splitPaneRef.current;
+      const tableScroller = tableRootRef.current;
 
-    const restoreScroll = () => {
+      isRestoringScrollRef.current = true;
       if (container && typeof savedLeft === 'number' && savedLeft > 0) {
         container.scrollLeft = savedLeft;
         virtualScrollLeftRef.current = savedLeft;
@@ -4039,47 +4060,103 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       if (verticalScroller && typeof savedTop === 'number' && savedTop > 0) {
         verticalScroller.scrollTop = savedTop;
       }
+      if (tableScroller && typeof savedTableLeft === 'number' && savedTableLeft > 0) {
+        tableScroller.scrollLeft = savedTableLeft;
+      }
+      isRestoringScrollRef.current = false;
     };
 
-    restoreScroll();
-    const rafId = window.requestAnimationFrame(restoreScroll);
+    applySavedScroll();
+    const rafId = window.requestAnimationFrame(() => {
+      applySavedScroll();
+      hasRestoredScrollRef.current = true;
+    });
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Continuously capture scroll positions (debounced persist + immediate flush on unmount)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const container = scrollContainerRef.current;
+    const verticalScroller = splitPaneRef.current;
+    const tableScroller = tableRootRef.current;
+
+    let persistTimer: number | null = null;
+
+    const flushPersist = () => {
+      if (persistTimer !== null) {
+        window.clearTimeout(persistTimer);
+        persistTimer = null;
+      }
+      const snap: GanttViewStateSnapshot = {
+        ...currentViewStateRef.current,
+        timelineScrollLeft: lastScrollSnapshotRef.current.timelineScrollLeft,
+        timelineScrollTop: lastScrollSnapshotRef.current.timelineScrollTop,
+        tableScrollLeft: lastScrollSnapshotRef.current.tableScrollLeft,
+        windowScrollY: lastScrollSnapshotRef.current.windowScrollY,
+      };
+      currentViewStateRef.current = snap;
+      onPersistStateRef.current?.(snap);
+    };
 
     const handleScrollCapture = () => {
-      const nextLeft = container?.scrollLeft ?? lastScrollSnapshotRef.current.timelineScrollLeft;
-      const nextTop = verticalScroller?.scrollTop ?? lastScrollSnapshotRef.current.timelineScrollTop;
+      if (isRestoringScrollRef.current) return;
+      hasRestoredScrollRef.current = true;
+      const nextLeft = container
+        ? container.scrollLeft
+        : lastScrollSnapshotRef.current.timelineScrollLeft;
+      const nextTop = verticalScroller
+        ? verticalScroller.scrollTop
+        : lastScrollSnapshotRef.current.timelineScrollTop;
+      const nextTableLeft = tableScroller
+        ? tableScroller.scrollLeft
+        : lastScrollSnapshotRef.current.tableScrollLeft;
       lastScrollSnapshotRef.current = {
         timelineScrollLeft: nextLeft,
         timelineScrollTop: nextTop,
+        tableScrollLeft: nextTableLeft,
         windowScrollY: nextTop,
       };
-      const nextSnap: GanttViewStateSnapshot = {
+      currentViewStateRef.current = {
         ...currentViewStateRef.current,
         timelineScrollLeft: nextLeft,
         timelineScrollTop: nextTop,
+        tableScrollLeft: nextTableLeft,
         windowScrollY: nextTop,
       };
-      currentViewStateRef.current = nextSnap;
-      onPersistStateRef.current?.(nextSnap);
+      if (persistTimer !== null) {
+        window.clearTimeout(persistTimer);
+      }
+      persistTimer = window.setTimeout(flushPersist, 100);
     };
 
     container?.addEventListener('scroll', handleScrollCapture, { passive: true });
     verticalScroller?.addEventListener('scroll', handleScrollCapture, { passive: true });
+    tableScroller?.addEventListener('scroll', handleScrollCapture, { passive: true });
+
     return () => {
-      window.cancelAnimationFrame(rafId);
       container?.removeEventListener('scroll', handleScrollCapture);
       verticalScroller?.removeEventListener('scroll', handleScrollCapture);
-      onPersistStateRef.current?.({
-        ...currentViewStateRef.current,
-        timelineScrollLeft:
-          container?.scrollLeft ?? lastScrollSnapshotRef.current.timelineScrollLeft,
-        timelineScrollTop:
-          verticalScroller?.scrollTop ?? lastScrollSnapshotRef.current.timelineScrollTop,
-        windowScrollY:
-          verticalScroller?.scrollTop ?? lastScrollSnapshotRef.current.windowScrollY,
-      });
+      tableScroller?.removeEventListener('scroll', handleScrollCapture);
+      if (hasRestoredScrollRef.current) {
+        if (container && container.isConnected) {
+          lastScrollSnapshotRef.current.timelineScrollLeft = container.scrollLeft;
+        }
+        if (verticalScroller && verticalScroller.isConnected) {
+          lastScrollSnapshotRef.current.timelineScrollTop = verticalScroller.scrollTop;
+          lastScrollSnapshotRef.current.windowScrollY = verticalScroller.scrollTop;
+        }
+        if (tableScroller && tableScroller.isConnected) {
+          lastScrollSnapshotRef.current.tableScrollLeft = tableScroller.scrollLeft;
+        }
+      }
+      flushPersist();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [viewFormat, showTable, scrollContainerRef]);
 
   // Apply live drag preview delta to items so project summary bars and rolled-up dates update in real time while dragging
   const effectiveItems = useMemo(() => {
@@ -7556,6 +7633,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               data-testid="header-toggle-row-separators-btn"
               onClick={handleToggleRowSeparators}
               aria-label="Líneas horizontales"
+              aria-pressed={showRowSeparators}
               title="Líneas de separación entre filas"
               className={`w-7 h-7 flex items-center justify-center rounded-[3px] border transition cursor-pointer shrink-0 ${
                 showRowSeparators
@@ -7643,6 +7721,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               data-testid="header-toggle-weekend-shading-btn"
               onClick={handleToggleWeekendShading}
               aria-label="Fines de semana"
+              aria-pressed={showWeekendShading}
               title="Sombreado de fines de semana"
               className={`w-7 h-7 flex items-center justify-center rounded-[3px] border transition cursor-pointer shrink-0 ${
                 showWeekendShading
@@ -7667,6 +7746,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               data-testid="header-toggle-critical-path-btn"
               onClick={handleToggleCriticalPath}
               aria-label="Ruta Crítica"
+              aria-pressed={showCriticalPath}
               title="Ruta Crítica (CPM)"
               className={`w-7 h-7 flex items-center justify-center rounded-[3px] border transition cursor-pointer shrink-0 ${
                 showCriticalPath

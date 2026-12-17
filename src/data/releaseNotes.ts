@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.74.1',
+    date: '17 Dic 2026',
+    title: 'Preservar posición de scroll y toggles entre Planificación y Notas',
+    isLatest: true,
+    features: [
+      'Mantiene automáticamente el scroll vertical y horizontal al cambiar entre Planificación (Cronograma) y la Página de Notas en ambos sentidos',
+      'preserva todos los botones y toggles de visualización (S/M/L, Plan/Compacto, separadores, fines de semana, ruta crítica, hitos de release y zoom) entre vistas y recargas',
+      'añade pruebas SSR y E2E en Playwright',
+    ],
+  },
+  {
     version: '1.74.0',
     date: '17 Dic 2026',
     title: 'Glosario visual completo con capturas de los 41 elementos de UI',
-    isLatest: true,
     features: [
       'Añade docs/UI_GLOSSARY.md con capturas reales PNG de cada uno de los 41 elementos de la interfaz en docs/ui-glossary/images/ y el script reproducible scripts/capture-ui-glossary.mjs (npm run docs:glossary)',
     ],

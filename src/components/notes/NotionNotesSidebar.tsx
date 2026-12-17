@@ -194,6 +194,7 @@ export interface NotionNotesSidebarProps {
   onChangeStructuredFilters?: (next: NotesStructuredFilters) => void;
   isSyncedWithTimeline?: boolean;
   hierarchyScrollRef?: React.RefObject<HTMLDivElement>;
+  listScrollRef?: React.RefObject<HTMLDivElement>;
   syncedTopSpacerPx?: number;
 }
 
@@ -276,6 +277,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   onChangeStructuredFilters,
   isSyncedWithTimeline = false,
   hierarchyScrollRef,
+  listScrollRef,
   syncedTopSpacerPx = 0,
 }) => {
   const [quickTab, setQuickTab] = useState<QuickTab>('all');
@@ -283,7 +285,26 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [favoritesExpanded, setFavoritesExpanded] = useState(true);
   const [pagesExpanded, setPagesExpanded] = useState(true);
-  const [collapsedHierarchyKeys, setCollapsedHierarchyKeys] = useState<Set<string>>(() => new Set());
+  const [collapsedHierarchyKeys, setCollapsedHierarchyKeys] = useState<Set<string>>(() => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const raw = window.localStorage.getItem('ganttflow_notes_collapsed_hierarchy_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return new Set(parsed.map(String));
+        }
+      }
+    } catch {}
+    return new Set();
+  });
+  useEffect(() => {
+    try {
+      window.localStorage?.setItem(
+        'ganttflow_notes_collapsed_hierarchy_v1',
+        JSON.stringify(Array.from(collapsedHierarchyKeys))
+      );
+    } catch {}
+  }, [collapsedHierarchyKeys]);
   const [filterCollapsedHierarchyKeys, setFilterCollapsedHierarchyKeys] = useState<Set<string>>(
     () => new Set()
   );
@@ -536,7 +557,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
 
   const templatesPopoverRef = useRef<HTMLDivElement | null>(null);
   const rowMenuRef = useRef<HTMLDivElement | null>(null);
-  const flatListRef = useRef<HTMLDivElement | null>(null);
+  const internalFlatListRef = useRef<HTMLDivElement | null>(null);
+  const flatListRef = listScrollRef || internalFlatListRef;
+  const prevSelectedDocIdRef = useRef<string | null | undefined>(universalSearch?.selectedDocId);
 
   const trimmedQuery = searchQuery.trim();
   const showingFlatList = Boolean(universalSearch && organizationMode === 'list');
@@ -563,14 +586,17 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     return { searchResultByNoteId: byNoteId, matchedCalendarResults: calResults };
   }, [isHierarchyBooleanSearch, universalSearch]);
 
-  // Scroll active flat-list search result into view on keyboard navigation
+  // Scroll active flat-list search result into view on keyboard navigation (not on initial mount)
   useEffect(() => {
-    if (!showingFlatList || !universalSearch?.selectedDocId || !flatListRef.current) return;
+    const nextDocId = universalSearch?.selectedDocId;
+    if (prevSelectedDocIdRef.current === nextDocId) return;
+    prevSelectedDocIdRef.current = nextDocId;
+    if (!showingFlatList || !nextDocId || !flatListRef.current) return;
     const activeEl = flatListRef.current.querySelector<HTMLElement>(
-      `[data-search-doc-id="${CSS.escape(universalSearch.selectedDocId)}"]`
+      `[data-search-doc-id="${CSS.escape(nextDocId)}"]`
     );
     activeEl?.scrollIntoView({ block: 'nearest' });
-  }, [showingFlatList, universalSearch?.selectedDocId]);
+  }, [showingFlatList, universalSearch?.selectedDocId, flatListRef]);
 
   // Auto-reveal ancestor chain whenever active note changes or new sub-page is added
   useEffect(() => {

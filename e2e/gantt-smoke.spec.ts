@@ -180,4 +180,195 @@ test.describe('Gantt-Planner E2E Smoke Suite', () => {
     await expect(page.getByTestId('gantt-workspace-root')).toBeVisible();
     await expect(page.getByTestId('calendar-page')).toBeHidden();
   });
+
+  test('6. Preserves vertical & horizontal scroll positions across Planificación <-> Notas switches', async ({ page }) => {
+    // Use compact viewport height and add projects so both Planificación and Notas have reliable vertical scroll overflow
+    await page.setViewportSize({ width: 1280, height: 480 });
+    await page.goto('/');
+    await expect(page.getByTestId('gantt-workspace-root')).toBeVisible();
+
+    await createProjectViaWizard(page, 'E2E Scroll Project A');
+    await createProjectViaWizard(page, 'E2E Scroll Project B');
+    await createProjectViaWizard(page, 'E2E Scroll Project C');
+    // Close right side panel if wizard opened it so viewport stays clean
+    const closeRightBtn = page.getByTestId('close-right-sidebar-btn');
+    if (await closeRightBtn.isVisible()) {
+      await closeRightBtn.click();
+    }
+
+    const ganttVertical = page.getByTestId('unified-scroll-container');
+    const ganttHorizontal = page.getByTestId('gantt-timeline-pane');
+    await expect(ganttVertical).toBeVisible();
+    await expect(ganttHorizontal).toBeVisible();
+
+    // Wait briefly for initial layout/mount effects to settle
+    await page.waitForTimeout(150);
+
+    // Scroll Planificación both vertically and horizontally
+    const targetGanttScroll = await page.evaluate(() => {
+      const vEl = document.querySelector<HTMLElement>('[data-testid="unified-scroll-container"]');
+      const hEl = document.querySelector<HTMLElement>('[data-testid="gantt-timeline-pane"]');
+      if (!vEl || !hEl) return { top: 0, left: 0 };
+      const maxTop = Math.max(0, vEl.scrollHeight - vEl.clientHeight);
+      const maxLeft = Math.max(0, hEl.scrollWidth - hEl.clientWidth);
+      const desiredTop = Math.min(260, Math.floor(maxTop * 0.6));
+      const desiredLeft = Math.min(480, Math.floor(maxLeft * 0.4));
+      vEl.scrollTop = desiredTop;
+      hEl.scrollLeft = desiredLeft;
+      vEl.dispatchEvent(new Event('scroll'));
+      hEl.dispatchEvent(new Event('scroll'));
+      return { top: vEl.scrollTop, left: hEl.scrollLeft };
+    });
+
+    expect(targetGanttScroll.top).toBeGreaterThan(20);
+    expect(targetGanttScroll.left).toBeGreaterThan(20);
+
+    // Switch Planificación -> Notas
+    await page.getByTestId('header-notes-btn').click();
+    await expect(page.getByTestId('free-notes-page')).toBeVisible();
+
+    // Ensure Jerarquía mode is active so notes-hierarchy-scroll-container is mounted
+    const hierarchyModeBtn = page.getByTestId('notes-org-mode-hierarchy');
+    if (await hierarchyModeBtn.isVisible()) {
+      await hierarchyModeBtn.click();
+    }
+
+    // Ensure there is an active note with tall content so the editor pane scrolls
+    const notesEditorScroll = page.getByTestId('notes-editor-scroll-container');
+    const notesHierarchyScroll = page.getByTestId('notes-hierarchy-scroll-container');
+    await expect(notesHierarchyScroll).toBeVisible();
+
+    // If editor isn't visible yet (e.g. timeline mode), switch to Note mode
+    const noteModeBtn = page.getByTestId('notes-detail-mode-note');
+    if (await noteModeBtn.isVisible()) {
+      await noteModeBtn.click();
+    }
+    await expect(notesEditorScroll).toBeVisible();
+
+    // Create a note with long content so editor has vertical overflow
+    await page.getByTestId('notes-create-btn').click();
+    const proseMirror = page.locator('.ProseMirror').first();
+    await expect(proseMirror).toBeVisible();
+    await proseMirror.click();
+    const longText = Array.from({ length: 45 }, (_, i) => `Linea de prueba de scroll ${i + 1}`).join('\n');
+    await page.keyboard.insertText(longText);
+    await page.waitForTimeout(150);
+
+    // Scroll both Notes sidebar (hierarchy) and Notes editor pane
+    const targetNotesScroll = await page.evaluate(() => {
+      const sideEl = document.querySelector<HTMLElement>('[data-testid="notes-hierarchy-scroll-container"]');
+      const edEl = document.querySelector<HTMLElement>('[data-testid="notes-editor-scroll-container"]');
+      if (!sideEl || !edEl) return { sideTop: 0, edTop: 0 };
+      const maxSide = Math.max(0, sideEl.scrollHeight - sideEl.clientHeight);
+      const maxEd = Math.max(0, edEl.scrollHeight - edEl.clientHeight);
+      const desiredSide = Math.min(180, Math.floor(maxSide * 0.6));
+      const desiredEd = Math.min(260, Math.floor(maxEd * 0.6));
+      sideEl.scrollTop = desiredSide;
+      edEl.scrollTop = desiredEd;
+      sideEl.dispatchEvent(new Event('scroll'));
+      edEl.dispatchEvent(new Event('scroll'));
+      return { sideTop: sideEl.scrollTop, edTop: edEl.scrollTop };
+    });
+
+    expect(targetNotesScroll.edTop).toBeGreaterThan(20);
+
+    // Switch Notas -> Planificación and verify Planificación scroll is restored
+    await page.getByTestId('header-notes-btn').click();
+    await expect(page.getByTestId('gantt-workspace-root')).toBeVisible();
+    await page.waitForTimeout(150);
+
+    const restoredGanttScroll = await page.evaluate(() => {
+      const vEl = document.querySelector<HTMLElement>('[data-testid="unified-scroll-container"]');
+      const hEl = document.querySelector<HTMLElement>('[data-testid="gantt-timeline-pane"]');
+      return {
+        top: vEl?.scrollTop ?? -1,
+        left: hEl?.scrollLeft ?? -1,
+      };
+    });
+
+    expect(Math.abs(restoredGanttScroll.top - targetGanttScroll.top)).toBeLessThanOrEqual(4);
+    expect(Math.abs(restoredGanttScroll.left - targetGanttScroll.left)).toBeLessThanOrEqual(4);
+
+    // Switch Planificación -> Notas again and verify Notas sidebar & editor scroll are restored
+    await page.getByTestId('header-notes-btn').click();
+    await expect(page.getByTestId('free-notes-page')).toBeVisible();
+    await page.waitForTimeout(150);
+
+    const restoredNotesScroll = await page.evaluate(() => {
+      const sideEl = document.querySelector<HTMLElement>('[data-testid="notes-hierarchy-scroll-container"]');
+      const edEl = document.querySelector<HTMLElement>('[data-testid="notes-editor-scroll-container"]');
+      return {
+        sideTop: sideEl?.scrollTop ?? -1,
+        edTop: edEl?.scrollTop ?? -1,
+      };
+    });
+
+    expect(Math.abs(restoredNotesScroll.edTop - targetNotesScroll.edTop)).toBeLessThanOrEqual(4);
+    if (targetNotesScroll.sideTop > 0) {
+      expect(Math.abs(restoredNotesScroll.sideTop - targetNotesScroll.sideTop)).toBeLessThanOrEqual(4);
+    }
+  });
+
+  test('7. Persists hierarchy style (Plan/Compacto), size (S/M/L), and toolbar toggles across Planificación <-> Notas and reload', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByTestId('gantt-workspace-root')).toBeVisible();
+
+    // Change hierarchy style to Compacto and size to L
+    await page.getByTestId('gantt-hierarchy-style-compact').click();
+    await page.getByTestId('gantt-hierarchy-size-lg').click();
+
+    // Toggle row separators, weekend shading, and critical path
+    const separatorsBtn = page.getByTestId('header-toggle-row-separators-btn');
+    const weekendBtn = page.getByTestId('header-toggle-weekend-shading-btn');
+    const criticalBtn = page.getByTestId('header-toggle-critical-path-btn');
+
+    const initialSepPressed = await separatorsBtn.getAttribute('aria-pressed');
+    const initialWeekendPressed = await weekendBtn.getAttribute('aria-pressed');
+    const initialCriticalPressed = await criticalBtn.getAttribute('aria-pressed');
+
+    await separatorsBtn.click();
+    await weekendBtn.click();
+    await criticalBtn.click();
+
+    const toggledSepPressed = await separatorsBtn.getAttribute('aria-pressed');
+    const toggledWeekendPressed = await weekendBtn.getAttribute('aria-pressed');
+    const toggledCriticalPressed = await criticalBtn.getAttribute('aria-pressed');
+
+    expect(toggledSepPressed).not.toBe(initialSepPressed);
+    expect(toggledWeekendPressed).not.toBe(initialWeekendPressed);
+    expect(toggledCriticalPressed).not.toBe(initialCriticalPressed);
+
+    // Hide all release milestones ("Ninguno")
+    await page.getByTestId('toggle-milestones-menu-btn').click();
+    await expect(page.getByTestId('milestones-visibility-menu')).toBeVisible();
+    await page.getByTestId('milestones-preset-none').click();
+
+    // Verify hierarchy controls attributes before switching
+    const ganttHierarchyControls = page.getByTestId('gantt-hierarchy-display-controls');
+    await expect(ganttHierarchyControls).toHaveAttribute('data-hierarchy-style', 'compact');
+    await expect(ganttHierarchyControls).toHaveAttribute('data-hierarchy-size', 'lg');
+
+    // Switch to Notas and verify hierarchy style & size are synced
+    await page.getByTestId('header-notes-btn').click();
+    await expect(page.getByTestId('free-notes-page')).toBeVisible();
+
+    // Switch back to Planificación and verify ALL toggles survived
+    await page.getByTestId('header-notes-btn').click();
+    await expect(page.getByTestId('gantt-workspace-root')).toBeVisible();
+
+    await expect(page.getByTestId('gantt-hierarchy-display-controls')).toHaveAttribute('data-hierarchy-style', 'compact');
+    await expect(page.getByTestId('gantt-hierarchy-display-controls')).toHaveAttribute('data-hierarchy-size', 'lg');
+    await expect(page.getByTestId('header-toggle-row-separators-btn')).toHaveAttribute('aria-pressed', toggledSepPressed!);
+    await expect(page.getByTestId('header-toggle-weekend-shading-btn')).toHaveAttribute('aria-pressed', toggledWeekendPressed!);
+    await expect(page.getByTestId('header-toggle-critical-path-btn')).toHaveAttribute('aria-pressed', toggledCriticalPressed!);
+
+    // Reload and verify persistence across full page reload
+    await page.reload();
+    await expect(page.getByTestId('gantt-workspace-root')).toBeVisible();
+    await expect(page.getByTestId('gantt-hierarchy-display-controls')).toHaveAttribute('data-hierarchy-style', 'compact');
+    await expect(page.getByTestId('gantt-hierarchy-display-controls')).toHaveAttribute('data-hierarchy-size', 'lg');
+    await expect(page.getByTestId('header-toggle-row-separators-btn')).toHaveAttribute('aria-pressed', toggledSepPressed!);
+    await expect(page.getByTestId('header-toggle-weekend-shading-btn')).toHaveAttribute('aria-pressed', toggledWeekendPressed!);
+    await expect(page.getByTestId('header-toggle-critical-path-btn')).toHaveAttribute('aria-pressed', toggledCriticalPressed!);
+  });
 });

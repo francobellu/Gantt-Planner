@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import {
   AlertTriangle,
@@ -263,6 +263,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const widthMenuRef = useRef<HTMLDivElement | null>(null);
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const notesHierarchyScrollRef = useRef<HTMLDivElement>(null);
+  const notesListScrollRef = useRef<HTMLDivElement>(null);
   const embeddedGanttScrollRef = useRef<HTMLDivElement | null>(null);
   const [syncedLeftTopSpacerPx, setSyncedLeftTopSpacerPx] = useState(0);
   const [syncedRightTopOffsetPx, setSyncedRightTopOffsetPx] = useState(0);
@@ -270,6 +271,41 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const restoredNoteRef = useRef(false);
   const onPersistStateRef = useRef(onPersistState);
   onPersistStateRef.current = onPersistState;
+
+  const hasRestoredScrollRef = useRef<boolean>(false);
+  const isRestoringScrollRef = useRef<boolean>(false);
+  const lastScrollSnapshotRef = useRef<{
+    hierarchyScrollTop: number;
+    listScrollTop: number;
+    editorScrollTop: number;
+    embeddedTimelineScrollLeft: number;
+    embeddedTimelineScrollTop: number;
+  }>({
+    hierarchyScrollTop: persistedState?.hierarchyScrollTop ?? 0,
+    listScrollTop: persistedState?.listScrollTop ?? 0,
+    editorScrollTop: persistedState?.editorScrollTop ?? 0,
+    embeddedTimelineScrollLeft: persistedState?.embeddedTimelineScrollLeft ?? 0,
+    embeddedTimelineScrollTop: persistedState?.embeddedTimelineScrollTop ?? 0,
+  });
+
+  const currentViewStateRef = useRef<FreeNotesViewStateSnapshot>({
+    activeNoteId,
+    searchQuery,
+    selectedFolder,
+    focusMode,
+    sidebarCollapsed,
+    sidebarWidth,
+    pageWidthMode: pageWidthConfig.mode,
+    pageWidthPx: pageWidthConfig.customWidthPx,
+    organizationMode,
+    enabledCategories,
+    detailPaneMode,
+    hierarchyScrollTop: lastScrollSnapshotRef.current.hierarchyScrollTop,
+    listScrollTop: lastScrollSnapshotRef.current.listScrollTop,
+    editorScrollTop: lastScrollSnapshotRef.current.editorScrollTop,
+    embeddedTimelineScrollLeft: lastScrollSnapshotRef.current.embeddedTimelineScrollLeft,
+    embeddedTimelineScrollTop: lastScrollSnapshotRef.current.embeddedTimelineScrollTop,
+  });
 
   useEffect(() => {
     if (restoredNoteRef.current) return;
@@ -294,7 +330,25 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   }, [organizationMode]);
 
   useEffect(() => {
-    onPersistStateRef.current?.({
+    const canReadDomScroll = hasRestoredScrollRef.current && !isRestoringScrollRef.current;
+    const nextHierarchyTop =
+      canReadDomScroll && notesHierarchyScrollRef.current
+        ? notesHierarchyScrollRef.current.scrollTop
+        : lastScrollSnapshotRef.current.hierarchyScrollTop;
+    const nextListTop =
+      canReadDomScroll && notesListScrollRef.current
+        ? notesListScrollRef.current.scrollTop
+        : lastScrollSnapshotRef.current.listScrollTop;
+    const nextEditorTop =
+      canReadDomScroll && scrollAreaRef.current
+        ? scrollAreaRef.current.scrollTop
+        : lastScrollSnapshotRef.current.editorScrollTop;
+    const nextEmbeddedTop =
+      canReadDomScroll && embeddedGanttScrollRef.current
+        ? embeddedGanttScrollRef.current.scrollTop
+        : lastScrollSnapshotRef.current.embeddedTimelineScrollTop;
+
+    const snapshot: FreeNotesViewStateSnapshot = {
       activeNoteId,
       searchQuery,
       selectedFolder,
@@ -306,7 +360,13 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
       organizationMode,
       enabledCategories,
       detailPaneMode,
-    });
+      hierarchyScrollTop: nextHierarchyTop,
+      listScrollTop: nextListTop,
+      editorScrollTop: nextEditorTop,
+      embeddedTimelineScrollTop: nextEmbeddedTop,
+    };
+    currentViewStateRef.current = snapshot;
+    onPersistStateRef.current?.(snapshot);
   }, [
     activeNoteId,
     searchQuery,
@@ -319,6 +379,115 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     enabledCategories,
     detailPaneMode,
   ]);
+
+  const useIsomorphicLayoutEffect =
+    typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+  // Restore saved scroll positions synchronously before paint + one rAF fallback after layout
+  useIsomorphicLayoutEffect(() => {
+    if (typeof window === 'undefined') return;
+    const savedHierarchyTop = lastScrollSnapshotRef.current.hierarchyScrollTop;
+    const savedListTop = lastScrollSnapshotRef.current.listScrollTop;
+    const savedEditorTop = lastScrollSnapshotRef.current.editorScrollTop;
+
+    const applySavedScroll = () => {
+      isRestoringScrollRef.current = true;
+      if (notesHierarchyScrollRef.current && savedHierarchyTop > 0) {
+        notesHierarchyScrollRef.current.scrollTop = savedHierarchyTop;
+      }
+      if (notesListScrollRef.current && savedListTop > 0) {
+        notesListScrollRef.current.scrollTop = savedListTop;
+      }
+      if (scrollAreaRef.current && savedEditorTop > 0) {
+        scrollAreaRef.current.scrollTop = savedEditorTop;
+      }
+      isRestoringScrollRef.current = false;
+    };
+
+    applySavedScroll();
+    const rafId = window.requestAnimationFrame(() => {
+      applySavedScroll();
+      hasRestoredScrollRef.current = true;
+    });
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, []);
+
+  // Continuously capture scroll positions across sidebar (hierarchy/list) & editor (debounced + unmount flush)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const hierarchyEl = notesHierarchyScrollRef.current;
+    const listEl = notesListScrollRef.current;
+    const editorEl = scrollAreaRef.current;
+
+    let persistTimer: number | null = null;
+
+    const flushPersist = () => {
+      if (persistTimer !== null) {
+        window.clearTimeout(persistTimer);
+        persistTimer = null;
+      }
+      const nextSnap: FreeNotesViewStateSnapshot = {
+        ...currentViewStateRef.current,
+        hierarchyScrollTop: lastScrollSnapshotRef.current.hierarchyScrollTop,
+        listScrollTop: lastScrollSnapshotRef.current.listScrollTop,
+        editorScrollTop: lastScrollSnapshotRef.current.editorScrollTop,
+        embeddedTimelineScrollTop: lastScrollSnapshotRef.current.embeddedTimelineScrollTop,
+      };
+      currentViewStateRef.current = nextSnap;
+      onPersistStateRef.current?.(nextSnap);
+    };
+
+    const handleScrollCapture = () => {
+      if (isRestoringScrollRef.current) return;
+      hasRestoredScrollRef.current = true;
+      if (hierarchyEl) {
+        lastScrollSnapshotRef.current.hierarchyScrollTop = hierarchyEl.scrollTop;
+      }
+      if (listEl) {
+        lastScrollSnapshotRef.current.listScrollTop = listEl.scrollTop;
+      }
+      if (editorEl) {
+        lastScrollSnapshotRef.current.editorScrollTop = editorEl.scrollTop;
+      }
+      if (embeddedGanttScrollRef.current) {
+        lastScrollSnapshotRef.current.embeddedTimelineScrollTop =
+          embeddedGanttScrollRef.current.scrollTop;
+      }
+      if (persistTimer !== null) {
+        window.clearTimeout(persistTimer);
+      }
+      persistTimer = window.setTimeout(flushPersist, 100);
+    };
+
+    hierarchyEl?.addEventListener('scroll', handleScrollCapture, { passive: true });
+    listEl?.addEventListener('scroll', handleScrollCapture, { passive: true });
+    editorEl?.addEventListener('scroll', handleScrollCapture, { passive: true });
+
+    return () => {
+      hierarchyEl?.removeEventListener('scroll', handleScrollCapture);
+      listEl?.removeEventListener('scroll', handleScrollCapture);
+      editorEl?.removeEventListener('scroll', handleScrollCapture);
+      if (hasRestoredScrollRef.current) {
+        if (hierarchyEl && hierarchyEl.isConnected) {
+          lastScrollSnapshotRef.current.hierarchyScrollTop = hierarchyEl.scrollTop;
+        }
+        if (listEl && listEl.isConnected) {
+          lastScrollSnapshotRef.current.listScrollTop = listEl.scrollTop;
+        }
+        if (editorEl && editorEl.isConnected) {
+          lastScrollSnapshotRef.current.editorScrollTop = editorEl.scrollTop;
+        }
+        if (embeddedGanttScrollRef.current && embeddedGanttScrollRef.current.isConnected) {
+          lastScrollSnapshotRef.current.embeddedTimelineScrollTop =
+            embeddedGanttScrollRef.current.scrollTop;
+        }
+      }
+      flushPersist();
+    };
+  }, [organizationMode, sidebarCollapsed, detailPaneMode, activeNoteId]);
 
   useEffect(() => {
     if (!widthMenuOpen) return;
@@ -910,7 +1079,13 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
         ro.observe(rightEl);
       }
 
-      // Align initial scroll position immediately
+      // Align initial scroll position immediately (respecting restored scroll)
+      const savedSyncTop =
+        lastScrollSnapshotRef.current.hierarchyScrollTop ||
+        lastScrollSnapshotRef.current.embeddedTimelineScrollTop;
+      if (savedSyncTop > 0 && leftEl.scrollTop === 0) {
+        leftEl.scrollTop = savedSyncTop;
+      }
       rightEl.scrollTop = leftEl.scrollTop;
 
       cleanupListeners = () => {
@@ -1003,6 +1178,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
           onChangeStructuredFilters={onChangeStructuredFilters}
           isSyncedWithTimeline={showEmbeddedTimeline}
           hierarchyScrollRef={notesHierarchyScrollRef}
+          listScrollRef={notesListScrollRef}
           syncedTopSpacerPx={syncedLeftTopSpacerPx}
           universalSearch={
             universalSearchState
@@ -1604,6 +1780,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
         {/* Scrollable Document Area */}
         <div
           ref={scrollAreaRef}
+          data-testid="notes-editor-scroll-container"
           className="relative flex-1 overflow-y-auto overflow-x-hidden"
         >
           {isResizingPage && (

@@ -179,7 +179,13 @@ export function useWorkspaceTabs({
     persistTabsToStorage(state);
   }, [state, persistTabsToStorage]);
 
-  const activeTab = state.tabs.find((t) => t.id === state.activeTabId) || state.tabs[0];
+  const rawActiveTab = state.tabs.find((t) => t.id === state.activeTabId) || state.tabs[0];
+  const liveActiveViewState =
+    liveViewStateByTabRef.current.get(rawActiveTab.id) ?? rawActiveTab.viewState;
+  const activeTab: WorkspaceTab =
+    liveActiveViewState === rawActiveTab.viewState
+      ? rawActiveTab
+      : { ...rawActiveTab, viewState: liveActiveViewState };
 
   const selectTab = useCallback((tabId: string) => {
     setState((prev) => {
