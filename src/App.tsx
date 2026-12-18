@@ -731,6 +731,7 @@ export function App({
       '[data-testid="right-side-panel"]',
       '[data-testid="toggle-commits-sidebar-btn"]',
       '[data-testid="header-conflicts-pill"]',
+      '[data-testid="notes-unified-planning-header"]',
       '[data-task-row]',
       '[data-project-group]',
       '[data-timeline-task]',
@@ -5640,7 +5641,14 @@ export function App({
             onChangeSharedSearchQuery={setSharedSearchQuery}
             structuredFilters={notesStructuredFilters}
             onChangeStructuredFilters={setNotesStructuredFilters}
-            onSelectPlanningEntity={(entity) => setSelectedEntity(entity)}
+            onSelectPlanningEntity={(entity) => {
+              setSelectedEntity(entity);
+              if (entity) {
+                setShowCommitsSidebar(true);
+                setRightSidebarTab('details');
+              }
+            }}
+            renderFullGanttWorkspace={() => renderGanttWorkspace()}
             renderGanttTimeline={(externalVerticalScrollRef) =>
               renderGanttWorkspace({
                 embeddedInNotes: true,
@@ -5653,9 +5661,18 @@ export function App({
                 externalTeamFilter: notesStructuredFilters.team,
                 externalVerticalScrollRef,
                 persistedState: {
-                  timelineScrollLeft: pageViewStateRef.current.notes?.embeddedTimelineScrollLeft ?? 0,
-                  timelineScrollTop: pageViewStateRef.current.notes?.embeddedTimelineScrollTop ?? 0,
-                  windowScrollY: pageViewStateRef.current.notes?.embeddedTimelineScrollTop ?? 0,
+                  timelineScrollLeft:
+                    pageViewStateRef.current.notes?.embeddedTimelineScrollLeft ??
+                    workspaceTabs.activeTab.viewState.timelineScrollLeft ??
+                    0,
+                  timelineScrollTop:
+                    pageViewStateRef.current.notes?.embeddedTimelineScrollTop ??
+                    workspaceTabs.activeTab.viewState.timelineScrollTop ??
+                    0,
+                  windowScrollY:
+                    pageViewStateRef.current.notes?.embeddedTimelineScrollTop ??
+                    workspaceTabs.activeTab.viewState.timelineScrollTop ??
+                    0,
                 },
                 onPersistState: (embeddedSnap) => {
                   const prevNotes = pageViewStateRef.current.notes;
@@ -5789,7 +5806,7 @@ export function App({
         )}
         </main>
 
-        {showCommitsSidebar && currentView !== 'notes' && currentView !== 'calendar' && (
+        {showCommitsSidebar && currentView !== 'calendar' && (
           <RightSidePanel
             activeTab={rightSidebarTab}
             onChangeTab={setRightSidebarTab}

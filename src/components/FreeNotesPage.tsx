@@ -128,6 +128,8 @@ export interface FreeNotesPageProps {
   renderGanttTimeline?: (
     externalVerticalScrollRef?: React.MutableRefObject<HTMLDivElement | null>
   ) => React.ReactNode;
+  /** Renders the full unified GanttWorkspace (left WBS panel + timeline + shared scroll/zoom) when Notas is in Jerarquía + Planif. mode */
+  renderFullGanttWorkspace?: () => React.ReactNode;
   onSelectPlanningEntity?: (
     entity: { type: 'release' | 'project' | 'task'; id: string } | null
   ) => void;
@@ -173,6 +175,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   structuredFilters,
   onChangeStructuredFilters,
   renderGanttTimeline,
+  renderFullGanttWorkspace,
   onSelectPlanningEntity,
   initialDetailPaneMode,
   initialEnabledCategories,
@@ -995,8 +998,14 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const isCurrentSelectionPlanning = Boolean(
     activeNote?.linkedEntity || activeUniversalResult?.doc.category === 'planning'
   );
+  const isUnifiedPlanningWorkspace = Boolean(
+    renderFullGanttWorkspace &&
+      isPlanningOnlyInHierarchy &&
+      detailPaneMode === 'timeline'
+  );
   const showEmbeddedTimeline = Boolean(
-    renderGanttTimeline &&
+    !isUnifiedPlanningWorkspace &&
+      renderGanttTimeline &&
       detailPaneMode === 'timeline' &&
       (isPlanningOnlyInHierarchy || isCurrentSelectionPlanning)
   );
@@ -1118,8 +1127,123 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   return (
     <div
       data-testid="free-notes-page"
-      className="flex h-full w-full overflow-hidden bg-[#F7F7F5] dark:bg-[#191919] text-[#191918] dark:text-[#ECECE9]"
+      className={`flex ${isUnifiedPlanningWorkspace ? 'flex-col' : ''} h-full w-full overflow-hidden bg-[#F7F7F5] dark:bg-[#191919] text-[#191918] dark:text-[#ECECE9]`}
     >
+      {isUnifiedPlanningWorkspace && renderFullGanttWorkspace ? (
+        <>
+          {/* Compact Notas Mode Strip above the unified full GanttWorkspace */}
+          <div
+            data-testid="notes-unified-planning-header"
+            className="shrink-0 px-3 py-1.5 bg-[#F4F4F1] dark:bg-[#1E1E1D] border-b border-[#E2E2DC] dark:border-zinc-800 flex items-center justify-between gap-2 flex-wrap text-xs"
+          >
+            <div className="flex items-center gap-2 flex-wrap">
+              {/* Jerarquía | Lista */}
+              <div className="inline-flex items-center p-0.5 rounded-[5px] bg-black/[0.045] dark:bg-[#262625] border border-black/[0.06] dark:border-white/[0.06] text-[11px]">
+                <button
+                  type="button"
+                  data-testid="notes-org-mode-hierarchy"
+                  aria-pressed={organizationMode === 'hierarchy'}
+                  onClick={() => setOrganizationMode('hierarchy')}
+                  className={`px-2 py-0.5 rounded-[4px] transition cursor-pointer ${
+                    organizationMode === 'hierarchy'
+                      ? 'bg-white dark:bg-[#343432] text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-2xs'
+                      : 'text-[#6B6B66] dark:text-[#989792] hover:text-[#191918] dark:hover:text-[#ECECE9]'
+                  }`}
+                >
+                  Jerarquía
+                </button>
+                <button
+                  type="button"
+                  data-testid="notes-org-mode-list"
+                  aria-pressed={organizationMode === 'list'}
+                  onClick={() => setOrganizationMode('list')}
+                  className={`px-2 py-0.5 rounded-[4px] transition cursor-pointer ${
+                    organizationMode === 'list'
+                      ? 'bg-white dark:bg-[#343432] text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-2xs'
+                      : 'text-[#6B6B66] dark:text-[#989792] hover:text-[#191918] dark:hover:text-[#ECECE9]'
+                  }`}
+                >
+                  Lista
+                </button>
+              </div>
+
+              {/* Category Toggle Pills (Todos + Planif. / Notas / Calend.) */}
+              {universalSearchState && (
+                <div
+                  data-testid="universal-search-category-pills"
+                  className="inline-flex items-center gap-1"
+                >
+                  {(
+                    [
+                      { id: 'all', label: 'Todos' },
+                      { id: 'planning', label: 'Planif.' },
+                      { id: 'notes', label: 'Notas' },
+                      { id: 'calendar', label: 'Calend.' },
+                    ] as Array<{ id: UniversalSearchCategory; label: string }>
+                  ).map((cat) => {
+                    const activeSet = new Set<UniversalSearchSourceCategory>(enabledCategories);
+                    const allEnabled = ALL_UNIVERSAL_SEARCH_CATEGORIES.every((c) => activeSet.has(c));
+                    const active = cat.id === 'all' ? allEnabled : activeSet.has(cat.id);
+                    const count = universalSearchState.countsByCategory[cat.id];
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        aria-pressed={active}
+                        data-testid={`universal-search-cat-${cat.id}`}
+                        onClick={() => handleToggleUniversalCategory(cat.id)}
+                        className={`px-2 py-0.5 rounded-[5px] text-[10.5px] font-medium inline-flex items-center gap-1 transition cursor-pointer ${
+                          active
+                            ? 'bg-[#191918] dark:bg-[#ECECE9] text-white dark:text-[#191918] font-semibold'
+                            : 'bg-black/[0.045] dark:bg-white/[0.05] text-[#55544E] dark:text-[#A5A4A0] hover:bg-black/[0.08] dark:hover:bg-white/[0.09]'
+                        }`}
+                      >
+                        <span>{cat.label}</span>
+                        <span className="font-mono text-[9.5px] opacity-75">{count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Cronograma | Nota toggle */}
+            <div
+              data-testid="notes-detail-mode-toggle"
+              className="inline-flex items-center p-0.5 rounded-[6px] bg-black/[0.045] dark:bg-[#262625] border border-black/[0.05] dark:border-white/[0.06] text-[11px] shrink-0"
+            >
+              <button
+                type="button"
+                data-testid="notes-detail-mode-timeline"
+                aria-pressed={true}
+                onClick={() => setDetailPaneMode('timeline')}
+                className="px-2 py-0.5 rounded-[4px] transition cursor-pointer bg-white dark:bg-[#343432] text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-2xs"
+              >
+                Cronograma
+              </button>
+              <button
+                type="button"
+                data-testid="notes-detail-mode-note"
+                aria-pressed={false}
+                onClick={() => setDetailPaneMode('note')}
+                className="px-2 py-0.5 rounded-[4px] transition cursor-pointer text-[#6B6B66] dark:text-[#989792] hover:text-[#191918] dark:hover:text-[#ECECE9]"
+              >
+                Nota
+              </button>
+            </div>
+          </div>
+
+          {/* 100% Unified GanttWorkspace (identical left WBS table, context menu, left checkboxes, multi-select, zoom, scroll & RightSidePanel) */}
+          <div
+            data-testid="notes-embedded-gantt-pane"
+            data-unified-planning="true"
+            className="flex-1 min-h-0 flex flex-col overflow-hidden"
+          >
+            {renderFullGanttWorkspace()}
+          </div>
+        </>
+      ) : (
+      <>
       {/* Single Unified Left Sidebar: 2 clear modes (Jerarquía | Lista) + persistent Boolean Search */}
       {!focusMode && !sidebarCollapsed && (
         <NotionNotesSidebar
@@ -2092,6 +2216,9 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
       </section>
 
       {/* Soft-delete Undo Toast */}
+      </>
+      )}
+
       {deletedUndoNote && (
         <div
           data-testid="notes-undo-delete-toast"

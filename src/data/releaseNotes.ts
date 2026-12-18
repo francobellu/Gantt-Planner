@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.76.0',
+    date: '18 Dic 2026',
+    title: 'Unificación Opción A: GanttWorkspace y Panel derecho en Notas',
+    isLatest: true,
+    features: [
+      'Reutiliza el GanttWorkspace completo dentro de Notas (Jerarquía + Planif.) compartiendo el mismo panel izquierdo WBS, menú contextual, multiselección a la izquierda, zoom y scroll',
+      'habilita el Panel lateral derecho (Inspector) en Notas y añade tests SSR y Playwright E2E',
+    ],
+  },
+  {
     version: '1.75.0',
     date: '18 Dic 2026',
     title: 'Paridad del panel izquierdo de Planificación en Notas',
-    isLatest: true,
     features: [
       'Replica en la lista de la Página de Notas las funcionalidades del panel izquierdo de Planificación: edición inline, menú contextual completo (URL, bloqueo, visibilidad, color, enfoque, duplicar), multiselección con acciones en lote, botones rápidos de creación, separadores/multilínea y barra de estado',
     ],

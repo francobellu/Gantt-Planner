@@ -438,4 +438,36 @@ test.describe('Gantt-Planner E2E Smoke Suite', () => {
     await addTask.click({ force: true });
     await expect(page.getByTestId('notes-status-tareas')).not.toHaveText(tasksBefore!);
   });
+
+  test('9. Option A unified GanttWorkspace in Notas (Jerarquía + Planif.) shares WBS panel, scroll, zoom, and RightSidePanel', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByTestId('gantt-workspace-root')).toBeVisible();
+
+    // Switch to Notas
+    await page.getByTestId('header-notes-btn').click();
+    await expect(page.getByTestId('free-notes-page')).toBeVisible();
+
+    // Ensure Jerarquía mode and leave ONLY Planif. active
+    await page.getByTestId('notes-org-mode-hierarchy').click();
+    const notesCat = page.getByTestId('universal-search-cat-notes');
+    const calCat = page.getByTestId('universal-search-cat-calendar');
+    if ((await notesCat.getAttribute('aria-pressed')) === 'true') await notesCat.click();
+    if ((await calCat.getAttribute('aria-pressed')) === 'true') await calCat.click();
+
+    // Unified Option A mode renders compact header + exact full GanttWorkspace (WBS left panel + timeline)
+    await expect(page.getByTestId('notes-unified-planning-header')).toBeVisible();
+    await expect(page.locator('[data-testid="notes-embedded-gantt-pane"][data-unified-planning="true"]')).toBeVisible();
+    await expect(page.getByTestId('gantt-workspace-root')).toBeVisible();
+    await expect(page.getByTestId('wbs-table-header')).toBeVisible();
+
+    // Clicking a project row opens RightSidePanel (Inspector) inside Notas
+    const projectBadge = page.getByText('P1', { exact: true }).first();
+    await expect(projectBadge).toBeVisible();
+    await projectBadge.click();
+    await expect(page.getByTestId('right-side-panel')).toBeVisible();
+
+    // Switching to Nota mode restores the note editor cleanly
+    await page.getByTestId('notes-detail-mode-note').click();
+    await expect(page.getByTestId('notes-unified-planning-header')).toBeHidden();
+  });
 });
