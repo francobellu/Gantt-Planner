@@ -40,7 +40,12 @@ import {
   Unlock,
   X,
 } from 'lucide-react';
-import { BooleanSearchInput, BooleanSyntaxBadges } from '../BooleanSearchInput';
+import { BooleanSyntaxBadges } from '../BooleanSearchInput';
+import {
+  DEFAULT_GANTT_SEARCH_FIELDS,
+  SearchFilterBar,
+  type UnifiedRowTypeFilter,
+} from '../SearchFilterBar';
 import {
   DEFAULT_NOTES_STRUCTURED_FILTERS,
   FREE_NOTES_HIERARCHY_SIZE_STORAGE_KEY,
@@ -1823,26 +1828,42 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           </div>
         </div>
 
-        {/* Persistent Unified Universal Boolean Search Bar + Structured Filters Popover */}
-        <div ref={advancedFiltersRef} className="relative px-2.5 pb-2 shrink-0 space-y-1.5">
-          <BooleanSearchInput
-            variant="sidebar"
+        {/* Unified SearchFilterBar (identical BooleanSearchInput, Gmail-style popover & saved filter chips as Planificación) */}
+        <div className="px-2.5 pb-2 shrink-0 space-y-1.5">
+          <SearchFilterBar
+            testIdPrefix="notes"
+            searchInputVariant="sidebar"
             inputRef={searchInputRef}
-            value={searchQuery}
-            onChange={onChangeSearchQuery}
-            showClear={Boolean(searchQuery) || activeStructuredFiltersCount > 0}
-            onClear={() => {
-              onChangeSearchQuery('');
-              clearStructuredFilters();
-            }}
-            clearTitle={
-              activeStructuredFiltersCount > 0
-                ? 'Limpiar búsqueda y filtros'
-                : 'Limpiar búsqueda'
+            searchInputTestId={universalSearch ? 'universal-search-input' : 'notes-search-input'}
+            searchQuery={searchQuery}
+            onChangeSearchQuery={onChangeSearchQuery}
+            searchFields={DEFAULT_GANTT_SEARCH_FIELDS}
+            onChangeSearchFields={() => {}}
+            selectedType={filterType as UnifiedRowTypeFilter}
+            onChangeSelectedType={(next) =>
+              setFilterType(next as NotesStructuredFilters['type'])
             }
-            inputTestId={universalSearch ? 'universal-search-input' : 'notes-search-input'}
-            clearTestId="universal-search-clear-btn"
-            placeholder={
+            selectedPlatform={filterPlatform}
+            onChangeSelectedPlatform={(next) =>
+              setFilterPlatform(next as NotesStructuredFilters['platform'])
+            }
+            selectedAlert={filterAlert}
+            onChangeSelectedAlert={(next) =>
+              setFilterAlert(next as NotesStructuredFilters['alertLevel'])
+            }
+            releases={planHierarchy?.releases || []}
+            selectedRelease={filterRelease}
+            onChangeSelectedRelease={setFilterRelease}
+            teams={availableTeams}
+            selectedTeam={filterTeam}
+            onChangeSelectedTeam={setFilterTeam}
+            showSubtasksOnFilter={true}
+            onChangeShowSubtasksOnFilter={() => {}}
+            showSubtasksToggle={false}
+            showParentsToggle={false}
+            enableBuiltInSavedFilters
+            initialShowAdvancedPanel={initialShowAdvancedFilters}
+            searchPlaceholder={
               universalSearch
                 ? 'Buscar… "exacta", AND, OR, -excluir'
                 : 'Buscar en notas...'
@@ -1854,266 +1875,11 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                 : 'Enfocar búsqueda (⌘K)'
             }
             parsedQuery={universalSearch?.parsed}
-            active={advancedFiltersOpen || activeStructuredFiltersCount > 0}
-            rightSlot={
-              planHierarchy ? (
-                <button
-                  type="button"
-                  data-testid="notes-advanced-filters-btn"
-                  onClick={() => setAdvancedFiltersOpen((prev) => !prev)}
-                  className={`h-5 px-1.5 rounded-[5px] flex items-center justify-center gap-1 transition cursor-pointer shrink-0 ${
-                    advancedFiltersOpen || activeStructuredFiltersCount > 0
-                      ? 'bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300'
-                      : 'text-[#787774] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-[#191918] dark:hover:text-zinc-100'
-                  }`}
-                  title="Filtros avanzados (Tipo, Release, Plataforma, Equipo, Alerta)"
-                  aria-label="Filtros avanzados de búsqueda"
-                >
-                  <SlidersHorizontal className="w-3 h-3 shrink-0" />
-                  {activeStructuredFiltersCount > 0 && (
-                    <span
-                      data-testid="notes-active-filters-count"
-                      className="min-w-[14px] h-[14px] px-1 rounded-full bg-indigo-600 text-white text-[9px] font-mono font-bold flex items-center justify-center leading-none"
-                    >
-                      {activeStructuredFiltersCount}
-                    </span>
-                  )}
-                </button>
-              ) : undefined
-            }
+            onClearFilters={() => {
+              onChangeSearchQuery('');
+              clearStructuredFilters();
+            }}
           />
-
-          {/* Gmail-style Structured Advanced Filters Popover for Notes */}
-          {planHierarchy && advancedFiltersOpen && (
-            <div
-              data-testid="notes-advanced-filters-panel"
-              className="absolute left-2.5 right-2.5 top-full mt-1 z-50 min-w-[260px] max-w-[360px] rounded-[8px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-2xl text-[11px] font-sans overflow-hidden"
-            >
-              <div className="flex items-center justify-between px-3 py-2 border-b border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8] dark:bg-zinc-900">
-                <span className="font-bold text-xs text-[#0C0C09] dark:text-zinc-100 flex items-center gap-1.5">
-                  <SlidersHorizontal className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                  <span>Filtros avanzados</span>
-                </span>
-                <div className="flex items-center gap-2">
-                  {activeStructuredFiltersCount > 0 && (
-                    <button
-                      type="button"
-                      data-testid="notes-advanced-filters-clear-btn"
-                      onClick={clearStructuredFilters}
-                      className="text-[10.5px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-                    >
-                      Limpiar
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setAdvancedFiltersOpen(false)}
-                    className="p-0.5 rounded text-[#787774] hover:text-[#191918] dark:hover:text-white cursor-pointer"
-                    aria-label="Cerrar filtros avanzados"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="p-3 space-y-2.5 max-h-[65vh] overflow-y-auto">
-                {/* Tipo */}
-                <div className="space-y-1">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#787774] dark:text-zinc-400">
-                    Tipo
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {(
-                      [
-                        { id: 'all', label: 'Todos' },
-                        { id: 'RELEASE', label: 'Release' },
-                        { id: 'PROYECTO', label: 'Proyecto' },
-                        { id: 'TAREA', label: 'Tarea' },
-                        { id: 'HITO', label: 'Hito' },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        data-testid={`notes-filter-type-${opt.id}`}
-                        onClick={() => setFilterType(opt.id)}
-                        className={`px-2 py-0.5 rounded-[5px] text-[10.5px] font-medium border transition cursor-pointer ${
-                          filterType === opt.id
-                            ? 'bg-[#191918] dark:bg-[#ECECE9] text-white dark:text-[#191918] border-[#191918] dark:border-[#ECECE9]'
-                            : 'bg-white dark:bg-zinc-800 text-[#55544E] dark:text-zinc-300 border-[#DFDFDA] dark:border-zinc-700 hover:border-zinc-400'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Release */}
-                {planHierarchy.releases.length > 0 && (
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="notes-filter-release-select"
-                      className="block text-[10px] font-mono uppercase tracking-wider text-[#787774] dark:text-zinc-400"
-                    >
-                      Release
-                    </label>
-                    <select
-                      id="notes-filter-release-select"
-                      data-testid="notes-filter-release-select"
-                      value={filterRelease}
-                      onChange={(e) => setFilterRelease(e.target.value)}
-                      className="w-full px-2 py-1 rounded-[5px] border border-[#DFDFDA] dark:border-zinc-700 bg-white dark:bg-zinc-800 text-[11px] text-[#191918] dark:text-zinc-100 focus:outline-none focus:border-indigo-500"
-                    >
-                      <option value="all">Todas las releases</option>
-                      {planHierarchy.releases.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.code}
-                          {r.name && r.name !== r.code ? ` · ${r.name}` : ''}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                {/* Plataforma */}
-                <div className="space-y-1">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#787774] dark:text-zinc-400">
-                    Plataforma
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {(['all', 'iOS', 'Android', 'iOS/Android'] as const).map((plat) => (
-                      <button
-                        key={plat}
-                        type="button"
-                        data-testid={`notes-filter-platform-${plat}`}
-                        onClick={() => setFilterPlatform(plat)}
-                        className={`px-2 py-0.5 rounded-[5px] text-[10.5px] font-medium border transition cursor-pointer ${
-                          filterPlatform === plat
-                            ? 'bg-[#191918] dark:bg-[#ECECE9] text-white dark:text-[#191918] border-[#191918] dark:border-[#ECECE9]'
-                            : 'bg-white dark:bg-zinc-800 text-[#55544E] dark:text-zinc-300 border-[#DFDFDA] dark:border-zinc-700 hover:border-zinc-400'
-                        }`}
-                      >
-                        {plat === 'all' ? 'Todas' : plat}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Equipo */}
-                {availableTeams.length > 0 && (
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="notes-filter-team-select"
-                      className="block text-[10px] font-mono uppercase tracking-wider text-[#787774] dark:text-zinc-400"
-                    >
-                      Equipo / Responsable
-                    </label>
-                    <select
-                      id="notes-filter-team-select"
-                      data-testid="notes-filter-team-select"
-                      value={filterTeam}
-                      onChange={(e) => setFilterTeam(e.target.value)}
-                      className="w-full px-2 py-1 rounded-[5px] border border-[#DFDFDA] dark:border-zinc-700 bg-white dark:bg-zinc-800 text-[11px] text-[#191918] dark:text-zinc-100 focus:outline-none focus:border-indigo-500"
-                    >
-                      <option value="all">Todos los equipos</option>
-                      {availableTeams.map((team) => (
-                        <option key={team} value={team}>
-                          {team}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                {/* Alerta */}
-                <div className="space-y-1">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#787774] dark:text-zinc-400">
-                    Nivel de alerta
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {(['all', 0, 1, 2, 3] as const).map((lvl) => (
-                      <button
-                        key={String(lvl)}
-                        type="button"
-                        data-testid={`notes-filter-alert-${lvl}`}
-                        onClick={() => setFilterAlert(lvl)}
-                        className={`px-2 py-0.5 rounded-[5px] text-[10.5px] font-medium border transition cursor-pointer ${
-                          filterAlert === lvl
-                            ? 'bg-[#191918] dark:bg-[#ECECE9] text-white dark:text-[#191918] border-[#191918] dark:border-[#ECECE9]'
-                            : 'bg-white dark:bg-zinc-800 text-[#55544E] dark:text-zinc-300 border-[#DFDFDA] dark:border-zinc-700 hover:border-zinc-400'
-                        }`}
-                      >
-                        {lvl === 'all' ? 'Todas' : `N${lvl}`}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Active structured filter chips */}
-          {activeStructuredFiltersCount > 0 && (
-            <div
-              data-testid="notes-active-filter-chips"
-              className="flex flex-wrap items-center gap-1 px-0.5"
-            >
-              {filterType !== 'all' && (
-                <button
-                  type="button"
-                  onClick={() => setFilterType('all')}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[10px] font-mono cursor-pointer hover:opacity-80"
-                >
-                  <span>{filterType}</span>
-                  <X className="w-2.5 h-2.5" />
-                </button>
-              )}
-              {filterRelease !== 'all' && (
-                <button
-                  type="button"
-                  onClick={() => setFilterRelease('all')}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-mono cursor-pointer hover:opacity-80"
-                >
-                  <span>
-                    {planHierarchy?.releases.find((r) => r.id === filterRelease)?.code ||
-                      filterRelease}
-                  </span>
-                  <X className="w-2.5 h-2.5" />
-                </button>
-              )}
-              {filterPlatform !== 'all' && (
-                <button
-                  type="button"
-                  onClick={() => setFilterPlatform('all')}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 text-[10px] font-mono cursor-pointer hover:opacity-80"
-                >
-                  <span>{filterPlatform}</span>
-                  <X className="w-2.5 h-2.5" />
-                </button>
-              )}
-              {filterTeam !== 'all' && (
-                <button
-                  type="button"
-                  onClick={() => setFilterTeam('all')}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 text-[10px] font-mono cursor-pointer hover:opacity-80"
-                >
-                  <span>{filterTeam}</span>
-                  <X className="w-2.5 h-2.5" />
-                </button>
-              )}
-              {filterAlert !== 'all' && (
-                <button
-                  type="button"
-                  onClick={() => setFilterAlert('all')}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[10px] font-mono cursor-pointer hover:opacity-80"
-                >
-                  <span>Alerta N{filterAlert}</span>
-                  <X className="w-2.5 h-2.5" />
-                </button>
-              )}
-            </div>
-          )}
 
           {/* Active boolean syntax hints + summary count when searching or in Lista mode */}
           {(showingFlatList || trimmedQuery.length > 0) && universalSearch && (

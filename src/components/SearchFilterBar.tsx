@@ -18,6 +18,7 @@ import { ProjectAlertLevel, ProjectPlatform, Release } from '../types/gantt';
 import { AndroidIcon, AppleIosIcon } from './PlatformIcons';
 import { SAVED_FILTERS_STORAGE_KEY, useSavedFilters } from '../hooks/useSavedFilters';
 import { BooleanSearchInput } from './BooleanSearchInput';
+import type { ParsedBooleanQuery } from '../utils/universalSearchEngine';
 
 export interface GanttSearchFieldsConfig {
   name: boolean;
@@ -93,9 +94,19 @@ export interface StoredSavedFilter {
 export const SHARED_SAVED_FILTERS_KEY = SAVED_FILTERS_STORAGE_KEY;
 
 export interface SearchFilterBarProps {
-  testIdPrefix: 'table' | 'reports';
+  testIdPrefix: 'table' | 'reports' | 'notes';
   searchQuery: string;
   onChangeSearchQuery: (value: string) => void;
+  /** Optional ref to focus the underlying BooleanSearchInput (e.g. ⌘⇧F in Notas) */
+  inputRef?: React.RefObject<HTMLInputElement>;
+  /** Optional override for the input data-testid (e.g. universal-search-input in Notas) */
+  searchInputTestId?: string;
+  /** Optional override for BooleanSearchInput visual variant */
+  searchInputVariant?: 'toolbar' | 'sidebar';
+  /** Optional shortcut hint badge rendered inside BooleanSearchInput */
+  shortcutHint?: string;
+  shortcutTitle?: string;
+  parsedQuery?: ParsedBooleanQuery;
   excludeQuery?: string;
   onChangeExcludeQuery?: (value: string) => void;
   searchFields: GanttSearchFieldsConfig;
@@ -107,7 +118,7 @@ export interface SearchFilterBarProps {
   onChangeSelectedPlatform: (next: 'all' | ProjectPlatform) => void;
   selectedAlert: 'all' | ProjectAlertLevel;
   onChangeSelectedAlert: (next: 'all' | ProjectAlertLevel) => void;
-  releases: Release[];
+  releases: Array<Pick<Release, 'id' | 'code'>>;
   selectedRelease: string;
   onChangeSelectedRelease: (next: string) => void;
   teams?: string[];
@@ -161,6 +172,12 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
   testIdPrefix,
   searchQuery,
   onChangeSearchQuery,
+  inputRef,
+  searchInputTestId,
+  searchInputVariant = 'toolbar',
+  shortcutHint,
+  shortcutTitle,
+  parsedQuery,
   excludeQuery = '',
   onChangeExcludeQuery,
   searchFields,
@@ -493,7 +510,8 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
       {/* Unified Boolean Search Input + Gmail-style Advanced Filter Panel */}
       <div ref={panelContainerRef} className="relative flex items-center min-w-0 max-w-full shrink-0">
         <BooleanSearchInput
-          variant="toolbar"
+          variant={searchInputVariant}
+          inputRef={inputRef}
           value={searchQuery}
           onChange={onChangeSearchQuery}
           showClear={hasActiveFilters}
@@ -502,18 +520,25 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
             onClearFilters();
           }}
           clearTitle="Limpiar búsqueda y filtros"
-          inputTestId={`${testIdPrefix}-search-input`}
+          inputTestId={searchInputTestId || `${testIdPrefix}-search-input`}
           clearTestId={`${testIdPrefix}-search-clear-btn`}
           placeholder={searchPlaceholder}
           title='Búsqueda booleana unificada (igual que Notas): soporta AND, OR, -excluir, "frase exacta" y paréntesis (sin acentos)'
+          shortcutHint={shortcutHint}
+          shortcutTitle={shortcutTitle}
+          parsedQuery={parsedQuery}
           onKeyDown={(e) => {
             if (e.key === 'Enter') setPanelOpen(false);
           }}
           showInlineSyntaxBadges
           active={panelOpen || hasActiveFilters}
-          containerClassName={`h-7 max-w-full ${
-            searchInputClassName || (testIdPrefix === 'reports' ? 'w-56 sm:w-76' : 'w-48 sm:w-68')
-          }`}
+          containerClassName={
+            searchInputVariant === 'sidebar'
+              ? 'w-full'
+              : `h-7 max-w-full ${
+                  searchInputClassName || (testIdPrefix === 'reports' ? 'w-56 sm:w-76' : 'w-48 sm:w-68')
+                }`
+          }
           rightSlot={
             <button
               type="button"

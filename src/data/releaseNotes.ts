@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.78.4',
+    date: '21 Dic 2026 · 19:41',
+    title: 'Unificación de barra de búsqueda y pop-up de filtros en Notas',
+    isLatest: true,
+    features: [
+      'Reutiliza SearchFilterBar directamente dentro de NotionNotesSidebar (mismo BooleanSearchInput, pop-up avanzado estilo Gmail de 450px y chips de filtros guardados) eliminando ~209 líneas netas duplicadas entre Planificación y Notas',
+    ],
+  },
+  {
     version: '1.78.3',
     date: '21 Dic 2026 · 19:32',
     title: 'Estabilizar altura de párrafos vacíos en Notas (Edge Windows)',
-    isLatest: true,
     features: [
       'Añade min-height: 1.65em en los párrafos del Editor de nota para evitar saltos verticales del texto inferior al escribir el primer carácter en líneas vacías en Edge/Windows',
     ],
