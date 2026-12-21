@@ -61,7 +61,9 @@ if (fs.existsSync(releaseNotesPath)) {
     const day = String(now.getDate()).padStart(2, '0');
     const month = monthNames[now.getMonth()];
     const year = now.getFullYear();
-    const formattedDate = `${day} ${month} ${year}`;
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    const formattedDate = `${day} ${month} ${year} · ${hours}:${minutes}`;
 
     const featuresList = featuresArg
       ? featuresArg.split(';').map((f) => `      '${f.trim().replace(/'/g, "\\'")}',`).join('\n')

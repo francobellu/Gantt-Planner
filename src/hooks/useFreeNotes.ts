@@ -8,6 +8,7 @@ import {
 import {
   buildDefaultLinkedNoteId,
   createDefaultWelcomeNote,
+  ensureUniqueNoteTitle,
   mergeImportedFreeNotes,
   resolveLinkedNoteForEntity,
   sanitizeFreeNotesList,
@@ -88,6 +89,60 @@ export function useFreeNotes() {
   const hasLocalEditRef = useRef(false);
   const idbReadyRef = useRef(!isIndexedDbAvailable());
   const lastHydratedNotesRef = useRef<FreeNote[] | null>(null);
+  const notesRef = useRef<FreeNote[]>(notes);
+  notesRef.current = notes;
+  const activeNoteIdRef = useRef<string | null>(activeNoteId);
+  activeNoteIdRef.current = activeNoteId;
+  const undoStackRef = useRef<Array<{ notes: FreeNote[]; activeNoteId: string | null; label: string }>>([]);
+  const redoStackRef = useRef<Array<{ notes: FreeNote[]; activeNoteId: string | null; label: string }>>([]);
+  const [, setHistoryTick] = useState(0);
+
+  const pushUndoSnapshot = useCallback((label: string) => {
+    const snap = {
+      notes: notesRef.current.map((n) => ({ ...n, tags: [...(n.tags || [])] })),
+      activeNoteId: activeNoteIdRef.current,
+      label,
+    };
+    undoStackRef.current = [...undoStackRef.current.slice(-49), snap];
+    redoStackRef.current = [];
+    setHistoryTick((t) => t + 1);
+  }, []);
+
+  const undoNotes = useCallback((): string | null => {
+    const prevSnap = undoStackRef.current.pop();
+    if (!prevSnap) return null;
+    redoStackRef.current = [
+      ...redoStackRef.current.slice(-49),
+      {
+        notes: notesRef.current.map((n) => ({ ...n, tags: [...(n.tags || [])] })),
+        activeNoteId: activeNoteIdRef.current,
+        label: prevSnap.label,
+      },
+    ];
+    hasLocalEditRef.current = true;
+    setNotes(prevSnap.notes);
+    setActiveNoteId(prevSnap.activeNoteId);
+    setHistoryTick((t) => t + 1);
+    return prevSnap.label;
+  }, []);
+
+  const redoNotes = useCallback((): string | null => {
+    const nextSnap = redoStackRef.current.pop();
+    if (!nextSnap) return null;
+    undoStackRef.current = [
+      ...undoStackRef.current.slice(-49),
+      {
+        notes: notesRef.current.map((n) => ({ ...n, tags: [...(n.tags || [])] })),
+        activeNoteId: activeNoteIdRef.current,
+        label: nextSnap.label,
+      },
+    ];
+    hasLocalEditRef.current = true;
+    setNotes(nextSnap.notes);
+    setActiveNoteId(nextSnap.activeNoteId);
+    setHistoryTick((t) => t + 1);
+    return nextSnap.label;
+  }, []);
 
   const persistToLocalStorageFallback = useCallback((nextNotes: FreeNote[]) => {
     try {
@@ -263,12 +318,15 @@ export function useFreeNotes() {
       template?: FreeNoteTemplate,
       options?: { parentId?: string | null; folder?: string; icon?: string; title?: string }
     ): FreeNote => {
+      pushUndoSnapshot('Crear nota');
       hasLocalEditRef.current = true;
       const nowIso = new Date().toISOString();
       const parentId = options?.parentId?.trim() ? options.parentId.trim() : null;
+      const rawTitle = options?.title ?? (template ? template.title : '');
+      const uniqueTitle = ensureUniqueNoteTitle(rawTitle, notesRef.current);
       const newNote: FreeNote = {
         id: createNoteId(),
-        title: options?.title ?? (template ? template.title : ''),
+        title: uniqueTitle,
         icon: options?.icon ?? (template ? template.icon : '📄'),
         ...(parentId ? { parentId } : {}),
         contentHtml: template ? template.contentHtml : '<p></p>',
@@ -282,10 +340,17 @@ export function useFreeNotes() {
       setActiveNoteId(newNote.id);
       return newNote;
     },
-    []
+    [pushUndoSnapshot]
   );
 
   const updateNote = useCallback((id: string, patch: Partial<FreeNote>) => {
+    const isStructural =
+      Object.prototype.hasOwnProperty.call(patch, 'parentId') ||
+      Object.prototype.hasOwnProperty.call(patch, 'folder') ||
+      Object.prototype.hasOwnProperty.call(patch, 'pinned');
+    if (isStructural) {
+      pushUndoSnapshot('Actualizar nota');
+    }
     hasLocalEditRef.current = true;
     const nowIso = new Date().toISOString();
     setNotes((prev) =>
@@ -314,19 +379,21 @@ export function useFreeNotes() {
         })
       )
     );
-  }, []);
+  }, [pushUndoSnapshot]);
 
   const duplicateNote = useCallback((id: string): FreeNote | null => {
+    pushUndoSnapshot('Duplicar nota');
     hasLocalEditRef.current = true;
     let created: FreeNote | null = null;
     const nowIso = new Date().toISOString();
     setNotes((prev) => {
       const source = prev.find((n) => n.id === id);
       if (!source) return prev;
+      const baseTitle = source.title ? `${source.title} (copia)` : 'Sin título';
       created = {
         ...source,
         id: createNoteId(),
-        title: source.title ? `${source.title} (copia)` : 'Nota sin título (copia)',
+        title: ensureUniqueNoteTitle(baseTitle, prev),
         pinned: false,
         createdAt: nowIso,
         updatedAt: nowIso,
@@ -337,9 +404,10 @@ export function useFreeNotes() {
       setActiveNoteId((created as FreeNote).id);
     }
     return created;
-  }, []);
+  }, [pushUndoSnapshot]);
 
   const deleteNote = useCallback((id: string) => {
+    pushUndoSnapshot('Eliminar nota');
     hasLocalEditRef.current = true;
     setNotes((prev) => {
       const target = prev.find((n) => n.id === id);
@@ -356,7 +424,7 @@ export function useFreeNotes() {
           return { ...n, parentId: fallbackParentId };
         });
     });
-  }, []);
+  }, [pushUndoSnapshot]);
 
   const restoreNote = useCallback((note: FreeNote) => {
     hasLocalEditRef.current = true;
@@ -368,13 +436,14 @@ export function useFreeNotes() {
   }, []);
 
   const togglePinNote = useCallback((id: string) => {
+    pushUndoSnapshot('Fijar/desfijar nota');
     hasLocalEditRef.current = true;
     setNotes((prev) =>
       sortFreeNotes(
         prev.map((n) => (n.id === id ? { ...n, pinned: !n.pinned } : n))
       )
     );
-  }, []);
+  }, [pushUndoSnapshot]);
 
   const ensureLinkedNote = useCallback(
     (params: {
@@ -484,6 +553,10 @@ export function useFreeNotes() {
     deleteNote,
     restoreNote,
     togglePinNote,
+    undoNotes,
+    redoNotes,
+    canUndoNotes: undoStackRef.current.length > 0,
+    canRedoNotes: redoStackRef.current.length > 0,
     importNotes,
     replaceAllNotes,
     isHydrated,

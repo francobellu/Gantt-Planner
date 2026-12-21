@@ -2727,3 +2727,37 @@ export function collectSubElementNotes(params: {
 
   return { entries, totalNotesCount };
 }
+
+/**
+ * Guarantees a non-empty, unique note title across `existingNotes` (case-insensitive).
+ * Empty or generic "Sin título" titles become "Sin título 1", "Sin título 2", etc.
+ * Colliding custom titles receive an incrementing numeric suffix ("Nota 2", "Nota 3", ...).
+ */
+export function ensureUniqueNoteTitle(
+  desiredTitle: string,
+  existingNotes: readonly FreeNote[],
+  excludeNoteId?: string
+): string {
+  const taken = new Set<string>();
+  for (const n of existingNotes) {
+    if (excludeNoteId && n.id === excludeNoteId) continue;
+    const norm = (n.title || '').trim().toLowerCase();
+    if (norm) taken.add(norm);
+  }
+  const trimmed = (desiredTitle || '').trim();
+  if (!trimmed || trimmed.toLowerCase() === 'sin título') {
+    let idx = 1;
+    while (taken.has(`sin título ${idx}`)) {
+      idx += 1;
+    }
+    return `Sin título ${idx}`;
+  }
+  if (!taken.has(trimmed.toLowerCase())) {
+    return trimmed;
+  }
+  let idx = 2;
+  while (taken.has(`${trimmed.toLowerCase()} ${idx}`)) {
+    idx += 1;
+  }
+  return `${trimmed} ${idx}`;
+}

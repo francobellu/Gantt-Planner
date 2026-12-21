@@ -10,10 +10,21 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.77.0',
+    date: '21 Dic 2026 · 13:57',
+    title: 'Mejoras UX en Notas, editor, atajos de jerarquía y hora en Versiones',
+    isLatest: true,
+    features: [
+      'Garantiza títulos únicos automáticos (Sin título 1, 2, 3...) visibles en nota y sidebar',
+      'añade modal de confirmación antes de eliminar notas y pila completa de Undo/Redo con Cmd/Ctrl+Z',
+      'corrige Tab/Shift+Tab en padres con listas o colapsados, espaciado constante de viñetas con chevron antes del punto, placeholder sin solapamiento e iconos +/⋮⋮ siguiendo la sangría',
+      'añade atajos de teclado en jerarquía mixta y hora (HH:MM) junto a la fecha en el panel de Versiones',
+    ],
+  },
+  {
     version: '1.76.0',
     date: '18 Dic 2026',
     title: 'Unificación Opción A: GanttWorkspace y Panel derecho en Notas',
-    isLatest: true,
     features: [
       'Reutiliza el GanttWorkspace completo dentro de Notas (Jerarquía + Planif.) compartiendo el mismo panel izquierdo WBS, menú contextual, multiselección a la izquierda, zoom y scroll',
       'habilita el Panel lateral derecho (Inspector) en Notas y añade tests SSR y Playwright E2E',

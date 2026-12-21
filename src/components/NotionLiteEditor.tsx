@@ -1885,8 +1885,11 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         {hoveredUnit && editor && (
           <div
             data-block-gutter="true"
-            style={{ top: Math.max(0, hoveredUnit.top + 1) }}
-            className="absolute left-0 z-10 flex items-center gap-0.5 select-none"
+            style={{
+              top: Math.max(0, hoveredUnit.top + 1),
+              left: Math.max(0, Math.round(hoveredUnit.rowLeft - (compact ? 36 : 48))),
+            }}
+            className="absolute z-10 flex items-center gap-0.5 select-none transition-[left,top] duration-75"
           >
             <button
               type="button"

@@ -5622,6 +5622,8 @@ export function App({
             onDuplicateNote={freeNotes.duplicateNote}
             onDeleteNote={freeNotes.deleteNote}
             onRestoreNote={freeNotes.restoreNote}
+            onUndoNotes={freeNotes.undoNotes}
+            onRedoNotes={freeNotes.redoNotes}
             onTogglePinNote={freeNotes.togglePinNote}
             mentionCandidates={noteMentionCandidates}
             liveEntityIds={liveEntityIds}

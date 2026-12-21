@@ -2364,8 +2364,73 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
         {/* Scrollable Hierarchical Workspace Tree */}
         <div
           ref={hierarchyScrollRef}
+          tabIndex={0}
+          aria-label="Árbol de jerarquía de notas y planificación"
           data-testid="notes-hierarchy-scroll-container"
           data-synced-with-timeline={isSyncedWithTimeline ? 'true' : undefined}
+          onKeyDown={(e) => {
+            if (
+              e.key !== 'ArrowDown' &&
+              e.key !== 'ArrowUp' &&
+              e.key !== 'ArrowRight' &&
+              e.key !== 'ArrowLeft'
+            ) {
+              return;
+            }
+            const target = e.target as HTMLElement | null;
+            if (
+              target &&
+              (target.tagName === 'INPUT' ||
+                target.tagName === 'TEXTAREA' ||
+                target.tagName === 'SELECT' ||
+                target.isContentEditable)
+            ) {
+              return;
+            }
+            const container = e.currentTarget;
+            const rows = Array.from(
+              container.querySelectorAll<HTMLElement>(
+                '[data-hierarchy-nav-row="true"], [data-testid^="note-list-item-"]'
+              )
+            ).filter((el) => el.offsetParent !== null);
+            if (rows.length === 0) return;
+
+            const activeIdx = rows.findIndex(
+              (el) =>
+                el === document.activeElement ||
+                el.contains(document.activeElement) ||
+                el.getAttribute('data-hierarchy-active') === 'true'
+            );
+
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              const delta = e.key === 'ArrowDown' ? 1 : -1;
+              const nextIdx =
+                activeIdx === -1
+                  ? delta > 0
+                    ? 0
+                    : rows.length - 1
+                  : Math.max(0, Math.min(rows.length - 1, activeIdx + delta));
+              const nextRow = rows[nextIdx];
+              if (nextRow) {
+                nextRow.scrollIntoView({ block: 'nearest' });
+                nextRow.click();
+              }
+            } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+              const curRow = activeIdx >= 0 ? rows[activeIdx] : rows[0];
+              if (!curRow) return;
+              const isExpand = e.key === 'ArrowRight';
+              const toggleBtn = curRow.querySelector<HTMLButtonElement>(
+                isExpand
+                  ? 'button[aria-label*="Expandir"], button[title*="Expandir"], button[aria-expanded="false"]'
+                  : 'button[aria-label*="Contraer"], button[aria-label*="Colapsar"], button[title*="Colapsar"], button[aria-expanded="true"]'
+              );
+              if (toggleBtn) {
+                e.preventDefault();
+                toggleBtn.click();
+              }
+            }
+          }}
           style={
             isSyncedWithTimeline && syncedTopSpacerPx > 0
               ? { paddingTop: `${syncedTopSpacerPx}px` }
@@ -2633,6 +2698,8 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                    else handleToggleProj(proj.entityId);
                                  })
                                }
+                               data-hierarchy-nav-row="true"
+                               data-hierarchy-active={isActive ? 'true' : undefined}
                               style={
                                 isPlanStyle
                                   ? {
@@ -2789,6 +2856,8 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                   <div
                                     key={task.note.id}
                                     data-testid={`note-list-item-${task.note.id}`}
+                                    data-hierarchy-nav-row="true"
+                                    data-hierarchy-active={activeNote?.id === task.note.id ? 'true' : undefined}
                                     data-entity-color={taskColor}
                                     draggable={
                                       Boolean(hierarchyActions?.onMoveItem) &&

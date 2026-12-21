@@ -234,17 +234,54 @@ function adjustSelectionBlockIndent(editor: Editor, delta: 1 | -1): boolean {
   const tr = state.tr;
   let changed = false;
 
+  // Map collapsed top-level parents to their descendant node positions so indenting
+  // a collapsed parent moves its entire hidden subtree along with it.
+  const layout = computeIndentCollapseLayout(state.doc);
+  const collapsedChildrenByParentPos = new Map<number, number[]>();
+  for (const p of layout.parents) {
+    if (p.collapsed && p.kind === 'block') {
+      collapsedChildrenByParentPos.set(
+        p.pos,
+        p.childRanges.map((r) => r.from)
+      );
+    }
+  }
+
+  const targetPositions = new Set<number>();
+
   state.doc.nodesBetween(from, to, (node, pos) => {
-    if (!BLOCK_INDENT_TYPES.has(node.type.name)) {
+    const isBlock = BLOCK_INDENT_TYPES.has(node.type.name);
+    const isList = LIST_CONTAINER_TYPES.has(node.type.name);
+    if (!isBlock && !isList) {
       return;
     }
     const $pos = state.doc.resolve(pos);
     const parentName = $pos.parent.type.name;
     if (parentName === 'listItem' || parentName === 'taskItem') {
-      return;
+      return false;
     }
     if ((node.type.name === 'blockquote' || node.type.name === 'callout') && $pos.depth > 0) {
       return false;
+    }
+    targetPositions.add(pos);
+    const collapsedDesc = collapsedChildrenByParentPos.get(pos);
+    if (collapsedDesc) {
+      for (const childPos of collapsedDesc) {
+        targetPositions.add(childPos);
+      }
+    }
+    // Do not recurse into list containers — their list items stay aligned inside the list
+    if (isList) {
+      return false;
+    }
+  });
+
+  const sortedPositions = Array.from(targetPositions).sort((a, b) => a - b);
+  for (const pos of sortedPositions) {
+    const node = state.doc.nodeAt(pos);
+    if (!node) continue;
+    if (!BLOCK_INDENT_TYPES.has(node.type.name) && !LIST_CONTAINER_TYPES.has(node.type.name)) {
+      continue;
     }
     const current = typeof node.attrs.indent === 'number' ? node.attrs.indent : 0;
     const next = Math.max(0, Math.min(MAX_INDENT_LEVEL, current + delta));
@@ -252,7 +289,7 @@ function adjustSelectionBlockIndent(editor: Editor, delta: 1 | -1): boolean {
       tr.setNodeMarkup(pos, undefined, { ...node.attrs, indent: next });
       changed = true;
     }
-  });
+  }
 
   if (!changed) return false;
   view.dispatch(tr.scrollIntoView());

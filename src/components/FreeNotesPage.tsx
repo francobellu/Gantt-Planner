@@ -44,6 +44,7 @@ import {
   countWordsAndChars,
   clampFreeNotePageWidthPx,
   DEFAULT_NOTE_FOLDERS,
+  ensureUniqueNoteTitle,
   extractPlainTextFromNoteHtml,
   filterFreeNotes,
   FREE_NOTE_EMOJI_OPTIONS,
@@ -100,6 +101,8 @@ export interface FreeNotesPageProps {
   onDuplicateNote: (id: string) => void;
   onDeleteNote: (id: string) => void;
   onRestoreNote: (note: FreeNote) => void;
+  onUndoNotes?: () => string | null;
+  onRedoNotes?: () => string | null;
   onTogglePinNote: (id: string) => void;
   mentionCandidates: FreeNoteMentionCandidate[];
   liveEntityIds: Set<string>;
@@ -153,6 +156,8 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   onDuplicateNote,
   onDeleteNote,
   onRestoreNote,
+  onUndoNotes,
+  onRedoNotes,
   onTogglePinNote,
   mentionCandidates,
   liveEntityIds,
@@ -228,6 +233,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const [addingTag, setAddingTag] = useState(false);
   const [copyToast, setCopyToast] = useState<string | null>(null);
   const [deletedUndoNote, setDeletedUndoNote] = useState<FreeNote | null>(null);
+  const [pendingDeleteNote, setPendingDeleteNote] = useState<FreeNote | null>(null);
   const [enabledCategories, setEnabledCategories] = useState<UniversalSearchSourceCategory[]>(() => {
     if (Array.isArray(initialEnabledCategories)) {
       return [...initialEnabledCategories];
@@ -548,11 +554,31 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
         e.preventDefault();
         setFocusMode(false);
         setSidebarCollapsed((prev) => !prev);
+      } else if (e.key.toLowerCase() === 'z' && !isEditingInRightPane(e.target, searchInputRef.current)) {
+        e.preventDefault();
+        if (e.shiftKey) {
+          const label = onRedoNotes?.();
+          if (label) setCopyToast(`Rehecho: ${label}`);
+        } else if (onUndoNotes) {
+          const label = onUndoNotes();
+          if (label) {
+            setDeletedUndoNote(null);
+            setCopyToast(`Deshecho: ${label}`);
+          }
+        } else if (deletedUndoNote) {
+          onRestoreNote(deletedUndoNote);
+          setDeletedUndoNote(null);
+          setCopyToast('Nota restaurada');
+        }
+      } else if (e.key.toLowerCase() === 'y' && !e.shiftKey && !isEditingInRightPane(e.target, searchInputRef.current)) {
+        e.preventDefault();
+        const label = onRedoNotes?.();
+        if (label) setCopyToast(`Rehecho: ${label}`);
       }
     };
     window.addEventListener('keydown', handleShortcuts);
     return () => window.removeEventListener('keydown', handleShortcuts);
-  }, []);
+  }, [onUndoNotes, onRedoNotes, deletedUndoNote, onRestoreNote]);
 
   useEffect(() => {
     if (!deletedUndoNote) return;
@@ -602,8 +628,14 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const isEmptyNoteBody = activeNote ? activePlainText.length === 0 : false;
 
   const handleSoftDelete = (note: FreeNote) => {
-    setDeletedUndoNote(note);
-    onDeleteNote(note.id);
+    setPendingDeleteNote(note);
+  };
+
+  const confirmDeleteNote = () => {
+    if (!pendingDeleteNote) return;
+    setDeletedUndoNote(pendingDeleteNote);
+    onDeleteNote(pendingDeleteNote.id);
+    setPendingDeleteNote(null);
   };
 
   const handleApplyTemplate = (tpl: FreeNoteTemplate) => {
@@ -2129,11 +2161,19 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                       onChange={(e) => onUpdateNote(activeNote.id, { title: e.target.value })}
                       onBlur={() => {
                         if (editingLinkedTitle) setEditingLinkedTitle(false);
+                        const unique = ensureUniqueNoteTitle(activeNote.title, notes, activeNote.id);
+                        if (unique !== activeNote.title) {
+                          onUpdateNote(activeNote.id, { title: unique });
+                        }
                       }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
                           e.preventDefault();
                           if (editingLinkedTitle) setEditingLinkedTitle(false);
+                          const unique = ensureUniqueNoteTitle(activeNote.title, notes, activeNote.id);
+                          if (unique !== activeNote.title) {
+                            onUpdateNote(activeNote.id, { title: unique });
+                          }
                           editorRef.current?.commands.focus('start');
                         } else if (e.key === 'Escape' && editingLinkedTitle) {
                           setEditingLinkedTitle(false);
@@ -2217,6 +2257,62 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
 
       {/* Soft-delete Undo Toast */}
       </>
+      )}
+
+      {pendingDeleteNote && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          data-testid="notes-delete-confirm-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-fade-in"
+          onClick={() => setPendingDeleteNote(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-[8px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-2xl p-5 text-[#0C0C09] dark:text-zinc-100"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="font-display font-bold text-sm">
+                  ¿Eliminar nota?
+                </h3>
+                <p className="mt-1 text-xs text-[#6B6B66] dark:text-zinc-400">
+                  Vas a eliminar{' '}
+                  <strong className="text-[#0C0C09] dark:text-zinc-100">
+                    «{pendingDeleteNote.title || 'Sin título'}»
+                  </strong>
+                  . Podrás deshacerlo con <span className="font-mono font-semibold">⌘Z / Ctrl+Z</span>.
+                </p>
+                {notes.some((n) => n.parentId === pendingDeleteNote.id) && (
+                  <p className="mt-2 text-[11px] px-2.5 py-1.5 rounded-[4px] bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300">
+                    Esta nota tiene subpáginas hijas que subirán un nivel en la jerarquía.
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="mt-4 pt-3 border-t border-[#E2E2DC] dark:border-zinc-800 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                data-testid="notes-delete-cancel-btn"
+                onClick={() => setPendingDeleteNote(null)}
+                className="px-3 py-1.5 text-xs rounded-[4px] border border-[#D8D8D2] dark:border-zinc-700 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                data-testid="notes-delete-confirm-btn"
+                onClick={confirmDeleteNote}
+                className="px-3.5 py-1.5 text-xs font-semibold rounded-[4px] bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
+              >
+                Eliminar nota
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {deletedUndoNote && (

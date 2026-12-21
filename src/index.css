@@ -274,17 +274,19 @@ thead .report-col-flip-moving {
   color: #d4d4d8;
 }
 
-.notion-lite-editor .notion-lite-prosemirror p.is-editor-empty:first-child::before,
-.notion-lite-editor .notion-lite-prosemirror .is-empty::before {
+.notion-lite-editor .notion-lite-prosemirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
   color: #a1a19a;
   pointer-events: none;
   height: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.dark .notion-lite-editor .notion-lite-prosemirror p.is-editor-empty:first-child::before,
-.dark .notion-lite-editor .notion-lite-prosemirror .is-empty::before {
+.dark .notion-lite-editor .notion-lite-prosemirror p.is-editor-empty:first-child::before {
   color: #52525b;
 }
 
@@ -298,8 +300,11 @@ thead .report-col-flip-moving {
   padding-left: 1.4rem;
 }
 
-.notion-lite-editor .notion-lite-prosemirror li > p {
+.notion-lite-editor .notion-lite-prosemirror li > p,
+.notion-lite-editor .notion-lite-prosemirror li > div > p {
   margin: 0.15rem 0;
+  margin-left: 0 !important;
+  padding-left: 0 !important;
 }
 
 .notion-lite-editor .notion-lite-prosemirror li > h1,
@@ -798,7 +803,7 @@ thead .report-col-flip-moving {
 }
 
 .notion-lite-editor .notion-lite-prosemirror .indent-collapse-btn--list {
-  left: -36px;
+  left: -38px;
 }
 
 .notion-lite-editor .notion-lite-prosemirror .indent-collapse-btn--task {
