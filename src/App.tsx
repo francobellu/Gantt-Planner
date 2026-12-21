@@ -675,9 +675,18 @@ export function App({
   const handlePersistGanttViewStateForTab = (tabId: string, snapshot: GanttViewStateSnapshot) => {
     workspaceTabs.updateTabViewState(tabId, snapshot);
     if (tabId === workspaceTabs.activeTab.id) {
+      const prevNotes = pageViewStateRef.current.notes;
+      const nextNotes: FreeNotesViewStateSnapshot | undefined =
+        prevNotes && typeof snapshot.splitWidth === 'number'
+          ? {
+              ...prevNotes,
+              sidebarWidth: snapshot.splitWidth,
+            }
+          : prevNotes;
       pageViewStateRef.current = {
         ...pageViewStateRef.current,
         gantt: snapshot,
+        ...(nextNotes ? { notes: nextNotes } : {}),
       };
       savePersistedPageViewStates(pageViewStateRef.current);
     }
@@ -700,13 +709,33 @@ export function App({
   };
 
   const handlePersistFreeNotesViewState = (snapshot: FreeNotesViewStateSnapshot) => {
+    const sharedWidth =
+      typeof snapshot.sidebarWidth === 'number' ? snapshot.sidebarWidth : undefined;
     pageViewStateRef.current = {
       ...pageViewStateRef.current,
       notes: {
         ...pageViewStateRef.current.notes,
         ...snapshot,
       },
+      ...(sharedWidth !== undefined && pageViewStateRef.current.gantt
+        ? {
+            gantt: {
+              ...pageViewStateRef.current.gantt,
+              splitWidth: sharedWidth,
+            },
+          }
+        : {}),
     };
+    if (
+      sharedWidth !== undefined &&
+      workspaceTabs.activeTab.viewState.splitWidth !== sharedWidth
+    ) {
+      workspaceTabs.updateTabViewState(workspaceTabs.activeTab.id, {
+        ...workspaceTabs.activeTab.viewState,
+        tableSearchQuery: workspaceTabs.activeTab.viewState.tableSearchQuery ?? '',
+        splitWidth: sharedWidth,
+      } as GanttViewStateSnapshot);
+    }
     savePersistedPageViewStates(pageViewStateRef.current);
   };
   const [projectName, setProjectName] = useState<string>(
@@ -5710,7 +5739,13 @@ export function App({
               navigateToView('gantt');
             }}
             storageError={freeNotes.storageError}
-            persistedState={pageViewStateRef.current.notes}
+            persistedState={{
+              ...pageViewStateRef.current.notes,
+              sidebarWidth:
+                typeof workspaceTabs.activeTab.viewState.splitWidth === 'number'
+                  ? workspaceTabs.activeTab.viewState.splitWidth
+                  : pageViewStateRef.current.notes?.sidebarWidth,
+            }}
             onPersistState={handlePersistFreeNotesViewState}
           />
         ) : currentView === 'help' ? (

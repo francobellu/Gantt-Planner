@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.78.6',
+    date: '21 Dic 2026 · 19:49',
+    title: 'Sincronización del separador de paneles entre Planificación y Notas',
+    isLatest: true,
+    features: [
+      'Comparte y persiste el ancho del separador (splitWidth <-> sidebarWidth) en App.tsx al cambiar entre Planificación y Página de Notas para mantener ambos paneles alineados en la misma posición',
+    ],
+  },
+  {
     version: '1.78.5',
     date: '21 Dic 2026 · 19:48',
     title: 'Fix pérdida/retroceso de texto al teclear rápido en Notas (Edge Windows)',
-    isLatest: true,
     features: [
       'Evita que ecos retrasados de React/setContent sobrescriban pulsaciones rápidas en NotionLiteEditor (cola de HTML en vuelo + debounce de 120ms con flush en blur/unmount)',
       'debouncia la persistencia en useFreeNotes (200ms con flush en beforeunload/pagehide) y añade guarda por secuencia/timestamp en sincronización entre pestañas',
