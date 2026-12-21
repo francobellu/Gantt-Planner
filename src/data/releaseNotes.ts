@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.78.1',
+    date: '21 Dic 2026 · 19:21',
+    title: 'Barra superior fija y unificada en Página de Notas',
+    isLatest: true,
+    features: [
+      'Mantiene siempre fija en la misma posición superior la franja con Jerarquía|Lista, categorías (Todos/Planif./Notas/Calend.) y el selector Cronograma|Nota en todos los modos de la Página de Notas, eliminando los controles duplicados dentro del Sidebar de notas para que ningún botón salte al cambiar entre Planif. y Planif.+Notas',
+    ],
+  },
+  {
     version: '1.78.0',
     date: '21 Dic 2026 · 18:49',
     title: 'Unificación del plegado en Notas a mecanismo único Outliner',
-    isLatest: true,
     features: [
       'Elimina el segundo mecanismo de plegado (<details> / @tiptap/extension-details) y el atajo >> manteniendo el menú / con Bloque desplegable (Outliner)',
       'migra automáticamente sin pérdida las notas guardadas con <details>',

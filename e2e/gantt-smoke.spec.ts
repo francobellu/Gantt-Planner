@@ -447,15 +447,31 @@ test.describe('Gantt-Planner E2E Smoke Suite', () => {
     await page.getByTestId('header-notes-btn').click();
     await expect(page.getByTestId('free-notes-page')).toBeVisible();
 
-    // Ensure Jerarquía mode and leave ONLY Planif. active
+    // Ensure Jerarquía mode and capture fixed top-strip coordinates BEFORE toggling categories
     await page.getByTestId('notes-org-mode-hierarchy').click();
+    const headerBefore = await page.getByTestId('notes-unified-planning-header').boundingBox();
+    const orgToggleBefore = await page.getByTestId('notes-org-mode-toggle').boundingBox();
+    const catPillsBefore = await page.getByTestId('universal-search-category-pills').boundingBox();
+    expect(headerBefore && orgToggleBefore && catPillsBefore).toBeTruthy();
+
+    // Leave ONLY Planif. active
     const notesCat = page.getByTestId('universal-search-cat-notes');
     const calCat = page.getByTestId('universal-search-cat-calendar');
     if ((await notesCat.getAttribute('aria-pressed')) === 'true') await notesCat.click();
     if ((await calCat.getAttribute('aria-pressed')) === 'true') await calCat.click();
 
-    // Unified Option A mode renders compact header + exact full GanttWorkspace (WBS left panel + timeline)
+    // Unified Option A mode keeps the exact SAME top bar at the exact SAME Y/X coordinates (0px jump!)
     await expect(page.getByTestId('notes-unified-planning-header')).toBeVisible();
+    const headerAfter = await page.getByTestId('notes-unified-planning-header').boundingBox();
+    const orgToggleAfter = await page.getByTestId('notes-org-mode-toggle').boundingBox();
+    const catPillsAfter = await page.getByTestId('universal-search-category-pills').boundingBox();
+    expect(headerAfter!.y).toBe(headerBefore!.y);
+    expect(headerAfter!.height).toBe(headerBefore!.height);
+    expect(orgToggleAfter!.x).toBe(orgToggleBefore!.x);
+    expect(orgToggleAfter!.y).toBe(orgToggleBefore!.y);
+    expect(catPillsAfter!.x).toBe(catPillsBefore!.x);
+    expect(catPillsAfter!.y).toBe(catPillsBefore!.y);
+
     await expect(page.locator('[data-testid="notes-embedded-gantt-pane"][data-unified-planning="true"]')).toBeVisible();
     await expect(page.getByTestId('gantt-workspace-root')).toBeVisible();
     await expect(page.getByTestId('wbs-table-header')).toBeVisible();
@@ -466,9 +482,13 @@ test.describe('Gantt-Planner E2E Smoke Suite', () => {
     await projectBadge.click();
     await expect(page.getByTestId('right-side-panel')).toBeVisible();
 
-    // Switching to Nota mode restores the note editor cleanly
+    // Switching to Nota mode restores the note editor while keeping the shared top bar FIXED in place
     await page.getByTestId('notes-detail-mode-note').click();
-    await expect(page.getByTestId('notes-unified-planning-header')).toBeHidden();
+    await expect(page.getByTestId('notes-unified-planning-header')).toBeVisible();
+    await expect(page.getByTestId('notes-embedded-gantt-pane')).toBeHidden();
+    const headerInNoteMode = await page.getByTestId('notes-unified-planning-header').boundingBox();
+    expect(headerInNoteMode!.y).toBe(headerBefore!.y);
+    expect(headerInNoteMode!.height).toBe(headerBefore!.height);
   });
 
   test('10. Notas list indentation: heals legacy list indents, places chevron before bullet without gutter overlap, collapses on first click, and prevents top bar overlap', async ({ page }) => {

@@ -207,6 +207,8 @@ export interface NotionNotesSidebarProps {
   hierarchyScrollRef?: React.RefObject<HTMLDivElement>;
   listScrollRef?: React.RefObject<HTMLDivElement>;
   syncedTopSpacerPx?: number;
+  /** When true, omits org-mode & category pills inside the sidebar because the parent renders them in a shared fixed top bar. */
+  hideTopModeControls?: boolean;
 }
 
 const MIN_SIDEBAR_WIDTH = 216;
@@ -291,6 +293,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   hierarchyScrollRef,
   listScrollRef,
   syncedTopSpacerPx = 0,
+  hideTopModeControls = false,
 }) => {
   const [quickTab, setQuickTab] = useState<QuickTab>('all');
   const [showFolderStrip, setShowFolderStrip] = useState<boolean>(selectedFolder !== 'all');
@@ -2028,7 +2031,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
         </div>
 
         {/* 2-Mode Organization Toggle: Jerarquía (Árbol) vs Lista (Plana NV) */}
-        {(planHierarchy || universalSearch) && onChangeOrganizationMode && (
+        {!hideTopModeControls && (planHierarchy || universalSearch) && onChangeOrganizationMode && (
           <div data-testid="notes-org-mode-toggle" className="px-2.5 pb-2 shrink-0">
             <div className="grid grid-cols-2 p-0.5 rounded-[7px] bg-black/[0.045] dark:bg-[#262625] border border-black/[0.04] dark:border-white/[0.05] text-[11px]">
               <button
@@ -2064,7 +2067,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
         )}
 
         {/* Independent Category Toggle Pills (Todos + Planif. / Notas / Calend.) visible in BOTH Jerarquía and Lista */}
-        {universalSearch && (
+        {!hideTopModeControls && universalSearch && (
           <div
             data-testid="universal-search-category-pills"
             className="px-2.5 pb-2 grid grid-cols-4 gap-1 shrink-0"
