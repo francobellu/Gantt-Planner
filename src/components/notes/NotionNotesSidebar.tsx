@@ -303,7 +303,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   const [quickTab, setQuickTab] = useState<QuickTab>('all');
   const [showFolderStrip, setShowFolderStrip] = useState<boolean>(selectedFolder !== 'all');
   const [templatesOpen, setTemplatesOpen] = useState(false);
-  const [favoritesExpanded, setFavoritesExpanded] = useState(true);
+  const [favoritesExpanded, setFavoritesExpanded] = useState(
+    !(hideTopModeControls && organizationMode === 'hierarchy')
+  );
   const [pagesExpanded, setPagesExpanded] = useState(true);
   const [collapsedHierarchyKeys, setCollapsedHierarchyKeys] = useState<Set<string>>(() => {
     try {
@@ -1480,20 +1482,33 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
       ['Tareas', statusCounts.tasks],
       ['Hitos', statusCounts.milestones],
     ];
+    const totalShown =
+      statusCounts.releases[0] +
+      statusCounts.projects[0] +
+      statusCounts.tasks[0] +
+      statusCounts.milestones[0];
     return (
       <div
         data-testid="notes-hierarchy-status-bar"
-        className="px-2.5 py-1 border-t border-[#E2E2DC] dark:border-zinc-800 bg-[#F4F4F1]/70 dark:bg-zinc-900/60 shrink-0 text-[10px] font-mono text-[#6B6B66] dark:text-zinc-400 space-y-1"
+        className="px-2.5 py-1 min-h-[28px] border-t border-[#E2E2DC] dark:border-zinc-800 bg-[#F4F4F1]/90 dark:bg-zinc-900/80 shrink-0 text-[10px] font-mono text-[#6B6B66] dark:text-zinc-400 space-y-1"
       >
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+          <span className="inline-flex items-center gap-1 text-[#2A6F4E] dark:text-emerald-400 font-semibold">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+            <span>Listo</span>
+          </span>
           {entries.map(([label, [shown, total]]) => (
             <span key={label} data-testid={`notes-status-${label.toLowerCase()}`}>
-              {label}{' '}
               <strong className="text-[#0C0C09] dark:text-zinc-100">
-                {shown}/{total}
-              </strong>
+                {shown}
+              </strong>{' '}
+              {label.toLowerCase()}
+              {shown !== total ? <span className="opacity-65">/{total}</span> : null}
             </span>
           ))}
+          <span className="ml-auto">
+            Total: <strong className="text-[#0C0C09] dark:text-zinc-100">{totalShown}</strong>
+          </span>
         </div>
         {statusChips.length > 0 && (
           <div className="flex flex-wrap items-center gap-1" data-testid="notes-status-filter-chips">
@@ -3406,17 +3421,19 @@ className="flex-1"
         {organizationMode === 'hierarchy' && renderMultiSelectBar()}
         {organizationMode === 'hierarchy' && renderHierarchyStatusBar()}
 
-        {/* Quiet Bottom Footer */}
-        <div className="px-2 py-2 border-t border-[#E8E8E4] dark:border-white/[0.06] shrink-0">
-          <button
-            type="button"
-            onClick={onBackToGantt}
-            className="w-full h-[30px] px-2 rounded-[6px] flex items-center gap-2 text-[12.5px] font-medium text-[#6B6B66] dark:text-[#8E8E8B] hover:bg-black/[0.045] dark:hover:bg-white/[0.055] hover:text-[#191918] dark:hover:text-[#ECECE9] transition cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Volver al Cronograma</span>
-          </button>
-        </div>
+        {/* Quiet Bottom Footer (hidden in unified strip mode where Cronograma toggle is pinned above) */}
+        {!hideTopModeControls && (
+          <div className="px-2 py-2 border-t border-[#E8E8E4] dark:border-white/[0.06] shrink-0">
+            <button
+              type="button"
+              onClick={onBackToGantt}
+              className="w-full h-[30px] px-2 rounded-[6px] flex items-center gap-2 text-[12.5px] font-medium text-[#6B6B66] dark:text-[#8E8E8B] hover:bg-black/[0.045] dark:hover:bg-white/[0.055] hover:text-[#191918] dark:hover:text-[#ECECE9] transition cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Volver al Cronograma</span>
+            </button>
+          </div>
+        )}
       </aside>
 
       {/* Drag Resize Edge */}

@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.78.7',
+    date: '21 Dic 2026 · 19:55',
+    title: 'Alineación visual de sidebar de Notas con Planificación',
+    isLatest: true,
+    features: [
+      'Colapsa Fijadas por defecto en modo unificado jerarquía',
+      'alinea la barra de estado inferior con el formato de Planificación (Listo · contadores · Total) y oculta el botón redundante Volver al Cronograma cuando la franja superior unificada está activa',
+    ],
+  },
+  {
     version: '1.78.6',
     date: '21 Dic 2026 · 19:49',
     title: 'Sincronización del separador de paneles entre Planificación y Notas',
-    isLatest: true,
     features: [
       'Comparte y persiste el ancho del separador (splitWidth <-> sidebarWidth) en App.tsx al cambiar entre Planificación y Página de Notas para mantener ambos paneles alineados en la misma posición',
     ],
