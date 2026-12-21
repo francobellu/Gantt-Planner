@@ -369,6 +369,14 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     x: number;
     y: number;
   } | null>(null);
+  const [calendarContextMenu, setCalendarContextMenu] = useState<{
+    docId: string;
+    title: string;
+    code?: string;
+    linkedNoteId?: string;
+    x: number;
+    y: number;
+  } | null>(null);
   const [renamingEntity, setRenamingEntity] = useState<{
     kind: 'project' | 'task';
     id: string;
@@ -545,14 +553,23 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   }, [hierarchySize]);
 
   useEffect(() => {
-    if (!hierarchyContextMenu) return;
+    if (!hierarchyContextMenu && !calendarContextMenu) return;
     const handlePointerDown = (ev: MouseEvent) => {
       const target = ev.target as HTMLElement | null;
-      if (target?.closest('[data-testid="notes-hierarchy-context-menu"]')) return;
+      if (
+        target?.closest('[data-testid="notes-hierarchy-context-menu"]') ||
+        target?.closest('[data-testid="notes-calendar-context-menu"]')
+      ) {
+        return;
+      }
       setHierarchyContextMenu(null);
+      setCalendarContextMenu(null);
     };
     const handleKey = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') setHierarchyContextMenu(null);
+      if (ev.key === 'Escape') {
+        setHierarchyContextMenu(null);
+        setCalendarContextMenu(null);
+      }
     };
     window.addEventListener('mousedown', handlePointerDown);
     window.addEventListener('keydown', handleKey);
@@ -560,7 +577,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
       window.removeEventListener('mousedown', handlePointerDown);
       window.removeEventListener('keydown', handleKey);
     };
-  }, [hierarchyContextMenu]);
+  }, [hierarchyContextMenu, calendarContextMenu]);
 
   const entityColorByKey = useMemo(() => {
     const map = new Map<string, TaskColor>();
@@ -881,6 +898,94 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     );
   };
 
+  const openNoteRowContextMenu = (e: React.MouseEvent, noteId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setHierarchyContextMenu(null);
+    setCalendarContextMenu(null);
+    const maxLeft = typeof window !== 'undefined' ? Math.max(8, window.innerWidth - 220) : 960;
+    const maxTop = typeof window !== 'undefined' ? Math.max(8, window.innerHeight - 240) : 500;
+    setOpenRowMenu({
+      noteId,
+      top: Math.max(8, Math.min(e.clientY, maxTop)),
+      left: Math.max(8, Math.min(e.clientX, maxLeft)),
+    });
+  };
+
+  const handleUniversalDocContextMenu = (e: React.MouseEvent, doc: UniversalSearchResult['doc']) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setOpenRowMenu(null);
+    setHierarchyContextMenu(null);
+    setCalendarContextMenu(null);
+
+    if (doc.source === 'note') {
+      const noteId = doc.linkedNoteId || doc.entityId || doc.id.replace(/^note:/, '');
+      if (noteId && notes.some((n) => n.id === noteId)) {
+        openNoteRowContextMenu(e, noteId);
+      }
+      return;
+    }
+
+    if (doc.source === 'calendar') {
+      setCalendarContextMenu({
+        docId: doc.id,
+        title: doc.title,
+        code: doc.code,
+        linkedNoteId: doc.linkedNoteId,
+        x: e.clientX,
+        y: e.clientY,
+      });
+      return;
+    }
+
+    if (doc.source === 'release' && doc.entityId) {
+      const rel = planHierarchy?.releases.find((r) => r.id === doc.entityId);
+      setHierarchyContextMenu({
+        type: 'release',
+        entityId: doc.entityId,
+        label: rel ? `${rel.code} ${rel.name}` : doc.title,
+        noteId: doc.linkedNoteId || rel?.linkedNoteId,
+        color: rel?.color,
+        isCollapsed: rel ? collapsedHierarchyKeys.has(`rel:${rel.id}`) : undefined,
+        x: e.clientX,
+        y: e.clientY,
+      });
+      return;
+    }
+
+    if (doc.source === 'project' && doc.entityId) {
+      const proj = planHierarchy?.projects.find((p) => p.id === doc.entityId);
+      setHierarchyContextMenu({
+        type: 'project',
+        entityId: doc.entityId,
+        label: proj?.name || doc.title,
+        noteId: doc.linkedNoteId || proj?.linkedNoteId,
+        color: proj?.color,
+        locked: proj?.locked,
+        isCollapsed: proj ? collapsedHierarchyKeys.has(`proj:${proj.id}`) : undefined,
+        x: e.clientX,
+        y: e.clientY,
+      });
+      return;
+    }
+
+    if ((doc.source === 'task' || doc.source === 'milestone') && doc.entityId) {
+      const item = planHierarchy?.items.find((it) => it.id === doc.entityId);
+      setHierarchyContextMenu({
+        type: 'task',
+        entityId: doc.entityId,
+        label: item?.name || doc.title,
+        noteId: doc.linkedNoteId || item?.linkedNoteId,
+        color: item?.color,
+        url: item?.url,
+        hidden: item?.hidden,
+        x: e.clientX,
+        y: e.clientY,
+      });
+    }
+  };
+
   const renderOccurrenceCard = ({
     res,
     isSelected,
@@ -920,6 +1025,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
         data-search-doc-id={doc.id}
         data-testid={`universal-search-result-${doc.id}`}
         onClick={onClick}
+        onContextMenu={(e) => handleUniversalDocContextMenu(e, doc)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
@@ -1071,6 +1177,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
               onSelectNote(note.id);
             }
           }}
+          onContextMenu={(e) => openNoteRowContextMenu(e, note.id)}
           style={{ paddingLeft: `${6 + depth * 14}px` }}
           className={`group relative h-[30px] pr-1 flex items-center gap-1 rounded-[6px] text-[13.5px] transition-colors cursor-pointer ${
             isDropHere
@@ -3633,6 +3740,72 @@ className="flex-1"
           </button>
         </div>
       )}
+
+      {/* Right-click Context Menu for Calendar items (in Jerarquía & Lista) */}
+      {calendarContextMenu && (() => {
+        const maxLeft = typeof window !== 'undefined' ? Math.max(8, window.innerWidth - 230) : 960;
+        const maxTop = typeof window !== 'undefined' ? Math.max(8, window.innerHeight - 180) : 500;
+        const menuLeft = Math.max(8, Math.min(calendarContextMenu.x, maxLeft));
+        const menuTop = Math.max(8, Math.min(calendarContextMenu.y, maxTop));
+        return (
+          <div
+            data-testid="notes-calendar-context-menu"
+            style={{ left: menuLeft, top: menuTop }}
+            onClick={(e) => e.stopPropagation()}
+            className="fixed z-[120] w-56 bg-white dark:bg-zinc-900 border border-[#0C0C09] dark:border-zinc-700 rounded-[6px] shadow-2xl py-1.5 text-xs text-[#0C0C09] dark:text-zinc-100 select-none"
+          >
+            <div className="px-3 py-1.5 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between gap-2">
+              <span className="font-bold truncate">{calendarContextMenu.title}</span>
+              <span className="text-[10px] font-mono text-violet-500 uppercase shrink-0">
+                Calend.
+              </span>
+            </div>
+            {universalSearch && (
+              <button
+                type="button"
+                data-testid="notes-cal-ctx-open"
+                onClick={() => {
+                  universalSearch.onSelectResult(calendarContextMenu.docId);
+                  setCalendarContextMenu(null);
+                }}
+                className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+              >
+                <Calendar className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
+                <span>Abrir elemento</span>
+              </button>
+            )}
+            {calendarContextMenu.linkedNoteId && (
+              <button
+                type="button"
+                data-testid="notes-cal-ctx-open-note"
+                onClick={() => {
+                  onSelectNote(calendarContextMenu.linkedNoteId!);
+                  setCalendarContextMenu(null);
+                }}
+                className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                <span>Abrir nota vinculada</span>
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid="notes-cal-ctx-copy"
+              onClick={() => {
+                const text = calendarContextMenu.code
+                  ? `${calendarContextMenu.code} · ${calendarContextMenu.title}`
+                  : calendarContextMenu.title;
+                navigator.clipboard?.writeText(text).catch(() => {});
+                setCalendarContextMenu(null);
+              }}
+              className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+            >
+              <Copy className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+              <span>Copiar referencia</span>
+            </button>
+          </div>
+        );
+      })()}
 
       {/* Right-click Context Menu for Cronograma Hierarchy items (Release / Project / Task) */}
       {hierarchyContextMenu && (() => {

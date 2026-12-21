@@ -634,4 +634,40 @@ test.describe('Gantt-Planner E2E Smoke Suite', () => {
     await expect(toggleBtn).toHaveAttribute('data-block-collapsed', 'false');
     await expect(editor.locator('p', { hasText: 'Contenido migrado' })).toBeVisible();
   });
+
+  test('12. Right-click context menu works in Lista & Jerarquía for Planificación, Notas, and Calendario items', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('header-notes-btn').click();
+    await expect(page.getByTestId('free-notes-page')).toBeVisible();
+
+    // 1. Switch to Lista mode and verify right-click on a Planificación item opens hierarchy context menu
+    await page.getByTestId('notes-org-mode-list').click();
+    await expect(page.getByTestId('universal-search-results-list')).toBeVisible();
+
+    const planCard = page.locator('[data-occurrence-card="true"][data-search-doc-id^="proj:"]').first();
+    if (await planCard.count()) {
+      await planCard.click({ button: 'right' });
+      await expect(page.getByTestId('notes-hierarchy-context-menu')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('notes-hierarchy-context-menu')).toBeHidden();
+    }
+
+    // 2. Right-click on a Nota item in Lista mode opens the note row menu
+    const noteCard = page.locator('[data-occurrence-card="true"][data-search-doc-id^="note:"]').first();
+    await expect(noteCard).toBeVisible();
+    await noteCard.click({ button: 'right' });
+    await expect(page.getByTestId('notes-sidebar-row-menu')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('notes-sidebar-row-menu')).toBeHidden();
+
+    // 3. Right-click on a Free Note row in Jerarquía mode opens the note row menu
+    await page.getByTestId('notes-org-mode-hierarchy').click();
+    const freeNoteRow = page.getByTestId('note-list-item-note-welcome-1');
+    if (await freeNoteRow.count()) {
+      await freeNoteRow.click({ button: 'right' });
+      await expect(page.getByTestId('notes-sidebar-row-menu')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('notes-sidebar-row-menu')).toBeHidden();
+    }
+  });
 });

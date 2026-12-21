@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.78.2',
+    date: '21 Dic 2026 · 19:28',
+    title: 'Menú contextual con clic derecho en Lista y Jerarquía (Planif., Notas y Calend.)',
+    isLatest: true,
+    features: [
+      'Habilita el menú contextual con clic derecho en todos los elementos de la Página de Notas tanto en vista Lista como en Jerarquía: elementos de Planificación (Release, Proyecto, Tarea, Hito), Notas libres y elementos de Calendario',
+    ],
+  },
+  {
     version: '1.78.1',
     date: '21 Dic 2026 · 19:21',
     title: 'Barra superior fija y unificada en Página de Notas',
-    isLatest: true,
     features: [
       'Mantiene siempre fija en la misma posición superior la franja con Jerarquía|Lista, categorías (Todos/Planif./Notas/Calend.) y el selector Cronograma|Nota en todos los modos de la Página de Notas, eliminando los controles duplicados dentro del Sidebar de notas para que ningún botón salte al cambiar entre Planif. y Planif.+Notas',
     ],
