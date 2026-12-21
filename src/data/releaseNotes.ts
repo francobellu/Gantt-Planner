@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.78.0',
+    date: '21 Dic 2026 · 18:49',
+    title: 'Unificación del plegado en Notas a mecanismo único Outliner',
+    isLatest: true,
+    features: [
+      'Elimina el segundo mecanismo de plegado (<details> / @tiptap/extension-details) y el atajo >> manteniendo el menú / con Bloque desplegable (Outliner)',
+      'migra automáticamente sin pérdida las notas guardadas con <details>',
+      'añade arrastre/duplicado atómico de padre+subárbol indentado, plegado de tablas con indent y auto-expansión en Búsqueda Universal',
+    ],
+  },
+  {
     version: '1.77.2',
     date: '21 Dic 2026 · 17:40',
     title: 'Conservar sangría al quitar viñetas en el Editor de nota',
-    isLatest: true,
     features: [
       'Conserva el nivel de sangría (outerListIndent + profundidad) al quitar viñetas, listas numeradas o checklists mediante el menú contextual, atajo Ctrl+., barra / o Backspace al inicio del elemento, manteniendo la conversión de ida y vuelta sin pérdida',
     ],

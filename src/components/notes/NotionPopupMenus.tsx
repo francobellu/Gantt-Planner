@@ -19,7 +19,6 @@ import {
   Italic,
   Link2,
   List,
-  ListCollapse,
   ListOrdered,
   MessageSquareQuote,
   Pilcrow,
@@ -140,8 +139,7 @@ export const BLOCK_CONVERT_OPTIONS: BlockConvertOption[] = [
       !ed.isActive('orderedList') &&
       !ed.isActive('taskList') &&
       !ed.isActive('blockquote') &&
-      !ed.isActive('callout') &&
-      !ed.isActive('detailsSummary'),
+      !ed.isActive('callout'),
     apply: (ed) => {
       if (ed.isActive('bulletList') || ed.isActive('orderedList') || ed.isActive('taskList')) {
         if (unwrapSelectionFromListPreservingIndent(ed, { forceParagraph: true })) {
@@ -209,13 +207,6 @@ export const BLOCK_CONVERT_OPTIONS: BlockConvertOption[] = [
       toggleListPreservingIndent(ed, 'taskList');
       ed.commands.focus();
     },
-  },
-  {
-    id: 'details',
-    label: 'Lista desplegable',
-    icon: <ListCollapse className="w-3.5 h-3.5 text-indigo-500" />,
-    isActive: (ed) => ed.isActive('detailsSummary'),
-    apply: (_ed, onInsertToggle) => onInsertToggle(),
   },
   {
     id: 'quote',

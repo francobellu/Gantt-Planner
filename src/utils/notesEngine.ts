@@ -154,7 +154,7 @@ export function createDefaultWelcomeNote(nowIso = new Date().toISOString()): Fre
     pinned: true,
     createdAt: nowIso,
     updatedAt: nowIso,
-    contentHtml: `<h2>Tu espacio de texto libre integrado con el Gantt</h2><p>Usa esta vista para actas de reunión, checklists de release, borradores de seguimiento o decisiones transversales entre proyectos.</p><div data-type="callout" data-tone="info" data-emoji="💡"><p><strong>Atajos rápidos:</strong> Escribe <code>/</code> para insertar bloques (tablas, desplegables, callouts, checklists), <code>@</code> para mencionar elementos del Gantt, o usa <code>+</code> / <code>⋮⋮</code> junto a cualquier bloque o ítem de lista para añadir y reordenar.</p></div><details open=""><summary>¿Cómo usar las listas desplegables (Toggle Lists)?</summary><div data-type="detailsContent"><p>Pulsa el triángulo izquierdo para expandir o contraer detalles largos sin ensuciar la vista.</p><ul><li><p>Créalas rápido escribiendo <code>&gt;&gt; </code> o desde el menú <code>/</code>.</p></li><li><p>Cada viñeta o checkbox individual se puede arrastrar desde su propio <code>⋮⋮</code>.</p></li></ul></div></details><h2>Checklist de funciones incluidas</h2><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Formato completo: <strong>negrita</strong>, <em>cursiva</em>, <u>subrayado</u>, <s>tachado</s>, colores y resaltado</p></li><li data-type="taskItem" data-checked="true"><p>Listas desplegables (Toggle) colapsables y reordenación individual de ítems de lista</p></li><li data-type="taskItem" data-checked="true"><p>Historial robusto <code>Cmd/Ctrl + Z</code> (Deshacer) y <code>Cmd/Ctrl + Shift + Z</code> (Rehacer)</p></li><li data-type="taskItem" data-checked="true"><p>Tablas editables y copia compatible con <strong>Microsoft Teams</strong> y <strong>OneNote</strong> + exportación <code>.md</code></p></li></ul><table><thead><tr><th>Atajo Markdown / Teclado</th><th>Resultado</th></tr></thead><tbody><tr><td><p><code># </code> · <code>## </code> · <code>### </code></p></td><td><p>Títulos H1, H2, H3</p></td></tr><tr><td><p><code>* </code> · <code>1. </code> · <code>[ ] </code></p></td><td><p>Lista, numerada o checklist interactivo</p></td></tr><tr><td><p><code>&gt;&gt; </code> · <code>&gt; </code> · <code>---</code></p></td><td><p>Desplegable (Toggle), cita o separador</p></td></tr><tr><td><p><code>/</code> · <code>@</code></p></td><td><p>Menú de bloques y menciones clicables al Gantt</p></td></tr></tbody></table>`,
+    contentHtml: `<h2>Tu espacio de texto libre integrado con el Gantt</h2><p>Usa esta vista para actas de reunión, checklists de release, borradores de seguimiento o decisiones transversales entre proyectos.</p><div data-type="callout" data-tone="info" data-emoji="💡"><p><strong>Atajos rápidos:</strong> Escribe <code>/</code> para insertar bloques (tablas, desplegables, callouts, checklists), <code>@</code> para mencionar elementos del Gantt, o usa <code>+</code> / <code>⋮⋮</code> junto a cualquier bloque o ítem de lista para añadir y reordenar.</p></div><p><strong>¿Cómo usar los bloques desplegables (Outliner)?</strong></p><p data-indent="1" style="margin-left: 24px">Pulsa <code>Tab</code> en cualquier línea, lista o tabla para anidarla bajo el bloque superior y mostrar automáticamente el triángulo <code>▾</code> de plegado.</p><ul data-indent="1" style="margin-left: 24px"><li><p>También puedes insertar un bloque desplegable listo para escribir desde el menú <code>/</code> o alternar con <code>⌘⇧.</code>.</p></li><li><p>Al arrastrar un padre con <code>⋮⋮</code> se mueve junto con todos sus bloques hijos indentados.</p></li></ul><h2>Checklist de funciones incluidas</h2><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Formato completo: <strong>negrita</strong>, <em>cursiva</em>, <u>subrayado</u>, <s>tachado</s>, colores y resaltado</p></li><li data-type="taskItem" data-checked="true"><p>Plegado unificado tipo Outliner (<code>Tab</code> / <code>Shift+Tab</code>) para párrafos, títulos, listas y tablas</p></li><li data-type="taskItem" data-checked="true"><p>Historial robusto <code>Cmd/Ctrl + Z</code> (Deshacer) y <code>Cmd/Ctrl + Shift + Z</code> (Rehacer)</p></li><li data-type="taskItem" data-checked="true"><p>Tablas editables y copia compatible con <strong>Microsoft Teams</strong> y <strong>OneNote</strong> + exportación <code>.md</code></p></li></ul><table><thead><tr><th>Atajo Markdown / Teclado</th><th>Resultado</th></tr></thead><tbody><tr><td><p><code># </code> · <code>## </code> · <code>### </code></p></td><td><p>Títulos H1, H2, H3</p></td></tr><tr><td><p><code>* </code> · <code>1. </code> · <code>[ ] </code></p></td><td><p>Lista, numerada o checklist interactivo</p></td></tr><tr><td><p><code>Tab</code> · <code>&gt; </code> · <code>---</code></p></td><td><p>Anidar / desplegar bloque, cita o separador</p></td></tr><tr><td><p><code>/</code> · <code>@</code></p></td><td><p>Menú de bloques y menciones clicables al Gantt</p></td></tr></tbody></table>`,
   };
 }
 
@@ -2108,7 +2108,148 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
     children: normalizedChildren,
   };
 
-  return serializeHtmlAstNode(normalizedRoot);
+  return convertLegacyDetailsToOutlinerHtml(serializeHtmlAstNode(normalizedRoot));
+}
+
+/**
+ * Losslessly migrates legacy `<details><summary>...</summary><div data-type="detailsContent">...</div></details>`
+ * blocks (including nested ones) into unified Outliner blocks (`<p><strong>...</strong></p>` + indented children),
+ * preserving collapsed state via `data-collapsed="true"` when `<details>` was closed.
+ */
+export function convertLegacyDetailsToOutlinerHtml(html: string): string {
+  if (!html || !/<details\b|data-type\s*=\s*["']details["']/i.test(html)) {
+    return html;
+  }
+
+  const ast = parseHtmlToAst(html);
+
+  const applyIndentOffset = (node: HtmlAstNode, addIndent: number): HtmlAstNode => {
+    if (node.kind !== 'element' || addIndent <= 0) return node;
+    const indentable = new Set([
+      'p',
+      'h1',
+      'h2',
+      'h3',
+      'h4',
+      'h5',
+      'h6',
+      'ul',
+      'ol',
+      'blockquote',
+      'pre',
+      'table',
+      'div',
+    ]);
+    if (!indentable.has(node.tag)) return node;
+    const current = node.attrs['data-indent'] ? parseInt(node.attrs['data-indent'], 10) || 0 : 0;
+    const nextIndent = Math.min(6, Math.max(1, current + addIndent));
+    const nextAttrs: Record<string, string> = { ...node.attrs, 'data-indent': String(nextIndent) };
+    const styleMap = parseInlineCssMap(nextAttrs.style || '');
+    styleMap['margin-left'] = `${nextIndent * 24}px`;
+    nextAttrs.style = serializeInlineCssMap(styleMap);
+    return { ...node, attrs: nextAttrs };
+  };
+
+  const transformNodes = (nodes: HtmlAstNode[], extraIndent: number): HtmlAstNode[] => {
+    const out: HtmlAstNode[] = [];
+    for (const node of nodes) {
+      if (node.kind !== 'element') {
+        out.push(node);
+        continue;
+      }
+      const isDetails =
+        node.tag === 'details' ||
+        (node.tag === 'div' && (node.attrs['data-type'] || '').toLowerCase() === 'details');
+      if (!isDetails) {
+        const transformedChild = {
+          ...node,
+          children:
+            node.tag === 'li'
+              ? node.children
+              : transformNodes(node.children, 0),
+        };
+        out.push(applyIndentOffset(transformedChild, extraIndent));
+        continue;
+      }
+
+      const isOpen =
+        Object.prototype.hasOwnProperty.call(node.attrs, 'open') ||
+        /\bis-open\b/i.test(node.attrs.class || '');
+      const ownIndent = node.attrs['data-indent'] ? parseInt(node.attrs['data-indent'], 10) || 0 : 0;
+      const baseIndent = Math.min(6, ownIndent + extraIndent);
+
+      let summaryChildren: HtmlAstNode[] = [];
+      let contentNodes: HtmlAstNode[] = [];
+
+      const collectFromDetails = (children: HtmlAstNode[]) => {
+        for (const ch of children) {
+          if (ch.kind !== 'element') continue;
+          if (ch.tag === 'button') continue;
+          if (ch.tag === 'summary') {
+            summaryChildren = ch.children;
+          } else if (
+            ch.tag === 'div' &&
+            (ch.attrs['data-type'] || '').toLowerCase() === 'detailscontent'
+          ) {
+            contentNodes.push(...ch.children);
+          } else if (ch.tag === 'div' && !ch.attrs['data-type']) {
+            collectFromDetails(ch.children);
+          } else {
+            contentNodes.push(ch);
+          }
+        }
+      };
+      collectFromDetails(node.children);
+
+      const headerAttrs: Record<string, string> = {};
+      if (baseIndent > 0) {
+        headerAttrs['data-indent'] = String(baseIndent);
+        headerAttrs.style = `margin-left:${baseIndent * 24}px`;
+      }
+      if (!isOpen) {
+        headerAttrs['data-collapsed'] = 'true';
+      }
+      const hasStrong =
+        summaryChildren.length === 1 &&
+        summaryChildren[0].kind === 'element' &&
+        (summaryChildren[0].tag === 'strong' || summaryChildren[0].tag === 'b');
+      const headerInline: HtmlAstNode[] =
+        summaryChildren.length === 0
+          ? []
+          : hasStrong
+          ? summaryChildren
+          : [{ kind: 'element', tag: 'strong', attrs: {}, text: '', children: summaryChildren }];
+
+      out.push({
+        kind: 'element',
+        tag: 'p',
+        attrs: headerAttrs,
+        text: '',
+        children: headerInline,
+      });
+
+      const migratedBody = transformNodes(contentNodes, baseIndent + 1);
+      if (migratedBody.length > 0) {
+        out.push(...migratedBody);
+      } else {
+        const emptyIndent = Math.min(6, baseIndent + 1);
+        out.push({
+          kind: 'element',
+          tag: 'p',
+          attrs: {
+            'data-indent': String(emptyIndent),
+            style: `margin-left:${emptyIndent * 24}px`,
+          },
+          text: '',
+          children: [],
+        });
+      }
+    }
+    return out;
+  };
+
+  ast.children = transformNodes(ast.children, 0);
+  return serializeHtmlAstNode(ast);
 }
 
 export function repairLegacyListIndentationInNoteHtml(html: string): string {
@@ -2167,7 +2308,7 @@ export function repairLegacyListIndentationInNoteHtml(html: string): string {
  */
 export function repairLegacyColorTokensInNoteHtml(html: string): string {
   if (!html) return html;
-  let out = repairLegacyListIndentationInNoteHtml(html);
+  let out = repairLegacyListIndentationInNoteHtml(convertLegacyDetailsToOutlinerHtml(html));
   if (!/\{(?:c|color):#[0-9a-fA-F]{3,6}\}|\{\/(?:c|color)\}/i.test(out)) {
     return out;
   }

@@ -575,4 +575,43 @@ test.describe('Gantt-Planner E2E Smoke Suite', () => {
     await page.keyboard.press('Backspace');
     await expect(unwrappedLeaf).toHaveAttribute('data-indent', '1');
   });
+
+  test('11. Unified Outliner folding: migrates legacy <details> losslessly, removes >> trigger, and folds via single Outliner chevron', async ({ page }) => {
+    await page.addInitScript(() => {
+      const now = new Date(Date.now() + 60_000).toISOString();
+      const notesWithLegacyDetails = [
+        {
+          id: 'note-legacy-details',
+          title: 'Nota Legacy Toggle',
+          icon: '📝',
+          folder: 'General',
+          tags: [],
+          pinned: true,
+          createdAt: now,
+          updatedAt: now,
+          contentHtml:
+            '<details><summary>Resumen cerrado</summary><div data-type="detailsContent"><p>Contenido migrado</p></div></details><p>Línea normal</p>',
+        },
+      ];
+      window.localStorage.setItem('ganttflow_free_notes_v1', JSON.stringify(notesWithLegacyDetails));
+    });
+
+    await page.goto('/');
+    await page.getByTestId('header-notes-btn').click();
+    await expect(page.getByTestId('free-notes-page')).toBeVisible();
+
+    const editor = page.getByTestId('notion-lite-prosemirror');
+    await expect(editor).toContainText('Resumen cerrado');
+
+    // No legacy <details> nodes exist in DOM; migrated block starts collapsed with Outliner badge
+    expect(await editor.locator('details, [data-type="details"]').count()).toBe(0);
+    const toggleBtn = editor.locator('[data-indent-collapse-toggle]').first();
+    await expect(toggleBtn).toHaveAttribute('data-block-collapsed', 'true');
+    await expect(editor.locator('p', { hasText: 'Contenido migrado' })).toBeHidden();
+
+    // Clicking Outliner chevron expands the migrated child cleanly
+    await toggleBtn.click();
+    await expect(toggleBtn).toHaveAttribute('data-block-collapsed', 'false');
+    await expect(editor.locator('p', { hasText: 'Contenido migrado' })).toBeVisible();
+  });
 });

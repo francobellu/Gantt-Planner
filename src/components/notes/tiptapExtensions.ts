@@ -1,4 +1,4 @@
-import { type Editor, Extension, InputRule, Node, mergeAttributes } from '@tiptap/core';
+import { type Editor, Extension, Node, mergeAttributes } from '@tiptap/core';
 import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
@@ -192,7 +192,7 @@ export const GanttMentionNode = Node.create({
 
 const MAX_INDENT_LEVEL = 6;
 const INDENT_STEP_PX = 24;
-const BLOCK_INDENT_TYPES = new Set(['paragraph', 'heading', 'blockquote', 'callout']);
+const BLOCK_INDENT_TYPES = new Set(['paragraph', 'heading', 'blockquote', 'callout', 'table']);
 const LIST_CONTAINER_TYPES = new Set(['bulletList', 'orderedList', 'taskList']);
 const COLLAPSIBLE_NODE_TYPES = new Set(['paragraph', 'heading', 'listItem', 'taskItem']);
 
@@ -721,141 +721,43 @@ function adjustSelectionListIndent(editor: Editor, delta: 1 | -1): boolean {
   return true;
 }
 
-function tryNestBlockIntoPreviousDetails(editor: Editor): boolean {
+/**
+ * Inserts a ready-to-type Outliner collapsible block (a parent paragraph + an indented child paragraph
+ * directly underneath it so the `▾` collapse triangle appears immediately).
+ */
+export function insertOutlinerCollapsibleBlock(
+  editor: Editor,
+  deleteRange?: { from: number; to: number }
+): boolean {
   const { state, view } = editor;
-  const { $from, $to, from } = state.selection;
-  if (!$from.sameParent($to)) return false;
-
-  // Resolve target movable block: if cursor is in detailsSummary, target its parent details node;
-  // otherwise find the direct child block of doc or an enclosing detailsContent.
-  let targetDepth = -1;
-  for (let d = $from.depth; d >= 1; d -= 1) {
-    const nodeName = $from.node(d).type.name;
-    if (nodeName === 'detailsSummary') {
-      if (d - 1 >= 1 && $from.node(d - 1).type.name === 'details') {
-        targetDepth = d - 1;
-      }
-      break;
-    }
-    const parentName = d - 1 === 0 ? 'doc' : $from.node(d - 1).type.name;
-    if (parentName === 'doc' || parentName === 'detailsContent') {
-      targetDepth = d;
-      break;
-    }
-  }
-  if (targetDepth < 1) return false;
-
-  const parentDepth = targetDepth - 1;
-  const parentNode = parentDepth === 0 ? state.doc : $from.node(parentDepth);
-  const indexInParent = $from.index(parentDepth);
-  if (indexInParent <= 0) return false;
-
-  const movingNode = $from.node(targetDepth);
-  if (movingNode.type.name !== 'details' && Number(movingNode.attrs?.indent || 0) > 0) {
-    return false;
-  }
-
-  const prevNode = parentNode.child(indexInParent - 1);
-  if (prevNode.type.name !== 'details' || prevNode.childCount < 2) return false;
-
-  const summaryNode = prevNode.child(0);
-  const detailsContentNode = prevNode.child(1);
-  if (detailsContentNode.type.name !== 'detailsContent') return false;
-  if (
-    !detailsContentNode.canReplaceWith(
-      detailsContentNode.childCount,
-      detailsContentNode.childCount,
-      movingNode.type
-    )
-  ) {
-    return false;
-  }
-
-  const movingFrom = $from.before(targetDepth);
-  const movingTo = $from.after(targetDepth);
-  const offsetInsideMoving = Math.max(1, from - movingFrom);
-  const prevDetailsFrom = movingFrom - prevNode.nodeSize;
-  const contentNodeFrom = prevDetailsFrom + 1 + summaryNode.nodeSize;
-  const contentInnerStart = contentNodeFrom + 1;
-  const contentInnerEnd = contentNodeFrom + detailsContentNode.nodeSize - 1;
-
-  const firstChild = detailsContentNode.childCount === 1 ? detailsContentNode.firstChild : null;
-  const isSingleEmptyParagraph =
-    Boolean(firstChild) &&
-    firstChild?.type.name === 'paragraph' &&
-    firstChild.content.size === 0;
+  const { schema } = state;
+  const paragraphType = schema.nodes.paragraph;
+  if (!paragraphType) return false;
 
   const tr = state.tr;
-  if (!prevNode.attrs?.open) {
-    tr.setNodeMarkup(prevDetailsFrom, undefined, { ...prevNode.attrs, open: true });
+  if (deleteRange) {
+    tr.delete(deleteRange.from, deleteRange.to);
   }
+  const { $from, $to } = tr.selection;
+  const range = $from.blockRange($to);
+  if (!range) return false;
 
-  tr.delete(movingFrom, movingTo);
+  const curNode = tr.doc.nodeAt(range.start);
+  const baseIndent = curNode ? getBlockIndentLevel(curNode) : 0;
+  const childIndent = Math.min(MAX_INDENT_LEVEL, baseIndent + 1);
 
-  let insertedStart: number;
-  if (isSingleEmptyParagraph && firstChild) {
-    const rFrom = tr.mapping.map(contentInnerStart);
-    const rTo = tr.mapping.map(contentInnerStart + firstChild.nodeSize);
-    tr.replaceWith(rFrom, rTo, movingNode);
-    insertedStart = rFrom;
-  } else {
-    const insertPos = tr.mapping.map(contentInnerEnd);
-    tr.insert(insertPos, movingNode);
-    insertedStart = insertPos;
-  }
+  const parentNode = paragraphType.create({ indent: baseIndent, collapsed: false });
+  const childNode = paragraphType.create({ indent: childIndent, collapsed: false });
 
+  tr.replaceWith(range.start, range.end, Fragment.fromArray([parentNode, childNode]));
   try {
-    const targetCursor = Math.min(insertedStart + offsetInsideMoving, tr.doc.content.size);
-    tr.setSelection(TextSelection.near(tr.doc.resolve(targetCursor)));
+    const safePos = Math.max(1, Math.min(range.start + 1, tr.doc.content.size));
+    tr.setSelection(TextSelection.create(tr.doc, safePos));
   } catch {
     // ignore fallback
   }
   view.dispatch(tr.scrollIntoView());
-  return true;
-}
-
-function tryLiftBlockOutOfDetails(editor: Editor): boolean {
-  const { state, view } = editor;
-  const { $from, $to, from } = state.selection;
-  if (!$from.sameParent($to)) return false;
-
-  let contentDepth = -1;
-  for (let d = $from.depth; d >= 2; d -= 1) {
-    if ($from.node(d).type.name === 'detailsContent') {
-      contentDepth = d;
-      break;
-    }
-  }
-  if (contentDepth < 2 || contentDepth + 1 > $from.depth) return false;
-
-  const detailsDepth = contentDepth - 1;
-  if ($from.node(detailsDepth).type.name !== 'details') return false;
-
-  const childDepth = contentDepth + 1;
-  const contentNode = $from.node(contentDepth);
-  const movingNode = $from.node(childDepth);
-  const movingFrom = $from.before(childDepth);
-  const movingTo = $from.after(childDepth);
-  const detailsEnd = $from.after(detailsDepth);
-  const offsetInsideMoving = Math.max(1, from - movingFrom);
-
-  const tr = state.tr;
-  const paragraphType = state.schema.nodes.paragraph;
-  if (contentNode.childCount <= 1 && paragraphType) {
-    tr.replaceWith(movingFrom, movingTo, paragraphType.create());
-  } else {
-    tr.delete(movingFrom, movingTo);
-  }
-
-  const insertPos = tr.mapping.map(detailsEnd);
-  tr.insert(insertPos, movingNode);
-  try {
-    const targetCursor = Math.min(insertPos + offsetInsideMoving, tr.doc.content.size);
-    tr.setSelection(TextSelection.near(tr.doc.resolve(targetCursor)));
-  } catch {
-    // ignore fallback
-  }
-  view.dispatch(tr.scrollIntoView());
+  editor.commands.focus(undefined, { scrollIntoView: false });
   return true;
 }
 
@@ -875,6 +777,7 @@ export const GanttShortcutsExtension = Extension.create({
           'blockquote',
           'callout',
           'codeBlock',
+          'table',
         ],
         attributes: {
           indent: {
@@ -907,45 +810,6 @@ export const GanttShortcutsExtension = Extension.create({
     ];
   },
 
-  addInputRules() {
-    return [
-      new InputRule({
-        find: /^\s*>>\s$/,
-        handler: ({ state, range }) => {
-          const { schema } = state;
-          const detailsType = schema.nodes.details;
-          const summaryType = schema.nodes.detailsSummary;
-          const contentType = schema.nodes.detailsContent;
-          const paragraphType = schema.nodes.paragraph;
-          if (!detailsType || !summaryType || !contentType || !paragraphType) return null;
-
-          const $start = state.doc.resolve(range.from);
-          if ($start.parent.type !== paragraphType) return null;
-
-          const blockStart = $start.before();
-          const blockEnd = $start.after();
-          const remaining = state.doc.slice(range.to, blockEnd - 1);
-          const bodyParagraph =
-            remaining.content.size > 0
-              ? paragraphType.create(null, remaining.content)
-              : paragraphType.create();
-          const detailsNode = detailsType.create({ open: true }, [
-            summaryType.create(),
-            contentType.create(null, [bodyParagraph]),
-          ]);
-
-          const { tr } = state;
-          tr.replaceWith(blockStart, blockEnd, detailsNode);
-          try {
-            tr.setSelection(TextSelection.create(tr.doc, blockStart + 2));
-          } catch {
-            // fallback
-          }
-        },
-      }),
-    ];
-  },
-
   addKeyboardShortcuts() {
     return {
       'Control--': () => this.editor.commands.toggleStrike(),
@@ -967,9 +831,6 @@ export const GanttShortcutsExtension = Extension.create({
           if (!this.editor.commands.sinkListItem('listItem')) {
             adjustSelectionListIndent(this.editor, 1);
           }
-          return true;
-        }
-        if (tryNestBlockIntoPreviousDetails(this.editor)) {
           return true;
         }
         adjustSelectionBlockIndent(this.editor, 1);
@@ -1021,10 +882,7 @@ export const GanttShortcutsExtension = Extension.create({
           this.editor.commands.liftListItem('listItem');
           return true;
         }
-        if (adjustSelectionBlockIndent(this.editor, -1)) {
-          return true;
-        }
-        tryLiftBlockOutOfDetails(this.editor);
+        adjustSelectionBlockIndent(this.editor, -1);
         return true;
       },
         Backspace: () => {
@@ -1501,12 +1359,6 @@ export function computeIndentCollapseLayout(doc: ProseMirrorNode): IndentCollaps
             }
           }
         }
-      } else if (name === 'details' && node.childCount >= 2) {
-        const summary = node.child(0);
-        const content = node.child(1);
-        if (content.type.name === 'detailsContent' && Boolean(node.attrs?.open)) {
-          walkBlockContainer(content, pos + 1 + summary.nodeSize + 1);
-        }
       } else if (name === 'callout' || name === 'blockquote') {
         walkBlockContainer(node, pos + 1);
       }
@@ -1720,6 +1572,39 @@ export function toggleIndentCollapseAtPos(view: EditorView, blockPos: number): b
 
   view.dispatch(tr);
   return true;
+}
+
+/**
+ * Expands any collapsed Outliner ancestor (block or listItem/taskItem) that hides `targetPos`
+ * so Universal Search jump-to-match always reveals hidden occurrences.
+ */
+export function expandCollapsedAncestorsAtPos(view: EditorView, targetPos: number): boolean {
+  let expandedAny = false;
+  for (let pass = 0; pass < 8; pass += 1) {
+    const { state } = view;
+    const layout =
+      indentCollapsePluginKey.getState(state)?.layout ?? computeIndentCollapseLayout(state.doc);
+    const toExpand = layout.parents.filter(
+      (p) =>
+        p.collapsed &&
+        p.childRanges.some((r) => targetPos >= r.from && targetPos <= r.to)
+    );
+    if (toExpand.length === 0) break;
+    const tr = state.tr;
+    tr.setMeta('addToHistory', false);
+    let changed = false;
+    for (const parent of toExpand) {
+      const node = state.doc.nodeAt(parent.pos);
+      if (node && Boolean(node.attrs?.collapsed)) {
+        tr.setNodeMarkup(parent.pos, undefined, { ...node.attrs, collapsed: false });
+        changed = true;
+      }
+    }
+    if (!changed) break;
+    view.dispatch(tr);
+    expandedAny = true;
+  }
+  return expandedAny;
 }
 
 export const IndentCollapsibleExtension = Extension.create({

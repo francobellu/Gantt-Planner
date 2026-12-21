@@ -1,7 +1,7 @@
 {
   "name": "gantt-planner",
   "private": true,
-  "version": "1.77.2",
+  "version": "1.78.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -22,7 +22,6 @@
   },
   "dependencies": {
     "@tiptap/core": "^3.35.1",
-    "@tiptap/extension-details": "^3.35.1",
     "@tiptap/extension-highlight": "^3.35.1",
     "@tiptap/extension-list": "^3.35.1",
     "@tiptap/extension-table": "^3.35.1",
