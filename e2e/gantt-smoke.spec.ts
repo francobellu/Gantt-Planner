@@ -558,5 +558,21 @@ test.describe('Gantt-Planner E2E Smoke Suite', () => {
     await toggleBtn.click();
     await expect(toggleBtn).toHaveAttribute('data-block-collapsed', 'false');
     await expect(editor.locator('p', { hasText: 'Pipeline XCode27 Arq' })).toBeVisible();
+
+    // 4. Removing bullet via Backspace at start of nested item preserves its indent (depth=2 -> data-indent="2"),
+    //    and a second Backspace steps indent down cleanly (2 -> 1)
+    const leafP = editor.locator('p', { hasText: 'Afecta Xcode 27' });
+    await leafP.click();
+    await page.keyboard.press('Home');
+    // On macOS, Meta+ArrowLeft moves to line start reliably
+    await page.keyboard.press('Meta+ArrowLeft');
+    await page.keyboard.press('Backspace');
+
+    const unwrappedLeaf = editor.locator('> p', { hasText: 'Afecta Xcode 27' });
+    await expect(unwrappedLeaf).toBeVisible();
+    await expect(unwrappedLeaf).toHaveAttribute('data-indent', '2');
+
+    await page.keyboard.press('Backspace');
+    await expect(unwrappedLeaf).toHaveAttribute('data-indent', '1');
   });
 });

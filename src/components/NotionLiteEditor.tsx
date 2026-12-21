@@ -53,6 +53,7 @@ import {
   InlineRichChipsExtension,
   SearchHighlightExtension,
   toggleIndentCollapseAtPos,
+  toggleListPreservingIndent,
 } from './notes/tiptapExtensions';
 import type { SearchPositiveTerm } from '../utils/universalSearchEngine';
 import { normalizePastedClipboardHtml } from '../utils/notesEngine';
@@ -936,7 +937,10 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         description: 'Lista simple de elementos',
         keywords: 'lista vinetas bullets ul',
         icon: <List className="w-4 h-4" />,
-        run: (ed, range) => ed.chain().focus().deleteRange(range).toggleBulletList().run(),
+        run: (ed, range) => {
+          ed.chain().focus().deleteRange(range).run();
+          toggleListPreservingIndent(ed, 'bulletList');
+        },
       },
       {
         id: 'ordered',
@@ -944,7 +948,10 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         description: 'Pasos ordenados 1, 2, 3',
         keywords: 'lista numerada ol pasos',
         icon: <ListOrdered className="w-4 h-4" />,
-        run: (ed, range) => ed.chain().focus().deleteRange(range).toggleOrderedList().run(),
+        run: (ed, range) => {
+          ed.chain().focus().deleteRange(range).run();
+          toggleListPreservingIndent(ed, 'orderedList');
+        },
       },
       {
         id: 'task',
@@ -952,7 +959,10 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         description: 'Lista de tareas marcables [ ]',
         keywords: 'checklist tareas todo checkbox check',
         icon: <CheckSquare className="w-4 h-4" />,
-        run: (ed, range) => ed.chain().focus().deleteRange(range).toggleTaskList().run(),
+        run: (ed, range) => {
+          ed.chain().focus().deleteRange(range).run();
+          toggleListPreservingIndent(ed, 'taskList');
+        },
       },
       {
         id: 'toggle',

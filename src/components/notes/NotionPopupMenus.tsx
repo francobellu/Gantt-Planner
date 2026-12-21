@@ -1,6 +1,10 @@
 import React from 'react';
 import type { Editor } from '@tiptap/react';
 import {
+  toggleListPreservingIndent,
+  unwrapSelectionFromListPreservingIndent,
+} from './tiptapExtensions';
+import {
   AtSign,
   Bold,
   CheckSquare,
@@ -138,7 +142,15 @@ export const BLOCK_CONVERT_OPTIONS: BlockConvertOption[] = [
       !ed.isActive('blockquote') &&
       !ed.isActive('callout') &&
       !ed.isActive('detailsSummary'),
-    apply: (ed) => ed.chain().focus().setParagraph().run(),
+    apply: (ed) => {
+      if (ed.isActive('bulletList') || ed.isActive('orderedList') || ed.isActive('taskList')) {
+        if (unwrapSelectionFromListPreservingIndent(ed, { forceParagraph: true })) {
+          ed.commands.focus();
+          return;
+        }
+      }
+      ed.chain().focus().setParagraph().run();
+    },
   },
   {
     id: 'h1',
@@ -173,21 +185,30 @@ export const BLOCK_CONVERT_OPTIONS: BlockConvertOption[] = [
     label: 'Lista con viñetas',
     icon: <List className="w-3.5 h-3.5" />,
     isActive: (ed) => ed.isActive('bulletList'),
-    apply: (ed) => ed.chain().focus().toggleBulletList().run(),
+    apply: (ed) => {
+      toggleListPreservingIndent(ed, 'bulletList');
+      ed.commands.focus();
+    },
   },
   {
     id: 'ordered',
     label: 'Lista numerada',
     icon: <ListOrdered className="w-3.5 h-3.5" />,
     isActive: (ed) => ed.isActive('orderedList'),
-    apply: (ed) => ed.chain().focus().toggleOrderedList().run(),
+    apply: (ed) => {
+      toggleListPreservingIndent(ed, 'orderedList');
+      ed.commands.focus();
+    },
   },
   {
     id: 'task',
     label: 'Checklist',
     icon: <CheckSquare className="w-3.5 h-3.5" />,
     isActive: (ed) => ed.isActive('taskList'),
-    apply: (ed) => ed.chain().focus().toggleTaskList().run(),
+    apply: (ed) => {
+      toggleListPreservingIndent(ed, 'taskList');
+      ed.commands.focus();
+    },
   },
   {
     id: 'details',

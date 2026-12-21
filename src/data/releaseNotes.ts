@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.77.2',
+    date: '21 Dic 2026 · 17:40',
+    title: 'Conservar sangría al quitar viñetas en el Editor de nota',
+    isLatest: true,
+    features: [
+      'Conserva el nivel de sangría (outerListIndent + profundidad) al quitar viñetas, listas numeradas o checklists mediante el menú contextual, atajo Ctrl+., barra / o Backspace al inicio del elemento, manteniendo la conversión de ida y vuelta sin pérdida',
+    ],
+  },
+  {
     version: '1.77.1',
     date: '21 Dic 2026 · 16:40',
     title: 'Corrección de sangría, viñetas y colapso de listas en Notas',
-    isLatest: true,
     features: [
       'Elimina sangrías y tabuladores heredados dentro de elementos de lista (incluyendo encabezados en viñetas, pegado desde OneNote/Office y notas ya guardadas)',
       'convierte esquemas de párrafos indentados en sublistas anidadas reales al activar viñetas',

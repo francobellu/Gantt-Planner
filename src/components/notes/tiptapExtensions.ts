@@ -323,6 +323,389 @@ function findEnclosingTopLevelListPos(state: Editor['state']): {
   };
 }
 
+function getSelectionListEffectiveIndent(state: Editor['state']): {
+  effectiveIndent: number;
+  listItemDepth: number;
+  isAtFirstChildStart: boolean;
+} | null {
+  const { $from } = state.selection;
+  let listItemCount = 0;
+  let nearestListItemDepth = -1;
+  let outerListIndent = 0;
+  for (let d = $from.depth; d >= 1; d -= 1) {
+    const node = $from.node(d);
+    const name = node.type.name;
+    if (name === 'listItem' || name === 'taskItem') {
+      listItemCount += 1;
+      if (nearestListItemDepth === -1) nearestListItemDepth = d;
+    } else if (LIST_CONTAINER_TYPES.has(name)) {
+      outerListIndent = getBlockIndentLevel(node);
+    }
+  }
+  if (nearestListItemDepth === -1 || listItemCount === 0) return null;
+  const isAtFirstChildStart =
+    $from.parentOffset === 0 && $from.index(nearestListItemDepth) === 0;
+  return {
+    effectiveIndent: Math.min(MAX_INDENT_LEVEL, outerListIndent + (listItemCount - 1)),
+    listItemDepth: nearestListItemDepth,
+    isAtFirstChildStart,
+  };
+}
+
+/**
+ * Unwraps the selected list item(s) out of bullet/ordered/task lists into plain blocks,
+ * preserving each item's effective visual indentation (`outerListIndent + nestingDepth`)
+ * as `data-indent` while keeping unselected sibling/descendant items as lists at their
+ * original indentation levels.
+ */
+export function unwrapSelectionFromListPreservingIndent(
+  editor: Editor,
+  options?: { forceParagraph?: boolean }
+): boolean {
+  const { state, view } = editor;
+  const { from, to, empty } = state.selection;
+  const $from = state.doc.resolve(from);
+  const $to = state.doc.resolve(to);
+  const paragraphType = state.schema.nodes.paragraph;
+  if (!paragraphType) return false;
+
+  // Walk up above ALL enclosing list wrappers to find the enclosing non-list container (doc, detailsContent, callout, etc.)
+  let outermostListDepth = -1;
+  for (let d = $from.depth; d >= 1; d -= 1) {
+    const name = $from.node(d).type.name;
+    if (LIST_CONTAINER_TYPES.has(name) || name === 'listItem' || name === 'taskItem') {
+      outermostListDepth = d;
+    }
+  }
+  for (let d = $to.depth; d >= 1; d -= 1) {
+    const name = $to.node(d).type.name;
+    if (LIST_CONTAINER_TYPES.has(name) || name === 'listItem' || name === 'taskItem') {
+      outermostListDepth = outermostListDepth === -1 ? d : Math.min(outermostListDepth, d);
+    }
+  }
+  let containerDepth =
+    outermostListDepth > 0
+      ? outermostListDepth - 1
+      : Math.max(0, Math.min($from.depth, $to.depth) - 1);
+  while (containerDepth > 0 && $from.before(containerDepth) !== $to.before(containerDepth)) {
+    containerDepth -= 1;
+  }
+
+  const containerNode = containerDepth === 0 ? state.doc : $from.node(containerDepth);
+  const containerContentStart = containerDepth === 0 ? 0 : $from.start(containerDepth);
+
+  type Segment =
+    | { kind: 'unwrapped'; block: ProseMirrorNode; cursorOffset?: number }
+    | {
+        kind: 'kept-item';
+        listType: ProseMirrorNode['type'];
+        listAttrs: Record<string, unknown>;
+        liType: ProseMirrorNode['type'];
+        liAttrs: Record<string, unknown>;
+        header: ProseMirrorNode;
+        extraBlocks: ProseMirrorNode[];
+        depth: number;
+      };
+
+  const buildListsFromKeptRun = (
+    run: Array<Extract<Segment, { kind: 'kept-item' }>>,
+    baseIndent: number
+  ): ProseMirrorNode[] => {
+    if (run.length === 0) return [];
+    const minDepth = Math.min(...run.map((r) => r.depth));
+    const levels: number[] = new Array(run.length).fill(0);
+    levels[0] = 0;
+    for (let i = 1; i < run.length; i += 1) {
+      const rawRel = Math.max(0, run[i].depth - minDepth);
+      levels[i] = Math.min(rawRel, levels[i - 1] + 1);
+    }
+
+    const buildAtLevel = (
+      startIdx: number,
+      level: number
+    ): { list: ProseMirrorNode; nextIdx: number } => {
+      const items: ProseMirrorNode[] = [];
+      let idx = startIdx;
+      const firstEntry = run[startIdx];
+      while (idx < run.length && levels[idx] >= level) {
+        if (levels[idx] > level && items.length > 0) {
+          const sub = buildAtLevel(idx, level + 1);
+          const prevLi = items[items.length - 1];
+          items[items.length - 1] = prevLi.type.create(
+            prevLi.attrs,
+            prevLi.content.append(Fragment.from(sub.list))
+          );
+          idx = sub.nextIdx;
+        } else {
+          const entry = run[idx];
+          const cleanHeader = entry.header.type.create(
+            { ...entry.header.attrs, indent: 0 },
+            entry.header.content,
+            entry.header.marks
+          );
+          items.push(entry.liType.create(entry.liAttrs, [cleanHeader, ...entry.extraBlocks]));
+          idx += 1;
+        }
+      }
+      const listAttrs =
+        level === 0
+          ? {
+              ...firstEntry.listAttrs,
+              indent: Math.min(MAX_INDENT_LEVEL, baseIndent + minDepth),
+            }
+          : { ...firstEntry.listAttrs, indent: 0 };
+      return { list: firstEntry.listType.create(listAttrs, items), nextIdx: idx };
+    };
+
+    const result: ProseMirrorNode[] = [];
+    let cursor = 0;
+    while (cursor < run.length) {
+      const built = buildAtLevel(cursor, 0);
+      result.push(built.list);
+      cursor = built.nextIdx;
+    }
+    return result;
+  };
+
+  const tr = state.tr;
+  let anyUnwrapped = false;
+  let firstUnwrappedStart = -1;
+  let lastUnwrappedEnd = -1;
+  let singleCursorTarget = -1;
+
+  // Iterate top-level children of container in reverse so replacements don't invalidate earlier positions
+  const containerChildren: Array<{ node: ProseMirrorNode; pos: number; end: number }> = [];
+  let offset = containerContentStart;
+  for (let i = 0; i < containerNode.childCount; i += 1) {
+    const ch = containerNode.child(i);
+    containerChildren.push({ node: ch, pos: offset, end: offset + ch.nodeSize });
+    offset += ch.nodeSize;
+  }
+
+  const replacements: Array<{
+    from: number;
+    to: number;
+    nodes: ProseMirrorNode[];
+    firstUnwrappedIdx: number;
+    lastUnwrappedIdx: number;
+    singleCursorIdx: number;
+    singleCursorOffset: number;
+  }> = [];
+
+  for (const childEntry of containerChildren) {
+    const { node: topList, pos: topListPos, end: topListEnd } = childEntry;
+    if (!LIST_CONTAINER_TYPES.has(topList.type.name)) continue;
+    const overlapsList = empty
+      ? from >= topListPos && from <= topListEnd
+      : topListEnd > from && topListPos < to;
+    if (!overlapsList) continue;
+
+    const baseIndent = getBlockIndentLevel(topList);
+    const segments: Segment[] = [];
+    let listHasUnwrapped = false;
+
+    const walkList = (listNode: ProseMirrorNode, listPos: number, depth: number) => {
+      let liOffset = listPos + 1;
+      for (let i = 0; i < listNode.childCount; i += 1) {
+        const li = listNode.child(i);
+        const liPos = liOffset;
+        liOffset += li.nodeSize;
+        if (li.type.name !== 'listItem' && li.type.name !== 'taskItem') continue;
+
+        const firstChild = li.firstChild;
+        if (!firstChild) continue;
+        const firstChildFrom = liPos + 1;
+        const firstChildTo = firstChildFrom + firstChild.nodeSize;
+
+        const headerSelected = empty
+          ? from >= firstChildFrom && from <= firstChildTo
+          : firstChildTo > from && firstChildFrom < to;
+
+        const extraNonListBlocks: ProseMirrorNode[] = [];
+        const nestedLists: Array<{ node: ProseMirrorNode; pos: number }> = [];
+        let subOffset = firstChildTo;
+        for (let j = 1; j < li.childCount; j += 1) {
+          const sub = li.child(j);
+          const subPos = subOffset;
+          subOffset += sub.nodeSize;
+          if (LIST_CONTAINER_TYPES.has(sub.type.name)) {
+            nestedLists.push({ node: sub, pos: subPos });
+          } else {
+            extraNonListBlocks.push(sub);
+          }
+        }
+
+        if (headerSelected) {
+          listHasUnwrapped = true;
+          const targetIndent = Math.min(MAX_INDENT_LEVEL, baseIndent + depth);
+          const targetType =
+            options?.forceParagraph || !BLOCK_INDENT_TYPES.has(firstChild.type.name)
+              ? paragraphType
+              : firstChild.type;
+          const nextAttrs =
+            targetType === paragraphType
+              ? { indent: targetIndent, collapsed: false }
+              : { ...firstChild.attrs, indent: targetIndent, collapsed: false };
+          const unwrappedHeader = targetType.create(
+            nextAttrs,
+            firstChild.content,
+            firstChild.marks
+          );
+          const cursorOffset = empty
+            ? Math.max(0, Math.min(from - (firstChildFrom + 1), unwrappedHeader.content.size))
+            : undefined;
+          segments.push({ kind: 'unwrapped', block: unwrappedHeader, cursorOffset });
+
+          for (const extra of extraNonListBlocks) {
+            if (BLOCK_INDENT_TYPES.has(extra.type.name)) {
+              const extraIndent = Math.min(MAX_INDENT_LEVEL, targetIndent + 1);
+              segments.push({
+                kind: 'unwrapped',
+                block: extra.type.create(
+                  { ...extra.attrs, indent: extraIndent },
+                  extra.content,
+                  extra.marks
+                ),
+              });
+            } else {
+              segments.push({ kind: 'unwrapped', block: extra });
+            }
+          }
+        } else {
+          segments.push({
+            kind: 'kept-item',
+            listType: listNode.type,
+            listAttrs: { ...listNode.attrs },
+            liType: li.type,
+            liAttrs: { ...li.attrs },
+            header: firstChild,
+            extraBlocks: extraNonListBlocks,
+            depth,
+          });
+        }
+
+        for (const sub of nestedLists) {
+          walkList(sub.node, sub.pos, depth + 1);
+        }
+      }
+    };
+
+    walkList(topList, topListPos, 0);
+    if (!listHasUnwrapped) continue;
+
+    anyUnwrapped = true;
+    const rebuiltNodes: ProseMirrorNode[] = [];
+    let pendingKept: Array<Extract<Segment, { kind: 'kept-item' }>> = [];
+    let firstUnwrappedIdx = -1;
+    let lastUnwrappedIdx = -1;
+    let singleCursorIdx = -1;
+    let singleCursorOffset = 0;
+
+    const flushKept = () => {
+      if (pendingKept.length === 0) return;
+      rebuiltNodes.push(...buildListsFromKeptRun(pendingKept, baseIndent));
+      pendingKept = [];
+    };
+
+    for (const seg of segments) {
+      if (seg.kind === 'kept-item') {
+        pendingKept.push(seg);
+      } else {
+        flushKept();
+        const idx = rebuiltNodes.length;
+        if (firstUnwrappedIdx === -1) firstUnwrappedIdx = idx;
+        lastUnwrappedIdx = idx;
+        if (typeof seg.cursorOffset === 'number' && singleCursorIdx === -1) {
+          singleCursorIdx = idx;
+          singleCursorOffset = seg.cursorOffset;
+        }
+        rebuiltNodes.push(seg.block);
+      }
+    }
+    flushKept();
+
+    replacements.push({
+      from: topListPos,
+      to: topListEnd,
+      nodes: rebuiltNodes,
+      firstUnwrappedIdx,
+      lastUnwrappedIdx,
+      singleCursorIdx,
+      singleCursorOffset,
+    });
+  }
+
+  if (!anyUnwrapped || replacements.length === 0) return false;
+
+  for (let i = replacements.length - 1; i >= 0; i -= 1) {
+    const rep = replacements[i];
+    tr.replaceWith(rep.from, rep.to, Fragment.fromArray(rep.nodes));
+  }
+
+  // Compute selection positions in the updated document
+  const firstRep = replacements[0];
+  const lastRep = replacements[replacements.length - 1];
+  const mappedFirstBase = tr.mapping.map(firstRep.from, -1);
+  let acc = mappedFirstBase;
+  for (let i = 0; i < firstRep.nodes.length; i += 1) {
+    const n = firstRep.nodes[i];
+    if (i === firstRep.firstUnwrappedIdx) {
+      firstUnwrappedStart = acc + 1;
+    }
+    if (i === firstRep.singleCursorIdx) {
+      singleCursorTarget = acc + 1 + firstRep.singleCursorOffset;
+    }
+    acc += n.nodeSize;
+  }
+
+  const mappedLastBase = tr.mapping.map(lastRep.from, -1);
+  let accLast = mappedLastBase;
+  for (let i = 0; i < lastRep.nodes.length; i += 1) {
+    const n = lastRep.nodes[i];
+    if (i === lastRep.lastUnwrappedIdx) {
+      lastUnwrappedEnd = accLast + n.nodeSize - 1;
+    }
+    accLast += n.nodeSize;
+  }
+
+  try {
+    if (empty && singleCursorTarget >= 0) {
+      const safePos = Math.max(1, Math.min(singleCursorTarget, tr.doc.content.size));
+      tr.setSelection(TextSelection.near(tr.doc.resolve(safePos)));
+    } else if (firstUnwrappedStart >= 0 && lastUnwrappedEnd >= firstUnwrappedStart) {
+      const safeFrom = Math.max(1, Math.min(firstUnwrappedStart, tr.doc.content.size));
+      const safeTo = Math.max(safeFrom, Math.min(lastUnwrappedEnd, tr.doc.content.size));
+      tr.setSelection(TextSelection.create(tr.doc, safeFrom, safeTo));
+    }
+  } catch {
+    // ignore selection fallback
+  }
+
+  view.dispatch(tr.scrollIntoView());
+  return true;
+}
+
+/**
+ * Toggles bulletList / orderedList / taskList while preserving visual indentation:
+ * - Turning OFF the active list unwraps selected items with `indent = outerListIndent + nestingDepth`.
+ * - Turning ON a list delegates to TipTap (and `appendTransaction` nests relative indents cleanly).
+ */
+export function toggleListPreservingIndent(
+  editor: Editor,
+  listType: 'bulletList' | 'orderedList' | 'taskList'
+): boolean {
+  if (editor.isActive(listType)) {
+    return unwrapSelectionFromListPreservingIndent(editor);
+  }
+  if (listType === 'bulletList') {
+    return editor.chain().focus().toggleBulletList().run();
+  }
+  if (listType === 'orderedList') {
+    return editor.chain().focus().toggleOrderedList().run();
+  }
+  return editor.chain().focus().toggleTaskList().run();
+}
+
 function adjustSelectionListIndent(editor: Editor, delta: 1 | -1): boolean {
   const { state, view } = editor;
   const enclosing = findEnclosingTopLevelListPos(state);
@@ -567,7 +950,7 @@ export const GanttShortcutsExtension = Extension.create({
     return {
       'Control--': () => this.editor.commands.toggleStrike(),
       'Mod-Shift-s': () => this.editor.commands.toggleStrike(),
-      'Control-.': () => this.editor.commands.toggleBulletList(),
+      'Control-.': () => toggleListPreservingIndent(this.editor, 'bulletList'),
       Tab: () => {
         if (this.editor.isActive('table')) return false;
         if (this.editor.isActive('codeBlock')) {
@@ -648,6 +1031,10 @@ export const GanttShortcutsExtension = Extension.create({
           const { state } = this.editor;
           const { $from, empty } = state.selection;
           if (!empty || $from.parentOffset !== 0) return false;
+          const listInfo = getSelectionListEffectiveIndent(state);
+          if (listInfo && listInfo.isAtFirstChildStart && listInfo.effectiveIndent > 0) {
+            return unwrapSelectionFromListPreservingIndent(this.editor);
+          }
           const name = $from.parent.type.name;
           if ((name === 'paragraph' || name === 'heading') && Number($from.parent.attrs?.indent || 0) > 0) {
             return adjustSelectionBlockIndent(this.editor, -1);
