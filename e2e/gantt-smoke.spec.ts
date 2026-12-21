@@ -470,4 +470,93 @@ test.describe('Gantt-Planner E2E Smoke Suite', () => {
     await page.getByTestId('notes-detail-mode-note').click();
     await expect(page.getByTestId('notes-unified-planning-header')).toBeHidden();
   });
+
+  test('10. Notas list indentation: heals legacy list indents, places chevron before bullet without gutter overlap, collapses on first click, and prevents top bar overlap', async ({ page }) => {
+    await page.addInitScript(() => {
+      const now = new Date(Date.now() + 60_000).toISOString();
+      const legacyNotes = [
+        {
+          id: 'note-legacy-indent',
+          title: 'Nota Sangría Test',
+          icon: '📝',
+          folder: 'General',
+          tags: ['mac'],
+          pinned: true,
+          createdAt: now,
+          updatedAt: now,
+          contentHtml:
+            '<h2>Prioridades</h2><ul><li><p data-indent="2" style="margin-left: 48px">\tRevisar Vacas</p></li><li><h4 data-indent="2" style="margin-left: 48px">Bloqueos</h4><ul><li><p data-indent="2" style="margin-left: 48px">Pipeline XCode27 Arq</p><ul><li><p data-indent="3" style="margin-left: 72px">Afecta Xcode 27</p></li></ul></li></ul></li></ul>',
+        },
+      ];
+      window.localStorage.setItem('ganttflow_free_notes_v1', JSON.stringify(legacyNotes));
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.getByTestId('header-notes-btn').click();
+    await expect(page.getByTestId('free-notes-page')).toBeVisible();
+
+    const editor = page.getByTestId('notion-lite-prosemirror');
+    await expect(editor).toContainText('Bloqueos');
+    await expect(editor).toContainText('Pipeline XCode27 Arq');
+
+    // 1. Verify top utility bar "+ tag" and "Guardado · X pal." never overlap
+    const topBarNoOverlap = await page.evaluate(() => {
+      const addTagBtn = Array.from(document.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes('+ tag')
+      );
+      const savedSpan = Array.from(document.querySelectorAll('span')).find((s) =>
+        s.textContent?.includes('Guardado ·')
+      );
+      if (!addTagBtn || !savedSpan) return true;
+      const r1 = addTagBtn.getBoundingClientRect();
+      const r2 = savedSpan.getBoundingClientRect();
+      if (r1.width === 0 || r2.width === 0) return true;
+      return r1.right <= r2.left + 1;
+    });
+    expect(topBarNoOverlap).toBe(true);
+
+    // 2. Hover over Bloqueos collapse chevron and verify strict left-to-right non-overlapping order: [+ ⋮⋮] < [▾] < • < Bloqueos
+    const toggleBtn = editor.locator('[data-indent-collapse-toggle]').first();
+    await expect(toggleBtn).toBeVisible();
+    await toggleBtn.hover();
+
+    const layoutCheck = await page.evaluate(() => {
+      const btn = document.querySelector('[data-indent-collapse-toggle]') as HTMLElement;
+      const li = btn.closest('li') as HTMLElement;
+      const header = li.querySelector(':scope > h4, :scope > p') as HTMLElement;
+      const gutter = document.querySelector('[data-block-gutter="true"]') as HTMLElement | null;
+      const btnRect = btn.getBoundingClientRect();
+      const headerRect = header.getBoundingClientRect();
+      const gutterRect = gutter ? gutter.getBoundingClientRect() : null;
+      const hitEl = document.elementFromPoint(
+        btnRect.left + btnRect.width / 2,
+        btnRect.top + btnRect.height / 2
+      );
+      return {
+        btnLeft: btnRect.left,
+        btnRight: btnRect.right,
+        headerLeft: headerRect.left,
+        headerMarginLeft: window.getComputedStyle(header).marginLeft,
+        gutterRight: gutterRect ? gutterRect.right : 0,
+        hitIsToggle: Boolean(hitEl?.closest('[data-indent-collapse-toggle]')),
+      };
+    });
+
+    expect(layoutCheck.headerMarginLeft).toBe('0px');
+    expect(layoutCheck.btnRight).toBeLessThan(layoutCheck.headerLeft - 14);
+    expect(layoutCheck.gutterRight).toBeLessThanOrEqual(layoutCheck.btnLeft);
+    expect(layoutCheck.hitIsToggle).toBe(true);
+
+    // 3. First click on chevron collapses nested items immediately; badge click expands immediately
+    await toggleBtn.click();
+    await expect(toggleBtn).toHaveAttribute('data-block-collapsed', 'true');
+    const badge = editor.locator('[data-indent-collapse-badge]').first();
+    await expect(badge).toBeVisible();
+    await expect(editor.locator('p', { hasText: 'Pipeline XCode27 Arq' })).toBeHidden();
+
+    await toggleBtn.click();
+    await expect(toggleBtn).toHaveAttribute('data-block-collapsed', 'false');
+    await expect(editor.locator('p', { hasText: 'Pipeline XCode27 Arq' })).toBeVisible();
+  });
 });

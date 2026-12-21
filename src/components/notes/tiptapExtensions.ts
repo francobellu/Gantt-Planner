@@ -1,5 +1,5 @@
 import { type Editor, Extension, InputRule, Node, mergeAttributes } from '@tiptap/core';
-import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import type { FreeNoteMentionEntityType } from '../../types/notes';
@@ -197,6 +197,9 @@ const LIST_CONTAINER_TYPES = new Set(['bulletList', 'orderedList', 'taskList']);
 const COLLAPSIBLE_NODE_TYPES = new Set(['paragraph', 'heading', 'listItem', 'taskItem']);
 
 function parseCssMarginIndentLevel(element: HTMLElement): number {
+  if (element.closest?.('li')) {
+    return 0;
+  }
   const rawData = element.getAttribute('data-indent');
   if (rawData) {
     const parsed = parseInt(rawData, 10);
@@ -641,17 +644,156 @@ export const GanttShortcutsExtension = Extension.create({
         tryLiftBlockOutOfDetails(this.editor);
         return true;
       },
-      Backspace: () => {
-        const { state } = this.editor;
-        const { $from, empty } = state.selection;
-        if (!empty || $from.parentOffset !== 0) return false;
-        const name = $from.parent.type.name;
-        if ((name === 'paragraph' || name === 'heading') && Number($from.parent.attrs?.indent || 0) > 0) {
-          return adjustSelectionBlockIndent(this.editor, -1);
-        }
-        return false;
-      },
-    };
+        Backspace: () => {
+          const { state } = this.editor;
+          const { $from, empty } = state.selection;
+          if (!empty || $from.parentOffset !== 0) return false;
+          const name = $from.parent.type.name;
+          if ((name === 'paragraph' || name === 'heading') && Number($from.parent.attrs?.indent || 0) > 0) {
+            return adjustSelectionBlockIndent(this.editor, -1);
+          }
+          return false;
+        },
+      };
+    },
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey('normalizeListInnerIndents'),
+        appendTransaction: (transactions, _oldState, newState) => {
+          if (!transactions.some((t) => t.docChanged)) return null;
+
+          const listReplacements: Array<{ from: number; to: number; replacement: ProseMirrorNode }> = [];
+          const resetPositions: Array<{ pos: number; node: ProseMirrorNode }> = [];
+
+          const buildNestedListFromFlatItems = (
+            listNode: ProseMirrorNode,
+            allowOuterIndent: boolean
+          ): ProseMirrorNode | null => {
+            if (listNode.childCount === 0) return null;
+            const entries: Array<{
+              liNode: ProseMirrorNode;
+              headerNode: ProseMirrorNode;
+              indent: number;
+            }> = [];
+            for (let i = 0; i < listNode.childCount; i += 1) {
+              const li = listNode.child(i);
+              if (
+                (li.type.name !== 'listItem' && li.type.name !== 'taskItem') ||
+                li.childCount !== 1 ||
+                !li.firstChild ||
+                (li.firstChild.type.name !== 'paragraph' && li.firstChild.type.name !== 'heading')
+              ) {
+                return null;
+              }
+              entries.push({
+                liNode: li,
+                headerNode: li.firstChild,
+                indent: getBlockIndentLevel(li.firstChild),
+              });
+            }
+            if (entries.every((e) => e.indent === 0)) return null;
+
+            const minIndent = Math.min(...entries.map((e) => e.indent));
+            const levels: number[] = new Array(entries.length).fill(0);
+            levels[0] = 0;
+            for (let i = 1; i < entries.length; i += 1) {
+              const rawRel = Math.max(0, entries[i].indent - minIndent);
+              levels[i] = Math.min(rawRel, levels[i - 1] + 1);
+            }
+
+            const buildAtLevel = (
+              startIdx: number,
+              level: number
+            ): { list: ProseMirrorNode; nextIdx: number } => {
+              const listItems: ProseMirrorNode[] = [];
+              let idx = startIdx;
+              while (idx < entries.length && levels[idx] >= level) {
+                if (levels[idx] > level && listItems.length > 0) {
+                  const sub = buildAtLevel(idx, level + 1);
+                  const prevLi = listItems[listItems.length - 1];
+                  listItems[listItems.length - 1] = prevLi.type.create(
+                    prevLi.attrs,
+                    prevLi.content.append(Fragment.from(sub.list))
+                  );
+                  idx = sub.nextIdx;
+                } else {
+                  const entry = entries[idx];
+                  const cleanHeader = entry.headerNode.type.create(
+                    { ...entry.headerNode.attrs, indent: 0 },
+                    entry.headerNode.content,
+                    entry.headerNode.marks
+                  );
+                  listItems.push(entry.liNode.type.create(entry.liNode.attrs, [cleanHeader]));
+                  idx += 1;
+                }
+              }
+              const listAttrs =
+                level === 0
+                  ? {
+                      ...listNode.attrs,
+                      indent: allowOuterIndent
+                        ? Math.min(
+                            MAX_INDENT_LEVEL,
+                            Math.max(getBlockIndentLevel(listNode), minIndent)
+                          )
+                        : 0,
+                    }
+                  : { ...listNode.attrs, indent: 0 };
+              return { list: listNode.type.create(listAttrs, listItems), nextIdx: idx };
+            };
+
+            return buildAtLevel(0, 0).list;
+          };
+
+          const scan = (container: ProseMirrorNode, containerContentPos: number, insideLi: boolean) => {
+            let offset = containerContentPos;
+            for (let i = 0; i < container.childCount; i += 1) {
+              const child = container.child(i);
+              const pos = offset;
+              offset += child.nodeSize;
+              const name = child.type.name;
+
+              if (LIST_CONTAINER_TYPES.has(name)) {
+                const converted = buildNestedListFromFlatItems(child, !insideLi);
+                if (converted) {
+                  listReplacements.push({ from: pos, to: pos + child.nodeSize, replacement: converted });
+                  continue;
+                }
+                if (insideLi && getBlockIndentLevel(child) > 0) {
+                  resetPositions.push({ pos, node: child });
+                }
+                scan(child, pos + 1, insideLi);
+                continue;
+              }
+
+              if (insideLi && BLOCK_INDENT_TYPES.has(name) && getBlockIndentLevel(child) > 0) {
+                resetPositions.push({ pos, node: child });
+              }
+
+              const nextInsideLi = insideLi || name === 'listItem' || name === 'taskItem';
+              if (child.childCount > 0 && !child.isTextblock) {
+                scan(child, pos + 1, nextInsideLi);
+              }
+            }
+          };
+
+          scan(newState.doc, 0, false);
+          if (listReplacements.length === 0 && resetPositions.length === 0) return null;
+
+          const tr = newState.tr;
+          for (const { pos, node } of resetPositions) {
+            tr.setNodeMarkup(pos, undefined, { ...node.attrs, indent: 0 });
+          }
+          for (let i = listReplacements.length - 1; i >= 0; i -= 1) {
+            const rep = listReplacements[i];
+            tr.replaceWith(rep.from, rep.to, rep.replacement);
+          }
+          return tr;
+        },
+      }),
+    ];
   },
 });
 
@@ -769,6 +911,13 @@ function countListItemsRecursive(listNode: ProseMirrorNode): number {
   return count;
 }
 
+function countNodeCollapsibleUnits(node: ProseMirrorNode): number {
+  if (LIST_CONTAINER_TYPES.has(node.type.name)) {
+    return Math.max(1, countListItemsRecursive(node));
+  }
+  return 1;
+}
+
 /** Computes which blocks/list items have indented children and which ranges should collapse visually. */
 export function computeIndentCollapseLayout(doc: ProseMirrorNode): IndentCollapseLayout {
   const parents: CollapsibleIndentParentInfo[] = [];
@@ -801,6 +950,9 @@ export function computeIndentCollapseLayout(doc: ProseMirrorNode): IndentCollaps
         const subFrom = childOffset;
         const subTo = subFrom + sub.nodeSize;
         childOffset = subTo;
+        if (sub.type.name === 'paragraph' && sub.content.size === 0) {
+          continue;
+        }
         childRanges.push({ from: subFrom, to: subTo, nodeType: sub.type.name });
         if (LIST_CONTAINER_TYPES.has(sub.type.name)) {
           nestedCount += countListItemsRecursive(sub);
@@ -901,6 +1053,67 @@ export function computeIndentCollapseLayout(doc: ProseMirrorNode): IndentCollaps
         }
       } else if (LIST_CONTAINER_TYPES.has(name)) {
         walkListNode(node, pos);
+
+        // If sibling blocks/lists right after this list are indented deeper than this list,
+        // attach them to the list's last listItem/taskItem so collapsing that last item hides them too.
+        const listIndent = getBlockIndentLevel(node);
+        let endIdx = i;
+        let trailingUnits = 0;
+        const trailingRanges: Array<{ from: number; to: number; nodeType: string }> = [];
+        for (let j = i + 1; j < entries.length; j += 1) {
+          const sibling = entries[j];
+          if (getBlockIndentLevel(sibling.node) > listIndent) {
+            endIdx = j;
+            trailingUnits += countNodeCollapsibleUnits(sibling.node);
+            trailingRanges.push({
+              from: sibling.pos,
+              to: sibling.pos + sibling.node.nodeSize,
+              nodeType: sibling.node.type.name,
+            });
+          } else {
+            break;
+          }
+        }
+
+        if (endIdx > i && node.childCount > 0) {
+          let lastLiOffset = pos + 1;
+          for (let c = 0; c < node.childCount - 1; c += 1) {
+            lastLiOffset += node.child(c).nodeSize;
+          }
+          const lastLi = node.child(node.childCount - 1);
+          const firstChild = lastLi.firstChild;
+          if (
+            (lastLi.type.name === 'listItem' || lastLi.type.name === 'taskItem') &&
+            firstChild &&
+            (firstChild.type.name === 'paragraph' || firstChild.type.name === 'heading')
+          ) {
+            const isCollapsed = Boolean(lastLi.attrs?.collapsed);
+            const existingParent = parents.find((p) => p.pos === lastLiOffset);
+            if (existingParent) {
+              existingParent.hiddenCount += trailingUnits;
+              existingParent.childRanges.push(...trailingRanges);
+            } else {
+              const firstPFrom = lastLiOffset + 1;
+              const firstPTo = firstPFrom + firstChild.nodeSize;
+              parents.push({
+                pos: lastLiOffset,
+                nodeSize: lastLi.nodeSize,
+                nodeType: lastLi.type.name,
+                kind: lastLi.type.name === 'taskItem' ? 'taskItem' : 'listItem',
+                collapsed: isCollapsed,
+                hiddenCount: trailingUnits,
+                widgetPos: firstPFrom + 1,
+                badgePos: firstPTo - 1,
+                headerNodeFrom: firstPFrom,
+                headerNodeTo: firstPTo,
+                childRanges: trailingRanges,
+              });
+            }
+            if (isCollapsed) {
+              hiddenUntilIdx = Math.max(hiddenUntilIdx, endIdx);
+            }
+          }
+        }
       } else if (name === 'details' && node.childCount >= 2) {
         const summary = node.child(0);
         const content = node.child(1);
@@ -915,6 +1128,37 @@ export function computeIndentCollapseLayout(doc: ProseMirrorNode): IndentCollaps
 
   walkBlockContainer(doc, 0);
   return { parents, hiddenNodes };
+}
+
+function resolveCollapsibleParentPosFromWidget(
+  doc: ProseMirrorNode,
+  getPos: (() => number | undefined) | undefined,
+  fallbackPos: number,
+  kind: CollapsibleIndentParentInfo['kind']
+): number | null {
+  try {
+    const livePos = typeof getPos === 'function' ? getPos() : undefined;
+    if (typeof livePos === 'number' && livePos >= 0 && livePos <= doc.content.size) {
+      const $pos = doc.resolve(livePos);
+      for (let d = $pos.depth; d >= 1; d -= 1) {
+        const ancestor = $pos.node(d);
+        if (kind === 'listItem' || kind === 'taskItem') {
+          if (ancestor.type.name === 'listItem' || ancestor.type.name === 'taskItem') {
+            return $pos.before(d);
+          }
+        } else if (ancestor.type.name === 'paragraph' || ancestor.type.name === 'heading') {
+          return $pos.before(d);
+        }
+      }
+    }
+  } catch {
+    // fallback to recorded block position
+  }
+  return Number.isFinite(fallbackPos) ? fallbackPos : null;
+}
+
+function isWidgetPointerOrClickEvent(event: Event): boolean {
+  return /^(?:mousedown|mouseup|click|pointerdown|pointerup|touchstart|touchend)$/.test(event.type);
 }
 
 function buildIndentCollapsePluginState(doc: ProseMirrorNode): {
@@ -937,7 +1181,7 @@ function buildIndentCollapsePluginState(doc: ProseMirrorNode): {
     decos.push(
       Decoration.widget(
         parent.widgetPos,
-        () => {
+        (view, getPos) => {
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.tabIndex = -1;
@@ -965,12 +1209,32 @@ function buildIndentCollapsePluginState(doc: ProseMirrorNode): {
             parent.collapsed ? 'is-collapsed' : 'is-expanded',
           ].join(' ');
           btn.innerHTML =
-            '<svg viewBox="0 0 16 16" fill="currentColor" class="indent-collapse-chevron" aria-hidden="true"><path d="M5.5 3.5l5.5 4.5-5.5 4.5V3.5z"/></svg>';
+            '<svg viewBox="0 0 16 16" fill="currentColor" style="pointer-events:none" class="indent-collapse-chevron" aria-hidden="true"><path style="pointer-events:none" d="M5.5 3.5l5.5 4.5-5.5 4.5V3.5z"/></svg>';
+          const swallowDown = (e: Event) => {
+            e.preventDefault();
+            e.stopPropagation();
+          };
+          btn.addEventListener('pointerdown', swallowDown);
+          btn.addEventListener('mousedown', swallowDown);
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const targetPos = resolveCollapsibleParentPosFromWidget(
+              view.state.doc,
+              getPos,
+              parent.pos,
+              parent.kind
+            );
+            if (targetPos !== null) {
+              toggleIndentCollapseAtPos(view, targetPos);
+            }
+          });
           return btn;
         },
         {
           side: -1,
-          key: `indent-toggle-${parent.pos}-${parent.kind}-${parent.collapsed ? 'c' : 'e'}`,
+          stopEvent: isWidgetPointerOrClickEvent,
+          key: `indent-toggle-${parent.pos}-${parent.kind}-${parent.collapsed ? 'c' : 'e'}-${parent.hiddenCount}`,
         }
       )
     );
@@ -979,7 +1243,7 @@ function buildIndentCollapsePluginState(doc: ProseMirrorNode): {
       decos.push(
         Decoration.widget(
           parent.badgePos,
-          () => {
+          (view, getPos) => {
             const badge = document.createElement('button');
             badge.type = 'button';
             badge.tabIndex = -1;
@@ -989,10 +1253,30 @@ function buildIndentCollapsePluginState(doc: ProseMirrorNode): {
             badge.className = 'indent-collapse-badge';
             badge.title = `Mostrar ${parent.hiddenCount} elementos ocultos`;
             badge.textContent = `••• +${parent.hiddenCount}`;
+            const swallowDown = (e: Event) => {
+              e.preventDefault();
+              e.stopPropagation();
+            };
+            badge.addEventListener('pointerdown', swallowDown);
+            badge.addEventListener('mousedown', swallowDown);
+            badge.addEventListener('click', (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const targetPos = resolveCollapsibleParentPosFromWidget(
+                view.state.doc,
+                getPos,
+                parent.pos,
+                parent.kind
+              );
+              if (targetPos !== null) {
+                toggleIndentCollapseAtPos(view, targetPos);
+              }
+            });
             return badge;
           },
           {
             side: 1,
+            stopEvent: isWidgetPointerOrClickEvent,
             key: `indent-badge-${parent.pos}-${parent.hiddenCount}`,
           }
         )
@@ -1138,8 +1422,10 @@ export const IndentCollapsibleExtension = Extension.create({
           decorations: (state) => indentCollapsePluginKey.getState(state)?.decorations ?? DecorationSet.empty,
           handleDOMEvents: {
             mousedown: (view, event) => {
-              const target = event.target as HTMLElement | null;
-              const trigger = target?.closest?.(
+              const rawTarget = event.target as globalThis.Node | null;
+              const elTarget =
+                rawTarget instanceof Element ? rawTarget : rawTarget?.parentElement ?? null;
+              const trigger = elTarget?.closest?.(
                 '[data-indent-collapse-toggle],[data-indent-collapse-badge]'
               ) as HTMLElement | null;
               if (!trigger) return false;

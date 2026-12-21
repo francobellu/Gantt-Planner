@@ -4509,7 +4509,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.77.0', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.77.1', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5324,7 +5324,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.77.0', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.77.1', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5498,7 +5498,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.77.0', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.77.1', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6022,8 +6022,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.77.0
-  assert.equal(pkg.version, '1.77.0', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.77.1
+  assert.equal(pkg.version, '1.77.1', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6113,7 +6113,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.77.0', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.77.1', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6177,7 +6177,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.77.0') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.77.0');
+    assert.ok(settingsHtml.includes('v1.77.1') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.77.1');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6313,14 +6313,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.77.0');
+    assert.strictEqual(mod.APP_VERSION, '1.77.1');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.77.0', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.77.1', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.77.0 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.77.1 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -8065,7 +8065,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.77.0', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.77.1', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8266,7 +8266,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.77.0', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.77.1', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8347,8 +8347,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.77.0 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.77.0 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.77.1 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.77.1 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8359,7 +8359,7 @@ test('Test 75: v1.77.0 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.77.0', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.77.1', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8421,9 +8421,9 @@ test('Test 75: v1.77.0 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.77.0', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.77.0', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.77.0 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.77.1', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.77.1', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.77.1 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8620,7 +8620,7 @@ test('Test 75: v1.77.0 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.77.0 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.77.1 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -22682,11 +22682,121 @@ test('Notes UX fixes: unique titles (Sin título N), delete warning modal, Cmd+Z
     assert.ok(cssSrc.includes('margin-left: 0 !important;'), 'Bullet list li > p must zero out inherited indent');
     assert.ok(!cssSrc.includes('.notion-lite-prosemirror .is-empty::before'), 'Placeholder must only show on empty editor first-child');
     assert.ok(tiptapSrc.includes('collapsedChildrenByParentPos') && tiptapSrc.includes('LIST_CONTAINER_TYPES.has(node.type.name)'), 'Tab indent must include lists and collapsed descendants');
-    assert.ok(editorSrc.includes('hoveredUnit.rowLeft - (compact ? 36 : 48)'), 'Block gutter handles must follow indented rowLeft');
+    assert.ok(editorSrc.includes('hoveredUnit.rowLeft - baseOffset'), 'Block gutter handles must follow indented rowLeft without overlapping collapse chevrons');
     assert.ok(freeNotesSrc.includes('data-testid="notes-delete-confirm-modal"') && freeNotesSrc.includes('onUndoNotes'), 'FreeNotesPage must show delete warning modal and handle Cmd+Z undo');
     assert.ok(sidebarSrc.includes('data-hierarchy-nav-row="true"') && sidebarSrc.includes("e.key === 'ArrowRight'"), 'NotionNotesSidebar must support keyboard arrow navigation & expand/collapse');
     assert.ok(bumpSrc.includes('${day} ${month} ${year} · ${hours}:${minutes}'), 'bump-version.mjs must include HH:MM timestamp');
   } finally {
     await fs.unlink(tmpNotesEng).catch(() => {});
+  }
+});
+
+test('Notes list indentation, legacy saved list healing, outline-to-bullet nesting, and collapse chevron hit-testing invariants', async () => {
+  const fs = await import('node:fs/promises');
+  const esbuild = await import('esbuild');
+  const { pathToFileURL } = await import('node:url');
+
+  const tmpEntry = path.resolve(__dirname, `.tmp-list-indent-entry-${process.pid}-${Date.now()}.ts`);
+  const tmpFile = path.resolve(__dirname, `.tmp-list-indent-bundle-${process.pid}-${Date.now()}.mjs`);
+  try {
+    await fs.writeFile(
+      tmpEntry,
+      [
+        `export * from ${JSON.stringify(path.resolve(__dirname, '../src/utils/notesEngine.ts'))};`,
+        `export * from ${JSON.stringify(path.resolve(__dirname, '../src/components/notes/tiptapExtensions.ts'))};`,
+      ].join('\n'),
+      'utf8'
+    );
+    await esbuild.build({
+      entryPoints: [tmpEntry],
+      bundle: true,
+      platform: 'node',
+      format: 'esm',
+      outfile: tmpFile,
+      packages: 'external',
+    });
+    const mod = await import(pathToFileURL(tmpFile).href);
+
+    // 1. Heal already-saved notes with inner <p>/<h4 data-indent="...">, tabs, mso-list spacers, and sibling <ul>
+    const legacySaved = [
+      '<h2>Prioridades</h2>',
+      '<ul>',
+      '<li><p data-indent="2" style="margin-left: 48px">\tRevisar Vacas</p></li>',
+      '<li><h4 data-indent="2" style="margin-left: 48px">Bloqueos</h4></li>',
+      '<ul><li><p data-indent="2" style="margin-left: 48px"><span style="mso-list:Ignore">·&nbsp;&nbsp;&nbsp;&nbsp;</span>Pipeline XCode27 Arq</p></li></ul>',
+      '</ul>',
+    ].join('');
+    const healed = mod.repairLegacyColorTokensInNoteHtml(legacySaved);
+    assert.ok(!healed.includes('data-indent='), 'Legacy data-indent inside <li> must be stripped on load');
+    assert.ok(!healed.includes('margin-left'), 'Legacy margin-left inside <li> must be stripped on load');
+    assert.ok(!healed.includes('\tRevisar'), 'Leading tab inside <li> must be stripped on load');
+    assert.ok(!healed.includes('mso-list'), 'Word/Outlook mso-list spacer span must be stripped');
+    assert.ok(
+      healed.includes('<li><h4>Bloqueos</h4><ul><li><p>Pipeline XCode27 Arq</p></li></ul></li>'),
+      'OneNote sibling <ul> must fold cleanly into preceding <li>'
+    );
+
+    // 2. Paste normalizer strips inner <li> indentation & tabs while keeping outer block indentation
+    const pastedOfficeList =
+      '<ul><li><p style="margin-left:36.0pt;text-indent:-18.0pt"><span style="mso-list:Ignore">•<span>&nbsp;&nbsp;&nbsp;&nbsp;</span></span>\t10:30 MacOS 27</p></li></ul>';
+    const normPasted = mod.normalizePastedClipboardHtml(pastedOfficeList);
+    assert.ok(!normPasted.includes('data-indent='), 'Pasted <p> inside <li> must not receive data-indent');
+    assert.ok(!normPasted.includes('margin-left') && !normPasted.includes('text-indent'), 'Pasted <p> inside <li> must not keep margin-left/text-indent');
+    assert.ok(normPasted.includes('<li><p>10:30 MacOS 27</p></li>'), 'Pasted list item text must have clean spacing');
+
+    // 3. ProseMirror appendTransaction converts flat indented outline items into true nested sublists and resets inner indent
+    const { getSchema } = await import('@tiptap/core');
+    const StarterKit = (await import('@tiptap/starter-kit')).default;
+    const { ListItem } = await import('@tiptap/extension-list');
+    const { EditorState } = await import('@tiptap/pm/state');
+
+    const schema = getSchema([
+      StarterKit.configure({ listItem: false, heading: { levels: [1, 2, 3, 4] } }),
+      ListItem.extend({ content: '(paragraph|heading) block*' }),
+      mod.GanttShortcutsExtension,
+      mod.IndentCollapsibleExtension,
+    ]);
+    const { paragraph, bulletList, listItem } = schema.nodes;
+    const txt = (s) => schema.text(s);
+
+    let state = EditorState.create({
+      schema,
+      doc: schema.nodes.doc.create(null, [paragraph.create(null, txt('Inicio'))]),
+      plugins: [
+        ...mod.GanttShortcutsExtension.config.addProseMirrorPlugins.call(mod.GanttShortcutsExtension),
+      ],
+    });
+
+    // Simulate toggleBulletList wrapping flat indented paragraphs (indent 1, 1, 2, 3) into a flat bulletList
+    const flatWrappedList = bulletList.create({ indent: 0 }, [
+      listItem.create(null, [paragraph.create({ indent: 1 }, txt('Revisar Vacas'))]),
+      listItem.create(null, [paragraph.create({ indent: 1 }, txt('Bloqueos'))]),
+      listItem.create(null, [paragraph.create({ indent: 2 }, txt('Pipeline XCode27 Arq'))]),
+      listItem.create(null, [paragraph.create({ indent: 3 }, txt('Afecta Xcode 27'))]),
+    ]);
+    state = state.apply(state.tr.replaceWith(0, state.doc.content.size, flatWrappedList));
+
+    const normalizedTopList = state.doc.firstChild;
+    assert.equal(normalizedTopList.type.name, 'bulletList');
+    assert.equal(normalizedTopList.attrs.indent, 1, 'Outer list inherits base indent=1');
+    assert.equal(normalizedTopList.childCount, 2, 'Top list has Revisar Vacas + Bloqueos');
+    const bloqueosLi = normalizedTopList.child(1);
+    assert.equal(bloqueosLi.firstChild.attrs.indent, 0, 'Inner <p> indent is reset to 0');
+    assert.equal(bloqueosLi.childCount, 2, 'Bloqueos automatically nests Pipeline sublist');
+    const pipelineLi = bloqueosLi.child(1).firstChild;
+    assert.equal(pipelineLi.firstChild.attrs.indent, 0, 'Nested <p> indent is reset to 0');
+    assert.equal(pipelineLi.childCount, 2, 'Pipeline automatically nests Afecta Xcode 27 sublist');
+
+    // 4. computeIndentCollapseLayout ignores trailing empty <p></p> inside <li>
+    const docWithEmptyTrailingP = schema.nodes.doc.create(null, [
+      bulletList.create(null, [
+        listItem.create(null, [paragraph.create(null, txt('Hoja simple')), paragraph.create()]),
+      ]),
+    ]);
+    const emptyTrailingLayout = mod.computeIndentCollapseLayout(docWithEmptyTrailingP);
+    assert.equal(emptyTrailingLayout.parents.length, 0, 'Empty trailing paragraph inside <li> must not show phantom collapse chevron');
+  } finally {
+    await fs.unlink(tmpEntry).catch(() => {});
+    await fs.unlink(tmpFile).catch(() => {});
   }
 });

@@ -10,10 +10,21 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.77.1',
+    date: '21 Dic 2026 · 16:40',
+    title: 'Corrección de sangría, viñetas y colapso de listas en Notas',
+    isLatest: true,
+    features: [
+      'Elimina sangrías y tabuladores heredados dentro de elementos de lista (incluyendo encabezados en viñetas, pegado desde OneNote/Office y notas ya guardadas)',
+      'convierte esquemas de párrafos indentados en sublistas anidadas reales al activar viñetas',
+      'sitúa siempre el chevron de colapso antes del bullet point sin solaparse con los tiradores +/⋮⋮ y responde al primer clic',
+      'corrige el solapamiento entre + tag y Guardado en la barra superior de Notas',
+    ],
+  },
+  {
     version: '1.77.0',
     date: '21 Dic 2026 · 13:57',
     title: 'Mejoras UX en Notas, editor, atajos de jerarquía y hora en Versiones',
-    isLatest: true,
     features: [
       'Garantiza títulos únicos automáticos (Sin título 1, 2, 3...) visibles en nota y sidebar',
       'añade modal de confirmación antes de eliminar notas y pila completa de Undo/Redo con Cmd/Ctrl+Z',

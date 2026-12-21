@@ -1544,7 +1544,11 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const target = e.target as HTMLElement | null;
-    if (target?.closest?.('[data-block-gutter="true"]') || target?.closest?.('[data-table-floating-bar="true"]')) {
+    if (
+      target?.closest?.('[data-block-gutter="true"]') ||
+      target?.closest?.('[data-table-floating-bar="true"]') ||
+      target?.closest?.('[data-indent-collapse-toggle]')
+    ) {
       return;
     }
     const pmEl = canvas.querySelector<HTMLElement>('.ProseMirror');
@@ -1879,15 +1883,44 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
           }
           if (!dragState && !actionMenuUnit) setHoveredUnit(null);
         }}
-        className={compact ? 'relative pl-9 pr-3' : 'relative pl-14 pr-7'}
+        className={compact ? 'relative pl-11 pr-3' : 'relative pl-16 pr-7'}
       >
         {/* Left-Gutter + Add & Drag Handle (blocks AND individual list/checklist items) */}
-        {hoveredUnit && editor && (
+        {hoveredUnit && editor && (() => {
+          const hasCollapseToggle = computeIndentCollapseLayout(editor.state.doc).parents.some(
+            (p) => p.pos === hoveredUnit.from
+          );
+          const baseOffset =
+            hoveredUnit.nodeType === 'listItem'
+              ? hasCollapseToggle
+                ? compact
+                  ? 68
+                  : 74
+                : compact
+                ? 50
+                : 56
+              : hoveredUnit.nodeType === 'taskItem'
+              ? hasCollapseToggle
+                ? compact
+                  ? 54
+                  : 58
+                : compact
+                ? 36
+                : 40
+              : hasCollapseToggle
+              ? compact
+                ? 54
+                : 60
+              : compact
+              ? 36
+              : 42;
+          const gutterLeft = Math.max(0, Math.round(hoveredUnit.rowLeft - baseOffset));
+          return (
           <div
             data-block-gutter="true"
             style={{
               top: Math.max(0, hoveredUnit.top + 1),
-              left: Math.max(0, Math.round(hoveredUnit.rowLeft - (compact ? 36 : 48))),
+              left: gutterLeft,
             }}
             className="absolute z-10 flex items-center gap-0.5 select-none transition-[left,top] duration-75"
           >
@@ -2087,7 +2120,8 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
               </div>
             )}
           </div>
-        )}
+          );
+        })()}
 
         {/* Floating Table Options Bar positioned directly above the active table */}
         {isInTable && activeTableCoords && editor && !dragState && (

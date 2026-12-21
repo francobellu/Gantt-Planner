@@ -1512,6 +1512,82 @@ function serializeHtmlAstNode(node: HtmlAstNode): string {
   return `<${node.tag}${attrStr}>${inner}</${node.tag}>`;
 }
 
+function foldOrphanSublistsIntoPrevLi(node: HtmlAstNode): void {
+  if (node.kind !== 'element') return;
+  for (const ch of node.children) {
+    foldOrphanSublistsIntoPrevLi(ch);
+  }
+  if (node.tag === 'ul' || node.tag === 'ol') {
+    const folded: HtmlAstNode[] = [];
+    let lastLi: HtmlAstNode | null = null;
+    for (const ch of node.children) {
+      if (ch.kind === 'element' && ch.tag === 'li') {
+        folded.push(ch);
+        lastLi = ch;
+      } else if (ch.kind === 'element' && (ch.tag === 'ul' || ch.tag === 'ol') && lastLi) {
+        lastLi.children.push(ch);
+      } else if (ch.kind === 'text' && !ch.text.trim()) {
+        // drop inter-item formatting whitespace inside <ul>/<ol>
+      } else {
+        folded.push(ch);
+      }
+    }
+    node.children = folded;
+  }
+}
+
+function stripLeadingListSpacerInPlace(nodes: HtmlAstNode[]): void {
+  let trimmedFirstText = false;
+  const cleanWalk = (list: HtmlAstNode[]): HtmlAstNode[] => {
+    const out: HtmlAstNode[] = [];
+    for (const ch of list) {
+      if (ch.kind === 'element') {
+        const rawStyle = ch.attrs.style || '';
+        if (
+          (ch.tag === 'span' || ch.tag === 'font') &&
+          /mso-list\s*:\s*ignore|mso-tab-count/i.test(rawStyle)
+        ) {
+          continue;
+        }
+        ch.children = cleanWalk(ch.children);
+        out.push(ch);
+        if (!trimmedFirstText && collectNodeText(ch, true).trim().length > 0) {
+          trimmedFirstText = true;
+        }
+      } else if (ch.kind === 'text') {
+        if (!trimmedFirstText) {
+          const cleaned = ch.text.replace(/^[\t]+|^(?:\u00a0[ \t]*){2,}/, '');
+          ch.text = cleaned;
+          if (cleaned.trim().length > 0) {
+            trimmedFirstText = true;
+          }
+          if (cleaned.length === 0) continue;
+        }
+        out.push(ch);
+      }
+    }
+    return out;
+  };
+  const next = cleanWalk(nodes);
+  nodes.splice(0, nodes.length, ...next);
+}
+
+function stripBlockIndentAttrsInLi(attrs: Record<string, string>): Record<string, string> {
+  const next = { ...attrs };
+  delete next['data-indent'];
+  if (next.style) {
+    const map = parseInlineCssMap(next.style);
+    delete map['margin-left'];
+    delete map['mso-margin-left-alt'];
+    delete map['padding-left'];
+    delete map['text-indent'];
+    const serialized = serializeInlineCssMap(map);
+    if (serialized) next.style = serialized;
+    else delete next.style;
+  }
+  return next;
+}
+
 /**
  * Normalizes clipboard HTML (especially from Microsoft OneNote Desktop/Web/Mac)
  * so heading hierarchy levels (H1..H4), inline accents, and indentation are preserved on paste.
@@ -1524,6 +1600,7 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
     .replace(/<\?[\s\S]*?\?>/gi, '');
 
   const ast = parseHtmlToAst(strippedMetaHtml);
+  foldOrphanSublistsIntoPrevLi(ast);
   const sheet = extractCssStyleRulesFromAst(ast);
   const isMicrosoftSignature =
     /onenote|urn:schemas-microsoft-com:office|calibri|aptos|mso-|heading[1-6]|border-width:\s*100%/i.test(
@@ -1715,7 +1792,8 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
     node: HtmlAstNode,
     inheritedDivIndent: number,
     insideRestrictedBlock: boolean,
-    insideHeading: boolean
+    insideHeading: boolean,
+    insideListItem = false
   ): HtmlAstNode[] => {
     if (node.kind === 'text') return [node];
     if (SKIPPED_PASTE_TAGS.has(node.tag) || node.tag === 'o:p') {
@@ -1728,18 +1806,21 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
       parseCssLengthToPx(css['mso-margin-left-alt']) ??
       (!['li', 'td', 'th'].includes(node.tag) ? parseCssLengthToPx(css['padding-left']) : null);
     const ownCssIndent =
-      marginLeftPx !== null && marginLeftPx >= 16
+      !insideListItem && marginLeftPx !== null && marginLeftPx >= 16
         ? Math.min(6, Math.max(1, Math.round(marginLeftPx / 32)))
         : 0;
-    const explicitAttrIndent = node.attrs['data-indent']
-      ? parseInt(node.attrs['data-indent'], 10) || 0
-      : 0;
-    const totalIndent = Math.min(6, Math.max(explicitAttrIndent, ownCssIndent + inheritedDivIndent));
+    const explicitAttrIndent =
+      !insideListItem && node.attrs['data-indent']
+        ? parseInt(node.attrs['data-indent'], 10) || 0
+        : 0;
+    const totalIndent = insideListItem
+      ? 0
+      : Math.min(6, Math.max(explicitAttrIndent, ownCssIndent + inheritedDivIndent));
 
     // Unwrap single-column borderless OneNote layout tables
     if (isSingleColumnBorderlessLayoutTable(node)) {
       return extractTableLayoutChildren(node).flatMap((c) =>
-        transformNode(c, totalIndent, insideRestrictedBlock, false)
+        transformNode(c, totalIndent, insideRestrictedBlock, false, insideListItem)
       );
     }
 
@@ -1758,13 +1839,15 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
       const roleHeading = headingLevelFromClassOrRole(node);
       if (roleHeading) {
         const nextAttrs: Record<string, string> = {};
-        if (totalIndent > 0) nextAttrs['data-indent'] = String(totalIndent);
+        if (totalIndent > 0 && !insideListItem) nextAttrs['data-indent'] = String(totalIndent);
         const unwrapped: HtmlAstNode[] = [];
         for (const ch of node.children) {
           if (ch.kind === 'element' && (ch.tag === 'p' || ch.tag === 'div')) {
-            unwrapped.push(...ch.children.flatMap((gc) => transformNode(gc, 0, true, true)));
+            unwrapped.push(
+              ...ch.children.flatMap((gc) => transformNode(gc, 0, true, true, insideListItem))
+            );
           } else {
-            unwrapped.push(...transformNode(ch, 0, true, true));
+            unwrapped.push(...transformNode(ch, 0, true, true, insideListItem));
           }
         }
         return [{ kind: 'element', tag: `h${roleHeading}`, attrs: nextAttrs, text: '', children: unwrapped }];
@@ -1775,7 +1858,7 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
       );
       if (hasChildBlocks || node.tag === 'body' || node.tag === 'html') {
         return node.children.flatMap((c) =>
-          transformNode(c, totalIndent, insideRestrictedBlock, false)
+          transformNode(c, totalIndent, insideRestrictedBlock, false, insideListItem)
         );
       }
     }
@@ -1795,7 +1878,7 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
       }
       const trailingBlocks = node.children
         .slice(splitIdx)
-        .flatMap((c) => transformNode(c, 0, nextRestricted, false));
+        .flatMap((c) => transformNode(c, 0, nextRestricted, false, true));
 
       let leadingBlock: HtmlAstNode[] = [];
       if (leadingInline.length > 0) {
@@ -1812,8 +1895,9 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
           roleOrClassLevel ??
           (!insideRestrictedBlock ? mapFontPtToHeadingLevel(info.maxFontSizePt, info) : null);
         const transformedInlines = leadingInline.flatMap((c) =>
-          transformNode(c, 0, nextRestricted, promotedLevel !== null)
+          transformNode(c, 0, nextRestricted, promotedLevel !== null, true)
         );
+        stripLeadingListSpacerInPlace(transformedInlines);
         if (promotedLevel !== null) {
           leadingBlock = [
             {
@@ -1835,6 +1919,12 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
             },
           ];
         }
+      } else if (
+        trailingBlocks.length > 0 &&
+        trailingBlocks[0].kind === 'element' &&
+        /^(?:p|div|h[1-6])$/.test(trailingBlocks[0].tag)
+      ) {
+        stripLeadingListSpacerInPlace(trailingBlocks[0].children);
       }
 
       const liAttrs: Record<string, string> = {};
@@ -1854,6 +1944,9 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
 
     // Strip black color declarations so dark mode stays legible, and normalize span styles
     if (node.tag === 'span' || node.tag === 'font') {
+      if (/mso-list\s*:\s*ignore|mso-tab-count/i.test(node.attrs.style || '')) {
+        return [];
+      }
       const nextAttrs: Record<string, string> = { ...node.attrs };
       const cleanCss = { ...css };
       if (isNeutralBlackColor(cleanCss.color)) delete cleanCss.color;
@@ -1876,7 +1969,7 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
       else delete nextAttrs.style;
 
       const children = node.children.flatMap((c) =>
-        transformNode(c, 0, nextRestricted, insideHeading)
+        transformNode(c, 0, nextRestricted, insideHeading, insideListItem)
       );
       return [{ kind: 'element', tag: 'span', attrs: nextAttrs, text: '', children }];
     }
@@ -1887,13 +1980,15 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
       const unwrappedChildren: HtmlAstNode[] = [];
       for (const ch of node.children) {
         if (ch.kind === 'element' && (ch.tag === 'p' || ch.tag === 'div')) {
-          unwrappedChildren.push(...ch.children.flatMap((gc) => transformNode(gc, 0, true, true)));
+          unwrappedChildren.push(
+            ...ch.children.flatMap((gc) => transformNode(gc, 0, true, true, insideListItem))
+          );
         } else {
-          unwrappedChildren.push(...transformNode(ch, 0, true, true));
+          unwrappedChildren.push(...transformNode(ch, 0, true, true, insideListItem));
         }
       }
       const nextAttrs: Record<string, string> = {};
-      if (totalIndent > 0) nextAttrs['data-indent'] = String(totalIndent);
+      if (totalIndent > 0 && !insideListItem) nextAttrs['data-indent'] = String(totalIndent);
       if (node.attrs['data-collapsed'] === 'true') nextAttrs['data-collapsed'] = 'true';
       return [
         {
@@ -1915,16 +2010,23 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
         promotedLevel = mapFontPtToHeadingLevel(info.maxFontSizePt, info);
       }
 
-      const nextAttrs: Record<string, string> = { ...node.attrs };
-      if (totalIndent > 0) nextAttrs['data-indent'] = String(totalIndent);
+      let nextAttrs: Record<string, string> = insideListItem
+        ? stripBlockIndentAttrsInLi(node.attrs)
+        : { ...node.attrs };
+      if (totalIndent > 0 && !insideListItem) nextAttrs['data-indent'] = String(totalIndent);
       const isHeading = promotedLevel !== null;
       const children = node.children.flatMap((c) =>
-        transformNode(c, 0, nextRestricted, isHeading)
+        transformNode(c, 0, nextRestricted, isHeading, insideListItem)
       );
+      if (!insideListItem && /\bmso-?list/i.test(`${node.attrs.class || ''} ${node.attrs.style || ''}`)) {
+        stripLeadingListSpacerInPlace(children);
+        nextAttrs = stripBlockIndentAttrsInLi(nextAttrs);
+        if (totalIndent > 0) nextAttrs['data-indent'] = String(totalIndent);
+      }
 
       if (promotedLevel !== null) {
         const cleanHeadingAttrs: Record<string, string> = {};
-        if (totalIndent > 0) cleanHeadingAttrs['data-indent'] = String(totalIndent);
+        if (totalIndent > 0 && !insideListItem) cleanHeadingAttrs['data-indent'] = String(totalIndent);
         return [
           {
             kind: 'element',
@@ -1947,9 +2049,10 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
       ];
     }
 
-    const nextAttrs = { ...node.attrs };
+    const nextAttrs = insideListItem ? stripBlockIndentAttrsInLi(node.attrs) : { ...node.attrs };
     if (
       totalIndent > 0 &&
+      !insideListItem &&
       ['ul', 'ol', 'blockquote', 'pre'].includes(node.tag) &&
       !insideRestrictedBlock
     ) {
@@ -1961,7 +2064,7 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
         ...node,
         attrs: nextAttrs,
         children: node.children.flatMap((c) =>
-          transformNode(c, 0, nextRestricted, insideHeading)
+          transformNode(c, 0, nextRestricted, insideHeading, insideListItem)
         ),
       },
     ];
@@ -2008,15 +2111,66 @@ export function normalizePastedClipboardHtml(rawHtml: string): string {
   return serializeHtmlAstNode(normalizedRoot);
 }
 
-/**
- * Repairs legacy statusComments color tokens (`{c:#HEX}...{/c}` or `{color:#HEX}...{/color}`)
- * that may remain as literal text inside an already-migrated FreeNote's `contentHtml`.
- */
-export function repairLegacyColorTokensInNoteHtml(html: string): string {
-  if (!html || !/\{(?:c|color):#[0-9a-fA-F]{3,6}\}|\{\/(?:c|color)\}/i.test(html)) {
+export function repairLegacyListIndentationInNoteHtml(html: string): string {
+  if (
+    !html ||
+    !/<li[\s>]/i.test(html) ||
+    !/(?:data-indent=|margin-left|padding-left|text-indent|mso-list|mso-tab-count|\t|(?:&nbsp;|\u00a0){2,}|<\/li>\s*<(?:ul|ol)\b)/i.test(
+      html
+    )
+  ) {
     return html;
   }
-  let out = html;
+
+  const ast = parseHtmlToAst(html);
+  foldOrphanSublistsIntoPrevLi(ast);
+
+  const cleanWalk = (node: HtmlAstNode, insideLi: boolean) => {
+    if (node.kind !== 'element') return;
+    if (
+      insideLi &&
+      (node.tag === 'p' ||
+        node.tag === 'div' ||
+        node.tag === 'ul' ||
+        node.tag === 'ol' ||
+        /^h[1-6]$/.test(node.tag))
+    ) {
+      node.attrs = stripBlockIndentAttrsInLi(node.attrs);
+    }
+    if (node.tag === 'li') {
+      let cleanedFirstHeader = false;
+      for (const ch of node.children) {
+        if (
+          !cleanedFirstHeader &&
+          ch.kind === 'element' &&
+          (ch.tag === 'p' || ch.tag === 'div' || /^h[1-6]$/.test(ch.tag))
+        ) {
+          stripLeadingListSpacerInPlace(ch.children);
+          cleanedFirstHeader = true;
+        }
+        cleanWalk(ch, true);
+      }
+      return;
+    }
+    for (const ch of node.children) {
+      cleanWalk(ch, insideLi);
+    }
+  };
+
+  cleanWalk(ast, false);
+  return serializeHtmlAstNode(ast);
+}
+
+/**
+ * Repairs legacy statusComments color tokens (`{c:#HEX}...{/c}` or `{color:#HEX}...{/color}`)
+ * and heals legacy list-item inner indentation/tab artifacts in a FreeNote's `contentHtml`.
+ */
+export function repairLegacyColorTokensInNoteHtml(html: string): string {
+  if (!html) return html;
+  let out = repairLegacyListIndentationInNoteHtml(html);
+  if (!/\{(?:c|color):#[0-9a-fA-F]{3,6}\}|\{\/(?:c|color)\}/i.test(out)) {
+    return out;
+  }
   let prev = '';
   let guard = 0;
   while (out !== prev && guard < 10) {
