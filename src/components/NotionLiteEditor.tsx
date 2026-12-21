@@ -553,8 +553,30 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
 }) => {
   const canvasRef = useRef<HTMLDivElement>(null);
   const lastEmittedHtmlRef = useRef<string>(contentHtml);
+  const inFlightEmittedHtmlsRef = useRef<Set<string>>(new Set());
+  const pendingHtmlRef = useRef<string | null>(null);
+  const pendingChangeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onChangeHtmlRef = useRef(onChangeHtml);
   onChangeHtmlRef.current = onChangeHtml;
+
+  const flushPendingHtml = () => {
+    if (pendingChangeTimerRef.current !== null) {
+      clearTimeout(pendingChangeTimerRef.current);
+      pendingChangeTimerRef.current = null;
+    }
+    if (pendingHtmlRef.current !== null) {
+      const htmlToEmit = pendingHtmlRef.current;
+      pendingHtmlRef.current = null;
+      inFlightEmittedHtmlsRef.current.add(htmlToEmit);
+      onChangeHtmlRef.current(htmlToEmit);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      flushPendingHtml();
+    };
+  }, []);
   const onClickMentionRef = useRef(onClickMention);
   onClickMentionRef.current = onClickMention;
 
@@ -1024,10 +1046,27 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     onUpdate: ({ editor: ed }) => {
       const nextHtml = ed.getHTML();
       lastEmittedHtmlRef.current = nextHtml;
-      onChangeHtmlRef.current(nextHtml);
+      pendingHtmlRef.current = nextHtml;
+      // Avoid blocking fast typing (especially on Windows Edge) with full App re-renders per keystroke;
+      // flush on a short debounce, blur, or unmount.
+      if (pendingChangeTimerRef.current !== null) {
+        clearTimeout(pendingChangeTimerRef.current);
+      }
+      pendingChangeTimerRef.current = setTimeout(() => {
+        pendingChangeTimerRef.current = null;
+        if (pendingHtmlRef.current !== null) {
+          const htmlToEmit = pendingHtmlRef.current;
+          pendingHtmlRef.current = null;
+          inFlightEmittedHtmlsRef.current.add(htmlToEmit);
+          onChangeHtmlRef.current(htmlToEmit);
+        }
+      }, 120);
       syncInlineTriggerAndBubble(ed);
       setRenderTick((t) => t + 1);
       onSearchMatchCountChangeRef.current?.(getSearchHighlightMatchCount(ed));
+    },
+    onBlur: () => {
+      flushPendingHtml();
     },
     onSelectionUpdate: ({ editor: ed }) => {
       syncInlineTriggerAndBubble(ed);
@@ -1046,14 +1085,32 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
 
   useEffect(() => {
     if (!editor) return;
-    if (contentHtml !== lastEmittedHtmlRef.current) {
-      lastEmittedHtmlRef.current = contentHtml;
-      editor.commands.setContent(contentHtml || '<p></p>', { emitUpdate: false });
-      setTriggerState(null);
-      setHoveredUnit(null);
-      setActionMenuUnit(null);
-      setRenderTick((t) => t + 1);
+    if (contentHtml === lastEmittedHtmlRef.current) {
+      // Parent has caught up to our latest local edit — safe to clear in-flight echoes
+      inFlightEmittedHtmlsRef.current.clear();
+      return;
     }
+    // Ignore stale React echoes of HTML that this editor instance recently emitted while typing rapidly
+    if (inFlightEmittedHtmlsRef.current.has(contentHtml)) {
+      return;
+    }
+    // If there are still unflushed local keystrokes in the debounce buffer and the editor is focused,
+    // never overwrite the user's active typing with an older parent snapshot.
+    if (pendingHtmlRef.current !== null && editor.isFocused) {
+      return;
+    }
+    lastEmittedHtmlRef.current = contentHtml;
+    pendingHtmlRef.current = null;
+    if (pendingChangeTimerRef.current !== null) {
+      clearTimeout(pendingChangeTimerRef.current);
+      pendingChangeTimerRef.current = null;
+    }
+    inFlightEmittedHtmlsRef.current.clear();
+    editor.commands.setContent(contentHtml || '<p></p>', { emitUpdate: false });
+    setTriggerState(null);
+    setHoveredUnit(null);
+    setActionMenuUnit(null);
+    setRenderTick((t) => t + 1);
   }, [contentHtml, editor]);
 
   useEffect(() => {

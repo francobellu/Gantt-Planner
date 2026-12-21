@@ -89,6 +89,9 @@ export function useFreeNotes() {
   const hasLocalEditRef = useRef(false);
   const idbReadyRef = useRef(!isIndexedDbAvailable());
   const lastHydratedNotesRef = useRef<FreeNote[] | null>(null);
+  const pendingPersistNotesRef = useRef<FreeNote[] | null>(null);
+  const pendingPersistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const persistSeqRef = useRef(0);
   const notesRef = useRef<FreeNote[]>(notes);
   notesRef.current = notes;
   const activeNoteIdRef = useRef<string | null>(activeNoteId);
@@ -162,11 +165,14 @@ export function useFreeNotes() {
 
   const persistNotes = useCallback(
     (nextNotes: FreeNote[]) => {
+      const seq = ++persistSeqRef.current;
       // Synchronous safety mirror in localStorage (<1.5 MB) so immediate F5/Cmd+R reload
       // or a hung/blocked browser IndexedDB NEVER loses notes.
       const mirroredLocally = writeLocalStorageMirror(nextNotes);
       if (isIndexedDbAvailable()) {
         void idbSet(FREE_NOTES_STORAGE_KEY, nextNotes).then((ok) => {
+          // Only broadcast/update savedAt for the latest queued write
+          if (seq !== persistSeqRef.current) return;
           if (ok) {
             broadcastIdbUpdate(FREE_NOTES_STORAGE_KEY);
             setStorageError(null);
@@ -189,6 +195,18 @@ export function useFreeNotes() {
     },
     [persistToLocalStorageFallback]
   );
+
+  const flushPendingPersist = useCallback(() => {
+    if (pendingPersistTimerRef.current !== null) {
+      clearTimeout(pendingPersistTimerRef.current);
+      pendingPersistTimerRef.current = null;
+    }
+    if (pendingPersistNotesRef.current !== null) {
+      const toSave = pendingPersistNotesRef.current;
+      pendingPersistNotesRef.current = null;
+      persistNotes(toSave);
+    }
+  }, [persistNotes]);
 
   // Hydrate from IndexedDB on mount, reconciling with the synchronous localStorage mirror
   useEffect(() => {
@@ -268,19 +286,49 @@ export function useFreeNotes() {
     if (!idbReadyRef.current && !hasLocalEditRef.current) {
       return;
     }
-    persistNotes(notes);
+    pendingPersistNotesRef.current = notes;
+    if (pendingPersistTimerRef.current !== null) {
+      clearTimeout(pendingPersistTimerRef.current);
+    }
+    pendingPersistTimerRef.current = setTimeout(() => {
+      pendingPersistTimerRef.current = null;
+      if (pendingPersistNotesRef.current !== null) {
+        const toSave = pendingPersistNotesRef.current;
+        pendingPersistNotesRef.current = null;
+        persistNotes(toSave);
+      }
+    }, 200);
   }, [notes, persistNotes, persistToLocalStorageFallback]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleFlush = () => flushPendingPersist();
+    window.addEventListener('beforeunload', handleFlush);
+    window.addEventListener('pagehide', handleFlush);
+    return () => {
+      window.removeEventListener('beforeunload', handleFlush);
+      window.removeEventListener('pagehide', handleFlush);
+      flushPendingPersist();
+    };
+  }, [flushPendingPersist]);
 
   // Cross-tab synchronization (BroadcastChannel for IndexedDB + storage event fallback)
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    const applyRemoteIfNewer = (remoteList: FreeNote[]) => {
+      // Never let a delayed/cross-tab snapshot overwrite unpersisted local edits or newer in-memory notes
+      if (pendingPersistNotesRef.current !== null) return;
+      const localMax = getMaxNoteUpdatedMs(notesRef.current);
+      const remoteMax = getMaxNoteUpdatedMs(remoteList);
+      if (localMax > remoteMax) return;
+      lastHydratedNotesRef.current = remoteList;
+      setNotes(remoteList);
+    };
     const unsubscribeIdb = subscribeIdbUpdates((changedKey) => {
       if (changedKey !== FREE_NOTES_STORAGE_KEY) return;
       void idbGet<FreeNote[]>(FREE_NOTES_STORAGE_KEY).then((remote) => {
         if (!remote) return;
-        const sorted = sortFreeNotes(sanitizeFreeNotesList(remote));
-        lastHydratedNotesRef.current = sorted;
-        setNotes(sorted);
+        applyRemoteIfNewer(sortFreeNotes(sanitizeFreeNotesList(remote)));
       });
     });
     const handleStorage = (e: StorageEvent) => {
@@ -288,9 +336,7 @@ export function useFreeNotes() {
       try {
         if (e.newValue === null) return;
         const parsed = JSON.parse(e.newValue);
-        const cleaned = sortFreeNotes(sanitizeFreeNotesList(parsed));
-        lastHydratedNotesRef.current = cleaned;
-        setNotes(cleaned);
+        applyRemoteIfNewer(sortFreeNotes(sanitizeFreeNotesList(parsed)));
       } catch {
         // ignore malformed cross-tab payloads
       }

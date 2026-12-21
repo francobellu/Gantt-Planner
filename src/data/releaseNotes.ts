@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.78.5',
+    date: '21 Dic 2026 · 19:48',
+    title: 'Fix pérdida/retroceso de texto al teclear rápido en Notas (Edge Windows)',
+    isLatest: true,
+    features: [
+      'Evita que ecos retrasados de React/setContent sobrescriban pulsaciones rápidas en NotionLiteEditor (cola de HTML en vuelo + debounce de 120ms con flush en blur/unmount)',
+      'debouncia la persistencia en useFreeNotes (200ms con flush en beforeunload/pagehide) y añade guarda por secuencia/timestamp en sincronización entre pestañas',
+    ],
+  },
+  {
     version: '1.78.4',
     date: '21 Dic 2026 · 19:41',
     title: 'Unificación de barra de búsqueda y pop-up de filtros en Notas',
-    isLatest: true,
     features: [
       'Reutiliza SearchFilterBar directamente dentro de NotionNotesSidebar (mismo BooleanSearchInput, pop-up avanzado estilo Gmail de 450px y chips de filtros guardados) eliminando ~209 líneas netas duplicadas entre Planificación y Notas',
     ],
