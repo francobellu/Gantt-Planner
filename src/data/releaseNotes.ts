@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.78.3',
+    date: '21 Dic 2026 · 19:32',
+    title: 'Estabilizar altura de párrafos vacíos en Notas (Edge Windows)',
+    isLatest: true,
+    features: [
+      'Añade min-height: 1.65em en los párrafos del Editor de nota para evitar saltos verticales del texto inferior al escribir el primer carácter en líneas vacías en Edge/Windows',
+    ],
+  },
+  {
     version: '1.78.2',
     date: '21 Dic 2026 · 19:28',
     title: 'Menú contextual con clic derecho en Lista y Jerarquía (Planif., Notas y Calend.)',
-    isLatest: true,
     features: [
       'Habilita el menú contextual con clic derecho en todos los elementos de la Página de Notas tanto en vista Lista como en Jerarquía: elementos de Planificación (Release, Proyecto, Tarea, Hito), Notas libres y elementos de Calendario',
     ],

@@ -231,6 +231,10 @@ thead .report-col-flip-moving {
   margin-top: 0.45rem;
 }
 
+.notion-lite-editor .notion-lite-prosemirror p {
+  min-height: 1.65em;
+}
+
 .notion-lite-editor .notion-lite-prosemirror h1 {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   font-size: 1.65rem;
