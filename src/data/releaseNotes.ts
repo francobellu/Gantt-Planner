@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.78.8',
+    date: '25 Dic 2026 · 21:24',
+    title: 'Reubicación de Plan/Compacto y S/M/L en barra superior unificada de Notas',
+    isLatest: true,
+    features: [
+      'Mueve los controles Plan/Compacto y S/M/L desde el panel izquierdo de NotionNotesSidebar a la franja superior derecha compartida en FreeNotesPage para evitar saltos de posición al activar o desactivar el filtro Notas',
+    ],
+  },
+  {
     version: '1.78.7',
     date: '21 Dic 2026 · 19:55',
     title: 'Alineación visual de sidebar de Notas con Planificación',
-    isLatest: true,
     features: [
       'Colapsa Fijadas por defecto en modo unificado jerarquía',
       'alinea la barra de estado inferior con el formato de Planificación (Listo · contadores · Total) y oculta el botón redundante Volver al Cronograma cuando la franja superior unificada está activa',

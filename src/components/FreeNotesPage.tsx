@@ -1249,48 +1249,107 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
             )}
           </div>
 
-          {/* Fixed Right-Edge Cronograma | Nota toggle */}
-          {(renderGanttTimeline || renderFullGanttWorkspace) && (
-            <div
-              data-testid="notes-detail-mode-toggle"
-              className="inline-flex items-center p-0.5 rounded-[6px] bg-black/[0.045] dark:bg-[#262625] border border-black/[0.05] dark:border-white/[0.06] text-[11px] shrink-0"
-            >
-              <button
-                type="button"
-                data-testid="notes-detail-mode-timeline"
-                aria-pressed={isTimelinePaneActive}
-                disabled={!canToggleTimelinePane}
-                onClick={() => setDetailPaneMode('timeline')}
-                title={
-                  canToggleTimelinePane
-                    ? 'Mostrar cronograma Gantt'
-                    : 'Selecciona un elemento de planificación para ver su cronograma'
-                }
-                className={`px-2 py-0.5 rounded-[4px] transition whitespace-nowrap ${
-                  !canToggleTimelinePane
-                    ? 'text-[#A1A19A] dark:text-zinc-600 cursor-not-allowed'
-                    : isTimelinePaneActive
-                    ? 'bg-white dark:bg-[#343432] text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-2xs cursor-pointer'
-                    : 'text-[#6B6B66] dark:text-[#989792] hover:text-[#191918] dark:hover:text-[#ECECE9] cursor-pointer'
-                }`}
+          {/* Fixed Right-Edge Display Controls (Plan/Compacto · S/M/L) + Cronograma | Nota toggle */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {!isUnifiedPlanningWorkspace &&
+              organizationMode === 'hierarchy' &&
+              Boolean(planHierarchy) &&
+              onChangeHierarchyStyle &&
+              onChangeHierarchySize && (
+                <>
+                  <div
+                    className="inline-flex items-center rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white/80 dark:bg-zinc-900 p-0.5 text-[10px] font-mono shrink-0"
+                    title="Estilo visual de la jerarquía"
+                  >
+                    <button
+                      type="button"
+                      data-testid="notes-hierarchy-style-plan"
+                      onClick={() => onChangeHierarchyStyle('plan')}
+                      className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
+                        (hierarchyStyle ?? 'plan') === 'plan'
+                          ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
+                          : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                      }`}
+                    >
+                      Plan
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="notes-hierarchy-style-compact"
+                      onClick={() => onChangeHierarchyStyle('compact')}
+                      className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
+                        hierarchyStyle === 'compact'
+                          ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
+                          : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                      }`}
+                    >
+                      Compacto
+                    </button>
+                  </div>
+                  <div
+                    className="inline-flex items-center rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white/80 dark:bg-zinc-900 p-0.5 text-[10px] font-mono shrink-0"
+                    title="Tamaño de los elementos en la jerarquía"
+                  >
+                    {(['sm', 'md', 'lg'] as const).map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        data-testid={`notes-hierarchy-size-${sz}`}
+                        onClick={() => onChangeHierarchySize(sz)}
+                        className={`px-1.5 py-0.5 rounded-[3px] uppercase transition cursor-pointer ${
+                          (hierarchySize ?? 'md') === sz
+                            ? 'bg-indigo-600 text-white font-bold'
+                            : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                        }`}
+                      >
+                        {sz === 'sm' ? 'S' : sz === 'md' ? 'M' : 'L'}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            {(renderGanttTimeline || renderFullGanttWorkspace) && (
+              <div
+                data-testid="notes-detail-mode-toggle"
+                className="inline-flex items-center p-0.5 rounded-[6px] bg-black/[0.045] dark:bg-[#262625] border border-black/[0.05] dark:border-white/[0.06] text-[11px] shrink-0"
               >
-                Cronograma
-              </button>
-              <button
-                type="button"
-                data-testid="notes-detail-mode-note"
-                aria-pressed={!isTimelinePaneActive}
-                onClick={() => setDetailPaneMode('note')}
-                className={`px-2 py-0.5 rounded-[4px] transition cursor-pointer whitespace-nowrap ${
-                  !isTimelinePaneActive
-                    ? 'bg-white dark:bg-[#343432] text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-2xs'
-                    : 'text-[#6B6B66] dark:text-[#989792] hover:text-[#191918] dark:hover:text-[#ECECE9]'
-                }`}
-              >
-                Nota
-              </button>
-            </div>
-          )}
+                <button
+                  type="button"
+                  data-testid="notes-detail-mode-timeline"
+                  aria-pressed={isTimelinePaneActive}
+                  disabled={!canToggleTimelinePane}
+                  onClick={() => setDetailPaneMode('timeline')}
+                  title={
+                    canToggleTimelinePane
+                      ? 'Mostrar cronograma Gantt'
+                      : 'Selecciona un elemento de planificación para ver su cronograma'
+                  }
+                  className={`px-2 py-0.5 rounded-[4px] transition whitespace-nowrap ${
+                    !canToggleTimelinePane
+                      ? 'text-[#A1A19A] dark:text-zinc-600 cursor-not-allowed'
+                      : isTimelinePaneActive
+                      ? 'bg-white dark:bg-[#343432] text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-2xs cursor-pointer'
+                      : 'text-[#6B6B66] dark:text-[#989792] hover:text-[#191918] dark:hover:text-[#ECECE9] cursor-pointer'
+                  }`}
+                >
+                  Cronograma
+                </button>
+                <button
+                  type="button"
+                  data-testid="notes-detail-mode-note"
+                  aria-pressed={!isTimelinePaneActive}
+                  onClick={() => setDetailPaneMode('note')}
+                  className={`px-2 py-0.5 rounded-[4px] transition cursor-pointer whitespace-nowrap ${
+                    !isTimelinePaneActive
+                      ? 'bg-white dark:bg-[#343432] text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-2xs'
+                      : 'text-[#6B6B66] dark:text-[#989792] hover:text-[#191918] dark:hover:text-[#ECECE9]'
+                  }`}
+                >
+                  Nota
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

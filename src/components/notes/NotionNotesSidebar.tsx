@@ -2198,55 +2198,59 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
               Cronograma
             </span>
             <div className="flex items-center gap-1">
-              <div
-                className="inline-flex items-center rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white/80 dark:bg-zinc-900 p-0.5 text-[9.5px] font-mono"
-                title="Estilo visual de la jerarquía"
-              >
-                <button
-                  type="button"
-                  data-testid="notes-hierarchy-style-plan"
-                  onClick={() => setHierarchyStyle('plan')}
-                  className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
-                    hierarchyStyle === 'plan'
-                      ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
-                      : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
-                  }`}
-                >
-                  Plan
-                </button>
-                <button
-                  type="button"
-                  data-testid="notes-hierarchy-style-compact"
-                  onClick={() => setHierarchyStyle('compact')}
-                  className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
-                    hierarchyStyle === 'compact'
-                      ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
-                      : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
-                  }`}
-                >
-                  Compacto
-                </button>
-              </div>
-              <div
-                className="inline-flex items-center rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white/80 dark:bg-zinc-900 p-0.5 text-[9.5px] font-mono"
-                title="Tamaño de los elementos en la jerarquía"
-              >
-                {(['sm', 'md', 'lg'] as const).map((sz) => (
-                  <button
-                    key={sz}
-                    type="button"
-                    data-testid={`notes-hierarchy-size-${sz}`}
-                    onClick={() => setHierarchySize(sz)}
-                    className={`px-1.5 py-0.5 rounded-[3px] uppercase transition cursor-pointer ${
-                      hierarchySize === sz
-                        ? 'bg-indigo-600 text-white font-bold'
-                        : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
-                    }`}
+              {!hideTopModeControls && (
+                <>
+                  <div
+                    className="inline-flex items-center rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white/80 dark:bg-zinc-900 p-0.5 text-[9.5px] font-mono"
+                    title="Estilo visual de la jerarquía"
                   >
-                    {sz === 'sm' ? 'S' : sz === 'md' ? 'M' : 'L'}
-                  </button>
-                ))}
-              </div>
+                    <button
+                      type="button"
+                      data-testid="notes-hierarchy-style-plan"
+                      onClick={() => setHierarchyStyle('plan')}
+                      className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
+                        hierarchyStyle === 'plan'
+                          ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
+                          : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                      }`}
+                    >
+                      Plan
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="notes-hierarchy-style-compact"
+                      onClick={() => setHierarchyStyle('compact')}
+                      className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
+                        hierarchyStyle === 'compact'
+                          ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
+                          : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                      }`}
+                    >
+                      Compacto
+                    </button>
+                  </div>
+                  <div
+                    className="inline-flex items-center rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white/80 dark:bg-zinc-900 p-0.5 text-[9.5px] font-mono"
+                    title="Tamaño de los elementos en la jerarquía"
+                  >
+                    {(['sm', 'md', 'lg'] as const).map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        data-testid={`notes-hierarchy-size-${sz}`}
+                        onClick={() => setHierarchySize(sz)}
+                        className={`px-1.5 py-0.5 rounded-[3px] uppercase transition cursor-pointer ${
+                          hierarchySize === sz
+                            ? 'bg-indigo-600 text-white font-bold'
+                            : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                        }`}
+                      >
+                        {sz === 'sm' ? 'S' : sz === 'md' ? 'M' : 'L'}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
               {renderDisplayToggles()}
             </div>
           </div>
@@ -2974,58 +2978,62 @@ className="flex-1"
                                 Cronograma
                               </span>
                               <div className="flex items-center gap-1">
-                                {/* Configurable Style Toggle (Planificación vs Compacto) */}
-                                <div
-                                  className="inline-flex items-center rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white/80 dark:bg-zinc-900 p-0.5 text-[9.5px] font-mono"
-                                  title="Estilo visual de la jerarquía"
-                                >
-                                  <button
-                                    type="button"
-                                    data-testid="notes-hierarchy-style-plan"
-                                    onClick={() => setHierarchyStyle('plan')}
-                                    className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
-                                      hierarchyStyle === 'plan'
-                                        ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
-                                        : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
-                                    }`}
-                                  >
-                                    Plan
-                                  </button>
-                                  <button
-                                    type="button"
-                                    data-testid="notes-hierarchy-style-compact"
-                                    onClick={() => setHierarchyStyle('compact')}
-                                    className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
-                                      hierarchyStyle === 'compact'
-                                        ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
-                                        : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
-                                    }`}
-                                  >
-                                    Compacto
-                                  </button>
-                                </div>
-
-                                {/* Configurable Size Toggle (S / M / L) */}
-                                <div
-                                  className="inline-flex items-center rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white/80 dark:bg-zinc-900 p-0.5 text-[9.5px] font-mono"
-                                  title="Tamaño de los elementos en la jerarquía"
-                                >
-                                  {(['sm', 'md', 'lg'] as const).map((sz) => (
-                                    <button
-                                      key={sz}
-                                      type="button"
-                                      data-testid={`notes-hierarchy-size-${sz}`}
-                                      onClick={() => setHierarchySize(sz)}
-                                      className={`px-1.5 py-0.5 rounded-[3px] uppercase transition cursor-pointer ${
-                                        hierarchySize === sz
-                                          ? 'bg-indigo-600 text-white font-bold'
-                                          : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
-                                      }`}
+                                {!hideTopModeControls && (
+                                  <>
+                                    {/* Configurable Style Toggle (Planificación vs Compacto) */}
+                                    <div
+                                      className="inline-flex items-center rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white/80 dark:bg-zinc-900 p-0.5 text-[9.5px] font-mono"
+                                      title="Estilo visual de la jerarquía"
                                     >
-                                      {sz === 'sm' ? 'S' : sz === 'md' ? 'M' : 'L'}
-                                    </button>
-                                  ))}
-                                </div>
+                                      <button
+                                        type="button"
+                                        data-testid="notes-hierarchy-style-plan"
+                                        onClick={() => setHierarchyStyle('plan')}
+                                        className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
+                                          hierarchyStyle === 'plan'
+                                            ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
+                                            : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                                        }`}
+                                      >
+                                        Plan
+                                      </button>
+                                      <button
+                                        type="button"
+                                        data-testid="notes-hierarchy-style-compact"
+                                        onClick={() => setHierarchyStyle('compact')}
+                                        className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
+                                          hierarchyStyle === 'compact'
+                                            ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
+                                            : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                                        }`}
+                                      >
+                                        Compacto
+                                      </button>
+                                    </div>
+
+                                    {/* Configurable Size Toggle (S / M / L) */}
+                                    <div
+                                      className="inline-flex items-center rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white/80 dark:bg-zinc-900 p-0.5 text-[9.5px] font-mono"
+                                      title="Tamaño de los elementos en la jerarquía"
+                                    >
+                                      {(['sm', 'md', 'lg'] as const).map((sz) => (
+                                        <button
+                                          key={sz}
+                                          type="button"
+                                          data-testid={`notes-hierarchy-size-${sz}`}
+                                          onClick={() => setHierarchySize(sz)}
+                                          className={`px-1.5 py-0.5 rounded-[3px] uppercase transition cursor-pointer ${
+                                            hierarchySize === sz
+                                              ? 'bg-indigo-600 text-white font-bold'
+                                              : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                                          }`}
+                                        >
+                                          {sz === 'sm' ? 'S' : sz === 'md' ? 'M' : 'L'}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </>
+                                )}
                                 {renderDisplayToggles()}
                               </div>
                             </div>
