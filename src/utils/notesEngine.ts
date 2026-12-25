@@ -2863,13 +2863,17 @@ export function buildHierarchicalNoteGroups(
     for (const it of projItems) {
       const itNote = pickNote('task', it.id, it.linkedNoteId);
       if (itNote) {
+        const projNum = proj.projectIndex ?? idx + 1;
+        const fallbackDisplayId =
+          it.displayId ||
+          (it.taskIndex ? `P${projNum}-T${it.taskIndex}` : undefined);
         taskNodes.push({
           entityId: it.id,
           label: itNote.title || it.name,
           code:
-            itNote.linkedEntity?.code ||
             extractTicketCode(it.name) ||
-            (it.taskIndex ? `T${it.taskIndex}` : undefined),
+            fallbackDisplayId ||
+            itNote.linkedEntity?.code,
           color: it.color || proj.color,
           isMilestone: it.type === 'milestone',
           isExternal: it.isExternal,

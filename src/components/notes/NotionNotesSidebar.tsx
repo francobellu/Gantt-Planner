@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   Calendar,
   Check,
@@ -61,13 +62,15 @@ import {
   type FreeNoteTemplate,
   type NotesStructuredFilters,
 } from '../../types/notes';
-import { PROJECT_COLORS, type TaskColor } from '../../types/gantt';
+import { PROJECT_COLORS, type ProjectAlertLevel, type TaskColor } from '../../types/gantt';
 import { getProjectAccent, PROJECT_ACCENT_COLORS } from '../../utils/themeTokens';
 import {
   EntityIdBadge,
+  ProjectInlineTrailingBadges,
   ProjectRowHeader,
   ReleaseRowHeader,
   RowCollapseChevron,
+  TaskInlineTrailingBadges,
   TaskRowHeader,
 } from '../TableRowPrimitives';
 import {
@@ -1756,6 +1759,13 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     fallback();
   };
 
+  const isPlanningHierarchyActive = Boolean(
+    planHierarchy &&
+      organizationMode === 'hierarchy' &&
+      !showingFlatList &&
+      activeCategorySet.has('planning')
+  );
+
   return (
     <div className="relative flex h-full shrink-0">
       <aside
@@ -1763,7 +1773,8 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
         style={{ width: `${width}px` }}
         className="h-full shrink-0 border-r border-[#E8E8E4] dark:border-white/[0.07] bg-[#F7F7F5] dark:bg-[#202020] text-[#37352F] dark:text-[#D4D4D1] flex flex-col select-none"
       >
-        {/* Top Notion Header Bar: Collapse left, Quick Templates + Compose right */}
+        {/* Top Notion Header Bar: hidden when Planif. hierarchy is active so top matches compact WBS toolbar */}
+        {!isPlanningHierarchyActive && (
         <div className="h-11 px-2.5 flex items-center justify-between gap-1 shrink-0">
           <div className="flex items-center gap-1.5 min-w-0">
             <button
@@ -1842,9 +1853,32 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
             )}
           </div>
         </div>
+        )}
 
         {/* Unified SearchFilterBar (identical BooleanSearchInput, Gmail-style popover & saved filter chips as Planificación) */}
-        <div className="px-2.5 pb-2 shrink-0 space-y-1.5">
+        <div
+          className={
+            isPlanningHierarchyActive
+              ? 'px-2 py-1.5 border-b border-[#E2E2DC] dark:border-zinc-800 shrink-0 space-y-1'
+              : 'px-2.5 pb-2 shrink-0 space-y-1.5'
+          }
+        >
+          <div className={isPlanningHierarchyActive ? 'flex items-center gap-1.5 min-w-0' : ''}>
+            {isPlanningHierarchyActive && (
+              <>
+                <button
+                  type="button"
+                  data-testid="notes-sidebar-collapse-btn"
+                  onClick={onCollapseSidebar}
+                  className="w-7 h-7 rounded-[6px] border border-[#0C0C09]/25 dark:border-zinc-700 bg-white dark:bg-zinc-900 flex items-center justify-center text-[#0C0C09] dark:text-zinc-200 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition cursor-pointer shrink-0"
+                  title="Ocultar barra lateral (⌘\\)"
+                >
+                  <PanelLeft className="w-[15px] h-[15px]" />
+                </button>
+                <span className="h-4 w-px bg-[#D4D4CE] dark:bg-zinc-700 shrink-0" aria-hidden="true" />
+              </>
+            )}
+            <div className={isPlanningHierarchyActive ? 'flex-1 min-w-0' : ''}>
           <SearchFilterBar
             testIdPrefix="notes"
             searchInputVariant="sidebar"
@@ -1895,6 +1929,69 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
               clearStructuredFilters();
             }}
           />
+            </div>
+            {isPlanningHierarchyActive && !isSyncedWithTimeline && (
+              <div className="relative flex items-center gap-0.5 shrink-0" ref={templatesPopoverRef}>
+                <button
+                  type="button"
+                  data-testid="notes-templates-menu-btn"
+                  onClick={() => setTemplatesOpen((o) => !o)}
+                  className={`w-6 h-6 rounded-[5px] flex items-center justify-center transition cursor-pointer ${
+                    templatesOpen
+                      ? 'bg-black/[0.07] dark:bg-white/[0.09] text-[#191918] dark:text-white'
+                      : 'text-[#787774] dark:text-[#8E8E8B] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] hover:text-[#191918] dark:hover:text-[#F0F0ED]'
+                  }`}
+                  title="Nueva página desde plantilla"
+                >
+                  <LayoutTemplate className="w-[14px] h-[14px]" />
+                </button>
+                <button
+                  type="button"
+                  data-testid="notes-create-btn"
+                  onClick={() =>
+                    onCreateNote(undefined, {
+                      folder: selectedFolder !== 'all' ? selectedFolder : 'General',
+                    })
+                  }
+                  className="w-6 h-6 rounded-[5px] flex items-center justify-center text-[#787774] dark:text-[#8E8E8B] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] hover:text-[#191918] dark:hover:text-[#F0F0ED] transition cursor-pointer"
+                  title="Nueva página"
+                >
+                  <SquarePen className="w-[14px] h-[14px]" />
+                </button>
+                {templatesOpen && (
+                  <div
+                    data-testid="notes-sidebar-templates-popover"
+                    className="absolute right-0 top-full mt-1 z-50 w-60 p-1.5 rounded-[10px] border border-[#E2E2DC] dark:border-[#343432] bg-white dark:bg-[#252524] shadow-xl space-y-0.5"
+                  >
+                    <div className="px-2 py-1 text-[11px] font-medium text-[#8A8A84] dark:text-[#8E8E8B]">
+                      Plantillas rápidas
+                    </div>
+                    {noteTemplates.map((tpl) => (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => {
+                          onCreateNote(tpl);
+                          setTemplatesOpen(false);
+                        }}
+                        className="w-full px-2 py-1.5 rounded-[6px] text-left hover:bg-black/[0.05] dark:hover:bg-white/[0.06] flex items-center gap-2 transition cursor-pointer"
+                      >
+                        <span className="text-sm shrink-0">{tpl.icon}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[12.5px] font-medium text-[#191918] dark:text-[#ECECE9] truncate">
+                            {tpl.name}
+                          </div>
+                          <div className="text-[11px] text-[#8A8A84] dark:text-[#8E8E8B] truncate">
+                            {tpl.folder}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* Active boolean syntax hints + summary count when searching or in Lista mode */}
           {(showingFlatList || trimmedQuery.length > 0) && universalSearch && (
@@ -2101,8 +2198,8 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           </div>
         ) : (
           <>
-        {/* Notion Pill Tabs Row: Inicio / Fijadas / Carpetas (hidden when locked 1:1 with Gantt timeline) */}
-        {!isSyncedWithTimeline && (
+        {/* Notion Pill Tabs Row: Inicio / Fijadas / Carpetas (only shown when Planif. is NOT selected) */}
+        {!isSyncedWithTimeline && !isPlanningHierarchyActive && (
         <>
         <div className="px-2.5 pb-2 flex items-center gap-1 shrink-0">
           <button
@@ -2189,6 +2286,74 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           </div>
         )}
         </>
+        )}
+
+        {/* Compact ELEMENTO header strip matching GanttWorkspace WBS header when Planif. hierarchy is active */}
+        {isPlanningHierarchyActive && !isSyncedWithTimeline && (
+          <div
+            data-testid="notes-hierarchy-elemento-header"
+            className="h-8 px-3 border-b border-[#0C0C09]/80 dark:border-zinc-700 bg-[#F4F4F1] dark:bg-zinc-900 flex items-center justify-between gap-2 shrink-0"
+          >
+            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#0C0C09] dark:text-zinc-200">
+              ELEMENTO
+            </span>
+            <div className="flex items-center gap-1">
+              {!hideTopModeControls && (
+                <>
+                  <div
+                    className="inline-flex items-center rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white/80 dark:bg-zinc-900 p-0.5 text-[9.5px] font-mono"
+                    title="Estilo visual de la jerarquía"
+                  >
+                    <button
+                      type="button"
+                      data-testid="notes-hierarchy-style-plan"
+                      onClick={() => setHierarchyStyle('plan')}
+                      className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
+                        hierarchyStyle === 'plan'
+                          ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
+                          : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                      }`}
+                    >
+                      Plan
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="notes-hierarchy-style-compact"
+                      onClick={() => setHierarchyStyle('compact')}
+                      className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
+                        hierarchyStyle === 'compact'
+                          ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
+                          : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                      }`}
+                    >
+                      Compacto
+                    </button>
+                  </div>
+                  <div
+                    className="inline-flex items-center rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white/80 dark:bg-zinc-900 p-0.5 text-[9.5px] font-mono"
+                    title="Tamaño de los elementos en la jerarquía"
+                  >
+                    {(['sm', 'md', 'lg'] as const).map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        data-testid={`notes-hierarchy-size-${sz}`}
+                        onClick={() => setHierarchySize(sz)}
+                        className={`px-1.5 py-0.5 rounded-[3px] uppercase transition cursor-pointer ${
+                          hierarchySize === sz
+                            ? 'bg-indigo-600 text-white font-bold'
+                            : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                        }`}
+                      >
+                        {sz === 'sm' ? 'S' : sz === 'md' ? 'M' : 'L'}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              {renderDisplayToggles()}
+            </div>
+          </div>
         )}
 
         {/* Fixed non-scrolling Cronograma style/size bar when locked 1:1 with Gantt timeline */}
@@ -2332,7 +2497,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
               : undefined
           }
           className={`flex-1 overflow-y-auto ${
-            isSyncedWithTimeline ? 'px-0 pb-0 space-y-0' : 'px-2 pb-3 space-y-3'
+            isSyncedWithTimeline || isPlanningHierarchyActive
+              ? 'px-0 pb-0 space-y-0'
+              : 'px-2 pb-3 space-y-3'
           }`}
         >
           {noteTree.length === 0 && matchedCalendarResults.length === 0 ? (
@@ -2380,8 +2547,8 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
             </div>
           ) : (
             <>
-              {/* Pinned / Favorites section */}
-              {!isSyncedWithTimeline && !isFiltering && pinnedShortcuts.length > 0 && (
+              {/* Pinned / Favorites section (only shown when Planif. is NOT selected) */}
+              {!isSyncedWithTimeline && !isPlanningHierarchyActive && !isFiltering && pinnedShortcuts.length > 0 && (
                 <div className="space-y-0.5">
                   <button
                     type="button"
@@ -2628,6 +2795,11 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                } ${!isPlanStyle && showRowSeparators ? 'border-b border-[#E2E2DC] dark:border-zinc-800' : ''}`}
                             >
                               {isPlanStyle ? (
+                                (() => {
+                                  const projMeta = hierarchyProjectMeta.get(proj.entityId);
+                                  const tasksCount = proj.tasks.filter((t) => !t.isMilestone).length;
+                                  const milestonesCount = proj.tasks.filter((t) => t.isMilestone).length;
+                                  return (
                                 <ProjectRowHeader
                                   showDragHandle={Boolean(
                                     hierarchyActions?.onAssignProjectToRelease
@@ -2646,25 +2818,42 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                       : undefined,
                                   }}
                                   nameSlot={renderHierarchyName('project', proj.entityId, proj.label, proj.locked)}
-                                   trailingSlot={
-                                     <>
-                                       {proj.locked && (
-                                         <Lock
-                                           className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0"
-                                           aria-label="Proyecto bloqueado"
-                                         />
-                                       )}
-                                       {hierarchyActions?.onCreateTaskInProject &&
-                                         renderQuickAddButton(
-                                           `notes-hierarchy-add-task-${proj.entityId}`,
-                                           'Nueva tarea',
-                                           () => hierarchyActions.onCreateTaskInProject!(proj.entityId)
-                                         )}
-                                       {renderRowCheckbox('project', proj.entityId)}
-                                     </>
-                                   }
+                                  trailingSlot={
+                                    <ProjectInlineTrailingBadges
+                                      projectId={proj.entityId}
+                                      locked={Boolean(proj.locked)}
+                                      alertLevel={(projMeta?.alertLevel ?? 0) as ProjectAlertLevel}
+                                      commentsCount={projMeta?.commentsCount ?? 0}
+                                      itemsCount={proj.tasks.length}
+                                      tasksCount={tasksCount}
+                                      milestonesCount={milestonesCount}
+                                      groupBadgeBgClass={`${projAccent.badgeBg} text-white border border-black/15`}
+                                      extraAfterCount={
+                                        <>
+                                          {projMeta?.duplicateWarningTitle && (
+                                            <span
+                                              data-testid={`project-duplicate-warning-${proj.entityId}`}
+                                              title={projMeta.duplicateWarningTitle}
+                                              className="p-0.5 rounded text-amber-600 dark:text-amber-400 shrink-0 inline-flex items-center"
+                                            >
+                                              <AlertTriangle className="w-3.5 h-3.5" />
+                                            </span>
+                                          )}
+                                          {hierarchyActions?.onCreateTaskInProject &&
+                                            renderQuickAddButton(
+                                              `notes-hierarchy-add-task-${proj.entityId}`,
+                                              'Nueva tarea',
+                                              () => hierarchyActions.onCreateTaskInProject!(proj.entityId)
+                                            )}
+                                          {renderRowCheckbox('project', proj.entityId)}
+                                        </>
+                                      }
+                                    />
+                                  }
                                   className="flex-1"
                                 />
+                                  );
+                                })()
                               ) : (
                                 <>
                                   {hasTasks ? (
@@ -2878,6 +3067,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                     }`}
                                   >
                                     {isPlanStyle ? (
+                                      (() => {
+                                        const taskMeta = hierarchyItemMeta.get(task.entityId);
+                                        return (
                                       <TaskRowHeader
                                         treeRail={{
                                           testId: `notes-hierarchy-tree-rail-${task.entityId}`,
@@ -2891,21 +3083,33 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                             task.code || (task.isMilestone ? 'HITO' : 'TAREA'),
                                           badgeBgClass: taskAccent.badgeBg,
                                           dataTaskColor: taskColor,
+                                          progress: taskMeta?.progress,
                                           isMilestone: task.isMilestone,
                                           isExternal: task.isExternal,
                                           testId: `note-linked-entity-badge-${task.note.id}`,
                                         }}
                                         nameSlot={renderHierarchyName('task', task.entityId, task.label)}
-trailingSlot={
-  <>
-    {hierarchyItemMeta.get(task.entityId)?.hidden && (
-      <EyeOff className="w-3 h-3 text-zinc-500 shrink-0" aria-label="Oculta en el diagrama" />
-    )}
-    {renderRowCheckbox('task', task.entityId)}
-  </>
-}
-className="flex-1"
-/>
+                                        trailingSlot={
+                                          <TaskInlineTrailingBadges
+                                            itemId={task.entityId}
+                                            alertLevel={(taskMeta?.alertLevel ?? 0) as ProjectAlertLevel}
+                                            commentsCount={taskMeta?.commentsCount ?? 0}
+                                            hidden={Boolean(taskMeta?.hidden)}
+                                            releaseCode={taskMeta?.releaseCode}
+                                            isCritical={Boolean(taskMeta?.isCritical)}
+                                            hasConflict={Boolean(taskMeta?.hasConflict)}
+                                            conflictMessage={taskMeta?.conflictMessage}
+                                            duplicateWarningTitle={taskMeta?.duplicateWarningTitle}
+                                            releaseViolationBadge={taskMeta?.releaseViolationBadge}
+                                            assignee={taskMeta?.assignee}
+                                            assigneeColorKey={taskColor}
+                                            extraTrailing={renderRowCheckbox('task', task.entityId)}
+                                          />
+                                        }
+                                        className="flex-1"
+                                      />
+                                        );
+                                      })()
                                     ) : (
                                       <>
                                         <span className="shrink-0 inline-flex items-center">
@@ -2971,8 +3175,8 @@ className="flex-1"
                         {showPlanningCat &&
                           (hierarchicalGroups.releaseGroups.length > 0 ||
                             hierarchicalGroups.unassignedProjects.length > 0) && (
-                          <div className={isSyncedWithTimeline ? 'space-y-0' : 'space-y-1.5'}>
-                            {!isSyncedWithTimeline && (
+                          <div className={isSyncedWithTimeline || isPlanningHierarchyActive ? 'space-y-0' : 'space-y-1.5'}>
+                            {!isSyncedWithTimeline && !isPlanningHierarchyActive && (
                             <div className="px-1.5 py-1 flex flex-wrap items-center justify-between gap-1.5">
                               <span className="text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78]">
                                 Cronograma
@@ -3070,7 +3274,7 @@ className="flex-1"
                                 <div
                                   key={relKey}
                                   className={
-                                    isSyncedWithTimeline
+                                    isSyncedWithTimeline || isPlanningHierarchyActive
                                       ? 'select-none'
                                       : isPlanStyle
                                       ? 'rounded-[6px] overflow-hidden border border-[#E2E2DC] dark:border-zinc-800 select-none shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
@@ -3145,9 +3349,11 @@ className="flex-1"
                                       style={{ height: `${sizeCfg.rowHeightPx}px` }}
                                       className={`group/release ${sizeCfg.textCls} flex items-center gap-2 font-bold transition-colors cursor-pointer ${
                                         isPlanStyle
-                                          ? `px-1 bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] ${
-                                              isActive ? 'ring-2 ring-inset ring-indigo-400' : ''
-                                            }`
+                                          ? isPlanningHierarchyActive
+                                            ? `py-[3px] px-1 bg-transparent`
+                                            : `px-1 bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] ${
+                                                isActive ? 'ring-2 ring-inset ring-indigo-400' : ''
+                                              }`
                                           : `px-2.5 rounded-[6px] border border-[#E2E2DC] dark:border-zinc-800 ${
                                               isActive
                                                 ? 'bg-indigo-50 text-indigo-950 dark:bg-indigo-950/60 dark:text-indigo-100'
@@ -3158,6 +3364,17 @@ className="flex-1"
                                       } ${isRelDropTarget ? 'ring-2 ring-emerald-400' : ''}`}
                                     >
                                       {isPlanStyle ? (
+                                        <div
+                                          className={
+                                            isPlanningHierarchyActive
+                                              ? `flex items-center flex-1 h-full min-w-0 px-2 rounded-[6px] overflow-hidden border shadow-[0_1px_2px_rgba(0,0,0,0.05)] ${
+                                                  isActive
+                                                    ? 'bg-[#1E1B4B] text-white border-[#312C85] dark:bg-indigo-200 dark:text-[#0C0C09] dark:border-indigo-300'
+                                                    : 'bg-[#0C0C09] text-white border-[#0C0C09] dark:bg-zinc-100 dark:text-[#0C0C09] dark:border-zinc-200'
+                                                }`
+                                              : 'flex items-center flex-1 h-full min-w-0'
+                                          }
+                                        >
                                         <ReleaseRowHeader
                                           releaseId={rel.entityId}
                                           releaseCode={rel.code}
@@ -3181,6 +3398,7 @@ className="flex-1"
                                           projCountTestId={`notes-hierarchy-release-count-${rel.entityId}`}
                                           className="flex-1 h-full pr-1"
                                         />
+                                        </div>
                                       ) : (
                                         <>
                                           {hasProjects ? (

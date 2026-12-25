@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.78.9',
+    date: '25 Dic 2026 · 22:50',
+    title: 'Unificación compacta entre vistas de Planificación y Notas',
+    isLatest: true,
+    features: [
+      'Componentes compartidos de badges inline (Nivel, ítems, release, alerta y equipo) en TableRowPrimitives',
+      'IDs unificados P-T y cabecera compacta ELEMENTO en el árbol de Notas cuando Planif. está activo',
+      'Fijadas y Carpetas visibles solo cuando Planif. no está seleccionado',
+    ],
+  },
+  {
     version: '1.78.8',
     date: '25 Dic 2026 · 21:24',
     title: 'Reubicación de Plan/Compacto y S/M/L en barra superior unificada de Notas',
-    isLatest: true,
     features: [
       'Mueve los controles Plan/Compacto y S/M/L desde el panel izquierdo de NotionNotesSidebar a la franja superior derecha compartida en FreeNotesPage para evitar saltos de posición al activar o desactivar el filtro Notas',
     ],

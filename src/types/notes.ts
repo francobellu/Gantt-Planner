@@ -53,6 +53,8 @@ export interface FreeNotesHierarchyData {
     linkedNoteId?: string;
     platform?: string;
     alertLevel?: number;
+    commentsCount?: number;
+    duplicateWarningTitle?: string;
     url?: string;
   }>;
   items: Array<{
@@ -63,8 +65,22 @@ export interface FreeNotesHierarchyData {
     color?: string;
     isExternal?: boolean;
     taskIndex?: number;
+    displayId?: string;
+    progress?: number;
     linkedNoteId?: string;
     assignee?: string;
+    alertLevel?: number;
+    commentsCount?: number;
+    releaseCode?: string;
+    isCritical?: boolean;
+    hasConflict?: boolean;
+    conflictMessage?: string;
+    duplicateWarningTitle?: string;
+    releaseViolationBadge?: {
+      daysLate: number;
+      milestoneCode: string;
+      title: string;
+    };
     hidden?: boolean;
     url?: string;
   }>;

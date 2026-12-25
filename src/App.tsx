@@ -108,6 +108,7 @@ import {
   groupItemsByProject,
   isDemoProject,
   isDemoScenario,
+  isReleaseAssociatedTask,
   loadTicketTypeRules,
   mergeImportedGanttData,
   saveTicketTypeRules,
@@ -221,6 +222,7 @@ import {
 } from './utils/excelExportEngine';
 import { collectAvailableTeams } from './utils/tableFilterEngine';
 import {
+  checkTaskReleaseCompliance,
   DEFAULT_PREDEFINED_RELEASES,
   getReleaseDateSpan,
 } from './utils/releaseEngine';
@@ -2646,8 +2648,24 @@ export function App({
 
   const collapsedReleaseSet = useMemo(() => new Set(collapsedReleaseIds), [collapsedReleaseIds]);
 
-  const notesPlanHierarchy: FreeNotesHierarchyData = useMemo(
-    () => ({
+  const notesPlanHierarchy: FreeNotesHierarchyData = useMemo(() => {
+    const releaseById = new Map(releases.map((r) => [r.id, r]));
+    const projectById = new Map<string, { project: GanttProject; projectIndex: number }>();
+    effectiveProjects.forEach((p, idx) => {
+      projectById.set(p.id, { project: p, projectIndex: p.projectIndex ?? idx + 1 });
+    });
+    const projectDupMap = new Map<string, string[]>();
+    const taskDupMap = new Map<string, string[]>();
+    for (const alert of duplicateAlerts) {
+      if (alert.kind === 'project') {
+        projectDupMap.set(alert.sourceId, [...(projectDupMap.get(alert.sourceId) || []), alert.targetName]);
+        projectDupMap.set(alert.targetId, [...(projectDupMap.get(alert.targetId) || []), alert.sourceName]);
+      } else {
+        taskDupMap.set(alert.sourceId, [...(taskDupMap.get(alert.sourceId) || []), alert.targetName]);
+        taskDupMap.set(alert.targetId, [...(taskDupMap.get(alert.targetId) || []), alert.sourceName]);
+      }
+    }
+    return {
       releases: releases
         .filter((r) => !hiddenReleaseIds.includes(r.id))
         .map((r) => ({
@@ -2658,35 +2676,80 @@ export function App({
           collapsed: collapsedReleaseSet.has(r.id),
           linkedNoteId: r.linkedNoteId,
         })),
-      projects: effectiveProjects.map((p, idx) => ({
-        id: p.id,
-        name: p.name,
-        releaseId: p.releaseId,
-        color: p.color,
-        collapsed: Boolean(p.collapsed),
-        locked: Boolean(p.locked),
-        projectIndex: p.projectIndex ?? idx + 1,
-        linkedNoteId: p.linkedNoteId,
-        platform: p.platform,
-        alertLevel: p.alertLevel,
-        url: p.url,
-      })),
-      items: computedItems.map((it) => ({
-        id: it.id,
-        name: it.name,
-        projectId: it.projectId || '',
-        type: it.type,
-        color: getItemEffectiveColor(it),
-        isExternal: it.isExternal,
-        taskIndex: it.taskIndex,
-        linkedNoteId: it.linkedNoteId,
-        assignee: it.assignee,
-        hidden: it.hidden,
-        url: it.url,
-      })),
-    }),
-    [releases, hiddenReleaseIds, effectiveProjects, computedItems, collapsedReleaseSet]
-  );
+      projects: effectiveProjects.map((p, idx) => {
+        const dupNames = projectDupMap.get(p.id);
+        return {
+          id: p.id,
+          name: p.name,
+          releaseId: p.releaseId,
+          color: p.color,
+          collapsed: Boolean(p.collapsed),
+          locked: Boolean(p.locked),
+          projectIndex: p.projectIndex ?? idx + 1,
+          linkedNoteId: p.linkedNoteId,
+          platform: p.platform,
+          alertLevel: p.alertLevel,
+          commentsCount: p.statusComments?.length ?? 0,
+          duplicateWarningTitle:
+            dupNames && dupNames.length > 0
+              ? `Posible duplicado (${dupNames.join(', ')})`
+              : undefined,
+          url: p.url,
+        };
+      }),
+      items: computedItems.map((it) => {
+        const projEntry = it.projectId ? projectById.get(it.projectId) : undefined;
+        const projIndex = projEntry?.projectIndex;
+        const taskDisplayId =
+          it.displayId ||
+          (projIndex ? `P${projIndex}-T${it.taskIndex || it.wbs}` : `T${it.taskIndex || it.wbs}`);
+        const effectiveRelId = it.releaseId || projEntry?.project.releaseId;
+        const itemRelease = effectiveRelId ? releaseById.get(effectiveRelId) : undefined;
+        const showRelBadge =
+          Boolean(itemRelease) && (Boolean(it.releaseId) || isReleaseAssociatedTask(it));
+        const releaseViolations =
+          itemRelease && projEntry
+            ? checkTaskReleaseCompliance(it, projEntry.project, itemRelease)
+            : [];
+        const dupNames = taskDupMap.get(it.id);
+        return {
+          id: it.id,
+          name: it.name,
+          projectId: it.projectId || '',
+          type: it.type,
+          color: getItemEffectiveColor(it),
+          isExternal: it.isExternal,
+          taskIndex: it.taskIndex,
+          displayId: taskDisplayId,
+          progress: it.progress,
+          linkedNoteId: it.linkedNoteId,
+          assignee: it.assignee,
+          alertLevel: it.alertLevel,
+          commentsCount: it.statusComments?.length ?? 0,
+          releaseCode: showRelBadge ? itemRelease?.code : undefined,
+          isCritical: Boolean(it.isCritical),
+          hasConflict: Boolean(it.hasConflict),
+          conflictMessage: it.conflictMessage,
+          duplicateWarningTitle:
+            dupNames && dupNames.length > 0
+              ? `Posible duplicado (${dupNames.join(', ')})`
+              : undefined,
+          releaseViolationBadge:
+            releaseViolations.length > 0 && itemRelease
+              ? {
+                  daysLate: releaseViolations[0].daysLate,
+                  milestoneCode: releaseViolations[0].milestoneCode,
+                  title: `Excede hito de ${itemRelease.code}: ${releaseViolations
+                    .map((v) => `${v.milestoneCode} (+${v.daysLate}d)`)
+                    .join(', ')}`,
+                }
+              : undefined,
+          hidden: it.hidden,
+          url: it.url,
+        };
+      }),
+    };
+  }, [releases, hiddenReleaseIds, effectiveProjects, computedItems, collapsedReleaseSet, duplicateAlerts]);
 
   const notesHierarchyActions: FreeNotesHierarchyActions = {
     onToggleReleaseCollapse: handleToggleReleaseCollapse,

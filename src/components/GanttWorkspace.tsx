@@ -144,8 +144,10 @@ import { TableStatusBar } from './TableStatusBar';
 import {
   AlertLevelBadge,
   CommentsCountBadge,
+  ProjectInlineTrailingBadges,
   ProjectRowHeader,
   ReleaseRowHeader,
+  TaskInlineTrailingBadges,
   TaskRowHeader,
 } from './TableRowPrimitives';
 import {
@@ -8808,102 +8810,85 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 </div>
                               }
                               trailingSlot={
-                                <>
-                                  {group.project.locked && (
-                                    <span
-                                      data-project-locked="true"
-                                      title="Proyecto bloqueado en el cronograma (clic derecho para desbloquear)"
-                                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[3px] text-[9px] font-semibold bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/40 shrink-0"
-                                    >
-                                      <Lock className="w-2.5 h-2.5 shrink-0" />
-                                    </span>
-                                  )}
+                                <ProjectInlineTrailingBadges
+                                  projectId={group.project.id}
+                                  locked={Boolean(group.project.locked)}
+                                  alertLevel={(group.project.alertLevel ?? 0) as ProjectAlertLevel}
+                                  showAlertBadge={!hasAlertCol}
+                                  alertTitleHint="clic para configurar"
+                                  onClickAlert={() =>
+                                    useRightSidebarInspector
+                                      ? handleSelectProject(group.project)
+                                      : setInspectingProject(group.project)
+                                  }
+                                  commentsCount={group.project.statusComments?.length ?? 0}
+                                  showCommentsBadge={!hasCommentsCol}
+                                  onClickComments={(e) => {
+                                    e.stopPropagation();
+                                    setCommentsDrawerTarget({
+                                      entityType: 'project',
+                                      id: group.project.id,
+                                      code: `P${group.projectIndex}`,
+                                    });
+                                  }}
+                                  itemsCount={group.items.length}
+                                  tasksCount={group.tasksCount}
+                                  milestonesCount={group.milestonesCount}
+                                  groupBadgeBgClass={projTheme.groupBadgeBg}
+                                  extraBeforeCount={
+                                    isProjectMergeTarget ? (
+                                      <span
+                                        data-testid={`project-merge-target-badge-${group.project.id}`}
+                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500 text-white text-[10px] font-bold shrink-0 shadow-xs"
+                                      >
+                                        <GitMerge className="w-3 h-3" />
+                                        <span>Fusionar aquí</span>
+                                      </span>
+                                    ) : undefined
+                                  }
+                                  extraAfterCount={
+                                    <>
+                                      {(projectDuplicateAlertsMap.get(group.project.id)?.length ?? 0) > 0 && (
+                                        <button
+                                          type="button"
+                                          draggable={false}
+                                          data-testid={`project-duplicate-warning-${group.project.id}`}
+                                          onMouseDown={(e) => e.stopPropagation()}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            onOpenWarnings?.('duplicates', group.project.id);
+                                          }}
+                                          title={`Posible duplicado (${projectDuplicateAlertsMap
+                                            .get(group.project.id)!
+                                            .map((a) =>
+                                              a.sourceId === group.project.id ? a.targetName : a.sourceName
+                                            )
+                                            .join(', ')}) — clic para ver Warnings`}
+                                          aria-label="Ver warning de posible duplicado del proyecto"
+                                          className="p-0.5 rounded text-amber-600 dark:text-amber-400 hover:bg-amber-500/15 transition cursor-pointer shrink-0"
+                                        >
+                                          <AlertTriangle className="w-3.5 h-3.5" />
+                                        </button>
+                                      )}
 
-                                  {!hasAlertCol && (
-                                    <AlertLevelBadge
-                                      level={(group.project.alertLevel ?? 0) as ProjectAlertLevel}
-                                      testId={`project-alert-badge-${group.project.id}`}
-                                      titleHint="clic para configurar"
-                                      onClick={() =>
-                                        useRightSidebarInspector
-                                          ? handleSelectProject(group.project)
-                                          : setInspectingProject(group.project)
-                                      }
-                                    />
-                                  )}
-
-                                  {!hasCommentsCol && (
-                                    <CommentsCountBadge
-                                      count={group.project.statusComments?.length ?? 0}
-                                      testId={`project-comments-badge-${group.project.id}`}
-                                      ariaLabel="Seguimiento del proyecto"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setCommentsDrawerTarget({
-                                          entityType: 'project',
-                                          id: group.project.id,
-                                          code: `P${group.projectIndex}`,
-                                        });
-                                      }}
-                                    />
-                                  )}
-
-                                  {isProjectMergeTarget && (
-                                    <span
-                                      data-testid={`project-merge-target-badge-${group.project.id}`}
-                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500 text-white text-[10px] font-bold shrink-0 shadow-xs"
-                                    >
-                                      <GitMerge className="w-3 h-3" />
-                                      <span>Fusionar aquí</span>
-                                    </span>
-                                  )}
-
-                                  <span
-                                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono border shrink-0 ${projTheme.groupBadgeBg}`}
-                                    title={`${group.tasksCount} tarea(s) y ${group.milestonesCount} hito(s)`}
-                                  >
-                                    {group.items.length} ítems
-                                  </span>
-
-                                  {(projectDuplicateAlertsMap.get(group.project.id)?.length ?? 0) > 0 && (
-                                    <button
-                                      type="button"
-                                      draggable={false}
-                                      data-testid={`project-duplicate-warning-${group.project.id}`}
-                                      onMouseDown={(e) => e.stopPropagation()}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        onOpenWarnings?.('duplicates', group.project.id);
-                                      }}
-                                      title={`Posible duplicado (${projectDuplicateAlertsMap
-                                        .get(group.project.id)!
-                                        .map((a) =>
-                                          a.sourceId === group.project.id ? a.targetName : a.sourceName
-                                        )
-                                        .join(', ')}) — clic para ver Warnings`}
-                                      aria-label="Ver warning de posible duplicado del proyecto"
-                                      className="p-0.5 rounded text-amber-600 dark:text-amber-400 hover:bg-amber-500/15 transition cursor-pointer shrink-0"
-                                    >
-                                      <AlertTriangle className="w-3.5 h-3.5" />
-                                    </button>
-                                  )}
-
-                                  {group.items.length === 0 && (
-                                    <button
-                                      type="button"
-                                      data-testid={`project-header-add-task-btn-${group.project.id}`}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        guardedQuickAdd('task', group.project.id);
-                                      }}
-                                      className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer flex items-center gap-0.5 shrink-0"
-                                      title="Añadir primera tarea a este proyecto"
-                                    >
-                                      <Plus className="w-3 h-3" />
-                                      <span>Tarea</span>
-                                    </button>
-                                  )}
-                                </>
+                                      {group.items.length === 0 && (
+                                        <button
+                                          type="button"
+                                          data-testid={`project-header-add-task-btn-${group.project.id}`}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            guardedQuickAdd('task', group.project.id);
+                                          }}
+                                          className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer flex items-center gap-0.5 shrink-0"
+                                          title="Añadir primera tarea a este proyecto"
+                                        >
+                                          <Plus className="w-3 h-3" />
+                                          <span>Tarea</span>
+                                        </button>
+                                      )}
+                                    </>
+                                  }
+                                />
                               }
                               hiddenChildrenCount={row.hiddenChildrenCount ?? 0}
                               isShowingHiddenKids={Boolean(row.isShowingHiddenKids)}
@@ -9561,130 +9546,74 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                   </div>
                                 }
                                 trailingSlot={
-                                  <>
-                                    {!hasAlertCol && (item.alertLevel ?? 0) > 0 && (
-                                      <AlertLevelBadge
-                                        level={(item.alertLevel ?? 0) as ProjectAlertLevel}
-                                        testId={`task-alert-badge-${item.id}`}
-                                        titleHint="clic para ver detalles"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setSelectedDepLink(null);
-                                          setSelectedDiagramProjectId(null);
-                                          setSelectedDiagramReleaseId(null);
-                                          setSelectedItemId(item.id);
-                                          onSelectEntity?.({ type: 'task', id: item.id, name: item.name });
-                                        }}
-                                      />
-                                    )}
-                                    {!hasCommentsCol && (
-                                      <CommentsCountBadge
-                                        count={item.statusComments?.length ?? 0}
-                                        testId={`task-comments-badge-${item.id}`}
-                                        ariaLabel="Seguimiento del elemento"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setCommentsDrawerTarget({
-                                            entityType: 'item',
-                                            id: item.id,
-                                            code: item.displayId || item.wbsCode || String(item.wbs),
-                                          });
-                                        }}
-                                      />
-                                    )}
-                                    {item.hidden && (
-                                      <span
-                                        data-testid={`task-hidden-badge-${item.id}`}
-                                        title="Oculta del diagrama de cronograma"
-                                        className="px-1 py-0.5 rounded-[2px] bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 text-[9px] font-mono shrink-0 border border-zinc-300 dark:border-zinc-700"
-                                      >
-                                        Oculta
-                                      </span>
-                                    )}
-                                    {itemRelease && !unifiedActiveColSet.has('releaseCode') && (Boolean(item.releaseId) || isReleaseAssociatedTask(item)) && (
-                                      <span
-                                        data-testid={`task-release-badge-${item.id}`}
-                                        title={`Release asociada: ${itemRelease.code}`}
-                                        className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-semibold shrink-0 border bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700"
-                                      >
-                                        {itemRelease.code}
-                                      </span>
-                                    )}
-                                    {isCrit && !unifiedActiveColSet.has('isCritical') && (
-                                      <span
-                                        title="En Ruta Crítica (Slack = 0)"
-                                        className="px-1 py-0.5 rounded-[2px] bg-[#DC2626]/10 text-[#DC2626] text-[9px] font-mono font-bold shrink-0 border border-[#DC2626]/20"
-                                      >
-                                        CRÍT
-                                      </span>
-                                    )}
-                                    {item.hasConflict && (
-                                      <button
-                                        type="button"
-                                        draggable={false}
-                                        data-testid={`task-conflict-warning-${item.id}`}
-                                        onMouseDown={(e) => e.stopPropagation()}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          onOpenWarnings?.('conflicts', item.id);
-                                        }}
-                                        title={item.conflictMessage}
-                                        className="text-[#DC2626] hover:bg-rose-500/10 rounded p-0.5 transition cursor-pointer shrink-0"
-                                      >
-                                        <AlertTriangle className="w-3.5 h-3.5" />
-                                      </button>
-                                    )}
-                                    {(taskDuplicateAlertsMap.get(item.id)?.length ?? 0) > 0 && (
-                                      <button
-                                        type="button"
-                                        draggable={false}
-                                        data-testid={`task-duplicate-warning-${item.id}`}
-                                        onMouseDown={(e) => e.stopPropagation()}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          onOpenWarnings?.('duplicates', item.id);
-                                        }}
-                                        title={`Posible duplicado (${taskDuplicateAlertsMap
-                                          .get(item.id)!
-                                          .map((a) =>
-                                            a.sourceId === item.id ? a.targetName : a.sourceName
-                                          )
-                                          .join(', ')}) — clic para ver Warnings`}
-                                        aria-label="Ver warning de posible duplicado"
-                                        className="p-0.5 rounded text-amber-600 dark:text-amber-400 hover:bg-amber-500/15 transition cursor-pointer shrink-0"
-                                      >
-                                        <AlertTriangle className="w-3.5 h-3.5" />
-                                      </button>
-                                    )}
-                                    {releaseViolations.length > 0 && !unifiedActiveColSet.has('compliance') && (
-                                      <span
-                                        data-testid={`task-release-violation-${item.id}`}
-                                        title={`Excede hito de ${itemRelease?.code}: ${releaseViolations
-                                          .map((v) => `${v.milestoneCode} (+${v.daysLate}d)`)
-                                          .join(', ')}`}
-                                        className="px-1.5 py-0.5 rounded-[2px] bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9px] font-mono font-bold flex items-center gap-1 shrink-0"
-                                      >
-                                        <AlertTriangle className="w-2.5 h-2.5 text-amber-600" />
-                                        <span>+{releaseViolations[0].daysLate}d {releaseViolations[0].milestoneCode}</span>
-                                      </span>
-                                    )}
-                                    {viewFormat === 'gantt' && !hasTeamCol && item.assignee && (
-                                      <span
-                                        data-assignee-badge={item.assignee}
-                                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] text-[10px] font-mono font-medium truncate max-w-[120px] shrink-0 border ${
-                                          (TEAM_BADGE_STYLES[itemEffectiveColor] || TEAM_BADGE_STYLES.indigo).container
-                                        }`}
-                                        title={`Equipo / Responsable: ${item.assignee}`}
-                                      >
-                                        <span
-                                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                            (TEAM_BADGE_STYLES[itemEffectiveColor] || TEAM_BADGE_STYLES.indigo).dot
-                                          }`}
-                                        />
-                                        <span className="truncate">{item.assignee}</span>
-                                      </span>
-                                    )}
-                                  </>
+                                  <TaskInlineTrailingBadges
+                                    itemId={item.id}
+                                    alertLevel={(item.alertLevel ?? 0) as ProjectAlertLevel}
+                                    showAlertBadge={!hasAlertCol}
+                                    alertTitleHint="clic para ver detalles"
+                                    onClickAlert={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedDepLink(null);
+                                      setSelectedDiagramProjectId(null);
+                                      setSelectedDiagramReleaseId(null);
+                                      setSelectedItemId(item.id);
+                                      onSelectEntity?.({ type: 'task', id: item.id, name: item.name });
+                                    }}
+                                    commentsCount={item.statusComments?.length ?? 0}
+                                    showCommentsBadge={!hasCommentsCol}
+                                    onClickComments={(e) => {
+                                      e.stopPropagation();
+                                      setCommentsDrawerTarget({
+                                        entityType: 'item',
+                                        id: item.id,
+                                        code: item.displayId || item.wbsCode || String(item.wbs),
+                                      });
+                                    }}
+                                    hidden={Boolean(item.hidden)}
+                                    releaseCode={
+                                      itemRelease &&
+                                      (Boolean(item.releaseId) || isReleaseAssociatedTask(item))
+                                        ? itemRelease.code
+                                        : undefined
+                                    }
+                                    showReleaseBadge={!unifiedActiveColSet.has('releaseCode')}
+                                    isCritical={isCrit}
+                                    showCriticalBadge={!unifiedActiveColSet.has('isCritical')}
+                                    hasConflict={Boolean(item.hasConflict)}
+                                    conflictMessage={item.conflictMessage}
+                                    onClickConflict={(e) => {
+                                      e.stopPropagation();
+                                      onOpenWarnings?.('conflicts', item.id);
+                                    }}
+                                    duplicateWarningTitle={
+                                      (taskDuplicateAlertsMap.get(item.id)?.length ?? 0) > 0
+                                        ? `Posible duplicado (${taskDuplicateAlertsMap
+                                            .get(item.id)!
+                                            .map((a) =>
+                                              a.sourceId === item.id ? a.targetName : a.sourceName
+                                            )
+                                            .join(', ')}) — clic para ver Warnings`
+                                        : undefined
+                                    }
+                                    onClickDuplicate={(e) => {
+                                      e.stopPropagation();
+                                      onOpenWarnings?.('duplicates', item.id);
+                                    }}
+                                    releaseViolationBadge={
+                                      releaseViolations.length > 0 && !unifiedActiveColSet.has('compliance')
+                                        ? {
+                                            daysLate: releaseViolations[0].daysLate,
+                                            milestoneCode: releaseViolations[0].milestoneCode,
+                                            title: `Excede hito de ${itemRelease?.code}: ${releaseViolations
+                                              .map((v) => `${v.milestoneCode} (+${v.daysLate}d)`)
+                                              .join(', ')}`,
+                                          }
+                                        : undefined
+                                    }
+                                    assignee={item.assignee}
+                                    assigneeColorKey={itemEffectiveColor}
+                                    showAssigneeBadge={viewFormat === 'gantt' && !hasTeamCol}
+                                  />
                                 }
                               />
                             );

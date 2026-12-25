@@ -9,12 +9,13 @@ import {
   EyeOff,
   FolderKanban,
   GripVertical,
+  Lock,
   MessageSquare,
   Rocket,
   Sparkles,
 } from 'lucide-react';
 import type { ProjectAlertLevel, TaskColor } from '../types/gantt';
-import { ALERT_LEVEL_CONFIG } from '../utils/themeTokens';
+import { ALERT_LEVEL_CONFIG, TEAM_BADGE_STYLES } from '../utils/themeTokens';
 
 const TASK_ICON_TEXT_COLORS: Record<TaskColor, string> = {
   indigo: 'text-indigo-600 dark:text-indigo-400',
@@ -884,4 +885,311 @@ export const TaskRowHeader: React.FC<TaskRowHeaderProps> = ({
       </span>
     )}
   </div>
+);
+
+export interface ProjectItemsCountBadgeProps {
+  itemsCount: number;
+  tasksCount?: number;
+  milestonesCount?: number;
+  groupBadgeBgClass: string;
+  testId?: string;
+}
+
+export const ProjectItemsCountBadge: React.FC<ProjectItemsCountBadgeProps> = ({
+  itemsCount,
+  tasksCount,
+  milestonesCount,
+  groupBadgeBgClass,
+  testId,
+}) => (
+  <span
+    data-testid={testId}
+    className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono border shrink-0 ${groupBadgeBgClass}`}
+    title={
+      tasksCount !== undefined && milestonesCount !== undefined
+        ? `${tasksCount} tarea(s) y ${milestonesCount} hito(s)`
+        : `${itemsCount} ítem(s)`
+    }
+  >
+    {itemsCount} ítems
+  </span>
+);
+
+export interface ProjectInlineTrailingBadgesProps {
+  projectId: string;
+  locked?: boolean;
+  alertLevel?: ProjectAlertLevel;
+  showAlertBadge?: boolean;
+  onClickAlert?: (e: React.MouseEvent) => void;
+  alertTitleHint?: string;
+  commentsCount?: number;
+  showCommentsBadge?: boolean;
+  onClickComments?: (e: React.MouseEvent) => void;
+  itemsCount: number;
+  tasksCount?: number;
+  milestonesCount?: number;
+  groupBadgeBgClass: string;
+  extraBeforeCount?: React.ReactNode;
+  extraAfterCount?: React.ReactNode;
+}
+
+/**
+ * Shared Project inline trailing badges (lock, alert level, comments count, items count)
+ * reused identically by Cronograma (GanttWorkspace) and Notas hierarchy (NotionNotesSidebar).
+ */
+export const ProjectInlineTrailingBadges: React.FC<ProjectInlineTrailingBadgesProps> = ({
+  projectId,
+  locked = false,
+  alertLevel = 0,
+  showAlertBadge = true,
+  onClickAlert,
+  alertTitleHint,
+  commentsCount = 0,
+  showCommentsBadge = true,
+  onClickComments,
+  itemsCount,
+  tasksCount,
+  milestonesCount,
+  groupBadgeBgClass,
+  extraBeforeCount,
+  extraAfterCount,
+}) => (
+  <>
+    {locked && (
+      <span
+        data-project-locked="true"
+        title="Proyecto bloqueado en el cronograma (clic derecho para desbloquear)"
+        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[3px] text-[9px] font-semibold bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/40 shrink-0"
+      >
+        <Lock className="w-2.5 h-2.5 shrink-0" />
+      </span>
+    )}
+
+    {showAlertBadge && (
+      <AlertLevelBadge
+        level={alertLevel}
+        testId={`project-alert-badge-${projectId}`}
+        titleHint={alertTitleHint}
+        onClick={onClickAlert}
+      />
+    )}
+
+    {showCommentsBadge && (
+      <CommentsCountBadge
+        count={commentsCount}
+        testId={`project-comments-badge-${projectId}`}
+        ariaLabel="Seguimiento del proyecto"
+        onClick={onClickComments}
+      />
+    )}
+
+    {extraBeforeCount}
+
+    <ProjectItemsCountBadge
+      itemsCount={itemsCount}
+      tasksCount={tasksCount}
+      milestonesCount={milestonesCount}
+      groupBadgeBgClass={groupBadgeBgClass}
+      testId={`project-items-count-badge-${projectId}`}
+    />
+
+    {extraAfterCount}
+  </>
+);
+
+export interface TeamAssigneeBadgeProps {
+  assignee: string;
+  colorKey: TaskColor;
+  testId?: string;
+}
+
+export const TeamAssigneeBadge: React.FC<TeamAssigneeBadgeProps> = ({
+  assignee,
+  colorKey,
+  testId,
+}) => {
+  const style = TEAM_BADGE_STYLES[colorKey] || TEAM_BADGE_STYLES.indigo;
+  return (
+    <span
+      data-testid={testId}
+      data-assignee-badge={assignee}
+      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] text-[10px] font-mono font-medium truncate max-w-[120px] shrink-0 border ${style.container}`}
+      title={`Equipo / Responsable: ${assignee}`}
+    >
+      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${style.dot}`} />
+      <span className="truncate">{assignee}</span>
+    </span>
+  );
+};
+
+export interface TaskInlineTrailingBadgesProps {
+  itemId: string;
+  alertLevel?: ProjectAlertLevel;
+  showAlertBadge?: boolean;
+  onClickAlert?: (e: React.MouseEvent) => void;
+  alertTitleHint?: string;
+  commentsCount?: number;
+  showCommentsBadge?: boolean;
+  onClickComments?: (e: React.MouseEvent) => void;
+  hidden?: boolean;
+  releaseCode?: string;
+  showReleaseBadge?: boolean;
+  isCritical?: boolean;
+  showCriticalBadge?: boolean;
+  hasConflict?: boolean;
+  conflictMessage?: string;
+  onClickConflict?: (e: React.MouseEvent) => void;
+  duplicateWarningTitle?: string;
+  onClickDuplicate?: (e: React.MouseEvent) => void;
+  releaseViolationBadge?: {
+    daysLate: number;
+    milestoneCode: string;
+    title: string;
+  };
+  assignee?: string;
+  assigneeColorKey?: TaskColor;
+  showAssigneeBadge?: boolean;
+  extraTrailing?: React.ReactNode;
+}
+
+/**
+ * Shared Task / Milestone inline trailing badges (alert level, comments, hidden,
+ * release code, critical, conflict/duplicate/violation warnings, team assignee)
+ * reused identically by Cronograma (GanttWorkspace) and Notas hierarchy (NotionNotesSidebar).
+ */
+export const TaskInlineTrailingBadges: React.FC<TaskInlineTrailingBadgesProps> = ({
+  itemId,
+  alertLevel = 0,
+  showAlertBadge = true,
+  onClickAlert,
+  alertTitleHint,
+  commentsCount = 0,
+  showCommentsBadge = true,
+  onClickComments,
+  hidden = false,
+  releaseCode,
+  showReleaseBadge = true,
+  isCritical = false,
+  showCriticalBadge = true,
+  hasConflict = false,
+  conflictMessage,
+  onClickConflict,
+  duplicateWarningTitle,
+  onClickDuplicate,
+  releaseViolationBadge,
+  assignee,
+  assigneeColorKey = 'indigo',
+  showAssigneeBadge = true,
+  extraTrailing,
+}) => (
+  <>
+    {showAlertBadge && alertLevel > 0 && (
+      <AlertLevelBadge
+        level={alertLevel}
+        testId={`task-alert-badge-${itemId}`}
+        titleHint={alertTitleHint}
+        onClick={onClickAlert}
+      />
+    )}
+    {showCommentsBadge && (
+      <CommentsCountBadge
+        count={commentsCount}
+        testId={`task-comments-badge-${itemId}`}
+        ariaLabel="Seguimiento del elemento"
+        onClick={onClickComments}
+      />
+    )}
+    {hidden && (
+      <span
+        data-testid={`task-hidden-badge-${itemId}`}
+        title="Oculta del diagrama de cronograma"
+        className="px-1 py-0.5 rounded-[2px] bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 text-[9px] font-mono shrink-0 border border-zinc-300 dark:border-zinc-700"
+      >
+        Oculta
+      </span>
+    )}
+    {showReleaseBadge && releaseCode && (
+      <span
+        data-testid={`task-release-badge-${itemId}`}
+        title={`Release asociada: ${releaseCode}`}
+        className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-semibold shrink-0 border bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700"
+      >
+        {releaseCode}
+      </span>
+    )}
+    {showCriticalBadge && isCritical && (
+      <span
+        title="En Ruta Crítica (Slack = 0)"
+        className="px-1 py-0.5 rounded-[2px] bg-[#DC2626]/10 text-[#DC2626] text-[9px] font-mono font-bold shrink-0 border border-[#DC2626]/20"
+      >
+        CRÍT
+      </span>
+    )}
+    {hasConflict &&
+      (onClickConflict ? (
+        <button
+          type="button"
+          draggable={false}
+          data-testid={`task-conflict-warning-${itemId}`}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={onClickConflict}
+          title={conflictMessage}
+          className="text-[#DC2626] hover:bg-rose-500/10 rounded p-0.5 transition cursor-pointer shrink-0"
+        >
+          <AlertTriangle className="w-3.5 h-3.5" />
+        </button>
+      ) : (
+        <span
+          data-testid={`task-conflict-warning-${itemId}`}
+          title={conflictMessage}
+          className="text-[#DC2626] rounded p-0.5 shrink-0 inline-flex items-center"
+        >
+          <AlertTriangle className="w-3.5 h-3.5" />
+        </span>
+      ))}
+    {duplicateWarningTitle &&
+      (onClickDuplicate ? (
+        <button
+          type="button"
+          draggable={false}
+          data-testid={`task-duplicate-warning-${itemId}`}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={onClickDuplicate}
+          title={duplicateWarningTitle}
+          aria-label="Ver warning de posible duplicado"
+          className="p-0.5 rounded text-amber-600 dark:text-amber-400 hover:bg-amber-500/15 transition cursor-pointer shrink-0"
+        >
+          <AlertTriangle className="w-3.5 h-3.5" />
+        </button>
+      ) : (
+        <span
+          data-testid={`task-duplicate-warning-${itemId}`}
+          title={duplicateWarningTitle}
+          aria-label="Posible duplicado"
+          className="p-0.5 rounded text-amber-600 dark:text-amber-400 shrink-0 inline-flex items-center"
+        >
+          <AlertTriangle className="w-3.5 h-3.5" />
+        </span>
+      ))}
+    {releaseViolationBadge && (
+      <span
+        data-testid={`task-release-violation-${itemId}`}
+        title={releaseViolationBadge.title}
+        className="px-1.5 py-0.5 rounded-[2px] bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9px] font-mono font-bold flex items-center gap-1 shrink-0"
+      >
+        <AlertTriangle className="w-2.5 h-2.5 text-amber-600" />
+        <span>
+          +{releaseViolationBadge.daysLate}d {releaseViolationBadge.milestoneCode}
+        </span>
+      </span>
+    )}
+    {showAssigneeBadge && assignee && (
+      <TeamAssigneeBadge
+        assignee={assignee}
+        colorKey={assigneeColorKey}
+        testId={`task-assignee-badge-${itemId}`}
+      />
+    )}
+    {extraTrailing}
+  </>
 );
