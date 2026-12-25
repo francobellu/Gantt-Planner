@@ -5760,6 +5760,7 @@ export function App({
           />
         ) : currentView === 'notes' ? (
           <FreeNotesPage
+            freeNotesOnly
             initialEnabledCategories={['notes']}
             notes={freeNotes.notes}
             activeNoteId={freeNotes.activeNoteId}

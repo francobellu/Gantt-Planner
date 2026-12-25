@@ -48,6 +48,7 @@ import {
   MousePointer,
   MoveHorizontal,
   Palette,
+  PanelLeft,
   Plus,
   Rocket,
   Rows,
@@ -7325,45 +7326,29 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                   type="button"
                   data-testid="cronograma-toggle-table-btn"
                   data-layout-mode={layoutMode}
-                  onClick={handleCycleLayoutMode}
+                  onClick={() => {
+                    if (viewFormat === 'gantt') {
+                      onToggleShowTable ? onToggleShowTable() : setInternalShowTable((p) => !p);
+                    } else {
+                      handleCycleLayoutMode();
+                    }
+                  }}
                   aria-label={layoutMeta.ariaLabel}
-                  title={layoutMeta.title}
+                  title={
+                    viewFormat === 'gantt'
+                      ? showTable
+                        ? 'Ocultar panel izquierdo (Solo Gantt)'
+                        : 'Mostrar panel izquierdo'
+                      : layoutMeta.title
+                  }
                   className={`w-7 h-7 flex items-center justify-center rounded-[3px] border transition-all duration-150 active:scale-95 cursor-pointer shrink-0 ${
                     layoutMode === 'timeline'
                       ? 'bg-[#F4F4F1] dark:bg-zinc-800/60 border-dashed border-[#0C0C09]/60 dark:border-zinc-600 text-[#0C0C09] dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-800'
-                      : layoutMode === 'table'
-                      ? 'bg-[#0C0C09] dark:bg-zinc-100 border-[#0C0C09] dark:border-zinc-100 text-white dark:text-[#0C0C09] shadow-xs'
-                      : 'bg-white dark:bg-zinc-800 border-[#0C0C09] dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-700 shadow-xs'
+                      : 'bg-white dark:bg-zinc-800 border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-300 hover:text-[#0C0C09] dark:hover:text-zinc-100 hover:border-[#0C0C09]/40'
                   }`}
                 >
-                  {layoutMode === 'timeline' ? (
-                    /* 1/3: Solo Cronograma (barras Gantt a ancho completo) */
-                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5">
-                      <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="1.5" />
-                      <path d="M4 5.5h5M6.5 8.25h5.5M4.5 11h4.5" />
-                    </svg>
-                  ) : layoutMode === 'split' ? (
-                    /* 2/3: Dividida (lista izquierda + barras Gantt derecha) */
-                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5">
-                      <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="1.5" />
-                      <path d="M6.75 2.5v11" />
-                      <path d="M3.75 5.75h1.25M3.75 8.25h1.25M3.75 10.75h1.25" />
-                      <path d="M8.75 5.75h3M9.75 8.25h2.5M8.75 10.75h2" />
-                    </svg>
-                  ) : (
-                    /* 3/3: Vista Tabla completa */
-                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5">
-                      <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="1.5" />
-                      <path d="M2 5.75h12M6.25 5.75v7.75M10.5 5.75v7.75M2 9.5h12" />
-                    </svg>
-                  )}
+                  <PanelLeft className="w-3.5 h-3.5" />
                 </button>
-                <div className="pointer-events-none absolute top-full mt-1.5 left-0 hidden group-hover:flex flex-col items-start z-50 animate-fade-in">
-                  <div className="w-1.5 h-1.5 bg-[#0C0C09] dark:bg-zinc-100 rotate-45 -mb-0.5 ml-2.5" />
-                  <div className="bg-[#0C0C09] dark:bg-zinc-100 text-white dark:text-[#0C0C09] text-[10px] font-medium px-2 py-0.5 rounded shadow-lg whitespace-nowrap">
-                    {layoutMeta.tooltip}
-                  </div>
-                </div>
               </div>
             );
           })()}
@@ -8101,7 +8086,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                 viewFormat === 'table'
                   ? 'flex-1 min-w-0'
                   : `shrink-0 border-r border-[#0C0C09] dark:border-zinc-800 ${
-                      viewFormat === 'notes' ? 'h-full overflow-y-auto' : ''
+                      viewFormat === 'notes' ? 'h-full overflow-y-auto max-w-[58%]' : ''
                     } ${
                       isDraggingSplit ? '' : 'transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
                     }`

@@ -136,6 +136,8 @@ export interface FreeNotesPageProps {
   onSelectPlanningEntity?: (
     entity: { type: 'release' | 'project' | 'task'; id: string } | null
   ) => void;
+  /** When true, renders a clean Free Notes only workspace without the legacy Jerarquía|Lista|Planif.|Calend. strip */
+  freeNotesOnly?: boolean;
   initialDetailPaneMode?: 'note' | 'timeline';
   initialEnabledCategories?: UniversalSearchSourceCategory[];
   onOpenUniversalSearch?: () => void;
@@ -181,6 +183,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   onChangeStructuredFilters,
   renderGanttTimeline,
   renderFullGanttWorkspace,
+  freeNotesOnly = false,
   onSelectPlanningEntity,
   initialDetailPaneMode,
   initialEnabledCategories,
@@ -235,6 +238,9 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const [deletedUndoNote, setDeletedUndoNote] = useState<FreeNote | null>(null);
   const [pendingDeleteNote, setPendingDeleteNote] = useState<FreeNote | null>(null);
   const [enabledCategories, setEnabledCategories] = useState<UniversalSearchSourceCategory[]>(() => {
+    if (freeNotesOnly) {
+      return ['notes'];
+    }
     if (Array.isArray(initialEnabledCategories)) {
       return [...initialEnabledCategories];
     }
@@ -1159,7 +1165,8 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   );
 
   const showSharedTopModeStrip = Boolean(
-    planHierarchy || universalSearchState || renderFullGanttWorkspace || renderGanttTimeline
+    !freeNotesOnly &&
+      (planHierarchy || universalSearchState || renderFullGanttWorkspace || renderGanttTimeline)
   );
   const canToggleTimelinePane = Boolean(
     isPlanningCategoryEnabled &&
@@ -1373,7 +1380,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
       {/* Single Unified Left Sidebar: 2 clear modes (Jerarquía | Lista) + persistent Boolean Search */}
       {!focusMode && !sidebarCollapsed && (
         <NotionNotesSidebar
-          hideTopModeControls={showSharedTopModeStrip}
+          hideTopModeControls={freeNotesOnly || showSharedTopModeStrip}
           notes={notes}
           filteredNotes={filteredNotes}
           activeNote={activeNote}

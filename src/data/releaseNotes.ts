@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.3',
+    date: '26 Dic 2026 · 00:50',
+    title: 'Limpieza UI: Notas libres puras, botón Panel izquierdo y ancho responsive en Notas',
+    isLatest: true,
+    features: [
+      'Ocultar la franja heredada Jerarquía|Lista|Planif.|Calend. en la página de Notas libres del header (freeNotesOnly)',
+      'sustituir el botón duplicado de tabla por un icono compacto PanelLeft en la toolbar de GanttWorkspace',
+      'limitar el ancho máximo del panel izquierdo (max-w-[58%]) en modo Notas para garantizar visibilidad del editor en pantallas estrechas',
+    ],
+  },
+  {
     version: '1.79.2',
     date: '26 Dic 2026 · 00:40',
     title: 'Ocultar barra Cronograma y mostrar Fijadas/Carpetas cuando solo está Notas activo',
-    isLatest: true,
     features: [
       'Restringir showEmbeddedTimeline y canToggleTimelinePane a cuando la categoría Planif. está activa en FreeNotesPage para evitar que aparezca la barra Cronograma y se oculten Inicio/Fijadas/Carpetas en vista solo Notas',
     ],
