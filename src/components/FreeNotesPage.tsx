@@ -1030,6 +1030,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const isCurrentSelectionPlanning = Boolean(
     activeNote?.linkedEntity || activeUniversalResult?.doc.category === 'planning'
   );
+  const isPlanningCategoryEnabled = enabledCategories.includes('planning');
   const isUnifiedPlanningWorkspace = Boolean(
     renderFullGanttWorkspace &&
       isPlanningOnlyInHierarchy &&
@@ -1037,6 +1038,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   );
   const showEmbeddedTimeline = Boolean(
     !isUnifiedPlanningWorkspace &&
+      isPlanningCategoryEnabled &&
       renderGanttTimeline &&
       detailPaneMode === 'timeline' &&
       (isPlanningOnlyInHierarchy || isCurrentSelectionPlanning)
@@ -1160,7 +1162,8 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     planHierarchy || universalSearchState || renderFullGanttWorkspace || renderGanttTimeline
   );
   const canToggleTimelinePane = Boolean(
-    renderFullGanttWorkspace || (renderGanttTimeline && isCurrentSelectionPlanning)
+    isPlanningCategoryEnabled &&
+      (renderFullGanttWorkspace || (renderGanttTimeline && isCurrentSelectionPlanning))
   );
   const isTimelinePaneActive = isUnifiedPlanningWorkspace || showEmbeddedTimeline;
 

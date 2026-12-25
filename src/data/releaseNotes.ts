@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.2',
+    date: '26 Dic 2026 · 00:40',
+    title: 'Ocultar barra Cronograma y mostrar Fijadas/Carpetas cuando solo está Notas activo',
+    isLatest: true,
+    features: [
+      'Restringir showEmbeddedTimeline y canToggleTimelinePane a cuando la categoría Planif. está activa en FreeNotesPage para evitar que aparezca la barra Cronograma y se oculten Inicio/Fijadas/Carpetas en vista solo Notas',
+    ],
+  },
+  {
     version: '1.79.1',
     date: '26 Dic 2026 · 00:30',
     title: 'Pestañas del workspace independientes entre Planificación y Notas',
-    isLatest: true,
     features: [
       'Cada pestaña (General, Vista 2...) guarda su propia vista (pageView gantt/notes, viewFormat Tabla/Gantt/Notas y búsqueda independiente)',
       'icono de Notas en WorkspaceTabsBar',
