@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.1',
+    date: '26 Dic 2026 · 00:30',
+    title: 'Pestañas del workspace independientes entre Planificación y Notas',
+    isLatest: true,
+    features: [
+      'Cada pestaña (General, Vista 2...) guarda su propia vista (pageView gantt/notes, viewFormat Tabla/Gantt/Notas y búsqueda independiente)',
+      'icono de Notas en WorkspaceTabsBar',
+      'sincronización automática al cambiar de pestaña con clic o Alt+1..9',
+    ],
+  },
+  {
     version: '1.79.0',
     date: '26 Dic 2026 · 00:23',
     title: 'Workspace Unificado Master-Detail (Tabla | Gantt | Notas)',
-    isLatest: true,
     features: [
       'Nuevo modo Notas dentro de GanttWorkspace compartiendo el mismo panel izquierdo WBS y buscador',
       'nuevo componente LinkedEntityNotePane con breadcrumb, editor NotionLiteEditor, notas de subelementos y saltos rápidos a Tabla/Gantt',

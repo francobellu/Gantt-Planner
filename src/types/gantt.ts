@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.79.0';
+export const APP_VERSION = '1.79.1';
 
 export const DEFAULT_TRUNCATE_CHAR_LIMIT = 37;
 export const TRUNCATE_LIMIT_STORAGE_KEY = 'ganttflow_truncate_char_limit';
@@ -348,6 +348,7 @@ export type WorkspaceLayoutMode = 'timeline' | 'split' | 'table' | 'notes';
 export interface WorkspaceTab {
   id: string;
   title: string;
+  pageView?: 'gantt' | 'notes';
   viewFormat: 'gantt' | 'table' | 'notes';
   showTable: boolean;
   viewState: Partial<GanttViewStateSnapshot>;

@@ -592,7 +592,10 @@ export function App({
   ) => {
     if (nextView === 'reports') {
       beforeViewFormatChangeRef.current?.();
-      setViewFormat('table');
+      workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, {
+        pageView: 'gantt',
+        viewFormat: 'table',
+      });
       setCurrentView('gantt');
       return;
     }
@@ -603,6 +606,9 @@ export function App({
       nextView === 'calendar'
         ? nextView
         : 'gantt';
+    if (normalized === 'notes' || normalized === 'gantt') {
+      workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, { pageView: normalized });
+    }
     if (normalized === currentView) return;
     setCurrentView(normalized);
   };
@@ -611,7 +617,10 @@ export function App({
 
   const switchViewFormat = (next: UnifiedViewFormat) => {
     if (currentView !== 'gantt') {
-      setViewFormat(next);
+      workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, {
+        pageView: 'gantt',
+        viewFormat: next,
+      });
       setCurrentView('gantt');
       return;
     }
@@ -666,6 +675,16 @@ export function App({
   selectTabByIndexRef.current = workspaceTabs.selectTabByIndex;
   const selectRelativeTabRef = useRef(workspaceTabs.selectRelativeTab);
   selectRelativeTabRef.current = workspaceTabs.selectRelativeTab;
+
+  const prevActiveTabIdRef = useRef(workspaceTabs.activeTabId);
+  useEffect(() => {
+    if (prevActiveTabIdRef.current === workspaceTabs.activeTabId) return;
+    prevActiveTabIdRef.current = workspaceTabs.activeTabId;
+    const active = workspaceTabs.activeTab;
+    const targetPage = active.pageView === 'notes' ? 'notes' : 'gantt';
+    setCurrentView(targetPage);
+    setSharedSearchQuery(active.viewState?.tableSearchQuery ?? '');
+  }, [workspaceTabs.activeTabId, workspaceTabs.activeTab]);
 
   useEffect(() => {
     pageViewStateRef.current = {
@@ -2167,7 +2186,6 @@ export function App({
         !document.querySelector('[role="dialog"]')
       ) {
         e.preventDefault();
-        setCurrentView('gantt');
         selectRelativeTabRef.current(e.shiftKey ? -1 : 1);
         return;
       }
@@ -2215,7 +2233,6 @@ export function App({
             : null;
         if (altDigitMatch !== null) {
           e.preventDefault();
-          setCurrentView('gantt');
           selectTabByIndexRef.current(altDigitMatch - 1);
           return;
         }
@@ -5319,15 +5336,21 @@ export function App({
             tabs={workspaceTabs.tabs}
             activeTabId={workspaceTabs.activeTabId}
             onSelectTab={(tabId) => {
-              if (currentView !== 'gantt') setCurrentView('gantt');
+              const targetTab = workspaceTabs.tabs.find((t) => t.id === tabId);
               workspaceTabs.selectTab(tabId);
+              const nextPage = targetTab?.pageView === 'notes' ? 'notes' : 'gantt';
+              if (currentView !== nextPage) setCurrentView(nextPage);
+              setSharedSearchQuery(targetTab?.viewState?.tableSearchQuery ?? '');
             }}
             onCreateTab={() => {
-              if (currentView !== 'gantt') setCurrentView('gantt');
-              workspaceTabs.createTab();
+              setCurrentView('gantt');
+              setSharedSearchQuery('');
+              workspaceTabs.createTab({ pageView: 'gantt' });
             }}
             onDuplicateTab={(tabId) => {
-              if (currentView !== 'gantt') setCurrentView('gantt');
+              const sourceTab = workspaceTabs.tabs.find((t) => t.id === tabId);
+              const nextPage = sourceTab?.pageView === 'notes' ? 'notes' : 'gantt';
+              if (currentView !== nextPage) setCurrentView(nextPage);
               workspaceTabs.duplicateTab(tabId);
             }}
             onRenameTab={workspaceTabs.renameTab}

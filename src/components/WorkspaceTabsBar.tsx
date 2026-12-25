@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Copy, Pencil, Plus, X } from 'lucide-react';
+import { Copy, FileText, Pencil, Plus, X } from 'lucide-react';
 import { WorkspaceLayoutMode, WorkspaceTab } from '../types/gantt';
 import { getTabLayoutMode, hasTabActiveFilter } from '../hooks/useWorkspaceTabs';
 
@@ -15,6 +15,9 @@ interface WorkspaceTabsBarProps {
 }
 
 function LayoutModeMiniIcon({ mode }: { mode: WorkspaceLayoutMode }) {
+  if (mode === 'notes') {
+    return <FileText className="w-3 h-3 shrink-0 opacity-80" aria-hidden="true" />;
+  }
   if (mode === 'timeline') {
     return (
       <svg

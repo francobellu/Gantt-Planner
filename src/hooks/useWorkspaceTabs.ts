@@ -12,9 +12,11 @@ export interface PersistedWorkspaceTabsPayload {
   tabs: WorkspaceTab[];
 }
 
-export function getTabLayoutMode(tab: Pick<WorkspaceTab, 'viewFormat' | 'showTable'>): WorkspaceLayoutMode {
+export function getTabLayoutMode(
+  tab: Pick<WorkspaceTab, 'viewFormat' | 'showTable' | 'pageView'>
+): WorkspaceLayoutMode {
+  if (tab.pageView === 'notes' || tab.viewFormat === 'notes') return 'notes';
   if (tab.viewFormat === 'table') return 'table';
-  if (tab.viewFormat === 'notes') return 'notes';
   return tab.showTable ? 'split' : 'timeline';
 }
 
@@ -83,6 +85,7 @@ function sanitizeLoadedTabs(
     seenIds.add(id);
     const title =
       typeof t.title === 'string' && t.title.trim() ? t.title.trim() : `Vista ${cleanTabs.length + 1}`;
+    const pageView: 'gantt' | 'notes' = t.pageView === 'notes' ? 'notes' : 'gantt';
     const viewFormat: 'gantt' | 'table' | 'notes' =
       t.viewFormat === 'table' ? 'table' : t.viewFormat === 'notes' ? 'notes' : 'gantt';
     const showTable = typeof t.showTable === 'boolean' ? t.showTable : true;
@@ -90,7 +93,7 @@ function sanitizeLoadedTabs(
       t.viewState && typeof t.viewState === 'object'
         ? { ...(t.viewState as Partial<GanttViewStateSnapshot>) }
         : {};
-    cleanTabs.push({ id, title, viewFormat, showTable, viewState });
+    cleanTabs.push({ id, title, pageView, viewFormat, showTable, viewState });
   }
   if (cleanTabs.length === 0) {
     return { activeTabId: fallbackTab.id, tabs: [fallbackTab] };
@@ -232,6 +235,7 @@ export function useWorkspaceTabs({
   const createTab = useCallback(
     (opts?: {
       title?: string;
+      pageView?: 'gantt' | 'notes';
       viewFormat?: 'gantt' | 'table' | 'notes';
       showTable?: boolean;
       viewState?: Partial<GanttViewStateSnapshot>;
@@ -247,6 +251,7 @@ export function useWorkspaceTabs({
         const nextTab: WorkspaceTab = {
           id: nextId,
           title: opts?.title?.trim() || `Vista ${syncedTabs.length + 1}`,
+          pageView: opts?.pageView ?? 'gantt',
           viewFormat: opts?.viewFormat ?? current?.viewFormat ?? 'gantt',
           showTable: opts?.showTable ?? (current?.viewFormat === 'table' ? true : current?.showTable ?? true),
           viewState: nextViewState,
@@ -274,6 +279,7 @@ export function useWorkspaceTabs({
       const nextTab: WorkspaceTab = {
         id: nextId,
         title: `${source.title} (copia)`,
+        pageView: source.pageView ?? 'gantt',
         viewFormat: source.viewFormat,
         showTable: source.showTable,
         viewState: clonedState,
@@ -338,13 +344,21 @@ export function useWorkspaceTabs({
   }, []);
 
   const updateTabLayout = useCallback(
-    (tabId: string, patch: { viewFormat?: 'gantt' | 'table' | 'notes'; showTable?: boolean }) => {
+    (
+      tabId: string,
+      patch: {
+        pageView?: 'gantt' | 'notes';
+        viewFormat?: 'gantt' | 'table' | 'notes';
+        showTable?: boolean;
+      }
+    ) => {
       setState((prev) => ({
         ...prev,
         tabs: prev.tabs.map((t) =>
           t.id === tabId
             ? {
                 ...t,
+                pageView: patch.pageView ?? t.pageView,
                 viewFormat: patch.viewFormat ?? t.viewFormat,
                 showTable: patch.showTable ?? t.showTable,
               }
