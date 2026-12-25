@@ -10,10 +10,21 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.0',
+    date: '26 Dic 2026 · 00:23',
+    title: 'Workspace Unificado Master-Detail (Tabla | Gantt | Notas)',
+    isLatest: true,
+    features: [
+      'Nuevo modo Notas dentro de GanttWorkspace compartiendo el mismo panel izquierdo WBS y buscador',
+      'nuevo componente LinkedEntityNotePane con breadcrumb, editor NotionLiteEditor, notas de subelementos y saltos rápidos a Tabla/Gantt',
+      'iconos rápidos de nota en filas y búsqueda en contenido de notas vinculadas',
+      'página Notas del header enfocada en Notas libres (Opción 1 separada)',
+    ],
+  },
+  {
     version: '1.78.9',
     date: '25 Dic 2026 · 22:50',
     title: 'Unificación compacta entre vistas de Planificación y Notas',
-    isLatest: true,
     features: [
       'Componentes compartidos de badges inline (Nivel, ítems, release, alerta y equipo) en TableRowPrimitives',
       'IDs unificados P-T y cabecera compacta ELEMENTO en el árbol de Notas cuando Planif. está activo',

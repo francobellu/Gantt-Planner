@@ -1,4 +1,4 @@
-export type UnifiedViewFormat = 'gantt' | 'table';
+export type UnifiedViewFormat = 'gantt' | 'table' | 'notes';
 
 export type UnifiedColumnKey =
   | 'name'
@@ -262,7 +262,7 @@ export function createUnifiedColumnPreset(
     format,
     visibleColKeys: sanitizeUnifiedColumnKeys(
       visibleColKeys,
-      format === 'gantt' ? GANTT_DEFAULT_VISIBLE_COLS : TABLE_DEFAULT_VISIBLE_COLS
+      format === 'table' ? TABLE_DEFAULT_VISIBLE_COLS : GANTT_DEFAULT_VISIBLE_COLS
     ),
     colOrder: colOrder ? normalizeUnifiedColumnOrder(colOrder) : undefined,
     isCustom: true,

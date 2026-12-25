@@ -110,7 +110,7 @@ function loadInitialVisibleCols(initialLegacyGanttCols?: {
     }
   }
 
-  return { gantt: ganttCols, table: tableCols };
+  return { gantt: ganttCols, table: tableCols, notes: [...ganttCols] };
 }
 
 function loadInitialColOrder(): Record<UnifiedViewFormat, UnifiedColumnKey[]> {
@@ -121,12 +121,14 @@ function loadInitialColOrder(): Record<UnifiedViewFormat, UnifiedColumnKey[]> {
     return {
       gantt: normalizeUnifiedColumnOrder(stored.gantt),
       table: normalizeUnifiedColumnOrder(stored.table),
+      notes: normalizeUnifiedColumnOrder(stored.notes ?? stored.gantt),
     };
   }
   const legacyOrder = readJsonStorage<Record<string, string[]>>(LEGACY_REPORT_COL_ORDER_KEY);
   return {
     gantt: normalizeUnifiedColumnOrder(ALL_UNIFIED_COL_KEYS),
     table: normalizeUnifiedColumnOrder(legacyOrder?.cronograma),
+    notes: normalizeUnifiedColumnOrder(ALL_UNIFIED_COL_KEYS),
   };
 }
 

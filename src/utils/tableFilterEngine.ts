@@ -103,7 +103,7 @@ export function matchesProjectTextQuery(
   const parts: string[] = [];
   if (searchFields.name && proj.name) parts.push(proj.name);
   if (searchFields.description && proj.description) parts.push(proj.description);
-  if (searchFields.statusComments) {
+  if (searchFields.statusComments || searchFields.description) {
     const linked = resolveLinkedNoteForEntity(linkedNotesMap, 'project', proj.id, proj.linkedNoteId);
     if (linked) {
       const plain = extractPlainTextFromNoteHtml(linked.contentHtml);
@@ -147,7 +147,7 @@ export function matchesItemTextQuery(
   const parts: string[] = [];
   if (searchFields.name && item.name) parts.push(item.name);
   if (searchFields.description && item.notes) parts.push(item.notes);
-  if (searchFields.statusComments) {
+  if (searchFields.statusComments || searchFields.description) {
     const linked = resolveLinkedNoteForEntity(linkedNotesMap, 'task', item.id, item.linkedNoteId);
     if (linked) {
       const plain = extractPlainTextFromNoteHtml(linked.contentHtml);

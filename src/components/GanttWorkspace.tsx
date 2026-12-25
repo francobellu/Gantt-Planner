@@ -36,6 +36,7 @@ import {
   FileText,
   Flame,
   FolderKanban,
+  GanttChart,
   GitBranch,
   GitMerge,
   GripHorizontal,
@@ -54,6 +55,7 @@ import {
   SlidersHorizontal,
   Smartphone,
   Sparkles,
+  Table2,
   Trash2,
   Unlock,
   User,
@@ -343,6 +345,11 @@ interface GanttWorkspaceProps {
   groupingMode?: GroupingMode;
   onToggleGroupingMode?: () => void;
   onOpenReleasesModal?: (releaseId?: string) => void;
+  /** Renders the right-hand linked Note editor pane when viewFormat === 'notes' in the unified workspace */
+  renderSelectedEntityNotesPane?: (
+    selected: { type: 'release' | 'project' | 'task'; id: string; name: string } | null,
+    searchQuery: string
+  ) => React.ReactNode;
   initialVisibleMilestoneKeys?: string[];
   initialVisibleColumns?: {
     team?: boolean;
@@ -788,6 +795,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   groupingMode = 'release',
   onToggleGroupingMode,
   onOpenReleasesModal,
+  renderSelectedEntityNotesPane,
   initialVisibleMilestoneKeys,
   initialVisibleColumns,
   hiddenReleaseIds = [],
@@ -2002,7 +2010,13 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   );
   const showTable = showTableProp !== undefined ? showTableProp : internalShowTable;
   const layoutMode: WorkspaceLayoutMode =
-    viewFormat === 'table' ? 'table' : showTable ? 'split' : 'timeline';
+    viewFormat === 'table'
+      ? 'table'
+      : viewFormat === 'notes'
+      ? 'notes'
+      : showTable
+      ? 'split'
+      : 'timeline';
 
   const [wheelZoomEnabled, setWheelZoomEnabled] = useState<boolean>(
     persistedState?.wheelZoomEnabled ?? true
@@ -2011,8 +2025,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   const activeSavedFilterIdRef = useRef<string | null>(activeSavedFilterId);
   activeSavedFilterIdRef.current = activeSavedFilterId;
 
+  const columnLayoutFormat: 'gantt' | 'table' = viewFormat === 'table' ? 'table' : 'gantt';
   const unifiedLayout = useUnifiedTableLayout({
-    viewFormat,
+    viewFormat: columnLayoutFormat,
     initialLegacyGanttCols: initialVisibleColumns,
     tableRootRef,
     onLayoutChanged: ({ format, visibleColKeys, colOrder }) => {
@@ -7355,6 +7370,71 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
 
           <div className="h-4 w-px bg-[#E2E2DC] dark:bg-zinc-800 shrink-0 hidden sm:block" />
 
+          {/* Unified 3-Way Right-Pane View Switcher (Tabla | Gantt | Notas) on the SAME Left Panel */}
+          {onChangeViewFormat && (
+            <div
+              data-testid="workspace-view-switcher"
+              className="inline-flex items-center p-0.5 rounded-[4px] border border-[#0C0C09]/25 dark:border-zinc-700 bg-white dark:bg-zinc-900 shrink-0"
+            >
+              <button
+                type="button"
+                data-testid="workspace-view-btn-table"
+                aria-pressed={viewFormat === 'table'}
+                onClick={() => {
+                  onChangeViewFormat('table');
+                  if (!showTable) onToggleShowTable ? onToggleShowTable() : setInternalShowTable(true);
+                }}
+                className={`h-6 px-2 rounded-[3px] text-[11px] font-medium inline-flex items-center gap-1 transition cursor-pointer ${
+                  viewFormat === 'table'
+                    ? 'bg-[#0C0C09] dark:bg-zinc-100 text-white dark:text-[#0C0C09] font-semibold'
+                    : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                }`}
+                title="Tabla completa con todas las columnas"
+              >
+                <Table2 className="w-3 h-3 shrink-0" />
+                <span className="hidden md:inline">Tabla</span>
+              </button>
+              <button
+                type="button"
+                data-testid="workspace-view-btn-gantt"
+                aria-pressed={viewFormat === 'gantt'}
+                onClick={() => {
+                  onChangeViewFormat('gantt');
+                  if (!showTable) onToggleShowTable ? onToggleShowTable() : setInternalShowTable(true);
+                }}
+                className={`h-6 px-2 rounded-[3px] text-[11px] font-medium inline-flex items-center gap-1 transition cursor-pointer ${
+                  viewFormat === 'gantt'
+                    ? 'bg-[#0C0C09] dark:bg-zinc-100 text-white dark:text-[#0C0C09] font-semibold'
+                    : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                }`}
+                title="Diagrama Gantt junto al panel izquierdo"
+              >
+                <GanttChart className="w-3 h-3 shrink-0" />
+                <span className="hidden md:inline">Gantt</span>
+              </button>
+              {renderSelectedEntityNotesPane && (
+                <button
+                  type="button"
+                  data-testid="workspace-view-btn-notes"
+                  aria-pressed={viewFormat === 'notes'}
+                  onClick={() => {
+                    onChangeViewFormat('notes');
+                    if (!showTable) onToggleShowTable ? onToggleShowTable() : setInternalShowTable(true);
+                  }}
+                  className={`h-6 px-2 rounded-[3px] text-[11px] font-medium inline-flex items-center gap-1 transition cursor-pointer ${
+                    viewFormat === 'notes'
+                      ? 'bg-[#0C0C09] dark:bg-zinc-100 text-white dark:text-[#0C0C09] font-semibold'
+                      : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                  }`}
+                  title="Notas asociadas al elemento seleccionado"
+                >
+                  <FileText className="w-3 h-3 shrink-0" />
+                  <span className="hidden md:inline">Notas</span>
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Unified Gmail-style Search & Filter Bar */}
           <SearchFilterBar
             testIdPrefix="table"
@@ -8005,18 +8085,24 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       <div
         ref={splitPaneRef}
         data-testid="unified-scroll-container"
-        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex items-start relative bg-white dark:bg-[#0C0C09]"
+        className={`flex-1 min-h-0 flex relative bg-white dark:bg-[#0C0C09] ${
+          viewFormat === 'notes'
+            ? 'overflow-hidden items-stretch'
+            : 'overflow-y-auto overflow-x-hidden items-start'
+        }`}
       >
-        {/* LEFT PANE: Unified Editable Data Table (100% width in Tabla, resizable split in Cronograma) */}
-        {(showTable || viewFormat === 'table') && (
+        {/* LEFT PANE: Unified Editable Data Table (100% width in Tabla, resizable split in Gantt & Notas) */}
+        {(showTable || viewFormat === 'table' || viewFormat === 'notes') && (
           <>
             <div
               ref={tableRootRef}
-              style={viewFormat === 'gantt' ? { width: splitWidth } : undefined}
+              style={viewFormat !== 'table' ? { width: splitWidth } : undefined}
               className={`relative flex flex-col bg-white dark:bg-[#0C0C09] overflow-x-auto select-none ${
                 viewFormat === 'table'
                   ? 'flex-1 min-w-0'
                   : `shrink-0 border-r border-[#0C0C09] dark:border-zinc-800 ${
+                      viewFormat === 'notes' ? 'h-full overflow-y-auto' : ''
+                    } ${
                       isDraggingSplit ? '' : 'transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
                     }`
               }`}
@@ -8886,6 +8972,31 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                           <span>Tarea</span>
                                         </button>
                                       )}
+
+                                      {renderSelectedEntityNotesPane && onChangeViewFormat && viewFormat !== 'notes' && (
+                                        <button
+                                          type="button"
+                                          draggable={false}
+                                          data-testid={`project-quick-note-btn-${group.project.id}`}
+                                          onMouseDown={(e) => e.stopPropagation()}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setSelectedItemId(null);
+                                            setSelectedDiagramReleaseId(null);
+                                            setSelectedDiagramProjectId(group.project.id);
+                                            onSelectEntity?.({
+                                              type: 'project',
+                                              id: group.project.id,
+                                              name: group.project.name,
+                                            });
+                                            onChangeViewFormat('notes');
+                                          }}
+                                          title="Abrir nota asociada a este proyecto"
+                                          className="opacity-0 group-hover:opacity-100 p-1 rounded-[3px] text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-500/10 transition cursor-pointer shrink-0"
+                                        >
+                                          <FileText className="w-3 h-3" />
+                                        </button>
+                                      )}
                                     </>
                                   }
                                 />
@@ -9612,7 +9723,36 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                     }
                                     assignee={item.assignee}
                                     assigneeColorKey={itemEffectiveColor}
-                                    showAssigneeBadge={viewFormat === 'gantt' && !hasTeamCol}
+                                    showAssigneeBadge={viewFormat !== 'table' && !hasTeamCol}
+                                    extraTrailing={
+                                      renderSelectedEntityNotesPane &&
+                                      onChangeViewFormat &&
+                                      viewFormat !== 'notes' ? (
+                                        <button
+                                          type="button"
+                                          draggable={false}
+                                          data-testid={`task-quick-note-btn-${item.id}`}
+                                          onMouseDown={(e) => e.stopPropagation()}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setSelectedDepLink(null);
+                                            setSelectedDiagramProjectId(null);
+                                            setSelectedDiagramReleaseId(null);
+                                            setSelectedItemId(item.id);
+                                            onSelectEntity?.({
+                                              type: 'task',
+                                              id: item.id,
+                                              name: item.name,
+                                            });
+                                            onChangeViewFormat('notes');
+                                          }}
+                                          title="Abrir nota asociada a este elemento"
+                                          className="opacity-0 group-hover:opacity-100 p-1 rounded-[3px] text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-500/10 transition cursor-pointer shrink-0"
+                                        >
+                                          <FileText className="w-3 h-3" />
+                                        </button>
+                                      ) : undefined
+                                    }
                                   />
                                 }
                               />
@@ -11327,6 +11467,59 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             </div>
           </div>
         </div>
+          </>
+        )}
+
+        {/* RIGHT PANE (NOTES MODE): Resizable Split Handle + Linked Entity Note Editor */}
+        {viewFormat === 'notes' && (
+          <>
+            <div
+              data-testid="gantt-split-handle"
+              data-expanded={splitExpandedPrevWidth !== null ? 'true' : 'false'}
+              onMouseDown={handleSplitMouseDown}
+              onDoubleClick={handleSplitDoubleClick}
+              className="w-1.5 self-stretch cursor-col-resize bg-[#0C0C09] dark:bg-zinc-700 hover:bg-[#312C85] dark:hover:bg-[#312C85] transition-colors flex items-center justify-center group shrink-0"
+              title={
+                splitExpandedPrevWidth !== null
+                  ? 'Doble clic para restaurar el ancho anterior · Arrastra para redimensionar'
+                  : 'Arrastra para redimensionar · Doble clic para expandir todo el panel izquierdo'
+              }
+            >
+              <GripHorizontal className="w-3 h-3 text-white rotate-90" />
+            </div>
+            <div
+              data-testid="gantt-notes-right-pane"
+              className="flex-1 min-w-0 h-full flex flex-col overflow-hidden"
+            >
+              {(() => {
+                let resolvedTarget: { type: 'release' | 'project' | 'task'; id: string; name: string } | null = null;
+                if (effectiveSelectedItemId) {
+                  const foundItem = enrichedItemById.get(effectiveSelectedItemId);
+                  if (foundItem) {
+                    resolvedTarget = { type: 'task', id: foundItem.id, name: foundItem.name };
+                  }
+                } else if (selectedDiagramProjectId) {
+                  const foundProj = projects.find((p) => p.id === selectedDiagramProjectId);
+                  if (foundProj) {
+                    resolvedTarget = { type: 'project', id: foundProj.id, name: foundProj.name };
+                  }
+                } else if (selectedDiagramReleaseId) {
+                  const foundRel = releases.find((r) => r.id === selectedDiagramReleaseId);
+                  if (foundRel) {
+                    resolvedTarget = { type: 'release', id: foundRel.id, name: foundRel.name || foundRel.code };
+                  }
+                } else if (selectedEntity) {
+                  resolvedTarget = {
+                    type: selectedEntity.type,
+                    id: selectedEntity.id,
+                    name: selectedEntity.name || '',
+                  };
+                }
+                return renderSelectedEntityNotesPane
+                  ? renderSelectedEntityNotesPane(resolvedTarget, tableSearchQuery)
+                  : null;
+              })()}
+            </div>
           </>
         )}
 

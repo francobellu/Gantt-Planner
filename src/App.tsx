@@ -148,6 +148,7 @@ import { useWorkspaceTabs } from './hooks/useWorkspaceTabs';
 import { PlanHistoryPage } from './components/PlanHistoryPage';
 import { HelpPage } from './components/HelpPage';
 import { FreeNotesPage } from './components/FreeNotesPage';
+import { LinkedEntityNotePane } from './components/notes/LinkedEntityNotePane';
 import { NotionLiteEditor } from './components/NotionLiteEditor';
 import { CalendarPage } from './components/CalendarPage';
 import { RichChipNavigationContext } from './components/DateChipBadge';
@@ -5233,8 +5234,10 @@ export function App({
       onSelectEntity={(entity) => {
         setSelectedEntity(entity);
         if (entity) {
-          setShowCommitsSidebar(true);
-          setRightSidebarTab('details');
+          if (viewFormat !== 'notes') {
+            setShowCommitsSidebar(true);
+            setRightSidebarTab('details');
+          }
         } else if (rightSidebarTab === 'details') {
           setShowCommitsSidebar(false);
         }
@@ -5265,6 +5268,34 @@ export function App({
       onChangeHierarchyStyle={setHierarchyStyle}
       hierarchySize={hierarchySize}
       onChangeHierarchySize={setHierarchySize}
+      renderSelectedEntityNotesPane={(target, activeQuery) => (
+        <LinkedEntityNotePane
+          selectedEntity={target}
+          notes={freeNotes.notes}
+          planHierarchy={notesPlanHierarchy}
+          mentionCandidates={noteMentionCandidates}
+          liveEntityIds={liveEntityIds}
+          searchQuery={activeQuery}
+          onUpdateNote={handleUpdateNoteWithEntitySync}
+          onEnsureLinkedNote={freeNotes.ensureLinkedNote}
+          onClickMention={(mention) => {
+            const targetType: 'release' | 'project' | 'task' =
+              mention.entityType === 'milestone' ? 'task' : mention.entityType;
+            setSelectedEntity({
+              type: targetType,
+              id: mention.id,
+              name: mention.label,
+            });
+          }}
+          onSelectEntity={(nextEntity) => {
+            setSelectedEntity(nextEntity);
+          }}
+          onSwitchViewFormat={(fmt) => {
+            switchViewFormat(fmt);
+            setShowTable(true);
+          }}
+        />
+      )}
       {...overrides}
     />
   );
@@ -5706,6 +5737,7 @@ export function App({
           />
         ) : currentView === 'notes' ? (
           <FreeNotesPage
+            initialEnabledCategories={['notes']}
             notes={freeNotes.notes}
             activeNoteId={freeNotes.activeNoteId}
             onSelectNote={freeNotes.setActiveNoteId}

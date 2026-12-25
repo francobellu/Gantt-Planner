@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.78.9';
+export const APP_VERSION = '1.79.0';
 
 export const DEFAULT_TRUNCATE_CHAR_LIMIT = 37;
 export const TRUNCATE_LIMIT_STORAGE_KEY = 'ganttflow_truncate_char_limit';
@@ -343,18 +343,18 @@ export interface SearchFieldsSnapshot {
 }
 
 export type UnifiedRowTypeFilterValue = 'all' | 'RELEASE' | 'PROYECTO' | 'TAREA' | 'HITO';
-export type WorkspaceLayoutMode = 'timeline' | 'split' | 'table';
+export type WorkspaceLayoutMode = 'timeline' | 'split' | 'table' | 'notes';
 
 export interface WorkspaceTab {
   id: string;
   title: string;
-  viewFormat: 'gantt' | 'table';
+  viewFormat: 'gantt' | 'table' | 'notes';
   showTable: boolean;
   viewState: Partial<GanttViewStateSnapshot>;
 }
 
 export interface GanttViewStateSnapshot {
-  viewFormat?: 'gantt' | 'table';
+  viewFormat?: 'gantt' | 'table' | 'notes';
   showTable?: boolean;
   multilineInTable?: boolean;
   showParentsOnFilter?: boolean;

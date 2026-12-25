@@ -14,6 +14,7 @@ export interface PersistedWorkspaceTabsPayload {
 
 export function getTabLayoutMode(tab: Pick<WorkspaceTab, 'viewFormat' | 'showTable'>): WorkspaceLayoutMode {
   if (tab.viewFormat === 'table') return 'table';
+  if (tab.viewFormat === 'notes') return 'notes';
   return tab.showTable ? 'split' : 'timeline';
 }
 
@@ -82,7 +83,8 @@ function sanitizeLoadedTabs(
     seenIds.add(id);
     const title =
       typeof t.title === 'string' && t.title.trim() ? t.title.trim() : `Vista ${cleanTabs.length + 1}`;
-    const viewFormat: 'gantt' | 'table' = t.viewFormat === 'table' ? 'table' : 'gantt';
+    const viewFormat: 'gantt' | 'table' | 'notes' =
+      t.viewFormat === 'table' ? 'table' : t.viewFormat === 'notes' ? 'notes' : 'gantt';
     const showTable = typeof t.showTable === 'boolean' ? t.showTable : true;
     const viewState =
       t.viewState && typeof t.viewState === 'object'
@@ -116,7 +118,7 @@ function generateTabId(): string {
 }
 
 interface UseWorkspaceTabsOptions {
-  initialViewFormat: 'gantt' | 'table';
+  initialViewFormat: 'gantt' | 'table' | 'notes';
   initialShowTable: boolean;
   initialViewState?: Partial<GanttViewStateSnapshot>;
   /** When explicit SSR test props override initialView/initialShowTable, bypass localStorage override on the active tab */
@@ -230,7 +232,7 @@ export function useWorkspaceTabs({
   const createTab = useCallback(
     (opts?: {
       title?: string;
-      viewFormat?: 'gantt' | 'table';
+      viewFormat?: 'gantt' | 'table' | 'notes';
       showTable?: boolean;
       viewState?: Partial<GanttViewStateSnapshot>;
     }) => {
@@ -336,7 +338,7 @@ export function useWorkspaceTabs({
   }, []);
 
   const updateTabLayout = useCallback(
-    (tabId: string, patch: { viewFormat?: 'gantt' | 'table'; showTable?: boolean }) => {
+    (tabId: string, patch: { viewFormat?: 'gantt' | 'table' | 'notes'; showTable?: boolean }) => {
       setState((prev) => ({
         ...prev,
         tabs: prev.tabs.map((t) =>
