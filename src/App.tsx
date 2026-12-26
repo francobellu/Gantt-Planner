@@ -5963,6 +5963,10 @@ export function App({
         </main>
 
         {showCommitsSidebar && currentView !== 'calendar' && (
+          <div
+            data-testid="right-side-panel-overlay"
+            className="fixed top-12 right-0 bottom-0 z-40 flex shadow-2xl"
+          >
           <RightSidePanel
             activeTab={rightSidebarTab}
             onChangeTab={setRightSidebarTab}
@@ -6030,6 +6034,7 @@ export function App({
             currentHistoryIndex={historyIndex}
             onRestoreHistorySnapshot={handleRestoreSnapshot}
           />
+          </div>
         )}
       </div>
       </RichChipNavigationContext.Provider>

@@ -7495,8 +7495,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
 
         {/* Right Side: Unified Columns/Presets Picker + Mode-Specific Controls */}
         <div className="flex items-center gap-1.5 shrink-0">
-          {/* Unified Column & Preset Picker (works in BOTH Tabla and Cronograma!) */}
-          {!embeddedInNotes && (
+          {/* Unified Column & Preset Picker (works in Tabla and Gantt; hidden in Notas where only Elemento is shown) */}
+          {!embeddedInNotes && viewFormat !== 'notes' && (
           <div ref={columnsMenuRef} className="relative" data-dropdown-container="true">
             <button
               type="button"
@@ -8046,7 +8046,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             </>
           )}
 
-          {/* 6. Métricas del Proyecto */}
+          {/* 6. Métricas del Proyecto (hidden in Notas mode to keep toolbar focused) */}
+          {viewFormat !== 'notes' && (
           <div className="relative group inline-flex items-center">
             <button
               ref={metricsToggleBtnRef as any}
@@ -8070,6 +8071,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               </div>
             </div>
           </div>
+          )}
         </div>
       </div>
 
@@ -10669,29 +10671,47 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                           e.stopPropagation();
                           handleToggleReleaseCollapse(rGroup.release.id);
                         }}
-                        className="relative z-20 h-full flex flex-col justify-start pt-1 pointer-events-auto cursor-pointer group overflow-visible select-none"
+                        className="relative z-20 h-full flex flex-col justify-center pointer-events-auto cursor-pointer group overflow-visible select-none"
                         title={`${rGroup.release.name}: ${effectiveStartDate} → ${effectiveEndDate} (${spanDays}d · Duración completa de la release · Acotado hasta su último hito: ${effectiveEndDate} · Clic para seleccionar release en diagrama, doble clic para colapsar)`}
                       >
-                        {/* Top Label above Release Bar */}
-                        <div className="flex items-center gap-1.5 text-[10px] font-mono text-slate-700 dark:text-slate-200 mb-1 px-0.5 whitespace-nowrap overflow-visible z-10 pointer-events-none">
-                          <span className="px-1 py-0.2 rounded bg-indigo-600 text-white font-mono text-[8.5px] font-bold tracking-wider uppercase">
+                        {/* Top Label above Release Bar (proportionally scaled with S / M / L) */}
+                        <div
+                          className={`flex items-center font-mono text-slate-700 dark:text-slate-200 px-0.5 whitespace-nowrap overflow-visible z-10 pointer-events-none leading-none ${
+                            hierarchySize === 'sm'
+                              ? 'gap-1 text-[8.5px] mb-0.5'
+                              : hierarchySize === 'lg'
+                              ? 'gap-1.5 text-[11px] mb-1.5'
+                              : 'gap-1.5 text-[10px] mb-1'
+                          }`}
+                        >
+                          <span
+                            className={`px-1 rounded bg-indigo-600 text-white font-mono font-bold tracking-wider uppercase ${
+                              hierarchySize === 'sm' ? 'text-[7.5px]' : 'text-[8.5px]'
+                            }`}
+                          >
                             REL
                           </span>
                           <span className="font-bold">{rGroup.release.code}</span>
-                          <span className="text-[9px] opacity-80 font-normal">
+                          <span className={hierarchySize === 'sm' ? 'text-[8px] opacity-80 font-normal' : 'text-[9px] opacity-80 font-normal'}>
                             {effectiveStartDate.split('-').slice(1).reverse().join('/')} → {effectiveEndDate.split('-').slice(1).reverse().join('/')}
                           </span>
-                          <span className="px-1 py-0.2 rounded bg-zinc-200/80 dark:bg-zinc-800 font-mono text-[9px] font-bold">
+                          <span className={`px-1 rounded bg-zinc-200/80 dark:bg-zinc-800 font-mono font-bold ${hierarchySize === 'sm' ? 'text-[8px]' : 'text-[9px]'}`}>
                             {`(${spanDays}d)`}
                           </span>
-                          <span className="px-1.5 py-0.2 rounded bg-zinc-200/80 dark:bg-zinc-800 text-[9px] font-bold">
+                          <span className={`px-1 rounded bg-zinc-200/80 dark:bg-zinc-800 font-bold ${hierarchySize === 'sm' ? 'text-[8px]' : 'text-[9px]'}`}>
                             {rGroup.progress}%
                           </span>
                         </div>
 
-                        {/* Release Summary Bracket Bar (same color as project bar, with two tips at each end) */}
+                        {/* Release Summary Bracket Bar (proportionally scaled with S / M / L) */}
                         <div
-                          className={`relative h-3 rounded-t-[2px] bg-[#0C0C09] dark:bg-zinc-200 overflow-visible shadow-none transition-all group-hover:bg-zinc-800 dark:group-hover:bg-zinc-300 ${
+                          className={`relative ${
+                            hierarchySize === 'sm'
+                              ? 'h-2'
+                              : hierarchySize === 'lg'
+                              ? 'h-4'
+                              : 'h-3'
+                          } rounded-t-[2px] bg-[#0C0C09] dark:bg-zinc-200 overflow-visible shadow-none transition-all group-hover:bg-zinc-800 dark:group-hover:bg-zinc-300 ${
                             isReleaseSelected
                               ? 'ring-3 ring-indigo-500'
                               : ''
@@ -10703,11 +10723,11 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                             className="h-full rounded-tl-[2px] transition-all bg-indigo-500"
                           />
                           {/* Left Bracket Double Downward Tips */}
-                          <div className="absolute -bottom-1.5 left-0 w-2 h-2 bg-[#0C0C09] dark:bg-zinc-200 group-hover:bg-zinc-800 dark:group-hover:bg-zinc-300 transition-colors clip-path-bracket-left" />
-                          <div className="absolute -bottom-1.5 left-2 w-2 h-2 bg-[#0C0C09] dark:bg-zinc-200 group-hover:bg-zinc-800 dark:group-hover:bg-zinc-300 transition-colors clip-path-bracket-left" />
+                          <div className={`absolute left-0 bg-[#0C0C09] dark:bg-zinc-200 group-hover:bg-zinc-800 dark:group-hover:bg-zinc-300 transition-colors clip-path-bracket-left ${hierarchySize === 'sm' ? '-bottom-1 w-1.5 h-1.5' : hierarchySize === 'lg' ? '-bottom-2 w-2.5 h-2.5' : '-bottom-1.5 w-2 h-2'}`} />
+                          <div className={`absolute bg-[#0C0C09] dark:bg-zinc-200 group-hover:bg-zinc-800 dark:group-hover:bg-zinc-300 transition-colors clip-path-bracket-left ${hierarchySize === 'sm' ? '-bottom-1 left-1.5 w-1.5 h-1.5' : hierarchySize === 'lg' ? '-bottom-2 left-2.5 w-2.5 h-2.5' : '-bottom-1.5 left-2 w-2 h-2'}`} />
                           {/* Right Bracket Double Downward Tips */}
-                          <div className="absolute -bottom-1.5 right-0 w-2 h-2 bg-[#0C0C09] dark:bg-zinc-200 group-hover:bg-zinc-800 dark:group-hover:bg-zinc-300 transition-colors clip-path-bracket-right" />
-                          <div className="absolute -bottom-1.5 right-2 w-2 h-2 bg-[#0C0C09] dark:bg-zinc-200 group-hover:bg-zinc-800 dark:group-hover:bg-zinc-300 transition-colors clip-path-bracket-right" />
+                          <div className={`absolute right-0 bg-[#0C0C09] dark:bg-zinc-200 group-hover:bg-zinc-800 dark:group-hover:bg-zinc-300 transition-colors clip-path-bracket-right ${hierarchySize === 'sm' ? '-bottom-1 w-1.5 h-1.5' : hierarchySize === 'lg' ? '-bottom-2 w-2.5 h-2.5' : '-bottom-1.5 w-2 h-2'}`} />
+                          <div className={`absolute bg-[#0C0C09] dark:bg-zinc-200 group-hover:bg-zinc-800 dark:group-hover:bg-zinc-300 transition-colors clip-path-bracket-right ${hierarchySize === 'sm' ? '-bottom-1 right-1.5 w-1.5 h-1.5' : hierarchySize === 'lg' ? '-bottom-2 right-2.5 w-2.5 h-2.5' : '-bottom-1.5 right-2 w-2 h-2'}`} />
                         </div>
                       </div>
                     </div>
@@ -10882,7 +10902,13 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                         {/* Top Label above Summary Bracket */}
                         <div
                           data-timeline-project-name={group.project.name}
-                          className="flex items-center gap-1.5 text-[10px] font-bold text-slate-700 dark:text-slate-200 mb-1 px-0.5 whitespace-nowrap overflow-visible z-10 pointer-events-none"
+                          className={`flex items-center font-bold text-slate-700 dark:text-slate-200 px-0.5 whitespace-nowrap overflow-visible z-10 pointer-events-none leading-none ${
+                            hierarchySize === 'sm'
+                              ? 'gap-1 text-[8.5px] mb-0.5'
+                              : hierarchySize === 'lg'
+                              ? 'gap-1.5 text-[11px] mb-1.5'
+                              : 'gap-1.5 text-[10px] mb-1'
+                          }`}
                         >
                           {group.project.locked && (
                             <span
@@ -10922,17 +10948,25 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                           </span>
                         </div>
 
-                        {/* Classic Gantt Project Summary Bracket Bar */}
-                        <div className={`relative h-3 rounded-t-[2px] ${projTheme.badge} overflow-visible shadow-none`}>
+                        {/* Classic Gantt Project Summary Bracket Bar (proportionally scaled with S / M / L) */}
+                        <div
+                          className={`relative ${
+                            hierarchySize === 'sm'
+                              ? 'h-2'
+                              : hierarchySize === 'lg'
+                              ? 'h-4'
+                              : 'h-3'
+                          } rounded-t-[2px] ${projTheme.badge} overflow-visible shadow-none`}
+                        >
                           {/* Progress Fill Inside Project Summary Bar */}
                           <div
                             style={{ width: `${group.progress}%` }}
                             className={`h-full rounded-tl-[2px] transition-all ${projTheme.fillBg}`}
                           />
                           {/* Left Bracket Downward Cap */}
-                          <div className={`absolute -bottom-1.5 left-0 w-2 h-2 ${projTheme.badge} clip-path-bracket-left`} />
+                          <div className={`absolute left-0 ${projTheme.badge} clip-path-bracket-left ${hierarchySize === 'sm' ? '-bottom-1 w-1.5 h-1.5' : hierarchySize === 'lg' ? '-bottom-2 w-2.5 h-2.5' : '-bottom-1.5 w-2 h-2'}`} />
                           {/* Right Bracket Downward Cap */}
-                          <div className={`absolute -bottom-1.5 right-0 w-2 h-2 ${projTheme.badge} clip-path-bracket-right`} />
+                          <div className={`absolute right-0 ${projTheme.badge} clip-path-bracket-right ${hierarchySize === 'sm' ? '-bottom-1 w-1.5 h-1.5' : hierarchySize === 'lg' ? '-bottom-2 w-2.5 h-2.5' : '-bottom-1.5 w-2 h-2'}`} />
                         </div>
                       </div>
                     </div>
@@ -11192,17 +11226,37 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                           </div>
                         )}
 
-                        {/* Wrapper for Task Bar + Left/Right Dependency Connector Ports */}
-                        <div className="relative flex items-center">
+                        {/* Wrapper for Task Bar + Left/Right Dependency Connector Ports (offset downward slightly so label + bar are vertically centered as a unit) */}
+                        <div
+                          className={`relative flex items-center ${
+                            hierarchySize === 'sm'
+                              ? 'mt-2.5'
+                              : hierarchySize === 'lg'
+                              ? 'mt-3'
+                              : 'mt-2.5'
+                          }`}
+                        >
                           {/* Top Label above Task Bar: positioned snug to its own task box */}
                           <div
                             data-timeline-task-name={item.id}
                             className="absolute bottom-full mb-[2px] left-0 flex items-center gap-1.5 pointer-events-none select-none z-10 whitespace-nowrap"
                           >
-                            <span className="text-[10.5px] font-semibold text-[#0C0C09] dark:text-zinc-100 drop-shadow-xs leading-none">
+                            <span
+                              className={`${
+                                hierarchySize === 'sm'
+                                  ? 'text-[9px]'
+                                  : hierarchySize === 'lg'
+                                  ? 'text-[11.5px]'
+                                  : 'text-[10.5px]'
+                              } font-semibold text-[#0C0C09] dark:text-zinc-100 drop-shadow-xs leading-none`}
+                            >
                               {item.name}
                             </span>
-                            <span className="text-[9.5px] font-mono text-[#6B6B66] dark:text-zinc-400 font-medium leading-none">
+                            <span
+                              className={`${
+                                hierarchySize === 'sm' ? 'text-[8.5px]' : 'text-[9.5px]'
+                              } font-mono text-[#6B6B66] dark:text-zinc-400 font-medium leading-none`}
+                            >
                               {`(${coords.effectiveDuration}d)`}
                             </span>
                           </div>

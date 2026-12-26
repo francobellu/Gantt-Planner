@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.13',
+    date: '26 Dic 2026 · 01:24',
+    title: 'Escalar y centrar verticalmente barras y etiquetas del Gantt (S/M/L) y ocultar botones no pertinentes en Notas',
+    isLatest: true,
+    features: [
+      'Escalar proporcionalmente barras, etiquetas y puntas de Release, Proyecto y Tarea con S/M/L centrándolas verticalmente en cada fila del diagrama',
+      'ocultar selector de columnas y métricas en vista Notas',
+    ],
+  },
+  {
     version: '1.79.12',
     date: '26 Dic 2026 · 01:19',
     title: 'Eliminar doble marco azul cuadrado en filas de Release seleccionadas',
-    isLatest: true,
     features: [
       'Quitar el boxShadow cuadrado duplicado del contenedor externo y celda sticky en filas de Release seleccionadas para que el redondeo superior y el borde inferior recto queden limpios',
     ],
