@@ -8,6 +8,8 @@ import {
   Calendar,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Compass,
   Diamond,
   Download,
@@ -2503,6 +2505,142 @@ export function App({
 
   // Free Notes state, @mention candidates & live entity existence set
   const freeNotes = useFreeNotes();
+
+  // In-session Back / Forward navigation history across views, tabs, and notes
+  type NavHistoryEntry = {
+    tabId: string;
+    view: 'gantt' | 'history' | 'help' | 'notes' | 'calendar';
+    viewFormat: UnifiedViewFormat;
+    noteId: string | null;
+  };
+  const [navHistoryState, setNavHistoryState] = useState<{
+    entries: NavHistoryEntry[];
+    index: number;
+  }>(() => ({
+    entries: [
+      {
+        tabId: workspaceTabs.activeTabId,
+        view: currentView,
+        viewFormat: workspaceTabs.activeTab.viewFormat,
+        noteId: freeNotes.activeNoteId ?? null,
+      },
+    ],
+    index: 0,
+  }));
+  const isApplyingNavHistoryRef = useRef(false);
+
+  useEffect(() => {
+    if (isApplyingNavHistoryRef.current) {
+      isApplyingNavHistoryRef.current = false;
+      return;
+    }
+    const nextEntry: NavHistoryEntry = {
+      tabId: workspaceTabs.activeTabId,
+      view: currentView,
+      viewFormat: workspaceTabs.activeTab.viewFormat,
+      noteId: currentView === 'notes' ? (freeNotes.activeNoteId ?? null) : null,
+    };
+    setNavHistoryState((prev) => {
+      const cur = prev.entries[prev.index];
+      if (
+        cur &&
+        cur.tabId === nextEntry.tabId &&
+        cur.view === nextEntry.view &&
+        cur.viewFormat === nextEntry.viewFormat &&
+        (nextEntry.view !== 'notes' || cur.noteId === nextEntry.noteId)
+      ) {
+        return prev;
+      }
+      const trimmed = prev.entries.slice(0, prev.index + 1);
+      trimmed.push(nextEntry);
+      const capped = trimmed.length > 50 ? trimmed.slice(trimmed.length - 50) : trimmed;
+      return { entries: capped, index: capped.length - 1 };
+    });
+  }, [
+    workspaceTabs.activeTabId,
+    currentView,
+    workspaceTabs.activeTab.viewFormat,
+    freeNotes.activeNoteId,
+  ]);
+
+  const applyNavHistoryEntry = useCallback(
+    (entry: NavHistoryEntry) => {
+      isApplyingNavHistoryRef.current = true;
+      const targetExists = workspaceTabs.tabs.some((t) => t.id === entry.tabId);
+      const effectiveTabId = targetExists ? entry.tabId : workspaceTabs.activeTabId;
+      if (effectiveTabId !== workspaceTabs.activeTabId) {
+        workspaceTabs.selectTab(effectiveTabId);
+      }
+      if (entry.view === 'gantt' || entry.view === 'notes') {
+        workspaceTabs.updateTabLayout(effectiveTabId, {
+          pageView: entry.view,
+          viewFormat: entry.viewFormat,
+        });
+      }
+      setCurrentView(entry.view);
+      if (entry.view === 'notes' && entry.noteId) {
+        freeNotes.setActiveNoteId(entry.noteId);
+      }
+    },
+    [workspaceTabs, freeNotes]
+  );
+
+  const canNavBack = navHistoryState.index > 0;
+  const canNavForward = navHistoryState.index < navHistoryState.entries.length - 1;
+
+  const handleNavBack = useCallback(() => {
+    if (navHistoryState.index <= 0) return;
+    const nextIdx = navHistoryState.index - 1;
+    const entry = navHistoryState.entries[nextIdx];
+    if (!entry) return;
+    setNavHistoryState((prev) => ({ ...prev, index: nextIdx }));
+    applyNavHistoryEntry(entry);
+  }, [navHistoryState, applyNavHistoryEntry]);
+
+  const handleNavForward = useCallback(() => {
+    if (navHistoryState.index >= navHistoryState.entries.length - 1) return;
+    const nextIdx = navHistoryState.index + 1;
+    const entry = navHistoryState.entries[nextIdx];
+    if (!entry) return;
+    setNavHistoryState((prev) => ({ ...prev, index: nextIdx }));
+    applyNavHistoryEntry(entry);
+  }, [navHistoryState, applyNavHistoryEntry]);
+
+  const handleNavBackRef = useRef(handleNavBack);
+  handleNavBackRef.current = handleNavBack;
+  const handleNavForwardRef = useRef(handleNavForward);
+  handleNavForwardRef.current = handleNavForward;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inEditable = Boolean(
+        target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.isContentEditable)
+      );
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey) {
+        if (e.key === '[') {
+          e.preventDefault();
+          handleNavBackRef.current();
+        } else if (e.key === ']') {
+          e.preventDefault();
+          handleNavForwardRef.current();
+        }
+      } else if (e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && !inEditable) {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          handleNavBackRef.current();
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          handleNavForwardRef.current();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
   const linkedNotesMap = useMemo(
     () => buildLinkedNoteLookupMap(freeNotes.notes),
     [freeNotes.notes]
@@ -5335,8 +5473,41 @@ export function App({
       {/* Top Navigation Bar — Single Clean 48px Bar */}
       <header className="sticky top-0 z-50 shrink-0 h-12 px-4 bg-[#F4F4F1] dark:bg-[#0C0C09] border-b border-[#0C0C09] dark:border-zinc-800 flex items-center justify-between gap-3 select-none">
         
-        {/* LEFT + CENTER: Internal Workspace Tabs (Option 1 — 0px extra vertical height) + Contextual Alerts */}
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+        {/* LEFT + CENTER: Back/Forward Navigation History + Internal Workspace Tabs + Contextual Alerts */}
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <div className="inline-flex items-center gap-0.5 shrink-0">
+            <button
+              type="button"
+              data-testid="header-nav-back-btn"
+              disabled={!canNavBack}
+              onClick={handleNavBack}
+              title="Atrás en el historial de navegación (⌘[)"
+              aria-label="Atrás"
+              className={`w-7 h-7 rounded-[4px] border flex items-center justify-center transition ${
+                canNavBack
+                  ? 'bg-white dark:bg-zinc-900 border-[#0C0C09]/25 dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800 cursor-pointer'
+                  : 'bg-transparent border-transparent text-[#A8A8A2] dark:text-zinc-600 opacity-45 cursor-not-allowed'
+              }`}
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              data-testid="header-nav-forward-btn"
+              disabled={!canNavForward}
+              onClick={handleNavForward}
+              title="Adelante en el historial de navegación (⌘])"
+              aria-label="Adelante"
+              className={`w-7 h-7 rounded-[4px] border flex items-center justify-center transition ${
+                canNavForward
+                  ? 'bg-white dark:bg-zinc-900 border-[#0C0C09]/25 dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800 cursor-pointer'
+                  : 'bg-transparent border-transparent text-[#A8A8A2] dark:text-zinc-600 opacity-45 cursor-not-allowed'
+              }`}
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+
           <WorkspaceTabsBar
             tabs={workspaceTabs.tabs}
             activeTabId={workspaceTabs.activeTabId}

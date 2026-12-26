@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.29',
+    date: '26 Dic 2026 · 14:10',
+    title: 'Ir a Planificación en menú contextual de Notas e historial de navegación Atrás/Adelante',
+    isLatest: true,
+    features: [
+      'Añadir opción Ir a Planificación al menú de clic derecho en Seguimiento y resultados de búsqueda de Notas',
+      'añadir historial de navegación en sesión con botones Atrás/Adelante y atajos ⌘[/⌘] y Alt+←/→ en la barra superior',
+    ],
+  },
+  {
     version: '1.79.28',
     date: '26 Dic 2026 · 13:56',
     title: 'Tags priorizados multiselección en búsqueda, autocompletado #tag, sección Seguimiento y colapso con atajos',
-    isLatest: true,
     features: [
       'Asignar tag Seguimiento a notas de planificación y renombrar sección a Seguimiento',
       'mostrar los 6 tags más usados siempre visibles con selección múltiple en búsqueda, +N más y autocompletado al escribir #',

@@ -195,6 +195,11 @@ export interface NotionNotesSidebarProps {
   onDeleteNote: (note: FreeNote) => void;
   onCollapseSidebar: () => void;
   onBackToGantt: () => void;
+  onNavigateToPlanning?: (entity: {
+    type: 'release' | 'project' | 'task';
+    id: string;
+    label: string;
+  }) => void;
   planHierarchy?: FreeNotesHierarchyData;
   hierarchyActions?: FreeNotesHierarchyActions;
   hierarchyDisplay?: FreeNotesHierarchyDisplay;
@@ -286,6 +291,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   onDeleteNote,
   onCollapseSidebar,
   onBackToGantt,
+  onNavigateToPlanning,
   planHierarchy,
   hierarchyActions,
   hierarchyDisplay,
@@ -1782,6 +1788,33 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
       !collapsiblePlanningSection
   );
 
+  const searchTagSuggestions = useMemo(() => {
+    const match = searchQuery.match(/(?:^|\s)#([^\s#]*)$/);
+    if (!match) return [];
+    const partial = match[1].toLowerCase();
+    const activeTagsLower = new Set(
+      Array.from(searchQuery.matchAll(/#([^\s#]+)/g)).map((m) => m[1].toLowerCase())
+    );
+    const filtered = foldersList.filter(
+      (t) =>
+        t.toLowerCase().includes(partial) &&
+        !(partial.length > 0 && t.toLowerCase() === partial && activeTagsLower.has(partial))
+    );
+    filtered.sort((a, b) => {
+      const aStarts = a.toLowerCase().startsWith(partial) ? 1 : 0;
+      const bStarts = b.toLowerCase().startsWith(partial) ? 1 : 0;
+      if (aStarts !== bStarts) return bStarts - aStarts;
+      return a.localeCompare(b, 'es');
+    });
+    return filtered.slice(0, 8);
+  }, [searchQuery, foldersList]);
+
+  const applySearchTagSuggestion = (tag: string) => {
+    const next = searchQuery.replace(/(^|\s)#[^\s#]*$/, `$1#${tag} `);
+    onChangeSearchQuery(next);
+    searchInputRef.current?.focus();
+  };
+
   return (
     <div className="relative flex h-full shrink-0">
       <aside
@@ -1826,7 +1859,20 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
         )}
 
         {/* Unified SearchFilterBar (identical BooleanSearchInput, Gmail-style popover & saved filter chips as Planificación) */}
-        <div className="px-2.5 pb-2 shrink-0 space-y-1.5">
+        <div
+          className="px-2.5 pb-2 shrink-0 space-y-1.5"
+          onKeyDown={(e) => {
+            if (
+              e.key === 'Tab' &&
+              !e.shiftKey &&
+              searchTagSuggestions.length > 0 &&
+              (e.target === searchInputRef.current || e.target instanceof HTMLInputElement)
+            ) {
+              e.preventDefault();
+              applySearchTagSuggestion(searchTagSuggestions[0]);
+            }
+          }}
+        >
           <SearchFilterBar
             testIdPrefix="notes"
             searchInputVariant="sidebar"
@@ -1879,48 +1925,38 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           />
 
           {/* Automatic #tag recognition & autocomplete dropdown while typing # in search */}
-          {(() => {
-            const match = searchQuery.match(/(?:^|\s)#([^\s#]*)$/);
-            if (!match) return null;
-            const partial = match[1].toLowerCase();
-            const activeTagsLower = new Set(
-              Array.from(searchQuery.matchAll(/#([^\s#]+)/g)).map((m) => m[1].toLowerCase())
-            );
-            const suggestions = foldersList
-              .filter(
-                (t) =>
-                  t.toLowerCase().includes(partial) &&
-                  !(partial.length > 0 && t.toLowerCase() === partial && activeTagsLower.has(partial))
-              )
-              .slice(0, 8);
-            if (suggestions.length === 0) return null;
-            return (
-              <div
-                data-testid="notes-search-tag-autocomplete"
-                className="rounded-[7px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-[#252524] shadow-md p-1 flex flex-wrap gap-1"
-              >
-                <span className="px-1.5 py-0.5 text-[10px] font-medium text-[#8A8A84] dark:text-zinc-400">
-                  Tags:
-                </span>
-                {suggestions.map((tag) => (
-                  <button
-                    key={tag}
-                    type="button"
-                    data-testid={`notes-search-tag-suggestion-${tag}`}
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      const next = searchQuery.replace(/(^|\s)#[^\s#]*$/, `$1#${tag} `);
-                      onChangeSearchQuery(next);
-                      searchInputRef.current?.focus();
-                    }}
-                    className="px-1.5 py-0.5 rounded-[4px] bg-violet-50 dark:bg-violet-950/50 border border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 text-[10.5px] font-mono font-semibold hover:bg-violet-100 dark:hover:bg-violet-900/60 transition cursor-pointer"
-                  >
-                    #{tag}
-                  </button>
-                ))}
-              </div>
-            );
-          })()}
+          {searchTagSuggestions.length > 0 && (
+            <div
+              data-testid="notes-search-tag-autocomplete"
+              className="rounded-[7px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-[#252524] shadow-md p-1 flex flex-wrap items-center gap-1"
+            >
+              <span className="px-1.5 py-0.5 text-[10px] font-medium text-[#8A8A84] dark:text-zinc-400">
+                Tags (Tab):
+              </span>
+              {searchTagSuggestions.map((tag, idx) => (
+                <button
+                  key={tag}
+                  type="button"
+                  data-testid={`notes-search-tag-suggestion-${tag}`}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    applySearchTagSuggestion(tag);
+                  }}
+                  title={idx === 0 ? `Pulsa Tab o clic para completar #${tag}` : `Completar #${tag}`}
+                  className={`px-1.5 py-0.5 rounded-[4px] border text-[10.5px] font-mono font-semibold transition cursor-pointer inline-flex items-center gap-1 ${
+                    idx === 0
+                      ? 'bg-violet-600 border-violet-600 text-white hover:bg-violet-700'
+                      : 'bg-violet-50 dark:bg-violet-950/50 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/60'
+                  }`}
+                >
+                  <span>#{tag}</span>
+                  {idx === 0 && (
+                    <span className="text-[9px] opacity-80 font-sans">Tab</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Active boolean syntax hints + summary count when searching or in Lista mode */}
           {(showingFlatList || trimmedQuery.length > 0) && universalSearch && (
@@ -4044,6 +4080,25 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                   : 'Ítem'}
               </span>
             </div>
+
+            {onNavigateToPlanning && (
+              <button
+                type="button"
+                data-testid="notes-ctx-go-to-planning"
+                onClick={() => {
+                  onNavigateToPlanning({
+                    type: hierarchyContextMenu.type,
+                    id: hierarchyContextMenu.entityId,
+                    label: hierarchyContextMenu.label,
+                  });
+                  setHierarchyContextMenu(null);
+                }}
+                className="w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-semibold flex items-center gap-2 cursor-pointer"
+              >
+                <ExternalLink className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                <span>Ir a Planificación</span>
+              </button>
+            )}
 
             {hierarchyContextMenu.noteId && (
               <button

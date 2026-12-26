@@ -1311,6 +1311,14 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
           onDeleteNote={handleSoftDelete}
           onCollapseSidebar={() => setSidebarCollapsed(true)}
           onBackToGantt={onBackToGantt}
+          onNavigateToPlanning={(entity) => {
+            onCloseUniversalSearch?.(false);
+            onClickMention({
+              id: entity.id,
+              entityType: entity.type,
+              label: entity.label,
+            });
+          }}
           planHierarchy={planHierarchy}
           hierarchyActions={hierarchyActions}
           hierarchyDisplay={hierarchyDisplay}
