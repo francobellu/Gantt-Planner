@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.23',
+    date: '26 Dic 2026 · 12:59',
+    title: 'Selector fijo Inicio/Fijadas/Carpetas, atajos ⌘⇧←/→ en Notas y guía de learnings',
+    isLatest: true,
+    features: [
+      'Convertir Inicio/Fijadas/Carpetas en selector segmentado de ancho fijo sin cambios de tamaño',
+      'añadir atajos ⌘⇧←/→ y ⌘⌥←/→ en el editor de Notas sincronizados con el icono Colapsar',
+      'crear docs/DEVELOPMENT_LEARNINGS.md',
+    ],
+  },
+  {
     version: '1.79.22',
     date: '26 Dic 2026 · 12:54',
     title: 'Gestión de carpetas en Notas y corrección del botón Colapsar',
-    isLatest: true,
     features: [
       'Añadir creación, edición y borrado de carpetas personalizadas en Notas con persistencia local',
       'corregir transacción TipTap en setAllIndentCollapsed para que el botón Colapsar/Expandir cambie su icono y tooltip sin errores y soporte bloques details',

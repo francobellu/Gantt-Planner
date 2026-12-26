@@ -2131,56 +2131,66 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
         {/* Notion Pill Tabs Row: Inicio / Fijadas / Carpetas (only shown when Planif. is NOT selected) */}
         {!isSyncedWithTimeline && !isPlanningHierarchyActive && (
         <>
-        <div className="px-2.5 pb-2 flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            data-testid="notes-tab-all"
-            onClick={() => {
-              setQuickTab('all');
-              onChangeSelectedFolder('all');
-            }}
-            className={`flex items-center gap-1.5 rounded-[8px] text-[13px] transition cursor-pointer ${
-              quickTab === 'all' && selectedFolder === 'all'
-                ? 'px-2.5 py-1 bg-black/[0.065] dark:bg-[#2E2E2C] text-[#191918] dark:text-[#F2F2EF] font-medium'
-                : 'p-1.5 text-[#787774] dark:text-[#8E8E8B] hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:text-[#191918] dark:hover:text-[#F0F0ED]'
-            }`}
-            title="Todas las notas"
+        <div className="px-2.5 pb-2 shrink-0">
+          <div
+            data-testid="notes-quick-tabs-segmented"
+            className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[7px] bg-black/[0.045] dark:bg-white/[0.05] border border-black/[0.04] dark:border-white/[0.06]"
           >
-            <Home className="w-[15px] h-[15px] shrink-0" />
-            {quickTab === 'all' && selectedFolder === 'all' && <span>Inicio</span>}
-          </button>
+            <button
+              type="button"
+              data-testid="notes-tab-all"
+              onClick={() => {
+                setQuickTab('all');
+                onChangeSelectedFolder('all');
+              }}
+              className={`h-7 px-1.5 flex items-center justify-center gap-1 rounded-[5px] text-[11.5px] transition cursor-pointer min-w-0 ${
+                quickTab === 'all' && selectedFolder === 'all' && !showFolderStrip
+                  ? 'bg-white dark:bg-[#2E2E2C] text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-2xs'
+                  : 'text-[#6B6B66] dark:text-[#8E8E8B] hover:text-[#191918] dark:hover:text-[#F0F0ED] font-medium'
+              }`}
+              title="Todas las notas"
+            >
+              <Home className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Inicio</span>
+            </button>
 
-          <button
-            type="button"
-            data-testid="notes-tab-pinned"
-            onClick={() => setQuickTab((prev) => (prev === 'pinned' ? 'all' : 'pinned'))}
-            className={`flex items-center gap-1.5 rounded-[8px] text-[13px] transition cursor-pointer ${
-              quickTab === 'pinned'
-                ? 'px-2.5 py-1 bg-black/[0.065] dark:bg-[#2E2E2C] text-[#191918] dark:text-[#F2F2EF] font-medium'
-                : 'p-1.5 text-[#787774] dark:text-[#8E8E8B] hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:text-[#191918] dark:hover:text-[#F0F0ED]'
-            }`}
-            title="Solo fijadas"
-          >
-            <Pin className="w-[15px] h-[15px] shrink-0" />
-            {quickTab === 'pinned' && <span>Fijadas</span>}
-          </button>
+            <button
+              type="button"
+              data-testid="notes-tab-pinned"
+              onClick={() => setQuickTab((prev) => (prev === 'pinned' ? 'all' : 'pinned'))}
+              className={`h-7 px-1.5 flex items-center justify-center gap-1 rounded-[5px] text-[11.5px] transition cursor-pointer min-w-0 ${
+                quickTab === 'pinned'
+                  ? 'bg-white dark:bg-[#2E2E2C] text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-2xs'
+                  : 'text-[#6B6B66] dark:text-[#8E8E8B] hover:text-[#191918] dark:hover:text-[#F0F0ED] font-medium'
+              }`}
+              title="Solo fijadas"
+            >
+              <Pin className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Fijadas</span>
+            </button>
 
-          <button
-            type="button"
-            data-testid="notes-tab-folders"
-            onClick={() => setShowFolderStrip((v) => !v)}
-            className={`flex items-center gap-1.5 rounded-[8px] text-[13px] transition cursor-pointer ${
-              selectedFolder !== 'all' || showFolderStrip
-                ? 'px-2.5 py-1 bg-black/[0.065] dark:bg-[#2E2E2C] text-[#191918] dark:text-[#F2F2EF] font-medium'
-                : 'p-1.5 text-[#787774] dark:text-[#8E8E8B] hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:text-[#191918] dark:hover:text-[#F0F0ED]'
-            }`}
-            title="Filtrar por carpeta"
-          >
-            <Folder className="w-[15px] h-[15px] shrink-0" />
-            {selectedFolder !== 'all' && (
-              <span className="truncate max-w-[92px]">{selectedFolder}</span>
-            )}
-          </button>
+            <button
+              type="button"
+              data-testid="notes-tab-folders"
+              onClick={() => setShowFolderStrip((v) => !v)}
+              className={`h-7 px-1.5 flex items-center justify-center gap-1 rounded-[5px] text-[11.5px] transition cursor-pointer min-w-0 ${
+                selectedFolder !== 'all' || showFolderStrip
+                  ? 'bg-white dark:bg-[#2E2E2C] text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-2xs'
+                  : 'text-[#6B6B66] dark:text-[#8E8E8B] hover:text-[#191918] dark:hover:text-[#F0F0ED] font-medium'
+              }`}
+              title={
+                selectedFolder !== 'all'
+                  ? `Carpeta activa: ${selectedFolder}`
+                  : 'Filtrar y gestionar carpetas'
+              }
+            >
+              <Folder className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Carpetas</span>
+              {selectedFolder !== 'all' && (
+                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
+              )}
+            </button>
+          </div>
         </div>
 
         {/* Collapsible Folder Filter Strip (with inline create / rename / delete) */}

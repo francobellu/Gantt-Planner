@@ -1561,8 +1561,8 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                 }`}
                 title={
                   allIndentsCollapsed
-                    ? 'Expandir todos los bloques indentados'
-                    : 'Colapsar todos los bloques indentados'
+                    ? 'Expandir todos los bloques indentados (⌘⇧→)'
+                    : 'Colapsar todos los bloques indentados (⌘⇧←)'
                 }
                 aria-label="Colapsar o expandir bloques indentados"
               >
@@ -1901,9 +1901,16 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
               <NotionLiteEditor
                 key={activeNote.id}
                 contentHtml={activeNote.contentHtml}
-                onChangeHtml={(nextHtml) =>
-                  onUpdateNote(activeNote.id, { contentHtml: nextHtml })
-                }
+                onChangeHtml={(nextHtml) => {
+                  onUpdateNote(activeNote.id, { contentHtml: nextHtml });
+                  const ed = editorRef.current;
+                  if (ed) {
+                    const layout = computeIndentCollapseLayout(ed.state.doc);
+                    if (layout.parents.length > 0) {
+                      setAllIndentsCollapsed(layout.parents.every((p) => p.collapsed));
+                    }
+                  }
+                }}
                 mentionCandidates={mentionCandidates}
                 liveEntityIds={liveEntityIds}
                 onClickMention={onClickMention}

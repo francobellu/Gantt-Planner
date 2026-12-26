@@ -27,6 +27,7 @@ declare module '@tiptap/core' {
     };
     indentCollapsible: {
       toggleCurrentIndentCollapse: () => ReturnType;
+      setCurrentIndentCollapsed: (collapsed: boolean) => ReturnType;
       setAllIndentCollapsed: (collapsed: boolean) => ReturnType;
     };
     searchHighlight: {
@@ -1639,6 +1640,45 @@ export const IndentCollapsibleExtension = Extension.create({
           }
           return false;
         },
+      setCurrentIndentCollapsed:
+        (collapsed: boolean) =>
+        ({ state, tr, dispatch }) => {
+          const layout =
+            indentCollapsePluginKey.getState(state)?.layout ??
+            computeIndentCollapseLayout(state.doc);
+          if (layout.parents.length === 0) return false;
+
+          const { $from } = state.selection;
+          let target = null as (typeof layout.parents)[number] | null;
+          for (let d = $from.depth; d >= 1; d -= 1) {
+            const candidatePos = $from.before(d);
+            const match = layout.parents.find((p) => p.pos === candidatePos);
+            if (match) {
+              target = match;
+              break;
+            }
+          }
+          if (!target) {
+            const cursorPos = $from.pos;
+            target =
+              layout.parents.find((p) =>
+                p.childRanges.some((r) => cursorPos >= r.from && cursorPos <= r.to)
+              ) ?? null;
+          }
+          if (!target) return false;
+          const node = state.doc.nodeAt(target.pos);
+          if (!node || Boolean(node.attrs?.collapsed) === collapsed) return false;
+          tr.setNodeMarkup(target.pos, undefined, { ...node.attrs, collapsed });
+          if (collapsed) {
+            try {
+              tr.setSelection(TextSelection.near(tr.doc.resolve(target.badgePos)));
+            } catch {
+              // ignore
+            }
+          }
+          if (dispatch) dispatch(tr);
+          return true;
+        },
       setAllIndentCollapsed:
         (collapsed: boolean) =>
         ({ state, tr, dispatch }) => {
@@ -1677,8 +1717,31 @@ export const IndentCollapsibleExtension = Extension.create({
   },
 
   addKeyboardShortcuts() {
+    const setAllDetails = (collapsed: boolean) => {
+      const dom = this.editor.view?.dom;
+      if (!dom) return false;
+      const detailsEls = Array.from(dom.querySelectorAll<HTMLDetailsElement>('details'));
+      if (detailsEls.length === 0) return false;
+      for (const d of detailsEls) {
+        d.open = !collapsed;
+      }
+      return true;
+    };
     return {
       'Mod-Shift-.': () => this.editor.commands.toggleCurrentIndentCollapse(),
+      // Same Left=Collapse / Right=Expand convention as Planificación (with Mod so text cursor/selection stay intact)
+      'Mod-Shift-ArrowLeft': () => {
+        const a = this.editor.commands.setAllIndentCollapsed(true);
+        const b = setAllDetails(true);
+        return a || b;
+      },
+      'Mod-Shift-ArrowRight': () => {
+        const a = this.editor.commands.setAllIndentCollapsed(false);
+        const b = setAllDetails(false);
+        return a || b;
+      },
+      'Mod-Alt-ArrowLeft': () => this.editor.commands.setCurrentIndentCollapsed(true),
+      'Mod-Alt-ArrowRight': () => this.editor.commands.setCurrentIndentCollapsed(false),
     };
   },
 
