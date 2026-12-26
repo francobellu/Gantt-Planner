@@ -8071,7 +8071,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         ref={splitPaneRef}
         data-testid="unified-scroll-container"
         className={`flex-1 min-h-0 flex relative bg-white dark:bg-[#0C0C09] ${
-          viewFormat === 'notes'
+          viewFormat === 'notes' || viewFormat === 'table'
             ? 'overflow-hidden items-stretch'
             : 'overflow-y-auto overflow-x-hidden items-start'
         }`}
@@ -8082,10 +8082,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             <div
               ref={tableRootRef}
               style={viewFormat !== 'table' ? { width: splitWidth } : undefined}
-              className={`relative flex flex-col bg-white dark:bg-[#0C0C09] overflow-x-auto select-none ${
+              className={`relative flex flex-col bg-white dark:bg-[#0C0C09] select-none ${
                 viewFormat === 'table'
-                  ? 'flex-1 min-w-0'
-                  : `shrink-0 border-r border-[#0C0C09] dark:border-zinc-800 ${
+                  ? 'flex-1 min-w-0 h-full overflow-auto'
+                  : `overflow-x-auto shrink-0 border-r border-[#0C0C09] dark:border-zinc-800 ${
                       viewFormat === 'notes' ? 'h-full overflow-y-auto max-w-[58%]' : ''
                     } ${
                       isDraggingSplit ? '' : 'transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
@@ -8414,9 +8414,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                             }}
                             className={`group/release relative z-20 flex items-stretch shrink-0 text-xs font-bold cursor-pointer py-[3px] px-1 bg-transparent ${rowShiftClass}`}
                           >
-                            {/* Rounded Release Card matching Notas hierarchy card style */}
+                            {/* Rounded Release Card matching Notas hierarchy card style (overflow-clip preserves sticky left-0) */}
                             <div
-                              className={`flex items-stretch flex-1 min-w-0 rounded-[6px] overflow-hidden border shadow-[0_1px_2px_rgba(0,0,0,0.05)] ${
+                              className={`flex items-stretch flex-1 min-w-0 rounded-[6px] overflow-clip border shadow-[0_1px_2px_rgba(0,0,0,0.05)] ${
                                 isCompactHierarchyStyle
                                   ? isReleaseSelected
                                     ? 'bg-indigo-50 text-indigo-950 border-indigo-300 dark:bg-indigo-950/60 dark:text-indigo-100 dark:border-indigo-700'

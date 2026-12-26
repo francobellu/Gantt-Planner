@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.4',
+    date: '26 Dic 2026 · 01:00',
+    title: 'Corregir scroll horizontal y sticky de filas Release en vista Tabla',
+    isLatest: true,
+    features: [
+      'Cambiar overflow-hidden por overflow-clip en las filas de Release para que la columna Elemento permanezca fija (sticky left-0) igual que Proyectos y Tareas al hacer scroll horizontal',
+      'unificar scroll X/Y en tableRootRef en modo Tabla para mantener la barra horizontal siempre visible en pantalla',
+    ],
+  },
+  {
     version: '1.79.3',
     date: '26 Dic 2026 · 00:50',
     title: 'Limpieza UI: Notas libres puras, botón Panel izquierdo y ancho responsive en Notas',
-    isLatest: true,
     features: [
       'Ocultar la franja heredada Jerarquía|Lista|Planif.|Calend. en la página de Notas libres del header (freeNotesOnly)',
       'sustituir el botón duplicado de tabla por un icono compacto PanelLeft en la toolbar de GanttWorkspace',
