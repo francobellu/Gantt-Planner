@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.24',
+    date: '26 Dic 2026 · 13:11',
+    title: 'Copiar enriquecido por defecto, ⌘⇧V sin formato, chincheta en Notas y quitar pestaña Fijadas',
+    isLatest: true,
+    features: [
+      'Copiar con formato enriquecido por defecto en ⌘C/Ctrl+C y pegar texto plano sin formato en ⌘⇧V/Ctrl+Shift+V',
+      'eliminar botón Copiar formato y pestaña Fijadas (dejando Inicio | Carpetas fijo)',
+      'mostrar icono de chincheta en notas fijadas dentro de Notas libres',
+    ],
+  },
+  {
     version: '1.79.23',
     date: '26 Dic 2026 · 12:59',
     title: 'Selector fijo Inicio/Fijadas/Carpetas, atajos ⌘⇧←/→ en Notas y guía de learnings',
-    isLatest: true,
     features: [
       'Convertir Inicio/Fijadas/Carpetas en selector segmentado de ancho fijo sin cambios de tamaño',
       'añadir atajos ⌘⇧←/→ y ⌘⌥←/→ en el editor de Notas sincronizados con el icono Colapsar',

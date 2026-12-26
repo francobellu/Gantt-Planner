@@ -57,7 +57,7 @@ import {
   toggleListPreservingIndent,
 } from './notes/tiptapExtensions';
 import type { SearchPositiveTerm } from '../utils/universalSearchEngine';
-import { normalizePastedClipboardHtml } from '../utils/notesEngine';
+import { normalizePastedClipboardHtml, noteHtmlToTeamsFriendlyHtml } from '../utils/notesEngine';
 import {
   BLOCK_CONVERT_OPTIONS,
   NotionColorPickerPanel,
@@ -805,6 +805,8 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     return list.slice(0, 14);
   }, [triggerState, mentionCandidates]);
 
+  const pastePlainNextRef = useRef<number>(0);
+
   const keyboardNavRef = useRef<{
     triggerState: InlineTriggerState | null;
     triggerActiveIdx: number;
@@ -981,7 +983,44 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         'data-testid': 'notion-lite-prosemirror',
       },
       transformPastedHTML: (html) => normalizePastedClipboardHtml(html),
+      handleDOMEvents: {
+        copy: (view, event) => {
+          const { selection } = view.state;
+          if (selection.empty || !event.clipboardData) return false;
+          try {
+            const slice = selection.content();
+            const { dom, text } = view.serializeForClipboard(slice);
+            const formattedHtml = noteHtmlToTeamsFriendlyHtml('', dom.innerHTML);
+            event.clipboardData.setData('text/html', formattedHtml);
+            event.clipboardData.setData('text/plain', text);
+            event.preventDefault();
+            return true;
+          } catch {
+            return false;
+          }
+        },
+        paste: (view, event) => {
+          if (
+            pastePlainNextRef.current > 0 &&
+            Date.now() - pastePlainNextRef.current < 1000 &&
+            event.clipboardData
+          ) {
+            pastePlainNextRef.current = 0;
+            const plain = event.clipboardData.getData('text/plain');
+            event.preventDefault();
+            if (plain) {
+              view.dispatch(view.state.tr.insertText(plain));
+            }
+            return true;
+          }
+          return false;
+        },
+      },
       handleKeyDown: (_view, event) => {
+        if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'v') {
+          pastePlainNextRef.current = Date.now();
+          return false;
+        }
         const nav = keyboardNavRef.current;
         if (!nav.triggerState) return false;
         const listLen =

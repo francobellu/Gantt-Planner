@@ -6,7 +6,6 @@ import {
   Check,
   ChevronsDownUp,
   ChevronsUpDown,
-  Copy,
   Download,
   FileText,
   Folder,
@@ -45,7 +44,6 @@ import {
   loadFreeNotesOrgMode,
   normalizeFreeNotesOrgMode,
   noteHtmlToMarkdown,
-  noteHtmlToTeamsFriendlyHtml,
   saveFreeNoteFolders,
   saveFreeNotesOrgMode,
 } from '../utils/notesEngine';
@@ -646,39 +644,6 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
       tags: Array.from(new Set([...activeNote.tags, ...tpl.tags])),
       contentHtml: tpl.contentHtml,
     });
-  };
-
-  const handleCopyFormatted = async () => {
-    if (!activeNote) return;
-    const html = noteHtmlToTeamsFriendlyHtml(activeNote.title, activeNote.contentHtml);
-    const plain = noteHtmlToMarkdown(activeNote.title, activeNote.contentHtml);
-    try {
-      if (
-        typeof navigator !== 'undefined' &&
-        navigator.clipboard &&
-        typeof ClipboardItem !== 'undefined' &&
-        typeof navigator.clipboard.write === 'function'
-      ) {
-        const item = new ClipboardItem({
-          'text/html': new Blob([html], { type: 'text/html' }),
-          'text/plain': new Blob([plain], { type: 'text/plain' }),
-        });
-        await navigator.clipboard.write([item]);
-      } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(plain);
-      }
-      setCopyToast('Copiado (compatible con Teams / OneNote)');
-      window.setTimeout(() => setCopyToast(null), 2600);
-    } catch {
-      try {
-        await navigator.clipboard.writeText(plain);
-        setCopyToast('Copiado como texto Markdown');
-        window.setTimeout(() => setCopyToast(null), 2400);
-      } catch {
-        setCopyToast('No se pudo acceder al portapapeles');
-        window.setTimeout(() => setCopyToast(null), 2400);
-      }
-    }
   };
 
   const handleExportMarkdown = () => {
@@ -1571,17 +1536,6 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                 ) : (
                   <ChevronsDownUp className="w-3.5 h-3.5" />
                 )}
-              </button>
-
-              <button
-                type="button"
-                data-testid="notes-copy-formatted-btn"
-                onClick={handleCopyFormatted}
-                className="flex items-center gap-1 px-2 py-1 rounded-[4px] border border-[#D8D8D2] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 font-medium cursor-pointer"
-                title="Copiar nota manteniendo formato para Microsoft Teams, OneNote o Seguimiento"
-              >
-                <Copy className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                <span className="hidden sm:inline">Copiar formato</span>
               </button>
 
               <button

@@ -319,9 +319,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   const [renamingFolder, setRenamingFolder] = useState<string | null>(null);
   const [renameFolderDraft, setRenameFolderDraft] = useState('');
   const [templatesOpen, setTemplatesOpen] = useState(false);
-  const [favoritesExpanded, setFavoritesExpanded] = useState(
-    !(hideTopModeControls && organizationMode === 'hierarchy')
-  );
+  const [favoritesExpanded, setFavoritesExpanded] = useState(true);
   const [planningSectionExpanded, setPlanningSectionExpanded] = useState(false);
   const [pagesExpanded, setPagesExpanded] = useState(true);
   const [collapsedHierarchyKeys, setCollapsedHierarchyKeys] = useState<Set<string>>(() => {
@@ -1247,6 +1245,15 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           <span className="flex-1 min-w-0 truncate leading-snug text-[12.5px]">
             {renderHighlightedTitle(note.title.trim() || 'Sin título', hierarchyPositiveTerms)}
           </span>
+          {note.pinned && (
+            <span
+              data-testid={`note-pinned-indicator-${note.id}`}
+              title="Nota fijada"
+              className="shrink-0 inline-flex items-center text-amber-500 dark:text-amber-400 group-hover:hidden"
+            >
+              <Pin className="w-3 h-3" />
+            </span>
+          )}
           {matchRes && matchRes.matchCount > 0 && (
             <span
               data-testid={`universal-search-match-count-${matchRes.doc.id}`}
@@ -2134,7 +2141,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
         <div className="px-2.5 pb-2 shrink-0">
           <div
             data-testid="notes-quick-tabs-segmented"
-            className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[7px] bg-black/[0.045] dark:bg-white/[0.05] border border-black/[0.04] dark:border-white/[0.06]"
+            className="grid grid-cols-2 gap-0.5 p-0.5 rounded-[7px] bg-black/[0.045] dark:bg-white/[0.05] border border-black/[0.04] dark:border-white/[0.06]"
           >
             <button
               type="button"
@@ -2142,9 +2149,10 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
               onClick={() => {
                 setQuickTab('all');
                 onChangeSelectedFolder('all');
+                setShowFolderStrip(false);
               }}
-              className={`h-7 px-1.5 flex items-center justify-center gap-1 rounded-[5px] text-[11.5px] transition cursor-pointer min-w-0 ${
-                quickTab === 'all' && selectedFolder === 'all' && !showFolderStrip
+              className={`h-7 px-2 flex items-center justify-center gap-1.5 rounded-[5px] text-[11.5px] transition cursor-pointer min-w-0 ${
+                selectedFolder === 'all' && !showFolderStrip
                   ? 'bg-white dark:bg-[#2E2E2C] text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-2xs'
                   : 'text-[#6B6B66] dark:text-[#8E8E8B] hover:text-[#191918] dark:hover:text-[#F0F0ED] font-medium'
               }`}
@@ -2156,24 +2164,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
 
             <button
               type="button"
-              data-testid="notes-tab-pinned"
-              onClick={() => setQuickTab((prev) => (prev === 'pinned' ? 'all' : 'pinned'))}
-              className={`h-7 px-1.5 flex items-center justify-center gap-1 rounded-[5px] text-[11.5px] transition cursor-pointer min-w-0 ${
-                quickTab === 'pinned'
-                  ? 'bg-white dark:bg-[#2E2E2C] text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-2xs'
-                  : 'text-[#6B6B66] dark:text-[#8E8E8B] hover:text-[#191918] dark:hover:text-[#F0F0ED] font-medium'
-              }`}
-              title="Solo fijadas"
-            >
-              <Pin className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Fijadas</span>
-            </button>
-
-            <button
-              type="button"
               data-testid="notes-tab-folders"
               onClick={() => setShowFolderStrip((v) => !v)}
-              className={`h-7 px-1.5 flex items-center justify-center gap-1 rounded-[5px] text-[11.5px] transition cursor-pointer min-w-0 ${
+              className={`h-7 px-2 flex items-center justify-center gap-1.5 rounded-[5px] text-[11.5px] transition cursor-pointer min-w-0 ${
                 selectedFolder !== 'all' || showFolderStrip
                   ? 'bg-white dark:bg-[#2E2E2C] text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-2xs'
                   : 'text-[#6B6B66] dark:text-[#8E8E8B] hover:text-[#191918] dark:hover:text-[#F0F0ED] font-medium'
