@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.26',
+    date: '26 Dic 2026 · 13:22',
+    title: 'Sección Notas libres desplegable en la barra lateral de Notas',
+    isLatest: true,
+    features: [
+      'Convertir Notas libres en sección desplegable con flecha giratoria, contador y tooltip consistente con Fijadas y Planificación',
+    ],
+  },
+  {
     version: '1.79.25',
     date: '26 Dic 2026 · 13:15',
     title: 'Eliminar botón Inicio y dejar Carpetas independiente en Notas',
-    isLatest: true,
     features: [
       'Quitar el botón Inicio y el contenedor segmentado de la barra lateral de Notas, dejando Carpetas como botón desplegable independiente con flecha giratoria y chip de carpeta activa',
     ],

@@ -3531,15 +3531,37 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                           </div>
                         ) : null;
 
+                    const isFreeNotesOpen = pagesExpanded || isFiltering;
                     const freeNotesSectionBlock =
                       showNotesCat &&
                       (!isHierarchyBooleanSearch ||
                         hierarchicalGroups.freeNotesTree.length > 0) ? (
                           <div className="space-y-1 pt-1">
-                            <div className="px-2 py-1 flex items-center justify-between">
-                              <span className="text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78]">
-                                Notas libres
-                              </span>
+                            <div className="px-1.5 py-0.5 flex items-center justify-between gap-1">
+                              <button
+                                type="button"
+                                data-testid="notes-free-section-toggle"
+                                aria-expanded={isFreeNotesOpen}
+                                onClick={() => setPagesExpanded((v) => !v)}
+                                title={
+                                  isFreeNotesOpen
+                                    ? 'Contraer notas libres'
+                                    : 'Desplegar notas libres'
+                                }
+                                className="flex-1 min-w-0 py-0.5 px-0.5 rounded-[5px] flex items-center justify-between text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78] hover:text-[#37352F] dark:hover:text-[#C8C8C3] hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition cursor-pointer"
+                              >
+                                <span className="inline-flex items-center gap-1">
+                                  <ChevronRight
+                                    className={`w-3 h-3 shrink-0 transition-transform duration-150 ${
+                                      isFreeNotesOpen ? 'rotate-90' : ''
+                                    }`}
+                                  />
+                                  <span>Notas libres</span>
+                                </span>
+                                <span className="text-[10px] opacity-70 mr-1">
+                                  {hierarchicalGroups.freeNotesTree.length}
+                                </span>
+                              </button>
                               <button
                                 type="button"
                                 onClick={() =>
@@ -3547,31 +3569,35 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                     folder: selectedFolder !== 'all' ? selectedFolder : 'General',
                                   })
                                 }
-                                className="w-4 h-4 rounded-[4px] text-[#8A8A84] hover:text-[#191918] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.08] flex items-center justify-center transition cursor-pointer"
+                                className="w-4 h-4 rounded-[4px] text-[#8A8A84] hover:text-[#191918] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.08] flex items-center justify-center transition cursor-pointer shrink-0"
                                 title="Nueva nota libre"
                               >
                                 <Plus className="w-3 h-3" />
                               </button>
                             </div>
-                            {hierarchicalGroups.freeNotesTree.length > 0 && (
-                              <div className="space-y-1">
-                                {hierarchicalGroups.freeNotesTree.map((node) => renderTreeRow(node))}
-                              </div>
-                            )}
-                            {!isHierarchyBooleanSearch && (
-                              <button
-                                type="button"
-                                data-testid="notes-tree-new-page-btn"
-                                onClick={() =>
-                                  onCreateNote(undefined, {
-                                    folder: selectedFolder !== 'all' ? selectedFolder : 'General',
-                                  })
-                                }
-                                className="w-full h-[28px] pl-7 pr-2 mt-1 flex items-center gap-2 rounded-[6px] text-[13px] text-[#8A8A84] dark:text-[#7D7C78] hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:text-[#37352F] dark:hover:text-[#D4D4D1] transition cursor-pointer"
-                              >
-                                <Plus className="w-3.5 h-3.5" />
-                                <span>Nueva página</span>
-                              </button>
+                            {isFreeNotesOpen && (
+                              <>
+                                {hierarchicalGroups.freeNotesTree.length > 0 && (
+                                  <div className="space-y-1">
+                                    {hierarchicalGroups.freeNotesTree.map((node) => renderTreeRow(node))}
+                                  </div>
+                                )}
+                                {!isHierarchyBooleanSearch && (
+                                  <button
+                                    type="button"
+                                    data-testid="notes-tree-new-page-btn"
+                                    onClick={() =>
+                                      onCreateNote(undefined, {
+                                        folder: selectedFolder !== 'all' ? selectedFolder : 'General',
+                                      })
+                                    }
+                                    className="w-full h-[28px] pl-7 pr-2 mt-1 flex items-center gap-2 rounded-[6px] text-[13px] text-[#8A8A84] dark:text-[#7D7C78] hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:text-[#37352F] dark:hover:text-[#D4D4D1] transition cursor-pointer"
+                                  >
+                                    <Plus className="w-3.5 h-3.5" />
+                                    <span>Nueva página</span>
+                                  </button>
+                                )}
+                              </>
                             )}
                           </div>
                         ) : null;
