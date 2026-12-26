@@ -816,6 +816,29 @@ export const GanttShortcutsExtension = Extension.create({
       'Control--': () => this.editor.commands.toggleStrike(),
       'Mod-Shift-s': () => this.editor.commands.toggleStrike(),
       'Control-.': () => toggleListPreservingIndent(this.editor, 'bulletList'),
+      Enter: () => {
+        const { $from } = this.editor.state.selection;
+        if ($from.depth >= 2) {
+          const grandParentName = $from.node(-1).type.name;
+          if (grandParentName === 'taskItem') {
+            const ok = this.editor.commands.splitListItem('taskItem');
+            if (ok) {
+              (this.editor.view.dom as HTMLElement & { __lastListEnterAt?: number }).__lastListEnterAt =
+                Date.now();
+            }
+            return ok;
+          }
+          if (grandParentName === 'listItem') {
+            const ok = this.editor.commands.splitListItem('listItem');
+            if (ok) {
+              (this.editor.view.dom as HTMLElement & { __lastListEnterAt?: number }).__lastListEnterAt =
+                Date.now();
+            }
+            return ok;
+          }
+        }
+        return false;
+      },
       Tab: () => {
         if (this.editor.isActive('table')) return false;
         if (this.editor.isActive('codeBlock')) {
@@ -911,6 +934,28 @@ export const GanttShortcutsExtension = Extension.create({
 
   addProseMirrorPlugins() {
     return [
+      new Plugin({
+        key: new PluginKey('preventDuplicateListEnterBeforeInput'),
+        props: {
+          handleDOMEvents: {
+            beforeinput: (view, event) => {
+              const inputEvent = event as InputEvent;
+              if (
+                inputEvent.inputType === 'insertParagraph' ||
+                inputEvent.inputType === 'insertLineBreak'
+              ) {
+                const lastAt =
+                  (view.dom as HTMLElement & { __lastListEnterAt?: number }).__lastListEnterAt ?? 0;
+                if (Date.now() - lastAt < 80) {
+                  event.preventDefault();
+                  return true;
+                }
+              }
+              return false;
+            },
+          },
+        },
+      }),
       new Plugin({
         key: new PluginKey('normalizeListInnerIndents'),
         appendTransaction: (transactions, _oldState, newState) => {

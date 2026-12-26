@@ -118,6 +118,8 @@ interface DraggableRowUnit {
   parentDepth: number;
   parentChildCount: number;
   indexInParent: number;
+  /** Optional inclusive end index in parentNode when multiple sibling blocks/items are selected */
+  selectedEndIndex?: number;
   top: number;
   bottom: number;
   height: number;
@@ -344,26 +346,82 @@ function collectInteractiveRows(
  * If the unit is an Outliner collapsible block parent (`paragraph`/`heading` with indented children),
  * returns the parent + all of its indented descendants so drag/move/duplicate act atomically.
  */
+function safeNodeAt(doc: ProseMirrorNode, pos: number): ProseMirrorNode | null {
+  if (pos < 0 || pos > doc.content.size) return null;
+  try {
+    return doc.nodeAt(pos);
+  } catch {
+    return null;
+  }
+}
+
 function resolveUnitSubtreeRange(
   doc: ProseMirrorNode,
   unit: DraggableRowUnit
 ): { from: number; to: number; nodes: ProseMirrorNode[] } {
   const layout = computeIndentCollapseLayout(doc);
+
+  if (unit.selectedEndIndex != null && unit.selectedEndIndex > unit.indexInParent) {
+    const parentNode = unit.parentDepth === 0 ? doc : safeNodeAt(doc, unit.parentFrom);
+    if (parentNode) {
+      const childBasePos = unit.parentDepth === 0 ? 0 : unit.parentFrom + 1;
+      const clampedEnd = Math.min(unit.selectedEndIndex, parentNode.childCount - 1);
+      let cursor = childBasePos;
+      let rangeFrom = unit.from;
+      let rangeTo = unit.to;
+      let lastNodePos = unit.from;
+      const nodes: ProseMirrorNode[] = [];
+      for (let i = 0; i < parentNode.childCount; i += 1) {
+        const ch = parentNode.child(i);
+        const chFrom = cursor;
+        const chTo = cursor + ch.nodeSize;
+        cursor = chTo;
+        if (i === unit.indexInParent) {
+          rangeFrom = chFrom;
+        }
+        if (i >= unit.indexInParent && i <= clampedEnd) {
+          nodes.push(ch);
+          lastNodePos = chFrom;
+          rangeTo = chTo;
+        }
+      }
+      if (unit.parentDepth === 0 && nodes.length > 0) {
+        const lastParentMatch = layout.parents.find(
+          (p) => p.pos === lastNodePos && p.kind === 'block'
+        );
+        if (lastParentMatch && lastParentMatch.childRanges.length > 0) {
+          for (const r of lastParentMatch.childRanges) {
+            if (r.from >= rangeTo) {
+              const extra = safeNodeAt(doc, r.from);
+              if (extra) {
+                nodes.push(extra);
+                rangeTo = r.to;
+              }
+            }
+          }
+        }
+      }
+      if (nodes.length > 0) {
+        return { from: rangeFrom, to: rangeTo, nodes };
+      }
+    }
+  }
+
   const parentMatch = layout.parents.find((p) => p.pos === unit.from && p.kind === 'block');
   if (parentMatch && parentMatch.childRanges.length > 0) {
     const endTo = parentMatch.childRanges[parentMatch.childRanges.length - 1].to;
     const nodes: ProseMirrorNode[] = [];
-    const head = doc.nodeAt(unit.from);
+    const head = safeNodeAt(doc, unit.from);
     if (head) nodes.push(head);
     for (const r of parentMatch.childRanges) {
-      const ch = doc.nodeAt(r.from);
+      const ch = safeNodeAt(doc, r.from);
       if (ch) nodes.push(ch);
     }
     if (nodes.length > 0) {
       return { from: unit.from, to: endTo, nodes };
     }
   }
-  const single = doc.nodeAt(unit.from);
+  const single = safeNodeAt(doc, unit.from);
   return { from: unit.from, to: unit.to, nodes: single ? [single] : [] };
 }
 
@@ -462,12 +520,14 @@ function executeMoveUnitToGap(
 
   const $parent = state.doc.resolve(fromUnit.parentFrom);
   const parentNode =
-    fromUnit.parentDepth === 0 ? state.doc : state.doc.nodeAt(fromUnit.parentFrom) || $parent.nodeAfter;
+    fromUnit.parentDepth === 0
+      ? state.doc
+      : safeNodeAt(state.doc, fromUnit.parentFrom) || $parent.nodeAfter;
 
   const isCollapsibleWrapper =
     parentNode &&
     ['bulletList', 'orderedList', 'taskList', 'callout'].includes(parentNode.type.name);
-  if (isCollapsibleWrapper && parentNode.childCount <= 1) {
+  if (isCollapsibleWrapper && subtree.nodes.length >= parentNode.childCount) {
     deleteFrom = fromUnit.parentFrom;
     deleteTo = fromUnit.parentTo;
   }
@@ -477,9 +537,11 @@ function executeMoveUnitToGap(
     (fromUnit.nodeType === 'listItem' || fromUnit.nodeType === 'taskItem') &&
     gap.wrapsAsList &&
     parentNode &&
-    subtree.nodes.length === 1
+    subtree.nodes.length >= 1
   ) {
-    nodesToInsert = [parentNode.type.create(parentNode.attrs, subtree.nodes[0])];
+    nodesToInsert = [
+      parentNode.type.create(parentNode.attrs, Fragment.fromArray(subtree.nodes)),
+    ];
   }
 
   const tr = state.tr;
@@ -497,14 +559,167 @@ function executeMoveUnitToGap(
   return true;
 }
 
+function promoteSingleItemListUnit(
+  doc: ProseMirrorNode,
+  unit: DraggableRowUnit
+): DraggableRowUnit {
+  if (
+    (unit.nodeType === 'listItem' || unit.nodeType === 'taskItem') &&
+    unit.parentDepth === 1 &&
+    unit.parentChildCount === 1
+  ) {
+    try {
+      const $parent = doc.resolve(Math.min(unit.parentFrom + 1, doc.content.size));
+      const listNode = safeNodeAt(doc, unit.parentFrom);
+      if (listNode) {
+        return {
+          ...unit,
+          uid: `${listNode.type.name}-${unit.parentFrom}-${unit.parentTo}`,
+          from: unit.parentFrom,
+          to: unit.parentTo,
+          depth: 1,
+          nodeType: listNode.type.name,
+          parentFrom: 0,
+          parentTo: doc.content.size,
+          parentDepth: 0,
+          parentChildCount: doc.childCount,
+          indexInParent: $parent.index(0),
+        };
+      }
+    } catch {
+      // fall back to original unit
+    }
+  }
+  return unit;
+}
+
+function resolveUnitFromSelection(editor: Editor): DraggableRowUnit | null {
+  try {
+    const { state } = editor;
+    const { $from, $to } = state.selection;
+    if ($from.depth < 1) return null;
+
+    if ($from.pos < $to.pos) {
+      const effectiveToPos =
+        $to.parentOffset === 0 && $to.pos > $from.pos
+          ? Math.max($from.pos, $to.pos - 1)
+          : $to.pos;
+      const $toEff = state.doc.resolve(effectiveToPos);
+      let containerDepth = $from.sharedDepth(effectiveToPos);
+      while (containerDepth > 0) {
+        const name = $from.node(containerDepth).type.name;
+        if (
+          name === 'bulletList' ||
+          name === 'orderedList' ||
+          name === 'taskList' ||
+          name === 'callout'
+        ) {
+          break;
+        }
+        containerDepth -= 1;
+      }
+
+      const startIdx = $from.index(containerDepth);
+      const endIdx = $toEff.index(containerDepth);
+      if (endIdx > startIdx) {
+        const parentNode = containerDepth === 0 ? state.doc : $from.node(containerDepth);
+        const parentFrom = containerDepth === 0 ? 0 : $from.before(containerDepth);
+        const parentTo =
+          containerDepth === 0 ? state.doc.content.size : $from.after(containerDepth);
+        const childBasePos = containerDepth === 0 ? 0 : parentFrom + 1;
+        let firstFrom = childBasePos;
+        for (let i = 0; i < startIdx; i += 1) {
+          firstFrom += parentNode.child(i).nodeSize;
+        }
+        const firstNode = parentNode.child(startIdx);
+        return {
+          uid: `sel-${containerDepth}-${startIdx}-${endIdx}`,
+          from: firstFrom,
+          to: firstFrom + firstNode.nodeSize,
+          depth: containerDepth + 1,
+          nodeType: firstNode.type.name,
+          parentFrom,
+          parentTo,
+          parentDepth: containerDepth,
+          parentChildCount: parentNode.childCount,
+          indexInParent: startIdx,
+          selectedEndIndex: endIdx,
+          top: 0,
+          bottom: 0,
+          height: 24,
+          rowLeft: 0,
+        };
+      }
+    }
+
+    let targetDepth = 1;
+    for (let d = $from.depth; d >= 1; d -= 1) {
+      const name = $from.node(d).type.name;
+      if (name === 'listItem' || name === 'taskItem') {
+        targetDepth = d;
+        break;
+      }
+      if (d > 1 && $from.node(d - 1).type.name === 'callout') {
+        targetDepth = d;
+        break;
+      }
+    }
+
+    const node = $from.node(targetDepth);
+    const parentDepth = targetDepth - 1;
+    const parentNode = parentDepth === 0 ? state.doc : $from.node(parentDepth);
+    const from = $from.before(targetDepth);
+    const to = $from.after(targetDepth);
+    const parentFrom = parentDepth === 0 ? 0 : $from.before(parentDepth);
+    const parentTo = parentDepth === 0 ? state.doc.content.size : $from.after(parentDepth);
+    const indexInParent = $from.index(parentDepth);
+
+    return promoteSingleItemListUnit(state.doc, {
+      uid: `${node.type.name}-${from}-${to}`,
+      from,
+      to,
+      depth: targetDepth,
+      nodeType: node.type.name,
+      parentFrom,
+      parentTo,
+      parentDepth,
+      parentChildCount: parentNode.childCount,
+      indexInParent,
+      top: 0,
+      bottom: 0,
+      height: 24,
+      rowLeft: 0,
+    });
+  } catch {
+    return null;
+  }
+}
+
+function resolveMoveUnitCapabilities(
+  doc: ProseMirrorNode,
+  rawUnit: DraggableRowUnit
+): { canMoveUp: boolean; canMoveDown: boolean } {
+  const unit = promoteSingleItemListUnit(doc, rawUnit);
+  const parentNode =
+    unit.parentDepth === 0 ? doc : safeNodeAt(doc, unit.parentFrom);
+  if (!parentNode) return { canMoveUp: false, canMoveDown: false };
+  const subtree = resolveUnitSubtreeRange(doc, unit);
+  const spanCount = Math.max(1, subtree.nodes.length);
+  return {
+    canMoveUp: unit.indexInParent > 0,
+    canMoveDown: unit.indexInParent + spanCount < parentNode.childCount,
+  };
+}
+
 function swapWithSiblingUnit(
   editor: Editor,
-  unit: DraggableRowUnit,
+  rawUnit: DraggableRowUnit,
   direction: 'up' | 'down'
 ): boolean {
   const { state, view } = editor;
+  const unit = promoteSingleItemListUnit(state.doc, rawUnit);
   const parentNode =
-    unit.parentDepth === 0 ? state.doc : state.doc.nodeAt(unit.parentFrom);
+    unit.parentDepth === 0 ? state.doc : safeNodeAt(state.doc, unit.parentFrom);
   if (!parentNode) return false;
 
   const subtree = resolveUnitSubtreeRange(state.doc, unit);
@@ -521,15 +736,56 @@ function swapWithSiblingUnit(
     targetPos += parentNode.child(i).nodeSize;
   }
   const siblingNode = parentNode.child(targetIndex);
-  const insertPos = direction === 'up' ? targetPos : targetPos + siblingNode.nodeSize;
+  let insertPos = direction === 'up' ? targetPos : targetPos + siblingNode.nodeSize;
+
+  if (unit.parentDepth === 0) {
+    const layout = computeIndentCollapseLayout(state.doc);
+    if (direction === 'down') {
+      const siblingParent = layout.parents.find(
+        (p) => p.kind === 'block' && p.pos === targetPos && p.childRanges.length > 0
+      );
+      if (siblingParent) {
+        insertPos = siblingParent.childRanges[siblingParent.childRanges.length - 1].to;
+      }
+    } else {
+      const movingIndent = Number(subtree.nodes[0]?.attrs?.indent || 0);
+      const enclosingParent = layout.parents.find(
+        (p) =>
+          p.kind === 'block' &&
+          p.childRanges.some((r) => r.from === targetPos)
+      );
+      if (enclosingParent) {
+        const enclosingNode = safeNodeAt(state.doc, enclosingParent.pos);
+        const enclosingIndent = Number(enclosingNode?.attrs?.indent || 0);
+        if (movingIndent <= enclosingIndent) {
+          insertPos = enclosingParent.pos;
+        }
+      }
+    }
+  }
 
   const tr = state.tr;
+  const insertedFrag = Fragment.fromArray(subtree.nodes);
   tr.delete(subtree.from, subtree.to);
   const mappedPos = tr.mapping.map(insertPos);
-  tr.insert(mappedPos, Fragment.fromArray(subtree.nodes));
+  tr.insert(mappedPos, insertedFrag);
   try {
-    const safePos = Math.min(mappedPos + 1, tr.doc.content.size);
-    tr.setSelection(TextSelection.near(tr.doc.resolve(safePos)));
+    if (unit.selectedEndIndex != null && unit.selectedEndIndex > unit.indexInParent) {
+      const startSel = TextSelection.near(
+        tr.doc.resolve(Math.max(1, Math.min(mappedPos + 1, tr.doc.content.size))),
+        1
+      );
+      const endSel = TextSelection.near(
+        tr.doc.resolve(
+          Math.max(1, Math.min(mappedPos + insertedFrag.size - 1, tr.doc.content.size))
+        ),
+        -1
+      );
+      tr.setSelection(TextSelection.create(tr.doc, startSel.from, endSel.to));
+    } else {
+      const safePos = Math.max(1, Math.min(mappedPos + 1, tr.doc.content.size));
+      tr.setSelection(TextSelection.near(tr.doc.resolve(safePos)));
+    }
   } catch {
     // ignore
   }
@@ -1101,6 +1357,16 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         }
       }, 120);
       syncInlineTriggerAndBubble(ed);
+      setHoveredUnit((prev) =>
+        prev && (prev.from > ed.state.doc.content.size || prev.to > ed.state.doc.content.size)
+          ? null
+          : prev
+      );
+      setActionMenuUnit((prev) =>
+        prev && (prev.from > ed.state.doc.content.size || prev.to > ed.state.doc.content.size)
+          ? null
+          : prev
+      );
       setRenderTick((t) => t + 1);
       onSearchMatchCountChangeRef.current?.(getSearchHighlightMatchCount(ed));
     },
@@ -1109,6 +1375,16 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     },
     onSelectionUpdate: ({ editor: ed }) => {
       syncInlineTriggerAndBubble(ed);
+      setHoveredUnit((prev) =>
+        prev && (prev.from > ed.state.doc.content.size || prev.to > ed.state.doc.content.size)
+          ? null
+          : prev
+      );
+      setActionMenuUnit((prev) =>
+        prev && (prev.from > ed.state.doc.content.size || prev.to > ed.state.doc.content.size)
+          ? null
+          : prev
+      );
       setRenderTick((t) => t + 1);
     },
   });
@@ -1405,9 +1681,20 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     const pmEl = canvas?.querySelector<HTMLElement>('.ProseMirror');
     if (!canvas || !pmEl) return;
 
+    const selUnit = resolveUnitFromSelection(editor);
+    const dragUnit =
+      selUnit &&
+      selUnit.selectedEndIndex != null &&
+      selUnit.parentDepth === unit.parentDepth &&
+      selUnit.parentFrom === unit.parentFrom &&
+      unit.indexInParent >= selUnit.indexInParent &&
+      unit.indexInParent <= selUnit.selectedEndIndex
+        ? { ...unit, ...selUnit, top: unit.top, bottom: unit.bottom, height: unit.height, rowLeft: unit.rowLeft }
+        : unit;
+
     const canvasRect = canvas.getBoundingClientRect();
     const rowsSnapshot = collectInteractiveRows(editor, pmEl, canvasRect);
-    const dropGaps = collectDropGapsForUnit(editor, unit, rowsSnapshot, canvasRect);
+    const dropGaps = collectDropGapsForUnit(editor, dragUnit, rowsSnapshot, canvasRect);
 
     const startX = e.clientX;
     const startY = e.clientY;
@@ -1458,7 +1745,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         return;
       }
       if (latestGap) {
-        executeMoveUnitToGap(editor, unit, latestGap);
+        executeMoveUnitToGap(editor, dragUnit, latestGap);
       }
     };
 
@@ -1527,13 +1814,14 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
   const handleDeleteUnit = (unit: DraggableRowUnit) => {
     if (!editor) return;
     const { doc } = editor.state;
-    const parentNode = unit.parentDepth === 0 ? doc : doc.nodeAt(unit.parentFrom);
-    if (unit.depth === 1 && doc.childCount <= 1) {
+    const subtree = resolveUnitSubtreeRange(doc, unit);
+    const parentNode = unit.parentDepth === 0 ? doc : safeNodeAt(doc, unit.parentFrom);
+    if (unit.parentDepth === 0 && subtree.nodes.length >= doc.childCount) {
       editor.chain().focus().clearContent(true).run();
     } else if (
       parentNode &&
       ['bulletList', 'orderedList', 'taskList', 'callout'].includes(parentNode.type.name) &&
-      parentNode.childCount <= 1
+      subtree.nodes.length >= parentNode.childCount
     ) {
       if (unit.parentDepth === 1 && doc.childCount <= 1) {
         editor.chain().focus().clearContent(true).run();
@@ -1541,7 +1829,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         editor.chain().focus().deleteRange({ from: unit.parentFrom, to: unit.parentTo }).run();
       }
     } else {
-      editor.chain().focus().deleteRange({ from: unit.from, to: unit.to }).run();
+      editor.chain().focus().deleteRange({ from: subtree.from, to: subtree.to }).run();
     }
     setActionMenuUnit(null);
     setHoveredUnit(null);
@@ -1802,40 +2090,49 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
                     );
                   })()}
                   <div className="my-1 border-t border-[#EAEAE5] dark:border-zinc-800" />
-                  <button
-                    type="button"
-                    disabled={hoveredUnit.indexInParent === 0}
-                    onClick={() => {
-                      swapWithSiblingUnit(editor, hoveredUnit, 'up');
-                      setActionMenuUnit(null);
-                      setBlockMenuSub(null);
-                    }}
-                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[6px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 disabled:opacity-35 cursor-pointer"
-                  >
-                    <ArrowUp className="w-3.5 h-3.5" />
-                    <span>
-                      {hoveredUnit.nodeType === 'listItem' || hoveredUnit.nodeType === 'taskItem'
-                        ? 'Subir elemento'
-                        : 'Subir bloque'}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={hoveredUnit.indexInParent >= hoveredUnit.parentChildCount - 1}
-                    onClick={() => {
-                      swapWithSiblingUnit(editor, hoveredUnit, 'down');
-                      setActionMenuUnit(null);
-                      setBlockMenuSub(null);
-                    }}
-                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[6px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 disabled:opacity-35 cursor-pointer"
-                  >
-                    <ArrowDown className="w-3.5 h-3.5" />
-                    <span>
-                      {hoveredUnit.nodeType === 'listItem' || hoveredUnit.nodeType === 'taskItem'
-                        ? 'Bajar elemento'
-                        : 'Bajar bloque'}
-                    </span>
-                  </button>
+                  {(() => {
+                    const moveCaps = resolveMoveUnitCapabilities(editor.state.doc, hoveredUnit);
+                    return (
+                      <>
+                        <button
+                          type="button"
+                          disabled={!moveCaps.canMoveUp}
+                          onClick={() => {
+                            swapWithSiblingUnit(editor, hoveredUnit, 'up');
+                            setActionMenuUnit(null);
+                            setBlockMenuSub(null);
+                            setHoveredUnit(null);
+                          }}
+                          className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[6px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 disabled:opacity-35 cursor-pointer"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                          <span>
+                            {hoveredUnit.nodeType === 'listItem' || hoveredUnit.nodeType === 'taskItem'
+                              ? 'Subir elemento'
+                              : 'Subir bloque'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!moveCaps.canMoveDown}
+                          onClick={() => {
+                            swapWithSiblingUnit(editor, hoveredUnit, 'down');
+                            setActionMenuUnit(null);
+                            setBlockMenuSub(null);
+                            setHoveredUnit(null);
+                          }}
+                          className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[6px] hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 disabled:opacity-35 cursor-pointer"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                          <span>
+                            {hoveredUnit.nodeType === 'listItem' || hoveredUnit.nodeType === 'taskItem'
+                              ? 'Bajar elemento'
+                              : 'Bajar bloque'}
+                          </span>
+                        </button>
+                      </>
+                    );
+                  })()}
                   <button
                     type="button"
                     onClick={() => {
@@ -2141,18 +2438,37 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
             onChangeLinkDraftUrl={setLinkDraftUrl}
             onApplyLink={applyOrClearLink}
             onCopySelection={handleCopyCurrentSelection}
-            blockActions={
-              hoveredUnit
-                ? {
-                    canMoveUp: hoveredUnit.indexInParent > 0,
-                    canMoveDown: hoveredUnit.indexInParent < hoveredUnit.parentChildCount - 1,
-                    onMoveUp: () => swapWithSiblingUnit(editor, hoveredUnit, 'up'),
-                    onMoveDown: () => swapWithSiblingUnit(editor, hoveredUnit, 'down'),
-                    onDuplicate: () => handleDuplicateUnit(hoveredUnit),
-                    onDelete: () => handleDeleteUnit(hoveredUnit),
-                  }
-                : undefined
-            }
+            blockActions={(() => {
+              const activeUnit = resolveUnitFromSelection(editor) || hoveredUnit;
+              if (!activeUnit) return undefined;
+              const moveCaps = resolveMoveUnitCapabilities(editor.state.doc, activeUnit);
+              return {
+                canMoveUp: moveCaps.canMoveUp,
+                canMoveDown: moveCaps.canMoveDown,
+                onMoveUp: () => {
+                  const latestUnit = resolveUnitFromSelection(editor) || activeUnit;
+                  swapWithSiblingUnit(editor, latestUnit, 'up');
+                  setHoveredUnit(null);
+                  setBubbleCoords(null);
+                },
+                onMoveDown: () => {
+                  const latestUnit = resolveUnitFromSelection(editor) || activeUnit;
+                  swapWithSiblingUnit(editor, latestUnit, 'down');
+                  setHoveredUnit(null);
+                  setBubbleCoords(null);
+                },
+                onDuplicate: () => {
+                  const latestUnit = resolveUnitFromSelection(editor) || activeUnit;
+                  handleDuplicateUnit(latestUnit);
+                  setBubbleCoords(null);
+                },
+                onDelete: () => {
+                  const latestUnit = resolveUnitFromSelection(editor) || activeUnit;
+                  handleDeleteUnit(latestUnit);
+                  setBubbleCoords(null);
+                },
+              };
+            })()}
           />
         )}
 
