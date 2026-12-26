@@ -8412,11 +8412,15 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 : {}),
                               ...rowShiftStyle,
                             }}
-                            className={`group/release relative z-20 flex items-stretch shrink-0 text-xs font-bold cursor-pointer py-[3px] px-1 bg-transparent ${rowShiftClass}`}
+                            className={`group/release relative z-20 flex items-stretch shrink-0 text-xs font-bold cursor-pointer py-[3px] ${
+                              viewFormat === 'table' ? 'px-0' : 'px-1'
+                            } bg-transparent ${rowShiftClass}`}
                           >
                             {/* Rounded Release Card matching Notas hierarchy card style (overflow-clip preserves sticky left-0) */}
                             <div
-                              className={`flex items-stretch flex-1 min-w-0 rounded-[6px] overflow-clip border shadow-[0_1px_2px_rgba(0,0,0,0.05)] ${
+                              className={`flex items-stretch flex-1 min-w-0 overflow-clip shadow-[0_1px_2px_rgba(0,0,0,0.05)] ${
+                                viewFormat === 'table' ? 'border-y rounded-none' : 'rounded-[6px] border'
+                              } ${
                                 isCompactHierarchyStyle
                                   ? isReleaseSelected
                                     ? 'bg-indigo-50 text-indigo-950 border-indigo-300 dark:bg-indigo-950/60 dark:text-indigo-100 dark:border-indigo-700'

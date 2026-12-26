@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.6',
+    date: '26 Dic 2026 · 01:05',
+    title: 'Alinear a x=0 la fila de Release en vista Tabla para eliminar el desplazamiento de 5px',
+    isLatest: true,
+    features: [
+      'Quitar padding horizontal (px-1) y borde izquierdo en las filas de Release cuando viewFormat es table para que sticky left-0 coincida exactamente con Proyectos y Tareas sin moverse al iniciar el scroll',
+    ],
+  },
+  {
     version: '1.79.5',
     date: '26 Dic 2026 · 01:03',
     title: 'Permitir redimensionar libremente la columna Elemento en vista Tabla',
-    isLatest: true,
     features: [
       'Usar unifiedColWidths.name (340px por defecto, redimensionable 180-680px) en vista Tabla sin forzar fullNameColumnWidth',
       'inicializar el drag desde nameColumnWidth y recortar títulos largos sin pisar las columnas vecinas',
