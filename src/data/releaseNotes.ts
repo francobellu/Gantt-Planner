@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.15',
+    date: '26 Dic 2026 · 01:44',
+    title: 'Eliminar botones redundantes Tabla y Gantt de la cabecera de LinkedEntityNotePane',
+    isLatest: true,
+    features: [
+      'Quitar los botones duplicados Tabla y Gantt del panel derecho de notas en el Workspace Unificado (ya presentes en la toolbar principal), dejando solo la acción de copiar Markdown',
+    ],
+  },
+  {
     version: '1.79.14',
     date: '26 Dic 2026 · 01:31',
     title: 'Añadir botón Planif. en Notas para mostrar u ocultar notas de elementos de planificación',
-    isLatest: true,
     features: [
       'Añadir toggle compacto Planif. en la cabecera de NotionNotesSidebar cuando la página Notas está en modo freeNotesOnly para incluir u ocultar las notas vinculadas a Releases, Proyectos y Tareas junto a las Notas libres',
     ],

@@ -5,9 +5,7 @@ import {
   Copy,
   FileText,
   FolderKanban,
-  GanttChart,
   Rocket,
-  Table2,
 } from 'lucide-react';
 import type {
   FreeNote,
@@ -227,30 +225,6 @@ export const LinkedEntityNotePane: React.FC<LinkedEntityNotePaneProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {onSwitchViewFormat && (
-            <>
-              <button
-                type="button"
-                data-testid="workspace-notes-jump-table"
-                onClick={() => onSwitchViewFormat('table')}
-                className="h-6 px-2 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-[#0C0C09] dark:hover:border-zinc-500 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition"
-                title="Ver en Tabla completa"
-              >
-                <Table2 className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
-                <span>Tabla</span>
-              </button>
-              <button
-                type="button"
-                data-testid="workspace-notes-jump-gantt"
-                onClick={() => onSwitchViewFormat('gantt')}
-                className="h-6 px-2 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-[#0C0C09] dark:hover:border-zinc-500 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition"
-                title="Ver en Diagrama Gantt"
-              >
-                <GanttChart className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
-                <span>Gantt</span>
-              </button>
-            </>
-          )}
           {activeNote && (
             <button
               type="button"
