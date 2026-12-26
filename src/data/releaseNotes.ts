@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.5',
+    date: '26 Dic 2026 · 01:03',
+    title: 'Permitir redimensionar libremente la columna Elemento en vista Tabla',
+    isLatest: true,
+    features: [
+      'Usar unifiedColWidths.name (340px por defecto, redimensionable 180-680px) en vista Tabla sin forzar fullNameColumnWidth',
+      'inicializar el drag desde nameColumnWidth y recortar títulos largos sin pisar las columnas vecinas',
+    ],
+  },
+  {
     version: '1.79.4',
     date: '26 Dic 2026 · 01:00',
     title: 'Corregir scroll horizontal y sticky de filas Release en vista Tabla',
-    isLatest: true,
     features: [
       'Cambiar overflow-hidden por overflow-clip en las filas de Release para que la columna Elemento permanezca fija (sticky left-0) igual que Proyectos y Tareas al hacer scroll horizontal',
       'unificar scroll X/Y en tableRootRef en modo Tabla para mantener la barra horizontal siempre visible en pantalla',

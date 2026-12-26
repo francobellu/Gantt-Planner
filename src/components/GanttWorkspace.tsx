@@ -2244,7 +2244,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     e.preventDefault();
     e.stopPropagation();
     const startX = e.clientX;
-    const startW = unifiedColWidths[colKey] ?? 120;
+    const startW = colKey === 'name' ? nameColumnWidth : unifiedColWidths[colKey] ?? 120;
     const onMove = (ev: MouseEvent) => {
       setUnifiedColumnWidth(colKey, startW + (ev.clientX - startX));
     };
@@ -3624,11 +3624,11 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   const nameColumnWidth = useMemo(() => {
     const baseW = unifiedColWidths.name ?? 340;
     if (viewFormat === 'table') {
-      return multilineInTable ? baseW : Math.max(baseW, fullNameColumnWidth);
+      return baseW;
     }
     const extraSplitPx = Math.max(0, splitWidth - DEFAULT_SPLIT_WIDTH);
     return Math.max(baseW, Math.min(fullNameColumnWidth, baseNameColumnWidth + extraSplitPx));
-  }, [unifiedColWidths.name, viewFormat, multilineInTable, baseNameColumnWidth, fullNameColumnWidth, splitWidth]);
+  }, [unifiedColWidths.name, viewFormat, baseNameColumnWidth, fullNameColumnWidth, splitWidth]);
 
   // Apply the user's configured character truncation limit in Cronograma, never in Tabla
   const displayTruncateLimit =
@@ -8122,7 +8122,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                         autoFitUnifiedColumn('name', collectColumnSampleTexts('name'));
                       }}
                       title="Arrastra para redimensionar · Doble clic para auto-ajustar"
-                      className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-indigo-500/70 transition-colors"
+                      className="absolute right-0 top-0 bottom-0 w-2 cursor-col-resize hover:bg-indigo-500/80 transition-colors"
                     />
                   </div>
 
@@ -8719,7 +8719,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                             >
                               <ProjectRowHeader
                                 className={`flex-1 min-w-0 ${
-                                  isProjectNameExpanded || viewFormat === 'table' ? '' : 'overflow-hidden'
+                                  isProjectNameExpanded ? '' : 'overflow-hidden'
                                 }`}
                               multiSelectSlot={
                                 isProjectMultiSelected ? (
@@ -9446,8 +9446,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 <TaskRowHeader
                                   className={`flex-1 min-w-0 ${
                                     focusedTaskInputId === item.id ||
-                                    hoveredNameId === item.id ||
-                                    viewFormat === 'table'
+                                    hoveredNameId === item.id
                                       ? ''
                                       : 'overflow-hidden'
                                   }`}
