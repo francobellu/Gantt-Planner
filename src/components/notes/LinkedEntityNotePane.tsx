@@ -1,8 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import type { Editor } from '@tiptap/react';
 import {
-  Check,
-  Copy,
   FileText,
   FolderKanban,
   Rocket,
@@ -16,7 +14,6 @@ import type {
 } from '../../types/notes';
 import {
   buildLinkedNoteLookupMap,
-  noteHtmlToMarkdown,
   resolveLinkedNoteForEntity,
 } from '../../utils/notesEngine';
 import { parseBooleanSearchQuery } from '../../utils/universalSearchEngine';
@@ -66,7 +63,6 @@ export const LinkedEntityNotePane: React.FC<LinkedEntityNotePaneProps> = ({
   onSwitchViewFormat,
 }) => {
   const editorRef = useRef<Editor | null>(null);
-  const [copied, setCopied] = useState(false);
 
   const noteLookup = useMemo(() => buildLinkedNoteLookupMap(notes), [notes]);
 
@@ -148,18 +144,6 @@ export const LinkedEntityNotePane: React.FC<LinkedEntityNotePaneProps> = ({
     return parseBooleanSearchQuery(searchQuery).positiveTerms;
   }, [searchQuery]);
 
-  const handleCopyMarkdown = async () => {
-    if (!activeNote || typeof navigator === 'undefined' || !navigator.clipboard) return;
-    try {
-      const md = noteHtmlToMarkdown(activeNote.title, activeNote.contentHtml);
-      await navigator.clipboard.writeText(md);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // ignore clipboard errors
-    }
-  };
-
   const handleOpenSubNote = (noteId: string) => {
     const targetNote = notes.find((n) => n.id === noteId);
     if (targetNote?.linkedEntity && onSelectEntity) {
@@ -222,24 +206,6 @@ export const LinkedEntityNotePane: React.FC<LinkedEntityNotePaneProps> = ({
               </span>
             </React.Fragment>
           ))}
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          {activeNote && (
-            <button
-              type="button"
-              onClick={handleCopyMarkdown}
-              className="h-6 px-2 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-[#0C0C09] dark:hover:border-zinc-500 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition"
-              title="Copiar nota en Markdown"
-            >
-              {copied ? (
-                <Check className="w-3 h-3 text-emerald-600" />
-              ) : (
-                <Copy className="w-3 h-3 text-[#6B6B66] dark:text-zinc-400" />
-              )}
-              <span>{copied ? 'Copiado' : 'MD'}</span>
-            </button>
-          )}
         </div>
       </div>
 

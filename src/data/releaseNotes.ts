@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.16',
+    date: '26 Dic 2026 · 01:45',
+    title: 'Eliminar botón MD de la cabecera de LinkedEntityNotePane',
+    isLatest: true,
+    features: [
+      'Dejar la cabecera del panel derecho de notas en el Workspace Unificado únicamente con el breadcrumb jerárquico, eliminando también el botón de copiar Markdown',
+    ],
+  },
+  {
     version: '1.79.15',
     date: '26 Dic 2026 · 01:44',
     title: 'Eliminar botones redundantes Tabla y Gantt de la cabecera de LinkedEntityNotePane',
-    isLatest: true,
     features: [
       'Quitar los botones duplicados Tabla y Gantt del panel derecho de notas en el Workspace Unificado (ya presentes en la toolbar principal), dejando solo la acción de copiar Markdown',
     ],
