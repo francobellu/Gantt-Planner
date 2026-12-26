@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.22',
+    date: '26 Dic 2026 · 12:54',
+    title: 'Gestión de carpetas en Notas y corrección del botón Colapsar',
+    isLatest: true,
+    features: [
+      'Añadir creación, edición y borrado de carpetas personalizadas en Notas con persistencia local',
+      'corregir transacción TipTap en setAllIndentCollapsed para que el botón Colapsar/Expandir cambie su icono y tooltip sin errores y soporte bloques details',
+    ],
+  },
+  {
     version: '1.79.21',
     date: '26 Dic 2026 · 12:47',
     title: 'Eliminar botón duplicado Modo foco en Notas',
-    isLatest: true,
     features: [
       'Quitar botón redundante Modo foco de la barra superior de FreeNotesPage y añadir tooltip explicativo al selector de carpeta de la nota',
     ],

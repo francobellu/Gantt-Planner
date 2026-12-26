@@ -182,6 +182,9 @@ export interface NotionNotesSidebarProps {
   selectedFolder: string;
   onChangeSelectedFolder: (folder: string) => void;
   foldersList: string[];
+  onCreateFolder?: (name: string) => void;
+  onRenameFolder?: (oldName: string, newName: string) => void;
+  onDeleteFolder?: (name: string) => void;
   onSelectNote: (id: string) => void;
   onCreateNote: (
     template?: FreeNoteTemplate,
@@ -273,6 +276,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   selectedFolder,
   onChangeSelectedFolder,
   foldersList,
+  onCreateFolder,
+  onRenameFolder,
+  onDeleteFolder,
   onSelectNote,
   onCreateNote,
   onCreateSubpage,
@@ -308,6 +314,10 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
 }) => {
   const [quickTab, setQuickTab] = useState<QuickTab>('all');
   const [showFolderStrip, setShowFolderStrip] = useState<boolean>(selectedFolder !== 'all');
+  const [addingFolder, setAddingFolder] = useState(false);
+  const [newFolderDraft, setNewFolderDraft] = useState('');
+  const [renamingFolder, setRenamingFolder] = useState<string | null>(null);
+  const [renameFolderDraft, setRenameFolderDraft] = useState('');
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [favoritesExpanded, setFavoritesExpanded] = useState(
     !(hideTopModeControls && organizationMode === 'hierarchy')
@@ -2173,12 +2183,16 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           </button>
         </div>
 
-        {/* Collapsible Folder Filter Strip */}
+        {/* Collapsible Folder Filter Strip (with inline create / rename / delete) */}
         {showFolderStrip && (
-          <div className="px-2.5 pb-2 flex items-center gap-1 flex-wrap shrink-0">
+          <div
+            data-testid="notes-folders-strip"
+            className="px-2.5 pb-2 flex items-center gap-1 flex-wrap shrink-0"
+          >
             <button
               type="button"
               onClick={() => onChangeSelectedFolder('all')}
+              title="Mostrar notas de todas las carpetas"
               className={`px-2 py-0.5 rounded-[5px] text-[11px] font-medium transition cursor-pointer ${
                 selectedFolder === 'all'
                   ? 'bg-[#191918] dark:bg-[#ECECE9] text-white dark:text-[#191918]'
@@ -2187,22 +2201,142 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
             >
               Todas
             </button>
-            {foldersList.map((folder) => (
-              <button
-                key={folder}
-                type="button"
-                onClick={() =>
-                  onChangeSelectedFolder(selectedFolder === folder ? 'all' : folder)
-                }
-                className={`px-2 py-0.5 rounded-[5px] text-[11px] font-medium transition cursor-pointer ${
-                  selectedFolder === folder
-                    ? 'bg-[#191918] dark:bg-[#ECECE9] text-white dark:text-[#191918]'
-                    : 'text-[#6B6B66] dark:text-[#989792] hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
-                }`}
-              >
-                {folder}
-              </button>
-            ))}
+            {foldersList.map((folder) => {
+              const isRenamingThis = renamingFolder === folder;
+              const isSelected = selectedFolder === folder;
+              const canEdit = folder !== 'General' && Boolean(onRenameFolder || onDeleteFolder);
+
+              if (isRenamingThis) {
+                return (
+                  <input
+                    key={folder}
+                    type="text"
+                    autoFocus
+                    data-testid={`notes-folder-rename-input-${folder}`}
+                    value={renameFolderDraft}
+                    onChange={(e) => setRenameFolderDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (renameFolderDraft.trim()) {
+                          onRenameFolder?.(folder, renameFolderDraft);
+                        }
+                        setRenamingFolder(null);
+                      } else if (e.key === 'Escape') {
+                        setRenamingFolder(null);
+                      }
+                    }}
+                    onBlur={() => {
+                      if (renameFolderDraft.trim() && renameFolderDraft.trim() !== folder) {
+                        onRenameFolder?.(folder, renameFolderDraft);
+                      }
+                      setRenamingFolder(null);
+                    }}
+                    className="w-24 px-1.5 py-0.5 rounded-[5px] text-[11px] bg-white dark:bg-zinc-900 border border-indigo-400 text-[#191918] dark:text-zinc-100 focus:outline-none"
+                  />
+                );
+              }
+
+              return (
+                <div
+                  key={folder}
+                  className={`group/folder inline-flex items-center rounded-[5px] transition ${
+                    isSelected
+                      ? 'bg-[#191918] dark:bg-[#ECECE9] text-white dark:text-[#191918]'
+                      : 'text-[#6B6B66] dark:text-[#989792] hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onChangeSelectedFolder(isSelected ? 'all' : folder)}
+                    title={`Filtrar por carpeta "${folder}"`}
+                    className="px-2 py-0.5 text-[11px] font-medium cursor-pointer"
+                  >
+                    {folder}
+                  </button>
+                  {canEdit && (
+                    <span className="hidden group-hover/folder:inline-flex items-center pr-1 gap-0.5">
+                      {onRenameFolder && (
+                        <button
+                          type="button"
+                          data-testid={`notes-folder-edit-btn-${folder}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setRenamingFolder(folder);
+                            setRenameFolderDraft(folder);
+                          }}
+                          title={`Renombrar carpeta "${folder}"`}
+                          className="p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/15 cursor-pointer"
+                        >
+                          <Pencil className="w-2.5 h-2.5" />
+                        </button>
+                      )}
+                      {onDeleteFolder && (
+                        <button
+                          type="button"
+                          data-testid={`notes-folder-delete-btn-${folder}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteFolder(folder);
+                          }}
+                          title={`Eliminar carpeta "${folder}" (sus notas pasan a General)`}
+                          className="p-0.5 rounded hover:bg-red-500/20 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                        >
+                          <Trash2 className="w-2.5 h-2.5" />
+                        </button>
+                      )}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+            {onCreateFolder && (
+              addingFolder ? (
+                <input
+                  type="text"
+                  autoFocus
+                  data-testid="notes-folder-create-input"
+                  placeholder="Nueva carpeta..."
+                  value={newFolderDraft}
+                  onChange={(e) => setNewFolderDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      if (newFolderDraft.trim()) {
+                        onCreateFolder(newFolderDraft);
+                      }
+                      setNewFolderDraft('');
+                      setAddingFolder(false);
+                    } else if (e.key === 'Escape') {
+                      setNewFolderDraft('');
+                      setAddingFolder(false);
+                    }
+                  }}
+                  onBlur={() => {
+                    if (newFolderDraft.trim()) {
+                      onCreateFolder(newFolderDraft);
+                    }
+                    setNewFolderDraft('');
+                    setAddingFolder(false);
+                  }}
+                  className="w-28 px-1.5 py-0.5 rounded-[5px] text-[11px] bg-white dark:bg-zinc-900 border border-indigo-400 text-[#191918] dark:text-zinc-100 focus:outline-none"
+                />
+              ) : (
+                <button
+                  type="button"
+                  data-testid="notes-folder-add-btn"
+                  onClick={() => {
+                    setAddingFolder(true);
+                    setNewFolderDraft('');
+                  }}
+                  title="Crear nueva carpeta"
+                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] text-[11px] font-medium text-[#8A8A84] hover:text-[#191918] dark:hover:text-zinc-100 hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Nueva</span>
+                </button>
+              )
+            )}
           </div>
         )}
         </>

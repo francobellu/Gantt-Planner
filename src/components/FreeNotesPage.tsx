@@ -36,16 +36,17 @@ import type {
 } from '../types/notes';
 import {
   countWordsAndChars,
-  DEFAULT_NOTE_FOLDERS,
   ensureUniqueNoteTitle,
   extractPlainTextFromNoteHtml,
   filterFreeNotes,
   FREE_NOTE_EMOJI_OPTIONS,
   FREE_NOTE_TEMPLATES,
+  loadFreeNoteFolders,
   loadFreeNotesOrgMode,
   normalizeFreeNotesOrgMode,
   noteHtmlToMarkdown,
   noteHtmlToTeamsFriendlyHtml,
+  saveFreeNoteFolders,
   saveFreeNotesOrgMode,
 } from '../utils/notesEngine';
 import { NotionLiteEditor } from './NotionLiteEditor';
@@ -195,6 +196,10 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     const raw = persistedState?.selectedFolder;
     return !raw || raw === 'Todas' ? 'all' : raw;
   });
+  const [customFolders, setCustomFolders] = useState<string[]>(() => loadFreeNoteFolders());
+  useEffect(() => {
+    saveFreeNoteFolders(customFolders);
+  }, [customFolders]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(
     Boolean(persistedState?.sidebarCollapsed)
   );
@@ -522,12 +527,73 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   );
 
   const foldersList = useMemo(() => {
-    const set = new Set<string>(DEFAULT_NOTE_FOLDERS);
+    const seen = new Set<string>();
+    const list: string[] = [];
+    const push = (name: string) => {
+      const trimmed = name.trim();
+      if (!trimmed || seen.has(trimmed.toLowerCase())) return;
+      seen.add(trimmed.toLowerCase());
+      list.push(trimmed);
+    };
+    push('General');
+    for (const f of customFolders) push(f);
     for (const n of notes) {
-      if (n.folder) set.add(n.folder);
+      if (n.folder) push(n.folder);
     }
-    return Array.from(set);
-  }, [notes]);
+    return list;
+  }, [customFolders, notes]);
+
+  const handleCreateFolder = useCallback((rawName: string) => {
+    const trimmed = rawName.trim();
+    if (!trimmed) return;
+    setCustomFolders((prev) =>
+      prev.some((f) => f.toLowerCase() === trimmed.toLowerCase()) ? prev : [...prev, trimmed]
+    );
+  }, []);
+
+  const handleRenameFolder = useCallback(
+    (oldName: string, rawNewName: string) => {
+      const trimmed = rawNewName.trim();
+      if (!trimmed || oldName === 'General' || trimmed.toLowerCase() === oldName.toLowerCase()) {
+        return;
+      }
+      setCustomFolders((prev) => {
+        const alreadyExists = prev.some(
+          (f) => f.toLowerCase() === trimmed.toLowerCase() && f !== oldName
+        );
+        if (alreadyExists) {
+          return prev.filter((f) => f !== oldName);
+        }
+        const replaced = prev.map((f) => (f === oldName ? trimmed : f));
+        return replaced.includes(trimmed) ? replaced : [...replaced, trimmed];
+      });
+      for (const n of notes) {
+        if (n.folder === oldName) {
+          onUpdateNote(n.id, { folder: trimmed });
+        }
+      }
+      if (selectedFolder === oldName) {
+        setSelectedFolder(trimmed);
+      }
+    },
+    [notes, onUpdateNote, selectedFolder]
+  );
+
+  const handleDeleteFolder = useCallback(
+    (name: string) => {
+      if (name === 'General') return;
+      setCustomFolders((prev) => prev.filter((f) => f !== name));
+      for (const n of notes) {
+        if (n.folder === name) {
+          onUpdateNote(n.id, { folder: 'General' });
+        }
+      }
+      if (selectedFolder === name) {
+        setSelectedFolder('all');
+      }
+    },
+    [notes, onUpdateNote, selectedFolder]
+  );
 
   const filteredNotes = useMemo(
     () => filterFreeNotes(notes, searchQuery, selectedFolder),
@@ -1228,6 +1294,9 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
           selectedFolder={selectedFolder}
           onChangeSelectedFolder={setSelectedFolder}
           foldersList={foldersList}
+          onCreateFolder={handleCreateFolder}
+          onRenameFolder={handleRenameFolder}
+          onDeleteFolder={handleDeleteFolder}
           onSelectNote={(id) => {
             setSelectedUniversalDocId(null);
             if (searchQuery.trim().length > 0) {
@@ -1464,9 +1533,25 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                   const ed = editorRef.current;
                   if (!ed) return;
                   const layout = computeIndentCollapseLayout(ed.state.doc);
-                  if (layout.parents.length === 0) return;
-                  const nextCollapsed = !layout.parents.every((p) => p.collapsed);
-                  ed.commands.setAllIndentCollapsed(nextCollapsed);
+                  const detailsEls = Array.from(
+                    ed.view.dom.querySelectorAll<HTMLDetailsElement>('details')
+                  );
+                  if (layout.parents.length === 0 && detailsEls.length === 0) {
+                    setCopyToast('Sin bloques colapsables');
+                    window.setTimeout(() => setCopyToast(null), 2000);
+                    return;
+                  }
+                  const allIndentDone =
+                    layout.parents.length === 0 || layout.parents.every((p) => p.collapsed);
+                  const allDetailsDone =
+                    detailsEls.length === 0 || detailsEls.every((d) => !d.open);
+                  const nextCollapsed = !(allIndentDone && allDetailsDone);
+                  if (layout.parents.length > 0) {
+                    ed.commands.setAllIndentCollapsed(nextCollapsed);
+                  }
+                  for (const d of detailsEls) {
+                    d.open = !nextCollapsed;
+                  }
                   setAllIndentsCollapsed(nextCollapsed);
                 }}
                 className={`p-1.5 rounded-[4px] border transition cursor-pointer ${

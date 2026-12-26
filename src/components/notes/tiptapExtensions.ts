@@ -1641,15 +1641,14 @@ export const IndentCollapsibleExtension = Extension.create({
         },
       setAllIndentCollapsed:
         (collapsed: boolean) =>
-        ({ editor, view }) => {
+        ({ state, tr, dispatch }) => {
           const layout =
-            indentCollapsePluginKey.getState(editor.state)?.layout ??
-            computeIndentCollapseLayout(editor.state.doc);
+            indentCollapsePluginKey.getState(state)?.layout ??
+            computeIndentCollapseLayout(state.doc);
           if (layout.parents.length === 0) return false;
-          const tr = editor.state.tr;
           let changed = false;
           for (const parent of layout.parents) {
-            const node = editor.state.doc.nodeAt(parent.pos);
+            const node = state.doc.nodeAt(parent.pos);
             if (!node || Boolean(node.attrs?.collapsed) === collapsed) continue;
             tr.setNodeMarkup(parent.pos, undefined, { ...node.attrs, collapsed });
             changed = true;
@@ -1660,7 +1659,7 @@ export const IndentCollapsibleExtension = Extension.create({
             const firstHidden = topParent?.childRanges[0]?.from;
             if (
               typeof firstHidden === 'number' &&
-              editor.state.selection.from >= firstHidden
+              state.selection.from >= firstHidden
             ) {
               try {
                 tr.setSelection(TextSelection.near(tr.doc.resolve(topParent.badgePos)));
@@ -1669,7 +1668,9 @@ export const IndentCollapsibleExtension = Extension.create({
               }
             }
           }
-          view.dispatch(tr);
+          if (dispatch) {
+            dispatch(tr);
+          }
           return true;
         },
     };

@@ -20,6 +20,40 @@ import {
 
 export const DEFAULT_NOTE_FOLDERS = ['General', 'Comités', 'Releases', 'Decisiones', 'Seguimiento'];
 
+export const FREE_NOTE_FOLDERS_STORAGE_KEY = 'ganttflow_free_note_folders_v1';
+
+export function loadFreeNoteFolders(): string[] {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(FREE_NOTE_FOLDERS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const seen = new Set<string>();
+          const clean: string[] = [];
+          for (const entry of parsed) {
+            const name = typeof entry === 'string' ? entry.trim() : '';
+            if (!name || seen.has(name.toLowerCase())) continue;
+            seen.add(name.toLowerCase());
+            clean.push(name);
+          }
+          if (!seen.has('general')) clean.unshift('General');
+          if (clean.length > 0) return clean;
+        }
+      }
+    }
+  } catch {}
+  return [...DEFAULT_NOTE_FOLDERS];
+}
+
+export function saveFreeNoteFolders(folders: string[]): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(FREE_NOTE_FOLDERS_STORAGE_KEY, JSON.stringify(folders));
+    }
+  } catch {}
+}
+
 export const FREE_NOTE_EMOJI_OPTIONS = ['📝', '📋', '🚀', '📊', '🧭', '💡', '⚠️', '✅', '📌', '🛠️', '🗓️', '📣'];
 
 export function sanitizeFreeNoteTemplates(raw: unknown): FreeNoteTemplate[] {
