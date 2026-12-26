@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.19',
+    date: '26 Dic 2026 · 12:40',
+    title: 'Sincronizar vista Notas/Planificación por pestaña desde el header',
+    isLatest: true,
+    features: [
+      'Persistir pageView independiente por pestaña al pulsar el botón Notas del header, al volver de Calendario y al restaurar la pestaña activa',
+    ],
+  },
+  {
     version: '1.79.18',
     date: '26 Dic 2026 · 01:59',
     title: 'Ancho máximo por defecto en Notas y eliminar selector Borde máx.',
-    isLatest: true,
     features: [
       'Eliminar botón y popover de selector de ancho (Borde máx.) y asas de redimensionado lateral en FreeNotesPage',
       'usar ancho completo 100% por defecto',

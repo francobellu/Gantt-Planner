@@ -529,9 +529,13 @@ export function App({
   };
 
   const [currentView, setCurrentView] = useState<'gantt' | 'history' | 'help' | 'notes' | 'calendar'>(() => {
-    const raw = initialView || pageViewStateRef.current.lastView || 'gantt';
-    if (raw === 'history' || raw === 'help' || raw === 'notes' || raw === 'calendar') return raw;
-    return 'gantt';
+    if (initialView) {
+      if (initialView === 'history' || initialView === 'help' || initialView === 'notes' || initialView === 'calendar') return initialView;
+      return 'gantt';
+    }
+    const raw = pageViewStateRef.current.lastView;
+    if (raw === 'history' || raw === 'help' || raw === 'calendar') return raw;
+    return workspaceTabs.activeTab.pageView === 'notes' ? 'notes' : 'gantt';
   });
   const [calendarFocusedDate, setCalendarFocusedDate] = useState<string | null>(null);
   const [calendarTagFilter, setCalendarTagFilter] = useState<string | null>(null);
@@ -5366,7 +5370,8 @@ export function App({
             data-testid="header-notes-btn"
             onClick={() => {
               setUniversalSearchActive(false);
-              setCurrentView((v) => (v === 'notes' ? 'gantt' : 'notes'));
+              const nextPage: 'gantt' | 'notes' = currentView === 'notes' ? 'gantt' : 'notes';
+              navigateToView(nextPage);
             }}
             className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border text-xs font-semibold transition cursor-pointer shrink-0 ${
               currentView === 'notes'
@@ -5387,7 +5392,15 @@ export function App({
           <button
             type="button"
             data-testid="header-calendar-btn"
-            onClick={() => setCurrentView((v) => (v === 'calendar' ? 'gantt' : 'calendar'))}
+            onClick={() =>
+              setCurrentView((v) =>
+                v === 'calendar'
+                  ? workspaceTabs.activeTab.pageView === 'notes'
+                    ? 'notes'
+                    : 'gantt'
+                  : 'calendar'
+              )
+            }
             className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border text-xs font-semibold transition cursor-pointer shrink-0 ${
               currentView === 'calendar'
                 ? 'bg-[#0C0C09] border-[#0C0C09] text-white dark:bg-zinc-100 dark:border-white dark:text-[#0C0C09]'
