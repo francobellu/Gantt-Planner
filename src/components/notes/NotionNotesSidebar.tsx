@@ -216,6 +216,10 @@ export interface NotionNotesSidebarProps {
   listScrollRef?: React.RefObject<HTMLDivElement>;
   syncedTopSpacerPx?: number;
   /** When true, omits org-mode & category pills inside the sidebar because the parent renders them in a shared fixed top bar. */
+  /** Optional compact toggle in Free Notes mode to include/exclude planning element notes */
+  showPlanningNotesToggle?: boolean;
+  isPlanningNotesIncluded?: boolean;
+  onTogglePlanningNotes?: () => void;
   hideTopModeControls?: boolean;
 }
 
@@ -301,6 +305,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   hierarchyScrollRef,
   listScrollRef,
   syncedTopSpacerPx = 0,
+  showPlanningNotesToggle = false,
+  isPlanningNotesIncluded = false,
+  onTogglePlanningNotes,
   hideTopModeControls = false,
 }) => {
   const [quickTab, setQuickTab] = useState<QuickTab>('all');
@@ -1792,6 +1799,27 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           </div>
 
           <div className="relative flex items-center gap-0.5 shrink-0" ref={templatesPopoverRef}>
+            {showPlanningNotesToggle && onTogglePlanningNotes && (
+              <button
+                type="button"
+                data-testid="notes-toggle-planning-notes-btn"
+                aria-pressed={isPlanningNotesIncluded}
+                onClick={onTogglePlanningNotes}
+                className={`h-7 px-2 mr-0.5 rounded-[6px] border text-[11px] font-medium inline-flex items-center gap-1 transition cursor-pointer ${
+                  isPlanningNotesIncluded
+                    ? 'bg-[#0C0C09] border-[#0C0C09] text-white dark:bg-zinc-100 dark:border-zinc-100 dark:text-[#0C0C09] font-semibold'
+                    : 'bg-white dark:bg-zinc-900 border-[#E2E2DC] dark:border-zinc-700 text-[#55544E] dark:text-zinc-300 hover:border-[#0C0C09]/40 hover:text-[#191918] dark:hover:text-white'
+                }`}
+                title={
+                  isPlanningNotesIncluded
+                    ? 'Ocultar notas de elementos de planificación'
+                    : 'Mostrar también notas de elementos de planificación'
+                }
+              >
+                <FolderKanban className="w-3.5 h-3.5 shrink-0" />
+                <span>Planif.</span>
+              </button>
+            )}
             <button
               type="button"
               data-testid="notes-templates-menu-btn"
@@ -1932,6 +1960,27 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
             </div>
             {isPlanningHierarchyActive && !isSyncedWithTimeline && (
               <div className="relative flex items-center gap-0.5 shrink-0" ref={templatesPopoverRef}>
+                {showPlanningNotesToggle && onTogglePlanningNotes && (
+                  <button
+                    type="button"
+                    data-testid="notes-toggle-planning-notes-btn"
+                    aria-pressed={isPlanningNotesIncluded}
+                    onClick={onTogglePlanningNotes}
+                    className={`h-6 px-2 mr-0.5 rounded-[5px] border text-[10.5px] font-medium inline-flex items-center gap-1 transition cursor-pointer ${
+                      isPlanningNotesIncluded
+                        ? 'bg-[#0C0C09] border-[#0C0C09] text-white dark:bg-zinc-100 dark:border-zinc-100 dark:text-[#0C0C09] font-semibold'
+                        : 'bg-white dark:bg-zinc-900 border-[#E2E2DC] dark:border-zinc-700 text-[#55544E] dark:text-zinc-300 hover:border-[#0C0C09]/40'
+                    }`}
+                    title={
+                      isPlanningNotesIncluded
+                        ? 'Ocultar notas de elementos de planificación'
+                        : 'Mostrar también notas de elementos de planificación'
+                    }
+                  >
+                    <FolderKanban className="w-3 h-3 shrink-0" />
+                    <span>Planif.</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   data-testid="notes-templates-menu-btn"

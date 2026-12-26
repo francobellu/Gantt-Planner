@@ -1381,6 +1381,13 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
       {!focusMode && !sidebarCollapsed && (
         <NotionNotesSidebar
           hideTopModeControls={freeNotesOnly || showSharedTopModeStrip}
+          showPlanningNotesToggle={freeNotesOnly && Boolean(planHierarchy)}
+          isPlanningNotesIncluded={enabledCategories.includes('planning')}
+          onTogglePlanningNotes={() =>
+            setEnabledCategories((prev) =>
+              prev.includes('planning') ? ['notes'] : ['notes', 'planning']
+            )
+          }
           notes={notes}
           filteredNotes={filteredNotes}
           activeNote={activeNote}

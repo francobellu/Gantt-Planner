@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.14',
+    date: '26 Dic 2026 · 01:31',
+    title: 'Añadir botón Planif. en Notas para mostrar u ocultar notas de elementos de planificación',
+    isLatest: true,
+    features: [
+      'Añadir toggle compacto Planif. en la cabecera de NotionNotesSidebar cuando la página Notas está en modo freeNotesOnly para incluir u ocultar las notas vinculadas a Releases, Proyectos y Tareas junto a las Notas libres',
+    ],
+  },
+  {
     version: '1.79.13',
     date: '26 Dic 2026 · 01:24',
     title: 'Escalar y centrar verticalmente barras y etiquetas del Gantt (S/M/L) y ocultar botones no pertinentes en Notas',
-    isLatest: true,
     features: [
       'Escalar proporcionalmente barras, etiquetas y puntas de Release, Proyecto y Tarea con S/M/L centrándolas verticalmente en cada fila del diagrama',
       'ocultar selector de columnas y métricas en vista Notas',
