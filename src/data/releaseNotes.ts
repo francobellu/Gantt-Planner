@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.31',
+    date: '26 Dic 2026 · 14:27',
+    title: 'Actualizar página de Ayuda con todos los atajos de Notas',
+    isLatest: true,
+    features: [
+      'Añadir bloque de atajos de Notas, desplegables, tags y portapapeles en la sección 9 de HelpPage.tsx (⌘⌥←/→, ⌘Enter, ⌘⇧., ⌘⇧←/→, ⌘C/⌘⇧V, Tab en #tag y barra lateral)',
+    ],
+  },
+  {
     version: '1.79.30',
     date: '26 Dic 2026 · 14:22',
     title: 'Atajos de teclado para desplegables en el editor de Notas',
-    isLatest: true,
     features: [
       'Añadir ⌘Enter y soporte de bloques details en ⌘⌥←/→ y ⌘⇧.',
       'corregir transacción TipTap en toggleCurrentIndentCollapse',

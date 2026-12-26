@@ -208,6 +208,7 @@ import {
 } from './utils/backupExportEngine';
 import { ReleasesModal } from './components/ReleasesModal';
 import { SettingsCategory, SettingsModal } from './components/SettingsModal';
+import { ContextualHelpModal } from './components/ContextualHelpModal';
 import { ReleaseNotesModal } from './components/ReleaseNotesModal';
 import { ProjectLockedAlertModal } from './components/ProjectLockedAlertModal';
 import { MergeProjectModal } from './components/MergeProjectModal';
@@ -2035,6 +2036,7 @@ export function App({
   const [showSettingsModal, setShowSettingsModal] = useState<boolean>(
     Boolean(initialSettingsOpen || initialProjectMenuOpen)
   );
+  const [showContextualHelp, setShowContextualHelp] = useState<boolean>(false);
   const [showReleaseNotesModal, setShowReleaseNotesModal] = useState<boolean>(false);
 
   // Focus Mode state
@@ -2250,7 +2252,9 @@ export function App({
           !e.ctrlKey &&
           !e.altKey &&
           !createProjectModalOpen &&
-          !document.querySelector('[role="dialog"]:not([data-testid="settings-modal"])')
+          !document.querySelector(
+            '[role="dialog"]:not([data-testid="settings-modal"]):not([data-testid="contextual-help-modal"])'
+          )
         ) {
           if (keyLower === 't' && currentViewRef.current !== 'notes') {
             e.preventDefault();
@@ -2261,7 +2265,7 @@ export function App({
             openSettings('changelog');
           } else if (keyLower === 'a') {
             e.preventDefault();
-            openSettings('help');
+            setShowContextualHelp((prev) => !prev);
           } else if (keyLower === 'g') {
             e.preventDefault();
             openSettings('general');
@@ -6422,6 +6426,15 @@ export function App({
         hiddenReleaseIds={hiddenReleaseIds}
         onToggleHideRelease={handleToggleHideRelease}
         onResetHiddenReleases={handleResetHiddenReleases}
+      />
+
+      {/* Contextual Help & Shortcuts Overlay (Shortcut: A · Dismiss: Esc) */}
+      <ContextualHelpModal
+        isOpen={showContextualHelp}
+        onClose={() => setShowContextualHelp(false)}
+        currentView={currentView}
+        viewFormat={viewFormat}
+        onOpenFullHelp={() => openSettings('help')}
       />
 
       {/* Settings Modal (macOS System Settings style: General | Releases | Historial | Versiones) */}

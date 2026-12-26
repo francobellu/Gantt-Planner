@@ -362,6 +362,29 @@ export const HelpPage: React.FC<HelpPageProps> = ({
                 <div><code>Ctrl/⌘ + Rueda</code>: Zoom suave · <code>Doble clic divisor</code>: Ajustar</div>
               </div>
             </div>
+
+            <div className="space-y-2">
+              <div className="text-[10px] font-mono uppercase font-bold tracking-wider text-slate-500 dark:text-zinc-400">
+                Notas, desplegables, tags y portapapeles
+              </div>
+              <div
+                data-testid="help-notes-shortcuts-grid"
+                className="grid grid-cols-2 gap-2 p-2.5 bg-slate-100 dark:bg-zinc-900 rounded-[4px] border border-slate-200 dark:border-zinc-800 text-[11px] font-mono"
+              >
+                <div><code>⌘⇧F</code> / <code>⌘K</code>: Búsqueda universal / enfocar buscador</div>
+                <div><code>⌘\</code> (<code>Ctrl+\</code>): Mostrar / ocultar barra lateral de Notas</div>
+                <div><code>Tab</code> (en <code>#tag</code> del buscador): Aceptar etiqueta sugerida</div>
+                <div><code>← / →</code> (barra lateral): Colapsar / expandir sección o fila</div>
+                <div><code>Shift + ← / →</code> (barra lateral): Colapsar / expandir todas las secciones</div>
+                <div><code>⌘⌥← / ⌘⌥→</code> (editor): Colapsar / expandir desplegable actual</div>
+                <div><code>⌘Enter</code> / <code>⌘⇧.</code> (editor): Alternar desplegable actual</div>
+                <div><code>⌘⇧← / ⌘⇧→</code> (editor): Colapsar / expandir todos los desplegables</div>
+                <div><code>⌘C</code> (<code>Ctrl+C</code>): Copiar con formato limpio (Teams / OneNote)</div>
+                <div><code>⌘⇧V</code> (<code>Ctrl+Shift+V</code>): Pegar solo texto plano sin formato</div>
+                <div><code>Tab</code> / <code>Shift+Tab</code> (editor): Anidar / desanidar bloque</div>
+                <div><code>/</code> o <code>@</code> (editor): Menú de bloques / mencionar elemento</div>
+              </div>
+            </div>
             <ul className="list-disc pl-4 space-y-1.5">
               <li>
                 <strong>Ir a Hoy:</strong> El botón de brújula centra instantáneamente la línea roja del día actual.

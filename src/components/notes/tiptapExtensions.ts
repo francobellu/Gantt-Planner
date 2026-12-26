@@ -824,13 +824,19 @@ export const GanttShortcutsExtension = Extension.create({
         }
         if (this.editor.isActive('taskItem')) {
           if (!this.editor.commands.sinkListItem('taskItem')) {
-            adjustSelectionListIndent(this.editor, 1);
+            const enclosing = findEnclosingTopLevelListPos(this.editor.state);
+            if (enclosing && !enclosing.isNestedInsideListItem && enclosing.node.childCount === 1) {
+              adjustSelectionListIndent(this.editor, 1);
+            }
           }
           return true;
         }
         if (this.editor.isActive('listItem')) {
           if (!this.editor.commands.sinkListItem('listItem')) {
-            adjustSelectionListIndent(this.editor, 1);
+            const enclosing = findEnclosingTopLevelListPos(this.editor.state);
+            if (enclosing && !enclosing.isNestedInsideListItem && enclosing.node.childCount === 1) {
+              adjustSelectionListIndent(this.editor, 1);
+            }
           }
           return true;
         }
