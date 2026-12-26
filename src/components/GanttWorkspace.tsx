@@ -8423,14 +8423,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               isCollapsed ? 'py-[3px]' : 'pt-[3px] pb-0'
                             } px-0 bg-transparent ${rowShiftClass}`}
                           >
-                            {/* Flush Release Bar aligned to x=0 across Tabla, Gantt and Notas (overflow-clip preserves sticky left-0) */}
+                            {/* Flush Release Bar aligned to x=0 across Tabla, Gantt and Notas (left radius on sticky cell so it never shifts on scroll) */}
                             <div
                               className={`flex items-stretch flex-1 min-w-0 overflow-clip border-y shadow-[0_1px_2px_rgba(0,0,0,0.05)] ${
-                                viewFormat === 'table'
-                                  ? 'rounded-none'
-                                  : isCollapsed
-                                  ? 'rounded-[6px]'
-                                  : 'rounded-t-[6px] rounded-b-none'
+                                isCollapsed ? 'rounded-r-[6px]' : 'rounded-tr-[6px]'
                               } ${
                                 isCompactHierarchyStyle
                                   ? isReleaseSelected
@@ -8461,6 +8457,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                   : {}),
                               }}
                               className={`shrink-0 px-3 flex items-center border-r border-white/15 dark:border-zinc-300 min-w-0 ${relStickyBg} ${
+                                isCollapsed ? 'rounded-l-[6px]' : 'rounded-tl-[6px]'
+                              } ${
                                 viewFormat === 'table' ? 'sticky left-0 z-20' : ''
                               }`}
                             >

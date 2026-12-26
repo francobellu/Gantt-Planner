@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.10',
+    date: '26 Dic 2026 · 01:15',
+    title: 'Unificar borde redondeado de barras de Release en Tabla, Gantt y Notas sin desplazamiento',
+    isLatest: true,
+    features: [
+      'Aplicar rounded-l-[6px]/rounded-tl-[6px] directamente en la celda sticky de Elemento para que las barras de Release se vean idénticas en Tabla, Gantt y Notas sin moverse al hacer scroll horizontal',
+    ],
+  },
+  {
     version: '1.79.9',
     date: '26 Dic 2026 · 01:13',
     title: 'Quitar borde inferior redondeado en Releases expandidas',
-    isLatest: true,
     features: [
       'Aplicar rounded-t-[6px] rounded-b-none y pb-0 cuando una Release está expandida para que conecte limpiamente con sus proyectos, manteniendo rounded-[6px] cuando está colapsada',
     ],
