@@ -216,10 +216,8 @@ export interface NotionNotesSidebarProps {
   listScrollRef?: React.RefObject<HTMLDivElement>;
   syncedTopSpacerPx?: number;
   /** When true, omits org-mode & category pills inside the sidebar because the parent renders them in a shared fixed top bar. */
-  /** Optional compact toggle in Free Notes mode to include/exclude planning element notes */
-  showPlanningNotesToggle?: boolean;
-  isPlanningNotesIncluded?: boolean;
-  onTogglePlanningNotes?: () => void;
+  /** When true, renders Planning element notes as a collapsible section (collapsed by default) inside the Notes sidebar instead of a separate toggle button. */
+  collapsiblePlanningSection?: boolean;
   hideTopModeControls?: boolean;
 }
 
@@ -305,9 +303,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   hierarchyScrollRef,
   listScrollRef,
   syncedTopSpacerPx = 0,
-  showPlanningNotesToggle = false,
-  isPlanningNotesIncluded = false,
-  onTogglePlanningNotes,
+  collapsiblePlanningSection = false,
   hideTopModeControls = false,
 }) => {
   const [quickTab, setQuickTab] = useState<QuickTab>('all');
@@ -316,6 +312,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   const [favoritesExpanded, setFavoritesExpanded] = useState(
     !(hideTopModeControls && organizationMode === 'hierarchy')
   );
+  const [planningSectionExpanded, setPlanningSectionExpanded] = useState(false);
   const [pagesExpanded, setPagesExpanded] = useState(true);
   const [collapsedHierarchyKeys, setCollapsedHierarchyKeys] = useState<Set<string>>(() => {
     try {
@@ -1770,7 +1767,8 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     planHierarchy &&
       organizationMode === 'hierarchy' &&
       !showingFlatList &&
-      activeCategorySet.has('planning')
+      activeCategorySet.has('planning') &&
+      !collapsiblePlanningSection
   );
 
   return (
@@ -1780,8 +1778,8 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
         style={{ width: `${width}px` }}
         className="h-full shrink-0 border-r border-[#E8E8E4] dark:border-white/[0.07] bg-[#F7F7F5] dark:bg-[#202020] text-[#37352F] dark:text-[#D4D4D1] flex flex-col select-none"
       >
-        {/* Top Notion Header Bar: hidden when Planif. hierarchy is active so top matches compact WBS toolbar */}
-        {!isPlanningHierarchyActive && (
+        {/* Top Notion Header Bar: kept fixed & identical whether Planif. is active or not */}
+        {!isSyncedWithTimeline && (
         <div className="h-11 px-2.5 flex items-center justify-between gap-1 shrink-0">
           <div className="flex items-center gap-1.5 min-w-0">
             <button
@@ -1799,27 +1797,6 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           </div>
 
           <div className="relative flex items-center gap-0.5 shrink-0" ref={templatesPopoverRef}>
-            {showPlanningNotesToggle && onTogglePlanningNotes && (
-              <button
-                type="button"
-                data-testid="notes-toggle-planning-notes-btn"
-                aria-pressed={isPlanningNotesIncluded}
-                onClick={onTogglePlanningNotes}
-                className={`h-7 px-2 mr-0.5 rounded-[6px] border text-[11px] font-medium inline-flex items-center gap-1 transition cursor-pointer ${
-                  isPlanningNotesIncluded
-                    ? 'bg-[#0C0C09] border-[#0C0C09] text-white dark:bg-zinc-100 dark:border-zinc-100 dark:text-[#0C0C09] font-semibold'
-                    : 'bg-white dark:bg-zinc-900 border-[#E2E2DC] dark:border-zinc-700 text-[#55544E] dark:text-zinc-300 hover:border-[#0C0C09]/40 hover:text-[#191918] dark:hover:text-white'
-                }`}
-                title={
-                  isPlanningNotesIncluded
-                    ? 'Ocultar notas de elementos de planificación'
-                    : 'Mostrar también notas de elementos de planificación'
-                }
-              >
-                <FolderKanban className="w-3.5 h-3.5 shrink-0" />
-                <span>Planif.</span>
-              </button>
-            )}
             <button
               type="button"
               data-testid="notes-templates-menu-btn"
@@ -1884,29 +1861,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
         )}
 
         {/* Unified SearchFilterBar (identical BooleanSearchInput, Gmail-style popover & saved filter chips as Planificación) */}
-        <div
-          className={
-            isPlanningHierarchyActive
-              ? 'px-2 py-1.5 border-b border-[#E2E2DC] dark:border-zinc-800 shrink-0 space-y-1'
-              : 'px-2.5 pb-2 shrink-0 space-y-1.5'
-          }
-        >
-          <div className={isPlanningHierarchyActive ? 'flex items-center gap-1.5 min-w-0' : ''}>
-            {isPlanningHierarchyActive && (
-              <>
-                <button
-                  type="button"
-                  data-testid="notes-sidebar-collapse-btn"
-                  onClick={onCollapseSidebar}
-                  className="w-7 h-7 rounded-[6px] border border-[#0C0C09]/25 dark:border-zinc-700 bg-white dark:bg-zinc-900 flex items-center justify-center text-[#0C0C09] dark:text-zinc-200 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition cursor-pointer shrink-0"
-                  title="Ocultar barra lateral (⌘\\)"
-                >
-                  <PanelLeft className="w-[15px] h-[15px]" />
-                </button>
-                <span className="h-4 w-px bg-[#D4D4CE] dark:bg-zinc-700 shrink-0" aria-hidden="true" />
-              </>
-            )}
-            <div className={isPlanningHierarchyActive ? 'flex-1 min-w-0' : ''}>
+        <div className="px-2.5 pb-2 shrink-0 space-y-1.5">
           <SearchFilterBar
             testIdPrefix="notes"
             searchInputVariant="sidebar"
@@ -1957,90 +1912,6 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
               clearStructuredFilters();
             }}
           />
-            </div>
-            {isPlanningHierarchyActive && !isSyncedWithTimeline && (
-              <div className="relative flex items-center gap-0.5 shrink-0" ref={templatesPopoverRef}>
-                {showPlanningNotesToggle && onTogglePlanningNotes && (
-                  <button
-                    type="button"
-                    data-testid="notes-toggle-planning-notes-btn"
-                    aria-pressed={isPlanningNotesIncluded}
-                    onClick={onTogglePlanningNotes}
-                    className={`h-6 px-2 mr-0.5 rounded-[5px] border text-[10.5px] font-medium inline-flex items-center gap-1 transition cursor-pointer ${
-                      isPlanningNotesIncluded
-                        ? 'bg-[#0C0C09] border-[#0C0C09] text-white dark:bg-zinc-100 dark:border-zinc-100 dark:text-[#0C0C09] font-semibold'
-                        : 'bg-white dark:bg-zinc-900 border-[#E2E2DC] dark:border-zinc-700 text-[#55544E] dark:text-zinc-300 hover:border-[#0C0C09]/40'
-                    }`}
-                    title={
-                      isPlanningNotesIncluded
-                        ? 'Ocultar notas de elementos de planificación'
-                        : 'Mostrar también notas de elementos de planificación'
-                    }
-                  >
-                    <FolderKanban className="w-3 h-3 shrink-0" />
-                    <span>Planif.</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  data-testid="notes-templates-menu-btn"
-                  onClick={() => setTemplatesOpen((o) => !o)}
-                  className={`w-6 h-6 rounded-[5px] flex items-center justify-center transition cursor-pointer ${
-                    templatesOpen
-                      ? 'bg-black/[0.07] dark:bg-white/[0.09] text-[#191918] dark:text-white'
-                      : 'text-[#787774] dark:text-[#8E8E8B] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] hover:text-[#191918] dark:hover:text-[#F0F0ED]'
-                  }`}
-                  title="Nueva página desde plantilla"
-                >
-                  <LayoutTemplate className="w-[14px] h-[14px]" />
-                </button>
-                <button
-                  type="button"
-                  data-testid="notes-create-btn"
-                  onClick={() =>
-                    onCreateNote(undefined, {
-                      folder: selectedFolder !== 'all' ? selectedFolder : 'General',
-                    })
-                  }
-                  className="w-6 h-6 rounded-[5px] flex items-center justify-center text-[#787774] dark:text-[#8E8E8B] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] hover:text-[#191918] dark:hover:text-[#F0F0ED] transition cursor-pointer"
-                  title="Nueva página"
-                >
-                  <SquarePen className="w-[14px] h-[14px]" />
-                </button>
-                {templatesOpen && (
-                  <div
-                    data-testid="notes-sidebar-templates-popover"
-                    className="absolute right-0 top-full mt-1 z-50 w-60 p-1.5 rounded-[10px] border border-[#E2E2DC] dark:border-[#343432] bg-white dark:bg-[#252524] shadow-xl space-y-0.5"
-                  >
-                    <div className="px-2 py-1 text-[11px] font-medium text-[#8A8A84] dark:text-[#8E8E8B]">
-                      Plantillas rápidas
-                    </div>
-                    {noteTemplates.map((tpl) => (
-                      <button
-                        key={tpl.id}
-                        type="button"
-                        onClick={() => {
-                          onCreateNote(tpl);
-                          setTemplatesOpen(false);
-                        }}
-                        className="w-full px-2 py-1.5 rounded-[6px] text-left hover:bg-black/[0.05] dark:hover:bg-white/[0.06] flex items-center gap-2 transition cursor-pointer"
-                      >
-                        <span className="text-sm shrink-0">{tpl.icon}</span>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[12.5px] font-medium text-[#191918] dark:text-[#ECECE9] truncate">
-                            {tpl.name}
-                          </div>
-                          <div className="text-[11px] text-[#8A8A84] dark:text-[#8E8E8B] truncate">
-                            {tpl.folder}
-                          </div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
 
           {/* Active boolean syntax hints + summary count when searching or in Lista mode */}
           {(showingFlatList || trimmedQuery.length > 0) && universalSearch && (
@@ -2357,6 +2228,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                       type="button"
                       data-testid="notes-hierarchy-style-plan"
                       onClick={() => setHierarchyStyle('plan')}
+                      title="Estilo Plan (con tarjetas y acentos)"
                       className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
                         hierarchyStyle === 'plan'
                           ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
@@ -2369,6 +2241,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                       type="button"
                       data-testid="notes-hierarchy-style-compact"
                       onClick={() => setHierarchyStyle('compact')}
+                      title="Estilo Compacto"
                       className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
                         hierarchyStyle === 'compact'
                           ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
@@ -2388,6 +2261,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                         type="button"
                         data-testid={`notes-hierarchy-size-${sz}`}
                         onClick={() => setHierarchySize(sz)}
+                        title={`Tamaño ${sz === 'sm' ? 'pequeño (S)' : sz === 'md' ? 'mediano (M)' : 'grande (L)'}`}
                         className={`px-1.5 py-0.5 rounded-[3px] uppercase transition cursor-pointer ${
                           hierarchySize === sz
                             ? 'bg-indigo-600 text-white font-bold'
@@ -2422,6 +2296,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                       type="button"
                       data-testid="notes-hierarchy-style-plan"
                       onClick={() => setHierarchyStyle('plan')}
+                      title="Estilo Plan (con tarjetas y acentos)"
                       className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
                         hierarchyStyle === 'plan'
                           ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
@@ -2434,6 +2309,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                       type="button"
                       data-testid="notes-hierarchy-style-compact"
                       onClick={() => setHierarchyStyle('compact')}
+                      title="Estilo Compacto"
                       className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
                         hierarchyStyle === 'compact'
                           ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
@@ -2453,6 +2329,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                         type="button"
                         data-testid={`notes-hierarchy-size-${sz}`}
                         onClick={() => setHierarchySize(sz)}
+                        title={`Tamaño ${sz === 'sm' ? 'pequeño (S)' : sz === 'md' ? 'mediano (M)' : 'grande (L)'}`}
                         className={`px-1.5 py-0.5 rounded-[3px] uppercase transition cursor-pointer ${
                           hierarchySize === sz
                             ? 'bg-indigo-600 text-white font-bold'
@@ -2601,10 +2478,20 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                 <div className="space-y-0.5">
                   <button
                     type="button"
+                    data-testid="notes-pinned-section-toggle"
+                    aria-expanded={favoritesExpanded}
                     onClick={() => setFavoritesExpanded((v) => !v)}
-                    className="w-full px-2 py-1 rounded-[5px] flex items-center justify-between text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78] hover:text-[#37352F] dark:hover:text-[#C8C8C3] hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition cursor-pointer"
+                    title={favoritesExpanded ? 'Contraer notas fijadas' : 'Desplegar notas fijadas'}
+                    className="w-full px-1.5 py-1 rounded-[5px] flex items-center justify-between text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78] hover:text-[#37352F] dark:hover:text-[#C8C8C3] hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition cursor-pointer"
                   >
-                    <span>Fijadas</span>
+                    <span className="inline-flex items-center gap-1">
+                      <ChevronRight
+                        className={`w-3 h-3 shrink-0 transition-transform duration-150 ${
+                          favoritesExpanded ? 'rotate-90' : ''
+                        }`}
+                      />
+                      <span>Fijadas</span>
+                    </span>
                     <span className="text-[10px] opacity-70">{pinnedShortcuts.length}</span>
                   </button>
                   {favoritesExpanded && (
@@ -3193,39 +3080,41 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                     const showPlanningCat = activeCategorySet.has('planning');
                     const showNotesCat = activeCategorySet.has('notes');
                     const showCalendarCat = activeCategorySet.has('calendar');
+                    const isPlanningSectionOpen =
+                      !collapsiblePlanningSection || planningSectionExpanded || isFiltering;
+                    const planningGroupsCount =
+                      hierarchicalGroups.releaseGroups.length +
+                      hierarchicalGroups.unassignedProjects.length;
 
-                    return (
-                      <>
-                        {noCategoriesActive && universalSearch && (
-                          <div
-                            data-testid="universal-search-empty-categories"
-                            className="px-3 py-8 text-center space-y-2.5"
-                          >
-                            <p className="text-xs font-medium text-[#6B6B66] dark:text-zinc-400">
-                              Ninguna categoría activa
-                            </p>
-                            <p className="text-[11px] text-[#8A8A84] dark:text-zinc-500">
-                              Activa Planif., Notas, Calend. o pulsa Todos para ver elementos.
-                            </p>
-                            <button
-                              type="button"
-                              data-testid="universal-search-reactivate-all-btn"
-                              onClick={() =>
-                                universalSearch.onToggleCategory
-                                  ? universalSearch.onToggleCategory('all')
-                                  : universalSearch.onChangeCategory('all')
-                              }
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] bg-[#191918] dark:bg-[#ECECE9] text-white dark:text-[#191918] text-[11px] font-medium cursor-pointer transition hover:opacity-90"
-                            >
-                              <span>Activar todas</span>
-                            </button>
-                          </div>
-                        )}
-                        {showPlanningCat &&
-                          (hierarchicalGroups.releaseGroups.length > 0 ||
-                            hierarchicalGroups.unassignedProjects.length > 0) && (
+                    const planningSectionBlock =
+                      showPlanningCat && planningGroupsCount > 0 ? (
                           <div className={isSyncedWithTimeline || isPlanningHierarchyActive ? 'space-y-0' : 'space-y-1.5'}>
-                            {!isSyncedWithTimeline && !isPlanningHierarchyActive && (
+                            {collapsiblePlanningSection ? (
+                              <button
+                                type="button"
+                                data-testid="notes-planning-section-toggle"
+                                aria-expanded={isPlanningSectionOpen}
+                                onClick={() => setPlanningSectionExpanded((v) => !v)}
+                                title={
+                                  isPlanningSectionOpen
+                                    ? 'Contraer notas de planificación'
+                                    : 'Desplegar notas de planificación'
+                                }
+                                className="w-full px-1.5 py-1 rounded-[5px] flex items-center justify-between text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78] hover:text-[#37352F] dark:hover:text-[#C8C8C3] hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition cursor-pointer"
+                              >
+                                <span className="inline-flex items-center gap-1">
+                                  <ChevronRight
+                                    className={`w-3 h-3 shrink-0 transition-transform duration-150 ${
+                                      isPlanningSectionOpen ? 'rotate-90' : ''
+                                    }`}
+                                  />
+                                  <span>Planificación</span>
+                                </span>
+                                <span className="text-[10px] opacity-70">
+                                  {planningGroupsCount}
+                                </span>
+                              </button>
+                            ) : !isSyncedWithTimeline && !isPlanningHierarchyActive && (
                             <div className="px-1.5 py-1 flex flex-wrap items-center justify-between gap-1.5">
                               <span className="text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78]">
                                 Cronograma
@@ -3292,6 +3181,8 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                             </div>
                             )}
 
+                            {isPlanningSectionOpen && (
+                            <>
                             {hierarchicalGroups.releaseGroups.map((rel) => {
                               const relKey = `rel:${rel.entityId}`;
                               const isCollapsed = isFiltering
@@ -3515,12 +3406,15 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                 )}
                               </div>
                             )}
+                            </>
+                            )}
                           </div>
-                        )}
+                        ) : null;
 
-                        {showNotesCat &&
-                          (!isHierarchyBooleanSearch ||
-                            hierarchicalGroups.freeNotesTree.length > 0) && (
+                    const freeNotesSectionBlock =
+                      showNotesCat &&
+                      (!isHierarchyBooleanSearch ||
+                        hierarchicalGroups.freeNotesTree.length > 0) ? (
                           <div className="space-y-1 pt-1">
                             <div className="px-2 py-1 flex items-center justify-between">
                               <span className="text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78]">
@@ -3560,6 +3454,45 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                               </button>
                             )}
                           </div>
+                        ) : null;
+
+                    return (
+                      <>
+                        {noCategoriesActive && universalSearch && (
+                          <div
+                            data-testid="universal-search-empty-categories"
+                            className="px-3 py-8 text-center space-y-2.5"
+                          >
+                            <p className="text-xs font-medium text-[#6B6B66] dark:text-zinc-400">
+                              Ninguna categoría activa
+                            </p>
+                            <p className="text-[11px] text-[#8A8A84] dark:text-zinc-500">
+                              Activa Planif., Notas, Calend. o pulsa Todos para ver elementos.
+                            </p>
+                            <button
+                              type="button"
+                              data-testid="universal-search-reactivate-all-btn"
+                              onClick={() =>
+                                universalSearch.onToggleCategory
+                                  ? universalSearch.onToggleCategory('all')
+                                  : universalSearch.onChangeCategory('all')
+                              }
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] bg-[#191918] dark:bg-[#ECECE9] text-white dark:text-[#191918] text-[11px] font-medium cursor-pointer transition hover:opacity-90"
+                            >
+                              <span>Activar todas</span>
+                            </button>
+                          </div>
+                        )}
+                        {collapsiblePlanningSection ? (
+                          <>
+                            {freeNotesSectionBlock}
+                            {planningSectionBlock}
+                          </>
+                        ) : (
+                          <>
+                            {planningSectionBlock}
+                            {freeNotesSectionBlock}
+                          </>
                         )}
 
                         {/* Matched Calendar entries inside Jerarquía search (exact same occurrence card) */}

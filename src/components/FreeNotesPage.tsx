@@ -239,7 +239,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const [pendingDeleteNote, setPendingDeleteNote] = useState<FreeNote | null>(null);
   const [enabledCategories, setEnabledCategories] = useState<UniversalSearchSourceCategory[]>(() => {
     if (freeNotesOnly) {
-      return ['notes'];
+      return ['notes', 'planning'];
     }
     if (Array.isArray(initialEnabledCategories)) {
       return [...initialEnabledCategories];
@@ -1381,13 +1381,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
       {!focusMode && !sidebarCollapsed && (
         <NotionNotesSidebar
           hideTopModeControls={freeNotesOnly || showSharedTopModeStrip}
-          showPlanningNotesToggle={freeNotesOnly && Boolean(planHierarchy)}
-          isPlanningNotesIncluded={enabledCategories.includes('planning')}
-          onTogglePlanningNotes={() =>
-            setEnabledCategories((prev) =>
-              prev.includes('planning') ? ['notes'] : ['notes', 'planning']
-            )
-          }
+          collapsiblePlanningSection={freeNotesOnly && Boolean(planHierarchy)}
           notes={notes}
           filteredNotes={filteredNotes}
           activeNote={activeNote}

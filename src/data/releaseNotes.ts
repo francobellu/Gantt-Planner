@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.17',
+    date: '26 Dic 2026 · 01:52',
+    title: 'Sección Planificación colapsable y desplegable Fijadas en Notas',
+    isLatest: true,
+    features: [
+      'Sustituir botón Planif. por sección Planificación colapsada por defecto',
+      'mantener Fijadas, cabecera y buscador fijos sin saltos',
+      'añadir flecha desplegable y tooltip a Fijadas y Planificación',
+    ],
+  },
+  {
     version: '1.79.16',
     date: '26 Dic 2026 · 01:45',
     title: 'Eliminar botón MD de la cabecera de LinkedEntityNotePane',
-    isLatest: true,
     features: [
       'Dejar la cabecera del panel derecho de notas en el Workspace Unificado únicamente con el breadcrumb jerárquico, eliminando también el botón de copiar Markdown',
     ],
