@@ -520,7 +520,7 @@ export function useFreeNotes() {
           (params.entityType === 'release' ? '🚀' : params.entityType === 'project' ? '📁' : '✅'),
         contentHtml: params.initialHtml?.trim() ? params.initialHtml : '<p></p>',
         folder: 'Seguimiento',
-        tags: [],
+        tags: ['Seguimiento'],
         pinned: false,
         linkedEntity: {
           entityType: params.entityType,

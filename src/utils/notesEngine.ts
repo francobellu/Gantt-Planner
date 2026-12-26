@@ -288,6 +288,11 @@ export function sanitizeFreeNote(raw: unknown): FreeNote | null {
     }
   }
 
+  const finalTags =
+    linkedEntity && !tags.some((t) => t.toLowerCase() === 'seguimiento')
+      ? ['Seguimiento', ...tags].slice(0, 12)
+      : tags;
+
   return {
     id,
     title,
@@ -295,7 +300,7 @@ export function sanitizeFreeNote(raw: unknown): FreeNote | null {
     ...(parentId ? { parentId } : {}),
     contentHtml,
     folder,
-    tags,
+    tags: finalTags,
     pinned: Boolean(obj.pinned),
     ...(linkedEntity ? { linkedEntity } : {}),
     createdAt:
@@ -2620,7 +2625,7 @@ export function migrateLegacyStatusCommentsToNotes(params: {
       icon: '🚀',
       contentHtml: '<p></p>',
       folder: 'Seguimiento',
-      tags: [],
+      tags: ['Seguimiento'],
       pinned: false,
       linkedEntity: { entityType: 'release', entityId: rel.id, code: rel.code },
       createdAt: nowIso,
@@ -2679,7 +2684,7 @@ export function migrateLegacyStatusCommentsToNotes(params: {
       icon: '📁',
       contentHtml: initialHtml,
       folder: 'Seguimiento',
-      tags: [],
+      tags: ['Seguimiento'],
       pinned: false,
       linkedEntity: { entityType: 'project', entityId: proj.id, code },
       createdAt: unified.createdAt || nowIso,
@@ -2743,7 +2748,7 @@ export function migrateLegacyStatusCommentsToNotes(params: {
       icon: item.type === 'milestone' ? '◆' : '✅',
       contentHtml: initialHtml,
       folder: 'Seguimiento',
-      tags: [],
+      tags: ['Seguimiento'],
       pinned: false,
       linkedEntity: { entityType: 'task', entityId: item.id, ...(code ? { code } : {}) },
       createdAt: unified.createdAt || nowIso,

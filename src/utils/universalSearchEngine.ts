@@ -510,10 +510,15 @@ export function buildUniversalSearchIndex(params: {
       'searchableText' | 'normalizedSearchable' | 'normalizedTitle'
     >
   ): UniversalSearchDocument => {
+    const hashTagsMeta = (partial.metadataFields || [])
+      .filter((m) => m.label === 'Tags' && m.value.trim().length > 0)
+      .map((m) => m.value)
+      .join(' ');
     const searchableText = [
       partial.code || '',
       partial.title,
       partial.bodyPlainText,
+      hashTagsMeta,
     ]
       .filter(Boolean)
       .join('\n');
@@ -536,6 +541,9 @@ export function buildUniversalSearchIndex(params: {
         label: 'Hitos',
         value: rel.milestones.map((m) => `${m.code || m.name} (${m.date})`).join(', '),
       });
+    }
+    if (linkedNote?.tags?.length) {
+      meta.push({ label: 'Tags', value: linkedNote.tags.map((t) => `#${t}`).join(' ') });
     }
     docs.push(
       makeDoc({
@@ -574,6 +582,9 @@ export function buildUniversalSearchIndex(params: {
     }
     if (proj.tags?.length) {
       meta.push({ label: 'Etiquetas', value: proj.tags.join(', ') });
+    }
+    if (linkedNote?.tags?.length) {
+      meta.push({ label: 'Tags', value: linkedNote.tags.map((t) => `#${t}`).join(' ') });
     }
     const bodyPlainText = [proj.description || '', notePlain].filter(Boolean).join('\n');
     const previewHtml =
@@ -630,6 +641,9 @@ export function buildUniversalSearchIndex(params: {
     if (item.assignee) meta.push({ label: 'Equipo / Asignado', value: item.assignee });
     if (item.platform) meta.push({ label: 'Plataforma', value: item.platform });
     if (item.tags?.length) meta.push({ label: 'Etiquetas', value: item.tags.join(', ') });
+    if (linkedNote?.tags?.length) {
+      meta.push({ label: 'Tags', value: linkedNote.tags.map((t) => `#${t}`).join(' ') });
+    }
 
     const bodyPlainText = [item.notes || '', notePlain].filter(Boolean).join('\n');
     const previewHtml =

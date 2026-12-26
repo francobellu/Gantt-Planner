@@ -10,10 +10,22 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.28',
+    date: '26 Dic 2026 · 13:56',
+    title: 'Tags priorizados multiselección en búsqueda, autocompletado #tag, sección Seguimiento y colapso con atajos',
+    isLatest: true,
+    features: [
+      'Asignar tag Seguimiento a notas de planificación y renombrar sección a Seguimiento',
+      'mostrar los 6 tags más usados siempre visibles con selección múltiple en búsqueda, +N más y autocompletado al escribir #',
+      'eliminar botón de plantillas',
+      'permitir colapsar/expandir secciones con clic y atajos ←/→ y Shift+←/→ durante búsquedas',
+      'generalizar docs/DEVELOPMENT_LEARNINGS.md',
+    ],
+  },
+  {
     version: '1.79.27',
     date: '26 Dic 2026 · 13:36',
     title: 'Sustituir Carpetas por sistema unificado de Tags en Notas',
-    isLatest: true,
     features: [
       'Eliminar selector de carpeta en editor y botón Carpetas en barra lateral',
       'reemplazar por desplegable Tags con creación, renombrado, borrado, persistencia local, autocompletado en + tag y filtrado por #tags manuales e inline',

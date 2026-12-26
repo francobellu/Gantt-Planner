@@ -24,7 +24,6 @@ import {
   FileText,
   FolderKanban,
   GitBranch,
-  LayoutTemplate,
   List,
   Lock,
   Palette,
@@ -35,7 +34,6 @@ import {
   Rocket,
   SlidersHorizontal,
   SquarePen,
-  Tag,
   Trash2,
   Unlock,
   X,
@@ -313,12 +311,18 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   hideTopModeControls = false,
 }) => {
   const [quickTab, setQuickTab] = useState<QuickTab>('all');
-  const [showFolderStrip, setShowFolderStrip] = useState<boolean>(selectedFolder !== 'all');
   const [addingFolder, setAddingFolder] = useState(false);
   const [newFolderDraft, setNewFolderDraft] = useState('');
   const [renamingFolder, setRenamingFolder] = useState<string | null>(null);
   const [renameFolderDraft, setRenameFolderDraft] = useState('');
-  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [showAllTags, setShowAllTags] = useState(false);
+  const [filterSectionOverrides, setFilterSectionOverrides] = useState<{
+    planning?: boolean;
+    freeNotes?: boolean;
+  }>({});
+  useEffect(() => {
+    setFilterSectionOverrides({});
+  }, [searchQuery]);
   const [favoritesExpanded, setFavoritesExpanded] = useState(true);
   const [planningSectionExpanded, setPlanningSectionExpanded] = useState(false);
   const [pagesExpanded, setPagesExpanded] = useState(true);
@@ -634,8 +638,8 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   const [draggingNoteId, setDraggingNoteId] = useState<string | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | 'root' | null>(null);
 
-  const templatesPopoverRef = useRef<HTMLDivElement | null>(null);
   const rowMenuRef = useRef<HTMLDivElement | null>(null);
+  void noteTemplates;
   const internalFlatListRef = useRef<HTMLDivElement | null>(null);
   const flatListRef = listScrollRef || internalFlatListRef;
   const prevSelectedDocIdRef = useRef<string | null | undefined>(universalSearch?.selectedDocId);
@@ -698,27 +702,17 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     });
   }, [activeNote?.id, activeNote?.parentId, notes]);
 
-  useEffect(() => {
-    if (selectedFolder !== 'all') {
-      setShowFolderStrip(true);
-    }
-  }, [selectedFolder]);
-
   // Dismiss popovers on outside click / Escape
   useEffect(() => {
-    if (!templatesOpen && !openRowMenu) return;
+    if (!openRowMenu) return;
     const handlePointer = (e: MouseEvent) => {
       const target = e.target as Node;
-      if (templatesOpen && templatesPopoverRef.current && !templatesPopoverRef.current.contains(target)) {
-        setTemplatesOpen(false);
-      }
       if (openRowMenu && rowMenuRef.current && !rowMenuRef.current.contains(target)) {
         setOpenRowMenu(null);
       }
     };
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setTemplatesOpen(false);
         setOpenRowMenu(null);
       }
     };
@@ -728,7 +722,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
       window.removeEventListener('mousedown', handlePointer);
       window.removeEventListener('keydown', handleKey);
     };
-  }, [templatesOpen, openRowMenu]);
+  }, [openRowMenu]);
 
   const isFiltering =
     Boolean(searchQuery.trim()) ||
@@ -1813,21 +1807,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
             </span>
           </div>
 
-          <div className="relative flex items-center gap-0.5 shrink-0" ref={templatesPopoverRef}>
-            <button
-              type="button"
-              data-testid="notes-templates-menu-btn"
-              onClick={() => setTemplatesOpen((o) => !o)}
-              className={`w-7 h-7 rounded-[6px] flex items-center justify-center transition cursor-pointer ${
-                templatesOpen
-                  ? 'bg-black/[0.07] dark:bg-white/[0.09] text-[#191918] dark:text-white'
-                  : 'text-[#787774] dark:text-[#8E8E8B] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] hover:text-[#191918] dark:hover:text-[#F0F0ED]'
-              }`}
-              title="Nueva página desde plantilla"
-            >
-              <LayoutTemplate className="w-[16px] h-[16px]" />
-            </button>
-
+          <div className="relative flex items-center gap-0.5 shrink-0">
             <button
               type="button"
               data-testid="notes-create-btn"
@@ -1841,38 +1821,6 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
             >
               <SquarePen className="w-[16px] h-[16px]" />
             </button>
-
-            {templatesOpen && (
-              <div
-                data-testid="notes-sidebar-templates-popover"
-                className="absolute right-0 top-full mt-1 z-50 w-60 p-1.5 rounded-[10px] border border-[#E2E2DC] dark:border-[#343432] bg-white dark:bg-[#252524] shadow-xl space-y-0.5"
-              >
-                <div className="px-2 py-1 text-[11px] font-medium text-[#8A8A84] dark:text-[#8E8E8B]">
-                  Plantillas rápidas
-                </div>
-                {noteTemplates.map((tpl) => (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    onClick={() => {
-                      onCreateNote(tpl);
-                      setTemplatesOpen(false);
-                    }}
-                    className="w-full px-2 py-1.5 rounded-[6px] text-left hover:bg-black/[0.05] dark:hover:bg-white/[0.06] flex items-center gap-2 transition cursor-pointer"
-                  >
-                    <span className="text-sm shrink-0">{tpl.icon}</span>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[12.5px] font-medium text-[#191918] dark:text-[#ECECE9] truncate">
-                        {tpl.name}
-                      </div>
-                      <div className="text-[11px] text-[#8A8A84] dark:text-[#8E8E8B] truncate">
-                        {tpl.folder}
-                      </div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
         </div>
         )}
@@ -1929,6 +1877,50 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
               clearStructuredFilters();
             }}
           />
+
+          {/* Automatic #tag recognition & autocomplete dropdown while typing # in search */}
+          {(() => {
+            const match = searchQuery.match(/(?:^|\s)#([^\s#]*)$/);
+            if (!match) return null;
+            const partial = match[1].toLowerCase();
+            const activeTagsLower = new Set(
+              Array.from(searchQuery.matchAll(/#([^\s#]+)/g)).map((m) => m[1].toLowerCase())
+            );
+            const suggestions = foldersList
+              .filter(
+                (t) =>
+                  t.toLowerCase().includes(partial) &&
+                  !(partial.length > 0 && t.toLowerCase() === partial && activeTagsLower.has(partial))
+              )
+              .slice(0, 8);
+            if (suggestions.length === 0) return null;
+            return (
+              <div
+                data-testid="notes-search-tag-autocomplete"
+                className="rounded-[7px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-[#252524] shadow-md p-1 flex flex-wrap gap-1"
+              >
+                <span className="px-1.5 py-0.5 text-[10px] font-medium text-[#8A8A84] dark:text-zinc-400">
+                  Tags:
+                </span>
+                {suggestions.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    data-testid={`notes-search-tag-suggestion-${tag}`}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      const next = searchQuery.replace(/(^|\s)#[^\s#]*$/, `$1#${tag} `);
+                      onChangeSearchQuery(next);
+                      searchInputRef.current?.focus();
+                    }}
+                    className="px-1.5 py-0.5 rounded-[4px] bg-violet-50 dark:bg-violet-950/50 border border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 text-[10.5px] font-mono font-semibold hover:bg-violet-100 dark:hover:bg-violet-900/60 transition cursor-pointer"
+                  >
+                    #{tag}
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
 
           {/* Active boolean syntax hints + summary count when searching or in Lista mode */}
           {(showingFlatList || trimmedQuery.length > 0) && universalSearch && (
@@ -2135,63 +2127,79 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           </div>
         ) : (
           <>
-        {/* Standalone Tags filter & manager button (only shown when Planif. hierarchy is NOT active) */}
-        {!isSyncedWithTimeline && !isPlanningHierarchyActive && (
-        <>
-        <div className="px-2.5 pb-2 flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            data-testid="notes-tab-tags"
-            aria-expanded={showFolderStrip}
-            onClick={() => setShowFolderStrip((v) => !v)}
-            className={`h-7 px-2.5 inline-flex items-center gap-1.5 rounded-[6px] border text-[11.5px] font-medium transition cursor-pointer ${
-              selectedFolder !== 'all' || showFolderStrip
-                ? 'bg-white dark:bg-[#2E2E2C] border-[#D8D8D2] dark:border-zinc-700 text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-2xs'
-                : 'bg-transparent border-transparent text-[#6B6B66] dark:text-[#8E8E8B] hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:text-[#191918] dark:hover:text-[#F0F0ED]'
-            }`}
-            title={
-              selectedFolder !== 'all'
-                ? `Tag activo: #${selectedFolder} (clic para gestionar tags)`
-                : 'Filtrar y gestionar tags'
+        {/* Direct Always-Visible Prioritized Multi-Select Tags Strip (writes #tags directly into searchQuery) */}
+        {!isSyncedWithTimeline && !isPlanningHierarchyActive && (() => {
+          const activeSearchTags = new Set(
+            Array.from(searchQuery.matchAll(/#([^\s#]+)/g)).map((m) => m[1].toLowerCase())
+          );
+          const toggleTagInSearch = (tag: string) => {
+            const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const re = new RegExp(`(^|\\s)#${escaped}(?=\\s|$)`, 'gi');
+            if (re.test(searchQuery)) {
+              const cleaned = searchQuery
+                .replace(re, ' ')
+                .replace(/\s{2,}/g, ' ')
+                .trim();
+              onChangeSearchQuery(cleaned);
+            } else {
+              const base = searchQuery.trim();
+              onChangeSearchQuery(base ? `${base} #${tag}` : `#${tag}`);
             }
-          >
-            <Tag className="w-3.5 h-3.5 shrink-0" />
-            <span>Tags</span>
-            {selectedFolder !== 'all' && (
-              <span className="px-1.5 py-0 rounded-full bg-violet-500/15 text-violet-700 dark:text-violet-300 text-[10px] font-mono font-semibold truncate max-w-[110px]">
-                #{selectedFolder}
-              </span>
-            )}
-            <ChevronRight
-              className={`w-3 h-3 shrink-0 opacity-70 transition-transform duration-150 ${
-                showFolderStrip ? 'rotate-90' : ''
-              }`}
-            />
-          </button>
-        </div>
+            if (selectedFolder !== 'all') onChangeSelectedFolder('all');
+          };
+          const clearAllSearchTags = () => {
+            const cleaned = searchQuery
+              .replace(/(^|\s)#[^\s#]+/g, ' ')
+              .replace(/\s{2,}/g, ' ')
+              .trim();
+            onChangeSearchQuery(cleaned);
+            if (selectedFolder !== 'all') onChangeSelectedFolder('all');
+          };
 
-        {/* Collapsible Tags Filter & Manager Strip (with inline create / rename / delete) */}
-        {showFolderStrip && (
+          const tagCounts = new Map<string, number>();
+          for (const tag of foldersList) {
+            let count = 0;
+            for (const n of notes) {
+              if (noteMatchesTag(n, tag)) count += 1;
+            }
+            tagCounts.set(tag, count);
+          }
+          const sortedTags = [...foldersList].sort((a, b) => {
+            const aActive = activeSearchTags.has(a.toLowerCase()) ? 1 : 0;
+            const bActive = activeSearchTags.has(b.toLowerCase()) ? 1 : 0;
+            if (aActive !== bActive) return bActive - aActive;
+            const diff = (tagCounts.get(b) ?? 0) - (tagCounts.get(a) ?? 0);
+            if (diff !== 0) return diff;
+            return a.localeCompare(b, 'es');
+          });
+          const MAX_VISIBLE_TAGS = 6;
+          const visibleTags = showAllTags ? sortedTags : sortedTags.slice(0, MAX_VISIBLE_TAGS);
+          const hiddenCount = Math.max(0, sortedTags.length - visibleTags.length);
+
+          return (
           <div
             data-testid="notes-tags-strip"
             className="px-2.5 pb-2 flex items-center gap-1 flex-wrap shrink-0"
           >
             <button
               type="button"
-              onClick={() => onChangeSelectedFolder('all')}
+              onClick={clearAllSearchTags}
               title="Mostrar notas con cualquier tag"
               className={`px-2 py-0.5 rounded-[5px] text-[11px] font-medium transition cursor-pointer ${
-                selectedFolder === 'all'
+                activeSearchTags.size === 0 && selectedFolder === 'all'
                   ? 'bg-[#191918] dark:bg-[#ECECE9] text-white dark:text-[#191918]'
                   : 'text-[#6B6B66] dark:text-[#989792] hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
               }`}
             >
               Todos
             </button>
-            {foldersList.map((tag) => {
+            {visibleTags.map((tag) => {
               const isRenamingThis = renamingFolder === tag;
-              const isSelected = selectedFolder.toLowerCase() === tag.toLowerCase();
+              const isSelected =
+                activeSearchTags.has(tag.toLowerCase()) ||
+                selectedFolder.toLowerCase() === tag.toLowerCase();
               const canEdit = Boolean(onRenameFolder || onDeleteFolder);
+              const count = tagCounts.get(tag) ?? 0;
 
               if (isRenamingThis) {
                 return (
@@ -2235,11 +2243,20 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                 >
                   <button
                     type="button"
-                    onClick={() => onChangeSelectedFolder(isSelected ? 'all' : tag)}
-                    title={`Filtrar notas por #${tag}`}
-                    className="px-2 py-0.5 text-[11px] font-mono font-medium cursor-pointer"
+                    data-testid={`notes-tag-chip-${tag}`}
+                    aria-pressed={isSelected}
+                    onClick={() => toggleTagInSearch(tag)}
+                    title={
+                      isSelected
+                        ? `Quitar #${tag} de la búsqueda`
+                        : `Añadir #${tag} a la búsqueda (${count} ${count === 1 ? 'nota' : 'notas'})`
+                    }
+                    className="px-2 py-0.5 text-[11px] font-mono font-medium cursor-pointer inline-flex items-center gap-1"
                   >
-                    #{tag}
+                    <span>#{tag}</span>
+                    {count > 0 && (
+                      <span className="text-[9.5px] opacity-65">{count}</span>
+                    )}
                   </button>
                   {canEdit && (
                     <span className="hidden group-hover/tag:inline-flex items-center pr-1 gap-0.5">
@@ -2277,6 +2294,17 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                 </div>
               );
             })}
+            {(hiddenCount > 0 || showAllTags) && sortedTags.length > MAX_VISIBLE_TAGS && (
+              <button
+                type="button"
+                data-testid="notes-tags-show-all-btn"
+                onClick={() => setShowAllTags((v) => !v)}
+                title={showAllTags ? 'Mostrar solo los tags más usados' : 'Ver todos los tags'}
+                className="px-1.5 py-0.5 rounded-[5px] text-[10.5px] font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition cursor-pointer"
+              >
+                {showAllTags ? 'Ver menos' : `+${hiddenCount} más`}
+              </button>
+            )}
             {onCreateFolder && (
               addingFolder ? (
                 <input
@@ -2325,9 +2353,8 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
               )
             )}
           </div>
-        )}
-        </>
-        )}
+          );
+        })()}
 
         {/* Compact ELEMENTO header strip matching GanttWorkspace WBS header when Planif. hierarchy is active */}
         {isPlanningHierarchyActive && !isSyncedWithTimeline && (
@@ -2495,6 +2522,30 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
               return;
             }
             const container = e.currentTarget;
+            if (e.shiftKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+              e.preventDefault();
+              const expandAll = e.key === 'ArrowRight';
+              setFavoritesExpanded(expandAll);
+              if (isFiltering) {
+                setFilterSectionOverrides({ planning: expandAll, freeNotes: expandAll });
+              } else {
+                setPagesExpanded(expandAll);
+                setPlanningSectionExpanded(expandAll);
+              }
+              return;
+            }
+            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+              const isExpand = e.key === 'ArrowRight';
+              const activeEl = document.activeElement as HTMLElement | null;
+              if (activeEl?.matches?.('button[aria-expanded]')) {
+                const expanded = activeEl.getAttribute('aria-expanded') === 'true';
+                if ((isExpand && !expanded) || (!isExpand && expanded)) {
+                  e.preventDefault();
+                  activeEl.click();
+                  return;
+                }
+              }
+            }
             const rows = Array.from(
               container.querySelectorAll<HTMLElement>(
                 '[data-hierarchy-nav-row="true"], [data-testid^="note-list-item-"]'
@@ -2524,9 +2575,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                 nextRow.click();
               }
             } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+              const isExpand = e.key === 'ArrowRight';
               const curRow = activeIdx >= 0 ? rows[activeIdx] : rows[0];
               if (!curRow) return;
-              const isExpand = e.key === 'ArrowRight';
               const toggleBtn = curRow.querySelector<HTMLButtonElement>(
                 isExpand
                   ? 'button[aria-label*="Expandir"], button[title*="Expandir"], button[aria-expanded="false"]'
@@ -3202,7 +3253,10 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                     const showNotesCat = activeCategorySet.has('notes');
                     const showCalendarCat = activeCategorySet.has('calendar');
                     const isPlanningSectionOpen =
-                      !collapsiblePlanningSection || planningSectionExpanded || isFiltering;
+                      !collapsiblePlanningSection ||
+                      (isFiltering
+                        ? (filterSectionOverrides.planning ?? true)
+                        : planningSectionExpanded);
                     const planningGroupsCount =
                       hierarchicalGroups.releaseGroups.length +
                       hierarchicalGroups.unassignedProjects.length;
@@ -3215,11 +3269,20 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                 type="button"
                                 data-testid="notes-planning-section-toggle"
                                 aria-expanded={isPlanningSectionOpen}
-                                onClick={() => setPlanningSectionExpanded((v) => !v)}
+                                onClick={() => {
+                                  if (isFiltering) {
+                                    setFilterSectionOverrides((prev) => ({
+                                      ...prev,
+                                      planning: !(prev.planning ?? true),
+                                    }));
+                                  } else {
+                                    setPlanningSectionExpanded((v) => !v);
+                                  }
+                                }}
                                 title={
                                   isPlanningSectionOpen
-                                    ? 'Contraer notas de planificación'
-                                    : 'Desplegar notas de planificación'
+                                    ? 'Contraer notas de seguimiento'
+                                    : 'Desplegar notas de seguimiento'
                                 }
                                 className="w-full px-1.5 py-1 rounded-[5px] flex items-center justify-between text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78] hover:text-[#37352F] dark:hover:text-[#C8C8C3] hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition cursor-pointer"
                               >
@@ -3229,7 +3292,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                       isPlanningSectionOpen ? 'rotate-90' : ''
                                     }`}
                                   />
-                                  <span>Planificación</span>
+                                  <span>Seguimiento</span>
                                 </span>
                                 <span className="text-[10px] opacity-70">
                                   {planningGroupsCount}
@@ -3532,7 +3595,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                           </div>
                         ) : null;
 
-                    const isFreeNotesOpen = pagesExpanded || isFiltering;
+                    const isFreeNotesOpen = isFiltering
+                      ? (filterSectionOverrides.freeNotes ?? true)
+                      : pagesExpanded;
                     const freeNotesSectionBlock =
                       showNotesCat &&
                       (!isHierarchyBooleanSearch ||
@@ -3543,7 +3608,16 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                 type="button"
                                 data-testid="notes-free-section-toggle"
                                 aria-expanded={isFreeNotesOpen}
-                                onClick={() => setPagesExpanded((v) => !v)}
+                                onClick={() => {
+                                  if (isFiltering) {
+                                    setFilterSectionOverrides((prev) => ({
+                                      ...prev,
+                                      freeNotes: !(prev.freeNotes ?? true),
+                                    }));
+                                  } else {
+                                    setPagesExpanded((v) => !v);
+                                  }
+                                }}
                                 title={
                                   isFreeNotesOpen
                                     ? 'Contraer notas libres'
