@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.30',
+    date: '26 Dic 2026 · 14:22',
+    title: 'Atajos de teclado para desplegables en el editor de Notas',
+    isLatest: true,
+    features: [
+      'Añadir ⌘Enter y soporte de bloques details en ⌘⌥←/→ y ⌘⇧.',
+      'corregir transacción TipTap en toggleCurrentIndentCollapse',
+      'actualizar tooltips con atajos',
+    ],
+  },
+  {
     version: '1.79.29',
     date: '26 Dic 2026 · 14:10',
     title: 'Ir a Planificación en menú contextual de Notas e historial de navegación Atrás/Adelante',
-    isLatest: true,
     features: [
       'Añadir opción Ir a Planificación al menú de clic derecho en Seguimiento y resultados de búsqueda de Notas',
       'añadir historial de navegación en sesión con botones Atrás/Adelante y atajos ⌘[/⌘] y Alt+←/→ en la barra superior',

@@ -1437,8 +1437,8 @@ function buildIndentCollapsePluginState(doc: ProseMirrorNode): {
           );
           btn.setAttribute('aria-expanded', parent.collapsed ? 'false' : 'true');
           btn.title = parent.collapsed
-            ? `Expandir contenido indentado (${parent.hiddenCount})`
-            : `Colapsar contenido indentado (${parent.hiddenCount})`;
+            ? `Expandir contenido indentado (${parent.hiddenCount}) · ⌘⌥→ o ⌘Enter`
+            : `Colapsar contenido indentado (${parent.hiddenCount}) · ⌘⌥← o ⌘Enter`;
           btn.className = [
             'indent-collapse-btn',
             parent.kind === 'listItem'
@@ -1615,30 +1615,45 @@ export const IndentCollapsibleExtension = Extension.create({
     return {
       toggleCurrentIndentCollapse:
         () =>
-        ({ editor, view }) => {
+        ({ state, tr, dispatch }) => {
           const layout =
-            indentCollapsePluginKey.getState(editor.state)?.layout ??
-            computeIndentCollapseLayout(editor.state.doc);
+            indentCollapsePluginKey.getState(state)?.layout ??
+            computeIndentCollapseLayout(state.doc);
           if (layout.parents.length === 0) return false;
 
-          const { $from } = editor.state.selection;
+          const { $from } = state.selection;
+          let target = null as (typeof layout.parents)[number] | null;
           // 1. Direct match on enclosing listItem / taskItem / block parent
           for (let d = $from.depth; d >= 1; d -= 1) {
             const candidatePos = $from.before(d);
             const match = layout.parents.find((p) => p.pos === candidatePos);
             if (match) {
-              return toggleIndentCollapseAtPos(view, match.pos);
+              target = match;
+              break;
             }
           }
           // 2. If cursor sits inside an indented child block, toggle its collapsible owner
-          const cursorPos = $from.pos;
-          const owner = layout.parents.find((p) =>
-            p.childRanges.some((r) => cursorPos >= r.from && cursorPos <= r.to)
-          );
-          if (owner) {
-            return toggleIndentCollapseAtPos(view, owner.pos);
+          if (!target) {
+            const cursorPos = $from.pos;
+            target =
+              layout.parents.find((p) =>
+                p.childRanges.some((r) => cursorPos >= r.from && cursorPos <= r.to)
+              ) ?? null;
           }
-          return false;
+          if (!target) return false;
+          const node = state.doc.nodeAt(target.pos);
+          if (!node) return false;
+          const nextCollapsed = !Boolean(node.attrs?.collapsed);
+          tr.setNodeMarkup(target.pos, undefined, { ...node.attrs, collapsed: nextCollapsed });
+          if (nextCollapsed) {
+            try {
+              tr.setSelection(TextSelection.near(tr.doc.resolve(target.badgePos)));
+            } catch {
+              // ignore
+            }
+          }
+          if (dispatch) dispatch(tr);
+          return true;
         },
       setCurrentIndentCollapsed:
         (collapsed: boolean) =>
@@ -1717,6 +1732,30 @@ export const IndentCollapsibleExtension = Extension.create({
   },
 
   addKeyboardShortcuts() {
+    const findEnclosingDetails = (): HTMLDetailsElement | null => {
+      const view = this.editor.view;
+      if (!view) return null;
+      try {
+        const domPos = view.domAtPos(view.state.selection.from);
+        const startEl =
+          domPos.node instanceof HTMLElement ? domPos.node : domPos.node.parentElement;
+        return startEl?.closest?.('details') ?? null;
+      } catch {
+        return null;
+      }
+    };
+    const setCurrentDetails = (collapsed: boolean): boolean => {
+      const el = findEnclosingDetails();
+      if (!el || el.open === !collapsed) return false;
+      el.open = !collapsed;
+      return true;
+    };
+    const toggleCurrentDetails = (): boolean => {
+      const el = findEnclosingDetails();
+      if (!el) return false;
+      el.open = !el.open;
+      return true;
+    };
     const setAllDetails = (collapsed: boolean) => {
       const dom = this.editor.view?.dom;
       if (!dom) return false;
@@ -1728,7 +1767,10 @@ export const IndentCollapsibleExtension = Extension.create({
       return true;
     };
     return {
-      'Mod-Shift-.': () => this.editor.commands.toggleCurrentIndentCollapse(),
+      'Mod-Shift-.': () =>
+        this.editor.commands.toggleCurrentIndentCollapse() || toggleCurrentDetails(),
+      'Mod-Enter': () =>
+        this.editor.commands.toggleCurrentIndentCollapse() || toggleCurrentDetails(),
       // Same Left=Collapse / Right=Expand convention as Planificación (with Mod so text cursor/selection stay intact)
       'Mod-Shift-ArrowLeft': () => {
         const a = this.editor.commands.setAllIndentCollapsed(true);
@@ -1740,8 +1782,10 @@ export const IndentCollapsibleExtension = Extension.create({
         const b = setAllDetails(false);
         return a || b;
       },
-      'Mod-Alt-ArrowLeft': () => this.editor.commands.setCurrentIndentCollapsed(true),
-      'Mod-Alt-ArrowRight': () => this.editor.commands.setCurrentIndentCollapsed(false),
+      'Mod-Alt-ArrowLeft': () =>
+        this.editor.commands.setCurrentIndentCollapsed(true) || setCurrentDetails(true),
+      'Mod-Alt-ArrowRight': () =>
+        this.editor.commands.setCurrentIndentCollapsed(false) || setCurrentDetails(false),
     };
   },
 
