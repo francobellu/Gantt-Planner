@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.18',
+    date: '26 Dic 2026 · 01:59',
+    title: 'Ancho máximo por defecto en Notas y eliminar selector Borde máx.',
+    isLatest: true,
+    features: [
+      'Eliminar botón y popover de selector de ancho (Borde máx.) y asas de redimensionado lateral en FreeNotesPage',
+      'usar ancho completo 100% por defecto',
+    ],
+  },
+  {
     version: '1.79.17',
     date: '26 Dic 2026 · 01:52',
     title: 'Sección Planificación colapsable y desplegable Fijadas en Notas',
-    isLatest: true,
     features: [
       'Sustituir botón Planif. por sección Planificación colapsada por defecto',
       'mantener Fijadas, cabecera y buscador fijos sin saltos',
