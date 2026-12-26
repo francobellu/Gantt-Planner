@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.12',
+    date: '26 Dic 2026 · 01:19',
+    title: 'Eliminar doble marco azul cuadrado en filas de Release seleccionadas',
+    isLatest: true,
+    features: [
+      'Quitar el boxShadow cuadrado duplicado del contenedor externo y celda sticky en filas de Release seleccionadas para que el redondeo superior y el borde inferior recto queden limpios',
+    ],
+  },
+  {
     version: '1.79.11',
     date: '26 Dic 2026 · 01:18',
     title: 'Hacer visible el redondeo izquierdo de Release con fondo transparente en el contenedor externo',
-    isLatest: true,
     features: [
       'Quitar el fondo sólido del wrapper externo de la fila de Release para que el rounded-tl-[6px]/rounded-l-[6px] de la celda sticky de Elemento se vea claramente y permanezca fijo al hacer scroll horizontal',
     ],

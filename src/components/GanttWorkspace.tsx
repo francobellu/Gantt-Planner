@@ -8411,9 +8411,6 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                             style={{
                               ...(isFixedRowHeight ? { height: ROW_HEIGHT } : { minHeight: ROW_HEIGHT }),
                               minWidth: tableMinWidth,
-                              ...(isReleaseSelected
-                                ? { boxShadow: getSelectedFrameShadow(ROW_SELECTED_COLORS.release) }
-                                : {}),
                               ...(dragOverReleaseId === rGroup.release.id
                                 ? { boxShadow: 'inset 0 0 0 3px #34d399' }
                                 : {}),
@@ -8432,15 +8429,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 width: nameColumnWidth,
                                 ...(viewFormat === 'table'
                                   ? {
-                                      boxShadow: isReleaseSelected
-                                        ? getStickySelectedFrameShadow(
-                                            ROW_SELECTED_COLORS.release,
-                                            ROW_SELECTED_COLORS.release,
-                                            2,
-                                            ROW_SELECTED_BAR_PX,
-                                            '2px 0 6px -2px rgba(0,0,0,0.2)'
-                                          )
-                                        : '2px 0 6px -2px rgba(0,0,0,0.2)',
+                                      boxShadow: '2px 0 6px -2px rgba(0,0,0,0.2)',
                                     }
                                   : {}),
                               }}
