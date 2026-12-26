@@ -2240,6 +2240,13 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     return () => ro.disconnect();
   }, [scrollContainerRef, showTable, viewFormat, splitWidth]);
 
+  // Reset horizontal scroll of the left table container when switching between Tabla / Gantt / Notas
+  useEffect(() => {
+    if (tableRootRef.current) {
+      tableRootRef.current.scrollLeft = 0;
+    }
+  }, [viewFormat]);
+
   const startResizeUnifiedColumn = (colKey: UnifiedColumnKey, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -8412,15 +8419,11 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 : {}),
                               ...rowShiftStyle,
                             }}
-                            className={`group/release relative z-20 flex items-stretch shrink-0 text-xs font-bold cursor-pointer py-[3px] ${
-                              viewFormat === 'table' ? 'px-0' : 'px-1'
-                            } bg-transparent ${rowShiftClass}`}
+                            className={`group/release relative z-20 flex items-stretch shrink-0 text-xs font-bold cursor-pointer py-[3px] px-0 bg-transparent ${rowShiftClass}`}
                           >
-                            {/* Rounded Release Card matching Notas hierarchy card style (overflow-clip preserves sticky left-0) */}
+                            {/* Flush Release Bar aligned to x=0 across Tabla, Gantt and Notas (overflow-clip preserves sticky left-0) */}
                             <div
-                              className={`flex items-stretch flex-1 min-w-0 overflow-clip shadow-[0_1px_2px_rgba(0,0,0,0.05)] ${
-                                viewFormat === 'table' ? 'border-y rounded-none' : 'rounded-[6px] border'
-                              } ${
+                              className={`flex items-stretch flex-1 min-w-0 overflow-clip border-y rounded-[6px] shadow-[0_1px_2px_rgba(0,0,0,0.05)] ${
                                 isCompactHierarchyStyle
                                   ? isReleaseSelected
                                     ? 'bg-indigo-50 text-indigo-950 border-indigo-300 dark:bg-indigo-950/60 dark:text-indigo-100 dark:border-indigo-700'

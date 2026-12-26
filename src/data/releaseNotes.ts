@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.7',
+    date: '26 Dic 2026 · 01:07',
+    title: 'Alinear barras de Release y resetear scrollLeft al cambiar entre Tabla, Gantt y Notas',
+    isLatest: true,
+    features: [
+      'Unificar geometría flush (px-0 border-y) de las filas de Release en Tabla, Gantt y Notas para evitar cualquier desplazamiento al cambiar de vista',
+      'resetear tableRootRef.scrollLeft al cambiar viewFormat para que Elemento quede siempre visible',
+    ],
+  },
+  {
     version: '1.79.6',
     date: '26 Dic 2026 · 01:05',
     title: 'Alinear a x=0 la fila de Release en vista Tabla para eliminar el desplazamiento de 5px',
-    isLatest: true,
     features: [
       'Quitar padding horizontal (px-1) y borde izquierdo en las filas de Release cuando viewFormat es table para que sticky left-0 coincida exactamente con Proyectos y Tareas sin moverse al iniciar el scroll',
     ],
