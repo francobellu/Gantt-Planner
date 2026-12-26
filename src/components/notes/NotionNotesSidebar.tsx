@@ -25,7 +25,6 @@ import {
   Folder,
   FolderKanban,
   GitBranch,
-  Home,
   LayoutTemplate,
   List,
   Lock,
@@ -2135,55 +2134,39 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           </div>
         ) : (
           <>
-        {/* Notion Pill Tabs Row: Inicio / Fijadas / Carpetas (only shown when Planif. is NOT selected) */}
+        {/* Standalone Carpetas toggle button (only shown when Planif. hierarchy is NOT active) */}
         {!isSyncedWithTimeline && !isPlanningHierarchyActive && (
         <>
-        <div className="px-2.5 pb-2 shrink-0">
-          <div
-            data-testid="notes-quick-tabs-segmented"
-            className="grid grid-cols-2 gap-0.5 p-0.5 rounded-[7px] bg-black/[0.045] dark:bg-white/[0.05] border border-black/[0.04] dark:border-white/[0.06]"
+        <div className="px-2.5 pb-2 flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            data-testid="notes-tab-folders"
+            aria-expanded={showFolderStrip}
+            onClick={() => setShowFolderStrip((v) => !v)}
+            className={`h-7 px-2.5 inline-flex items-center gap-1.5 rounded-[6px] border text-[11.5px] font-medium transition cursor-pointer ${
+              selectedFolder !== 'all' || showFolderStrip
+                ? 'bg-white dark:bg-[#2E2E2C] border-[#D8D8D2] dark:border-zinc-700 text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-2xs'
+                : 'bg-transparent border-transparent text-[#6B6B66] dark:text-[#8E8E8B] hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:text-[#191918] dark:hover:text-[#F0F0ED]'
+            }`}
+            title={
+              selectedFolder !== 'all'
+                ? `Carpeta activa: ${selectedFolder} (clic para gestionar carpetas)`
+                : 'Filtrar y gestionar carpetas'
+            }
           >
-            <button
-              type="button"
-              data-testid="notes-tab-all"
-              onClick={() => {
-                setQuickTab('all');
-                onChangeSelectedFolder('all');
-                setShowFolderStrip(false);
-              }}
-              className={`h-7 px-2 flex items-center justify-center gap-1.5 rounded-[5px] text-[11.5px] transition cursor-pointer min-w-0 ${
-                selectedFolder === 'all' && !showFolderStrip
-                  ? 'bg-white dark:bg-[#2E2E2C] text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-2xs'
-                  : 'text-[#6B6B66] dark:text-[#8E8E8B] hover:text-[#191918] dark:hover:text-[#F0F0ED] font-medium'
+            <Folder className="w-3.5 h-3.5 shrink-0" />
+            <span>Carpetas</span>
+            {selectedFolder !== 'all' && (
+              <span className="px-1.5 py-0 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[10px] font-semibold truncate max-w-[110px]">
+                {selectedFolder}
+              </span>
+            )}
+            <ChevronRight
+              className={`w-3 h-3 shrink-0 opacity-70 transition-transform duration-150 ${
+                showFolderStrip ? 'rotate-90' : ''
               }`}
-              title="Todas las notas"
-            >
-              <Home className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Inicio</span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="notes-tab-folders"
-              onClick={() => setShowFolderStrip((v) => !v)}
-              className={`h-7 px-2 flex items-center justify-center gap-1.5 rounded-[5px] text-[11.5px] transition cursor-pointer min-w-0 ${
-                selectedFolder !== 'all' || showFolderStrip
-                  ? 'bg-white dark:bg-[#2E2E2C] text-[#191918] dark:text-[#F2F2EF] font-semibold shadow-2xs'
-                  : 'text-[#6B6B66] dark:text-[#8E8E8B] hover:text-[#191918] dark:hover:text-[#F0F0ED] font-medium'
-              }`}
-              title={
-                selectedFolder !== 'all'
-                  ? `Carpeta activa: ${selectedFolder}`
-                  : 'Filtrar y gestionar carpetas'
-              }
-            >
-              <Folder className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Carpetas</span>
-              {selectedFolder !== 'all' && (
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
-              )}
-            </button>
-          </div>
+            />
+          </button>
         </div>
 
         {/* Collapsible Folder Filter Strip (with inline create / rename / delete) */}

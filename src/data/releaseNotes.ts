@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.25',
+    date: '26 Dic 2026 · 13:15',
+    title: 'Eliminar botón Inicio y dejar Carpetas independiente en Notas',
+    isLatest: true,
+    features: [
+      'Quitar el botón Inicio y el contenedor segmentado de la barra lateral de Notas, dejando Carpetas como botón desplegable independiente con flecha giratoria y chip de carpeta activa',
+    ],
+  },
+  {
     version: '1.79.24',
     date: '26 Dic 2026 · 13:11',
     title: 'Copiar enriquecido por defecto, ⌘⇧V sin formato, chincheta en Notas y quitar pestaña Fijadas',
-    isLatest: true,
     features: [
       'Copiar con formato enriquecido por defecto en ⌘C/Ctrl+C y pegar texto plano sin formato en ⌘⇧V/Ctrl+Shift+V',
       'eliminar botón Copiar formato y pestaña Fijadas (dejando Inicio | Carpetas fijo)',
