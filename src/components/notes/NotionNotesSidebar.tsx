@@ -22,7 +22,6 @@ import {
   MoveHorizontal,
   ExternalLink,
   FileText,
-  Folder,
   FolderKanban,
   GitBranch,
   LayoutTemplate,
@@ -36,6 +35,7 @@ import {
   Rocket,
   SlidersHorizontal,
   SquarePen,
+  Tag,
   Trash2,
   Unlock,
   X,
@@ -78,6 +78,7 @@ import {
   FREE_NOTE_TEMPLATES,
   FreeNoteTreeNode,
   HierarchicalProjectNoteGroup,
+  noteMatchesTag,
   wouldCreateNoteCycle,
 } from '../../utils/notesEngine';
 import {
@@ -740,7 +741,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
       return notes.filter((n) => {
         if (!searchResultByNoteId.has(n.id)) return false;
         if (quickTab === 'pinned' && !n.pinned) return false;
-        if (selectedFolder !== 'all' && n.folder !== selectedFolder) return false;
+        if (selectedFolder !== 'all' && !noteMatchesTag(n, selectedFolder)) return false;
         return true;
       });
     }
@@ -2134,13 +2135,13 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           </div>
         ) : (
           <>
-        {/* Standalone Carpetas toggle button (only shown when Planif. hierarchy is NOT active) */}
+        {/* Standalone Tags filter & manager button (only shown when Planif. hierarchy is NOT active) */}
         {!isSyncedWithTimeline && !isPlanningHierarchyActive && (
         <>
         <div className="px-2.5 pb-2 flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            data-testid="notes-tab-folders"
+            data-testid="notes-tab-tags"
             aria-expanded={showFolderStrip}
             onClick={() => setShowFolderStrip((v) => !v)}
             className={`h-7 px-2.5 inline-flex items-center gap-1.5 rounded-[6px] border text-[11.5px] font-medium transition cursor-pointer ${
@@ -2150,15 +2151,15 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
             }`}
             title={
               selectedFolder !== 'all'
-                ? `Carpeta activa: ${selectedFolder} (clic para gestionar carpetas)`
-                : 'Filtrar y gestionar carpetas'
+                ? `Tag activo: #${selectedFolder} (clic para gestionar tags)`
+                : 'Filtrar y gestionar tags'
             }
           >
-            <Folder className="w-3.5 h-3.5 shrink-0" />
-            <span>Carpetas</span>
+            <Tag className="w-3.5 h-3.5 shrink-0" />
+            <span>Tags</span>
             {selectedFolder !== 'all' && (
-              <span className="px-1.5 py-0 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[10px] font-semibold truncate max-w-[110px]">
-                {selectedFolder}
+              <span className="px-1.5 py-0 rounded-full bg-violet-500/15 text-violet-700 dark:text-violet-300 text-[10px] font-mono font-semibold truncate max-w-[110px]">
+                #{selectedFolder}
               </span>
             )}
             <ChevronRight
@@ -2169,43 +2170,43 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           </button>
         </div>
 
-        {/* Collapsible Folder Filter Strip (with inline create / rename / delete) */}
+        {/* Collapsible Tags Filter & Manager Strip (with inline create / rename / delete) */}
         {showFolderStrip && (
           <div
-            data-testid="notes-folders-strip"
+            data-testid="notes-tags-strip"
             className="px-2.5 pb-2 flex items-center gap-1 flex-wrap shrink-0"
           >
             <button
               type="button"
               onClick={() => onChangeSelectedFolder('all')}
-              title="Mostrar notas de todas las carpetas"
+              title="Mostrar notas con cualquier tag"
               className={`px-2 py-0.5 rounded-[5px] text-[11px] font-medium transition cursor-pointer ${
                 selectedFolder === 'all'
                   ? 'bg-[#191918] dark:bg-[#ECECE9] text-white dark:text-[#191918]'
                   : 'text-[#6B6B66] dark:text-[#989792] hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
               }`}
             >
-              Todas
+              Todos
             </button>
-            {foldersList.map((folder) => {
-              const isRenamingThis = renamingFolder === folder;
-              const isSelected = selectedFolder === folder;
-              const canEdit = folder !== 'General' && Boolean(onRenameFolder || onDeleteFolder);
+            {foldersList.map((tag) => {
+              const isRenamingThis = renamingFolder === tag;
+              const isSelected = selectedFolder.toLowerCase() === tag.toLowerCase();
+              const canEdit = Boolean(onRenameFolder || onDeleteFolder);
 
               if (isRenamingThis) {
                 return (
                   <input
-                    key={folder}
+                    key={tag}
                     type="text"
                     autoFocus
-                    data-testid={`notes-folder-rename-input-${folder}`}
+                    data-testid={`notes-tag-rename-input-${tag}`}
                     value={renameFolderDraft}
                     onChange={(e) => setRenameFolderDraft(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault();
                         if (renameFolderDraft.trim()) {
-                          onRenameFolder?.(folder, renameFolderDraft);
+                          onRenameFolder?.(tag, renameFolderDraft);
                         }
                         setRenamingFolder(null);
                       } else if (e.key === 'Escape') {
@@ -2213,45 +2214,45 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                       }
                     }}
                     onBlur={() => {
-                      if (renameFolderDraft.trim() && renameFolderDraft.trim() !== folder) {
-                        onRenameFolder?.(folder, renameFolderDraft);
+                      if (renameFolderDraft.trim() && renameFolderDraft.trim() !== tag) {
+                        onRenameFolder?.(tag, renameFolderDraft);
                       }
                       setRenamingFolder(null);
                     }}
-                    className="w-24 px-1.5 py-0.5 rounded-[5px] text-[11px] bg-white dark:bg-zinc-900 border border-indigo-400 text-[#191918] dark:text-zinc-100 focus:outline-none"
+                    className="w-24 px-1.5 py-0.5 rounded-[5px] text-[11px] font-mono bg-white dark:bg-zinc-900 border border-indigo-400 text-[#191918] dark:text-zinc-100 focus:outline-none"
                   />
                 );
               }
 
               return (
                 <div
-                  key={folder}
-                  className={`group/folder inline-flex items-center rounded-[5px] transition ${
+                  key={tag}
+                  className={`group/tag inline-flex items-center rounded-[5px] transition ${
                     isSelected
-                      ? 'bg-[#191918] dark:bg-[#ECECE9] text-white dark:text-[#191918]'
+                      ? 'bg-violet-600 text-white'
                       : 'text-[#6B6B66] dark:text-[#989792] hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
                   }`}
                 >
                   <button
                     type="button"
-                    onClick={() => onChangeSelectedFolder(isSelected ? 'all' : folder)}
-                    title={`Filtrar por carpeta "${folder}"`}
-                    className="px-2 py-0.5 text-[11px] font-medium cursor-pointer"
+                    onClick={() => onChangeSelectedFolder(isSelected ? 'all' : tag)}
+                    title={`Filtrar notas por #${tag}`}
+                    className="px-2 py-0.5 text-[11px] font-mono font-medium cursor-pointer"
                   >
-                    {folder}
+                    #{tag}
                   </button>
                   {canEdit && (
-                    <span className="hidden group-hover/folder:inline-flex items-center pr-1 gap-0.5">
+                    <span className="hidden group-hover/tag:inline-flex items-center pr-1 gap-0.5">
                       {onRenameFolder && (
                         <button
                           type="button"
-                          data-testid={`notes-folder-edit-btn-${folder}`}
+                          data-testid={`notes-tag-edit-btn-${tag}`}
                           onClick={(e) => {
                             e.stopPropagation();
-                            setRenamingFolder(folder);
-                            setRenameFolderDraft(folder);
+                            setRenamingFolder(tag);
+                            setRenameFolderDraft(tag);
                           }}
-                          title={`Renombrar carpeta "${folder}"`}
+                          title={`Renombrar tag #${tag}`}
                           className="p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/15 cursor-pointer"
                         >
                           <Pencil className="w-2.5 h-2.5" />
@@ -2260,12 +2261,12 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                       {onDeleteFolder && (
                         <button
                           type="button"
-                          data-testid={`notes-folder-delete-btn-${folder}`}
+                          data-testid={`notes-tag-delete-btn-${tag}`}
                           onClick={(e) => {
                             e.stopPropagation();
-                            onDeleteFolder(folder);
+                            onDeleteFolder(tag);
                           }}
-                          title={`Eliminar carpeta "${folder}" (sus notas pasan a General)`}
+                          title={`Eliminar tag #${tag}`}
                           className="p-0.5 rounded hover:bg-red-500/20 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                         >
                           <Trash2 className="w-2.5 h-2.5" />
@@ -2281,8 +2282,8 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                 <input
                   type="text"
                   autoFocus
-                  data-testid="notes-folder-create-input"
-                  placeholder="Nueva carpeta..."
+                  data-testid="notes-tag-create-input"
+                  placeholder="Nuevo tag..."
                   value={newFolderDraft}
                   onChange={(e) => setNewFolderDraft(e.target.value)}
                   onKeyDown={(e) => {
@@ -2305,21 +2306,21 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                     setNewFolderDraft('');
                     setAddingFolder(false);
                   }}
-                  className="w-28 px-1.5 py-0.5 rounded-[5px] text-[11px] bg-white dark:bg-zinc-900 border border-indigo-400 text-[#191918] dark:text-zinc-100 focus:outline-none"
+                  className="w-28 px-1.5 py-0.5 rounded-[5px] text-[11px] font-mono bg-white dark:bg-zinc-900 border border-indigo-400 text-[#191918] dark:text-zinc-100 focus:outline-none"
                 />
               ) : (
                 <button
                   type="button"
-                  data-testid="notes-folder-add-btn"
+                  data-testid="notes-tag-add-btn"
                   onClick={() => {
                     setAddingFolder(true);
                     setNewFolderDraft('');
                   }}
-                  title="Crear nueva carpeta"
+                  title="Crear nuevo tag"
                   className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] text-[11px] font-medium text-[#8A8A84] hover:text-[#191918] dark:hover:text-zinc-100 hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition cursor-pointer"
                 >
                   <Plus className="w-3 h-3" />
-                  <span>Nueva</span>
+                  <span>Nuevo</span>
                 </button>
               )
             )}

@@ -8,7 +8,6 @@ import {
   ChevronsUpDown,
   Download,
   FileText,
-  Folder,
   PanelLeft,
   Pencil,
   Pin,
@@ -40,11 +39,12 @@ import {
   filterFreeNotes,
   FREE_NOTE_EMOJI_OPTIONS,
   FREE_NOTE_TEMPLATES,
-  loadFreeNoteFolders,
+  loadFreeNoteTags,
   loadFreeNotesOrgMode,
   normalizeFreeNotesOrgMode,
   noteHtmlToMarkdown,
-  saveFreeNoteFolders,
+  noteMatchesTag,
+  saveFreeNoteTags,
   saveFreeNotesOrgMode,
 } from '../utils/notesEngine';
 import { NotionLiteEditor } from './NotionLiteEditor';
@@ -190,14 +190,14 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     },
     [searchQuery, onChangeSharedSearchQuery]
   );
-  const [selectedFolder, setSelectedFolder] = useState(() => {
+  const [selectedTag, setSelectedTag] = useState(() => {
     const raw = persistedState?.selectedFolder;
-    return !raw || raw === 'Todas' ? 'all' : raw;
+    return !raw || raw === 'Todas' || raw === 'Todos' ? 'all' : raw;
   });
-  const [customFolders, setCustomFolders] = useState<string[]>(() => loadFreeNoteFolders());
+  const [customTags, setCustomTags] = useState<string[]>(() => loadFreeNoteTags());
   useEffect(() => {
-    saveFreeNoteFolders(customFolders);
-  }, [customFolders]);
+    saveFreeNoteTags(customTags);
+  }, [customTags]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(
     Boolean(persistedState?.sidebarCollapsed)
   );
@@ -283,7 +283,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const currentViewStateRef = useRef<FreeNotesViewStateSnapshot>({
     activeNoteId,
     searchQuery,
-    selectedFolder,
+    selectedFolder: selectedTag,
     focusMode: false,
     sidebarCollapsed,
     sidebarWidth,
@@ -338,7 +338,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     const snapshot: FreeNotesViewStateSnapshot = {
       activeNoteId,
       searchQuery,
-      selectedFolder,
+      selectedFolder: selectedTag,
       focusMode: false,
       sidebarCollapsed,
       sidebarWidth,
@@ -356,7 +356,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   }, [
     activeNoteId,
     searchQuery,
-    selectedFolder,
+    selectedTag,
     sidebarCollapsed,
     sidebarWidth,
     organizationMode,
@@ -524,79 +524,93 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     [notes, activeNoteId]
   );
 
-  const foldersList = useMemo(() => {
+  const tagsList = useMemo(() => {
     const seen = new Set<string>();
     const list: string[] = [];
     const push = (name: string) => {
-      const trimmed = name.trim();
+      const trimmed = name.trim().replace(/^#/, '');
       if (!trimmed || seen.has(trimmed.toLowerCase())) return;
       seen.add(trimmed.toLowerCase());
       list.push(trimmed);
     };
-    push('General');
-    for (const f of customFolders) push(f);
+    for (const t of customTags) push(t);
     for (const n of notes) {
-      if (n.folder) push(n.folder);
+      if (Array.isArray(n.tags)) {
+        for (const t of n.tags) push(t);
+      }
+      const plain = extractPlainTextFromNoteHtml(n.contentHtml || '');
+      if (plain) {
+        for (const m of detectHashtagsInText(plain)) push(m.tag);
+      }
     }
     return list;
-  }, [customFolders, notes]);
+  }, [customTags, notes]);
 
-  const handleCreateFolder = useCallback((rawName: string) => {
-    const trimmed = rawName.trim();
+  const handleCreateTag = useCallback((rawName: string) => {
+    const trimmed = rawName.trim().replace(/^#/, '');
     if (!trimmed) return;
-    setCustomFolders((prev) =>
-      prev.some((f) => f.toLowerCase() === trimmed.toLowerCase()) ? prev : [...prev, trimmed]
+    setCustomTags((prev) =>
+      prev.some((t) => t.toLowerCase() === trimmed.toLowerCase()) ? prev : [...prev, trimmed]
     );
   }, []);
 
-  const handleRenameFolder = useCallback(
+  const handleRenameTag = useCallback(
     (oldName: string, rawNewName: string) => {
-      const trimmed = rawNewName.trim();
-      if (!trimmed || oldName === 'General' || trimmed.toLowerCase() === oldName.toLowerCase()) {
+      const trimmed = rawNewName.trim().replace(/^#/, '');
+      if (!trimmed || trimmed.toLowerCase() === oldName.toLowerCase()) {
         return;
       }
-      setCustomFolders((prev) => {
+      const oldLower = oldName.toLowerCase();
+      setCustomTags((prev) => {
         const alreadyExists = prev.some(
-          (f) => f.toLowerCase() === trimmed.toLowerCase() && f !== oldName
+          (t) => t.toLowerCase() === trimmed.toLowerCase() && t.toLowerCase() !== oldLower
         );
         if (alreadyExists) {
-          return prev.filter((f) => f !== oldName);
+          return prev.filter((t) => t.toLowerCase() !== oldLower);
         }
-        const replaced = prev.map((f) => (f === oldName ? trimmed : f));
-        return replaced.includes(trimmed) ? replaced : [...replaced, trimmed];
+        const replaced = prev.map((t) => (t.toLowerCase() === oldLower ? trimmed : t));
+        return replaced.some((t) => t.toLowerCase() === trimmed.toLowerCase())
+          ? replaced
+          : [...replaced, trimmed];
       });
       for (const n of notes) {
-        if (n.folder === oldName) {
-          onUpdateNote(n.id, { folder: trimmed });
+        if (n.tags.some((t) => t.toLowerCase() === oldLower)) {
+          const nextTags = Array.from(
+            new Set(n.tags.map((t) => (t.toLowerCase() === oldLower ? trimmed : t)))
+          );
+          onUpdateNote(n.id, { tags: nextTags });
         }
       }
-      if (selectedFolder === oldName) {
-        setSelectedFolder(trimmed);
+      if (selectedTag.toLowerCase() === oldLower) {
+        setSelectedTag(trimmed);
       }
     },
-    [notes, onUpdateNote, selectedFolder]
+    [notes, onUpdateNote, selectedTag]
   );
 
-  const handleDeleteFolder = useCallback(
+  const handleDeleteTag = useCallback(
     (name: string) => {
-      if (name === 'General') return;
-      setCustomFolders((prev) => prev.filter((f) => f !== name));
+      const targetLower = name.toLowerCase();
+      setCustomTags((prev) => prev.filter((t) => t.toLowerCase() !== targetLower));
       for (const n of notes) {
-        if (n.folder === name) {
-          onUpdateNote(n.id, { folder: 'General' });
+        if (n.tags.some((t) => t.toLowerCase() === targetLower)) {
+          onUpdateNote(n.id, {
+            tags: n.tags.filter((t) => t.toLowerCase() !== targetLower),
+          });
         }
       }
-      if (selectedFolder === name) {
-        setSelectedFolder('all');
+      if (selectedTag.toLowerCase() === targetLower) {
+        setSelectedTag('all');
       }
     },
-    [notes, onUpdateNote, selectedFolder]
+    [notes, onUpdateNote, selectedTag]
   );
 
-  const filteredNotes = useMemo(
-    () => filterFreeNotes(notes, searchQuery, selectedFolder),
-    [notes, searchQuery, selectedFolder]
-  );
+  const filteredNotes = useMemo(() => {
+    const base = filterFreeNotes(notes, searchQuery, 'all');
+    if (selectedTag === 'all') return base;
+    return base.filter((n) => noteMatchesTag(n, selectedTag));
+  }, [notes, searchQuery, selectedTag]);
 
   const activePlainText = useMemo(
     () => (activeNote ? extractPlainTextFromNoteHtml(activeNote.contentHtml) : ''),
@@ -667,8 +681,11 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   const handleAddTag = () => {
     if (!activeNote) return;
     const clean = tagDraft.trim().replace(/^#/, '');
-    if (clean && !activeNote.tags.includes(clean)) {
-      onUpdateNote(activeNote.id, { tags: [...activeNote.tags, clean] });
+    if (clean) {
+      handleCreateTag(clean);
+      if (!activeNote.tags.some((t) => t.toLowerCase() === clean.toLowerCase())) {
+        onUpdateNote(activeNote.id, { tags: [...activeNote.tags, clean] });
+      }
     }
     setTagDraft('');
     setAddingTag(false);
@@ -1256,12 +1273,12 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
           activeNote={activeNote}
           searchQuery={searchQuery}
           onChangeSearchQuery={setSearchQuery}
-          selectedFolder={selectedFolder}
-          onChangeSelectedFolder={setSelectedFolder}
-          foldersList={foldersList}
-          onCreateFolder={handleCreateFolder}
-          onRenameFolder={handleRenameFolder}
-          onDeleteFolder={handleDeleteFolder}
+          selectedFolder={selectedTag}
+          onChangeSelectedFolder={setSelectedTag}
+          foldersList={tagsList}
+          onCreateFolder={handleCreateTag}
+          onRenameFolder={handleRenameTag}
+          onDeleteFolder={handleDeleteTag}
           onSelectNote={(id) => {
             setSelectedUniversalDocId(null);
             if (searchQuery.trim().length > 0) {
@@ -1359,27 +1376,8 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
 
             {activeNote && (
               <>
-                <div
-                  className="hidden sm:flex items-center gap-1 shrink-0 text-[#6B6B66] dark:text-zinc-400"
-                  title="Carpeta asignada a esta nota"
-                >
-                  <Folder className="w-3.5 h-3.5 shrink-0" />
-                  <select
-                    aria-label="Carpeta de la nota"
-                    value={activeNote.folder}
-                    onChange={(e) => onUpdateNote(activeNote.id, { folder: e.target.value })}
-                    className="bg-transparent font-medium text-[#0C0C09] dark:text-zinc-200 focus:outline-none cursor-pointer max-w-[130px] truncate"
-                  >
-                    {foldersList.map((f) => (
-                      <option key={f} value={f} className="bg-white dark:bg-zinc-900">
-                        {f}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
                 {/* Tags (manual + auto-detected inline #tags) */}
-                <div className="hidden md:flex items-center gap-1 min-w-0 flex-1 overflow-x-auto no-scrollbar flex-nowrap">
+                <div className="flex items-center gap-1 min-w-0 flex-1 overflow-x-auto no-scrollbar flex-nowrap">
                   {activeNote.tags.map((tag) => {
                     const isActiveTagFilter = searchQuery.trim().toLowerCase() === `#${tag.toLowerCase()}`;
                     return (
@@ -1445,24 +1443,32 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                     );
                   })}
                   {addingTag ? (
-                    <input
-                      type="text"
-                      value={tagDraft}
-                      onChange={(e) => setTagDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleAddTag();
-                        } else if (e.key === 'Escape') {
-                          setAddingTag(false);
-                          setTagDraft('');
-                        }
-                      }}
-                      onBlur={handleAddTag}
-                      placeholder="etiqueta"
-                      autoFocus
-                      className="w-20 px-1.5 py-0.5 text-[10px] font-mono rounded-[3px] border border-indigo-400 bg-white dark:bg-zinc-900 focus:outline-none"
-                    />
+                    <>
+                      <input
+                        type="text"
+                        list="free-notes-tags-datalist"
+                        value={tagDraft}
+                        onChange={(e) => setTagDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddTag();
+                          } else if (e.key === 'Escape') {
+                            setAddingTag(false);
+                            setTagDraft('');
+                          }
+                        }}
+                        onBlur={handleAddTag}
+                        placeholder="etiqueta"
+                        autoFocus
+                        className="w-24 px-1.5 py-0.5 text-[10px] font-mono rounded-[3px] border border-indigo-400 bg-white dark:bg-zinc-900 focus:outline-none"
+                      />
+                      <datalist id="free-notes-tags-datalist">
+                        {tagsList.map((t) => (
+                          <option key={t} value={t} />
+                        ))}
+                      </datalist>
+                    </>
                   ) : (
                     <button
                       type="button"

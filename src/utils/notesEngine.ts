@@ -22,6 +22,51 @@ export const DEFAULT_NOTE_FOLDERS = ['General', 'Comités', 'Releases', 'Decisio
 
 export const FREE_NOTE_FOLDERS_STORAGE_KEY = 'ganttflow_free_note_folders_v1';
 
+export const DEFAULT_NOTE_TAGS = ['General', 'Comités', 'Releases', 'Decisiones', 'Seguimiento'];
+
+export const FREE_NOTE_TAGS_STORAGE_KEY = 'ganttflow_free_note_tags_v1';
+
+export function loadFreeNoteTags(): string[] {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(FREE_NOTE_TAGS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const seen = new Set<string>();
+          const clean: string[] = [];
+          for (const entry of parsed) {
+            const name = typeof entry === 'string' ? entry.trim().replace(/^#/, '') : '';
+            if (!name || seen.has(name.toLowerCase())) continue;
+            seen.add(name.toLowerCase());
+            clean.push(name);
+          }
+          return clean;
+        }
+      }
+    }
+  } catch {}
+  return [...DEFAULT_NOTE_TAGS];
+}
+
+export function saveFreeNoteTags(tags: string[]): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(FREE_NOTE_TAGS_STORAGE_KEY, JSON.stringify(tags));
+    }
+  } catch {}
+}
+
+export function noteMatchesTag(note: Pick<FreeNote, 'tags' | 'contentHtml'>, tag: string): boolean {
+  const needle = tag.trim().replace(/^#/, '').toLowerCase();
+  if (!needle || needle === 'all') return true;
+  if (Array.isArray(note.tags) && note.tags.some((t) => t.trim().replace(/^#/, '').toLowerCase() === needle)) {
+    return true;
+  }
+  const plain = extractPlainTextFromNoteHtml(note.contentHtml || '').toLowerCase();
+  return plain.includes(`#${needle}`);
+}
+
 export function loadFreeNoteFolders(): string[] {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {

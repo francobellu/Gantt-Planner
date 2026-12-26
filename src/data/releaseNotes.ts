@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.27',
+    date: '26 Dic 2026 · 13:36',
+    title: 'Sustituir Carpetas por sistema unificado de Tags en Notas',
+    isLatest: true,
+    features: [
+      'Eliminar selector de carpeta en editor y botón Carpetas en barra lateral',
+      'reemplazar por desplegable Tags con creación, renombrado, borrado, persistencia local, autocompletado en + tag y filtrado por #tags manuales e inline',
+    ],
+  },
+  {
     version: '1.79.26',
     date: '26 Dic 2026 · 13:22',
     title: 'Sección Notas libres desplegable en la barra lateral de Notas',
-    isLatest: true,
     features: [
       'Convertir Notas libres en sección desplegable con flecha giratoria, contador y tooltip consistente con Fijadas y Planificación',
     ],
