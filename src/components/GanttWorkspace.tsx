@@ -8423,7 +8423,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                           >
                             {/* Flush Release Bar aligned to x=0 across Tabla, Gantt and Notas (overflow-clip preserves sticky left-0) */}
                             <div
-                              className={`flex items-stretch flex-1 min-w-0 overflow-clip border-y rounded-[6px] shadow-[0_1px_2px_rgba(0,0,0,0.05)] ${
+                              className={`flex items-stretch flex-1 min-w-0 overflow-clip border-y shadow-[0_1px_2px_rgba(0,0,0,0.05)] ${
+                                viewFormat === 'table' ? 'rounded-none' : 'rounded-[6px]'
+                              } ${
                                 isCompactHierarchyStyle
                                   ? isReleaseSelected
                                     ? 'bg-indigo-50 text-indigo-950 border-indigo-300 dark:bg-indigo-950/60 dark:text-indigo-100 dark:border-indigo-700'

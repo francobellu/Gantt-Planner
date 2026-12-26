@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.8',
+    date: '26 Dic 2026 · 01:11',
+    title: 'Quitar esquina redondeada móvil en el borde izquierdo de Release en vista Tabla',
+    isLatest: true,
+    features: [
+      'Usar rounded-none en las filas de Release en vista Tabla (manteniendo rounded-[6px] en Gantt y Notas) para que el borde izquierdo no cambie al iniciar el scroll horizontal',
+    ],
+  },
+  {
     version: '1.79.7',
     date: '26 Dic 2026 · 01:07',
     title: 'Alinear barras de Release y resetear scrollLeft al cambiar entre Tabla, Gantt y Notas',
-    isLatest: true,
     features: [
       'Unificar geometría flush (px-0 border-y) de las filas de Release en Tabla, Gantt y Notas para evitar cualquier desplazamiento al cambiar de vista',
       'resetear tableRootRef.scrollLeft al cambiar viewFormat para que Elemento quede siempre visible',
