@@ -10,8 +10,6 @@ import {
   Download,
   FileText,
   Folder,
-  Maximize2,
-  Minimize2,
   PanelLeft,
   Pencil,
   Pin,
@@ -197,7 +195,6 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     const raw = persistedState?.selectedFolder;
     return !raw || raw === 'Todas' ? 'all' : raw;
   });
-  const [focusMode, setFocusMode] = useState<boolean>(Boolean(persistedState?.focusMode));
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(
     Boolean(persistedState?.sidebarCollapsed)
   );
@@ -284,7 +281,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     activeNoteId,
     searchQuery,
     selectedFolder,
-    focusMode,
+    focusMode: false,
     sidebarCollapsed,
     sidebarWidth,
     pageWidthMode: 'full',
@@ -339,7 +336,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
       activeNoteId,
       searchQuery,
       selectedFolder,
-      focusMode,
+      focusMode: false,
       sidebarCollapsed,
       sidebarWidth,
       pageWidthMode: 'full',
@@ -357,7 +354,6 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     activeNoteId,
     searchQuery,
     selectedFolder,
-    focusMode,
     sidebarCollapsed,
     sidebarWidth,
     organizationMode,
@@ -480,7 +476,6 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
       const lower = e.key.toLowerCase();
       if (lower === 'k' && !e.shiftKey) {
         e.preventDefault();
-        setFocusMode(false);
         setSidebarCollapsed(false);
         window.requestAnimationFrame(() => {
           searchInputRef.current?.focus();
@@ -488,7 +483,6 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
         });
       } else if (e.key === '\\') {
         e.preventDefault();
-        setFocusMode(false);
         setSidebarCollapsed((prev) => !prev);
       } else if (e.key.toLowerCase() === 'z' && !isEditingInRightPane(e.target, searchInputRef.current)) {
         e.preventDefault();
@@ -689,7 +683,6 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   // When Cmd/Ctrl+Shift+F is triggered globally, focus the unified search bar while preserving the user's mode (Jerarquía or Lista)
   useEffect(() => {
     if (!universalSearchActive) return;
-    setFocusMode(false);
     setSidebarCollapsed(false);
     requestAnimationFrame(() => {
       searchInputRef.current?.focus();
@@ -1223,7 +1216,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
       ) : (
       <>
       {/* Single Unified Left Sidebar: 2 clear modes (Jerarquía | Lista) + persistent Boolean Search */}
-      {!focusMode && !sidebarCollapsed && (
+      {!sidebarCollapsed && (
         <NotionNotesSidebar
           hideTopModeControls={freeNotesOnly || showSharedTopModeStrip}
           collapsiblePlanningSection={freeNotesOnly && Boolean(planHierarchy)}
@@ -1318,14 +1311,11 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
         {/* Top Note Utility Bar */}
         <div className="shrink-0 h-11 px-4 border-b border-[#EAEAE5] dark:border-white/[0.06] flex items-center justify-between gap-3 text-xs overflow-hidden">
           <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
-            {(sidebarCollapsed || focusMode) && (
+            {sidebarCollapsed && (
               <button
                 type="button"
                 data-testid="notes-sidebar-open-btn"
-                onClick={() => {
-                  setFocusMode(false);
-                  setSidebarCollapsed(false);
-                }}
+                onClick={() => setSidebarCollapsed(false)}
                 className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[#787774] dark:text-[#8E8E8B] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] hover:text-[#191918] dark:hover:text-[#F0F0ED] transition cursor-pointer"
                 title="Mostrar barra lateral (⌘\)"
               >
@@ -1333,33 +1323,12 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
               </button>
             )}
 
-            <button
-              type="button"
-              data-testid="notes-focus-mode-btn"
-              onClick={() => setFocusMode((f) => !f)}
-              className={`shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2 py-1 rounded-[4px] border transition cursor-pointer ${
-                focusMode
-                  ? 'bg-indigo-600 border-indigo-600 text-white'
-                  : 'border-[#E2E2DC] dark:border-zinc-800 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-900'
-              }`}
-              title={focusMode ? 'Salir de Modo Foco' : 'Modo Foco (ocultar barra lateral)'}
-            >
-              {focusMode ? (
-                <>
-                  <Minimize2 className="w-3 h-3 shrink-0" />
-                  <span className="hidden sm:inline">Salir Modo Foco</span>
-                </>
-              ) : (
-                <>
-                  <Maximize2 className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden sm:inline">Modo Foco</span>
-                </>
-              )}
-            </button>
-
             {activeNote && (
               <>
-                <div className="hidden sm:flex items-center gap-1 shrink-0 text-[#6B6B66] dark:text-zinc-400">
+                <div
+                  className="hidden sm:flex items-center gap-1 shrink-0 text-[#6B6B66] dark:text-zinc-400"
+                  title="Carpeta asignada a esta nota"
+                >
                   <Folder className="w-3.5 h-3.5 shrink-0" />
                   <select
                     aria-label="Carpeta de la nota"

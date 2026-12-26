@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.21',
+    date: '26 Dic 2026 · 12:47',
+    title: 'Eliminar botón duplicado Modo foco en Notas',
+    isLatest: true,
+    features: [
+      'Quitar botón redundante Modo foco de la barra superior de FreeNotesPage y añadir tooltip explicativo al selector de carpeta de la nota',
+    ],
+  },
+  {
     version: '1.79.20',
     date: '26 Dic 2026 · 12:43',
     title: 'Fijar botón PanelLeft en Tabla y guardar scroll/estado UI por pestaña',
-    isLatest: true,
     features: [
       'Evitar que PanelLeft cambie de Tabla a Gantt y permitir ocultar panel izquierdo en Notas',
       'guardar y restaurar scroll vertical (tableRootRef/splitPaneRef) y estado completo de FreeNotesPage por cada pestaña del workspace',
