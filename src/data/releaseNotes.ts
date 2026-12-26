@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.11',
+    date: '26 Dic 2026 · 01:18',
+    title: 'Hacer visible el redondeo izquierdo de Release con fondo transparente en el contenedor externo',
+    isLatest: true,
+    features: [
+      'Quitar el fondo sólido del wrapper externo de la fila de Release para que el rounded-tl-[6px]/rounded-l-[6px] de la celda sticky de Elemento se vea claramente y permanezca fijo al hacer scroll horizontal',
+    ],
+  },
+  {
     version: '1.79.10',
     date: '26 Dic 2026 · 01:15',
     title: 'Unificar borde redondeado de barras de Release en Tabla, Gantt y Notas sin desplazamiento',
-    isLatest: true,
     features: [
       'Aplicar rounded-l-[6px]/rounded-tl-[6px] directamente en la celda sticky de Elemento para que las barras de Release se vean idénticas en Tabla, Gantt y Notas sin moverse al hacer scroll horizontal',
     ],

@@ -8375,11 +8375,11 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                         const isReleaseSelected = effectiveSelectedReleaseId === rGroup.release.id;
                         const relStickyBg = isCompactHierarchyStyle
                           ? isReleaseSelected
-                            ? 'bg-indigo-50 dark:bg-indigo-950/60'
-                            : 'bg-[#F4F4F1] dark:bg-zinc-900'
+                            ? 'bg-indigo-50 text-indigo-950 border-indigo-300 dark:bg-indigo-950/60 dark:text-indigo-100 dark:border-indigo-700'
+                            : 'bg-[#F4F4F1] text-[#0C0C09] border-[#E2E2DC] dark:bg-zinc-900 dark:text-zinc-100 dark:border-zinc-800'
                           : isReleaseSelected
-                          ? 'bg-[#1E1B4B] dark:bg-indigo-200'
-                          : 'bg-[#0C0C09] dark:bg-zinc-100';
+                          ? 'bg-[#1E1B4B] text-white border-[#312C85] dark:bg-indigo-200 dark:text-[#0C0C09] dark:border-indigo-300'
+                          : 'bg-[#0C0C09] text-white border-[#0C0C09] dark:bg-zinc-100 dark:text-[#0C0C09] dark:border-zinc-200';
                         return (
                           <div
                             key={row.rowId}
@@ -8423,20 +8423,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               isCollapsed ? 'py-[3px]' : 'pt-[3px] pb-0'
                             } px-0 bg-transparent ${rowShiftClass}`}
                           >
-                            {/* Flush Release Bar aligned to x=0 across Tabla, Gantt and Notas (left radius on sticky cell so it never shifts on scroll) */}
-                            <div
-                              className={`flex items-stretch flex-1 min-w-0 overflow-clip border-y shadow-[0_1px_2px_rgba(0,0,0,0.05)] ${
-                                isCollapsed ? 'rounded-r-[6px]' : 'rounded-tr-[6px]'
-                              } ${
-                                isCompactHierarchyStyle
-                                  ? isReleaseSelected
-                                    ? 'bg-indigo-50 text-indigo-950 border-indigo-300 dark:bg-indigo-950/60 dark:text-indigo-100 dark:border-indigo-700'
-                                    : 'bg-[#F4F4F1] text-[#0C0C09] border-[#E2E2DC] dark:bg-zinc-900 dark:text-zinc-100 dark:border-zinc-800'
-                                  : isReleaseSelected
-                                  ? 'bg-[#1E1B4B] text-white border-[#312C85] dark:bg-indigo-200 dark:text-[#0C0C09] dark:border-indigo-300'
-                                  : 'bg-[#0C0C09] text-white border-[#0C0C09] dark:bg-zinc-100 dark:text-[#0C0C09] dark:border-zinc-200'
-                              }`}
-                            >
+                            {/* Flush Release Bar aligned to x=0 across Tabla, Gantt and Notas (bg-transparent outer so sticky cell left radius is visibly rounded and never shifts on scroll) */}
+                            <div className="flex items-stretch flex-1 min-w-0 bg-transparent">
                             {/* Frozen Elemento cell for Release */}
                             <div
                               data-unified-col-cell="name"
@@ -8456,7 +8444,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                     }
                                   : {}),
                               }}
-                              className={`shrink-0 px-3 flex items-center border-r border-white/15 dark:border-zinc-300 min-w-0 ${relStickyBg} ${
+                              className={`shrink-0 px-3 flex items-center border-y border-r border-r-white/15 dark:border-r-zinc-300 min-w-0 ${relStickyBg} ${
                                 isCollapsed ? 'rounded-l-[6px]' : 'rounded-tl-[6px]'
                               } ${
                                 viewFormat === 'table' ? 'sticky left-0 z-20' : ''
@@ -8516,7 +8504,12 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               })()}
                             </div>
 
-                            {/* Dynamic Unified Columns for Release */}
+                            {/* Dynamic Unified Columns + trailing progress badge for Release */}
+                            <div
+                              className={`flex items-stretch flex-1 min-w-0 border-y ${relStickyBg} ${
+                                isCollapsed ? 'rounded-r-[6px]' : 'rounded-tr-[6px]'
+                              }`}
+                            >
                             {nonNameVisibleCols.map((col) =>
                               renderUnifiedReleaseCell({
                                 colKey: col.key,
@@ -8540,6 +8533,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               <span className="px-1 py-0.5 rounded bg-white/20 dark:bg-black/15">
                                 {rGroup.progress}%
                               </span>
+                            </div>
                             </div>
                             </div>
                           </div>
