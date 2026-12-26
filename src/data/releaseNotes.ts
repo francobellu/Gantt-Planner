@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.9',
+    date: '26 Dic 2026 · 01:13',
+    title: 'Quitar borde inferior redondeado en Releases expandidas',
+    isLatest: true,
+    features: [
+      'Aplicar rounded-t-[6px] rounded-b-none y pb-0 cuando una Release está expandida para que conecte limpiamente con sus proyectos, manteniendo rounded-[6px] cuando está colapsada',
+    ],
+  },
+  {
     version: '1.79.8',
     date: '26 Dic 2026 · 01:11',
     title: 'Quitar esquina redondeada móvil en el borde izquierdo de Release en vista Tabla',
-    isLatest: true,
     features: [
       'Usar rounded-none en las filas de Release en vista Tabla (manteniendo rounded-[6px] en Gantt y Notas) para que el borde izquierdo no cambie al iniciar el scroll horizontal',
     ],

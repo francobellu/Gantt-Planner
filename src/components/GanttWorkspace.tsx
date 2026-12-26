@@ -8419,12 +8419,18 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 : {}),
                               ...rowShiftStyle,
                             }}
-                            className={`group/release relative z-20 flex items-stretch shrink-0 text-xs font-bold cursor-pointer py-[3px] px-0 bg-transparent ${rowShiftClass}`}
+                            className={`group/release relative z-20 flex items-stretch shrink-0 text-xs font-bold cursor-pointer ${
+                              isCollapsed ? 'py-[3px]' : 'pt-[3px] pb-0'
+                            } px-0 bg-transparent ${rowShiftClass}`}
                           >
                             {/* Flush Release Bar aligned to x=0 across Tabla, Gantt and Notas (overflow-clip preserves sticky left-0) */}
                             <div
                               className={`flex items-stretch flex-1 min-w-0 overflow-clip border-y shadow-[0_1px_2px_rgba(0,0,0,0.05)] ${
-                                viewFormat === 'table' ? 'rounded-none' : 'rounded-[6px]'
+                                viewFormat === 'table'
+                                  ? 'rounded-none'
+                                  : isCollapsed
+                                  ? 'rounded-[6px]'
+                                  : 'rounded-t-[6px] rounded-b-none'
                               } ${
                                 isCompactHierarchyStyle
                                   ? isReleaseSelected
