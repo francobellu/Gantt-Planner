@@ -93,7 +93,19 @@ function sanitizeLoadedTabs(
       t.viewState && typeof t.viewState === 'object'
         ? { ...(t.viewState as Partial<GanttViewStateSnapshot>) }
         : {};
-    cleanTabs.push({ id, title, pageView, viewFormat, showTable, viewState });
+    const notesViewState =
+      t.notesViewState && typeof t.notesViewState === 'object'
+        ? { ...(t.notesViewState as WorkspaceTab['notesViewState']) }
+        : undefined;
+    cleanTabs.push({
+      id,
+      title,
+      pageView,
+      viewFormat,
+      showTable,
+      viewState,
+      ...(notesViewState ? { notesViewState } : {}),
+    });
   }
   if (cleanTabs.length === 0) {
     return { activeTabId: fallbackTab.id, tabs: [fallbackTab] };
@@ -159,9 +171,13 @@ export function useWorkspaceTabs({
   // Live map of each tab's freshest viewState (including scroll) so switching/duplicating
   // always reads the latest snapshot without causing extra re-renders on every scroll tick.
   const liveViewStateByTabRef = useRef<Map<string, Partial<GanttViewStateSnapshot>>>(new Map());
+  const liveNotesViewStateByTabRef = useRef<Map<string, WorkspaceTab['notesViewState']>>(new Map());
   if (liveViewStateByTabRef.current.size === 0) {
     for (const t of state.tabs) {
       liveViewStateByTabRef.current.set(t.id, t.viewState);
+      if (t.notesViewState) {
+        liveNotesViewStateByTabRef.current.set(t.id, t.notesViewState);
+      }
     }
   }
 
@@ -170,10 +186,14 @@ export function useWorkspaceTabs({
       if (typeof window !== 'undefined' && window.localStorage) {
         const hydrated: PersistedWorkspaceTabsPayload = {
           activeTabId: payload.activeTabId,
-          tabs: payload.tabs.map((t) => ({
-            ...t,
-            viewState: liveViewStateByTabRef.current.get(t.id) ?? t.viewState,
-          })),
+          tabs: payload.tabs.map((t) => {
+            const notesSnap = liveNotesViewStateByTabRef.current.get(t.id) ?? t.notesViewState;
+            return {
+              ...t,
+              viewState: liveViewStateByTabRef.current.get(t.id) ?? t.viewState,
+              ...(notesSnap ? { notesViewState: notesSnap } : {}),
+            };
+          }),
         };
         window.localStorage.setItem(WORKSPACE_TABS_STORAGE_KEY, JSON.stringify(hydrated));
       }
@@ -187,21 +207,33 @@ export function useWorkspaceTabs({
   const rawActiveTab = state.tabs.find((t) => t.id === state.activeTabId) || state.tabs[0];
   const liveActiveViewState =
     liveViewStateByTabRef.current.get(rawActiveTab.id) ?? rawActiveTab.viewState;
+  const liveActiveNotesViewState =
+    liveNotesViewStateByTabRef.current.get(rawActiveTab.id) ?? rawActiveTab.notesViewState;
   const activeTab: WorkspaceTab =
-    liveActiveViewState === rawActiveTab.viewState
+    liveActiveViewState === rawActiveTab.viewState &&
+    liveActiveNotesViewState === rawActiveTab.notesViewState
       ? rawActiveTab
-      : { ...rawActiveTab, viewState: liveActiveViewState };
+      : {
+          ...rawActiveTab,
+          viewState: liveActiveViewState,
+          ...(liveActiveNotesViewState ? { notesViewState: liveActiveNotesViewState } : {}),
+        };
+
+  const syncTabsWithLive = (tabs: WorkspaceTab[]): WorkspaceTab[] =>
+    tabs.map((t) => {
+      const notesSnap = liveNotesViewStateByTabRef.current.get(t.id) ?? t.notesViewState;
+      return {
+        ...t,
+        viewState: liveViewStateByTabRef.current.get(t.id) ?? t.viewState,
+        ...(notesSnap ? { notesViewState: notesSnap } : {}),
+      };
+    });
 
   const selectTab = useCallback((tabId: string) => {
     setState((prev) => {
       if (prev.activeTabId === tabId) return prev;
       if (!prev.tabs.some((t) => t.id === tabId)) return prev;
-      // Snapshot outgoing tabs' latest viewStates into state so incoming/outgoing tabs stay hydrated
-      const syncedTabs = prev.tabs.map((t) => ({
-        ...t,
-        viewState: liveViewStateByTabRef.current.get(t.id) ?? t.viewState,
-      }));
-      return { activeTabId: tabId, tabs: syncedTabs };
+      return { activeTabId: tabId, tabs: syncTabsWithLive(prev.tabs) };
     });
   }, []);
 
@@ -209,11 +241,7 @@ export function useWorkspaceTabs({
     setState((prev) => {
       const target = prev.tabs[index];
       if (!target || target.id === prev.activeTabId) return prev;
-      const syncedTabs = prev.tabs.map((t) => ({
-        ...t,
-        viewState: liveViewStateByTabRef.current.get(t.id) ?? t.viewState,
-      }));
-      return { activeTabId: target.id, tabs: syncedTabs };
+      return { activeTabId: target.id, tabs: syncTabsWithLive(prev.tabs) };
     });
   }, []);
 
@@ -224,11 +252,7 @@ export function useWorkspaceTabs({
       const nextIdx = resolveRelativeTabIndex(prev.tabs.length, curIdx, delta);
       const target = prev.tabs[nextIdx];
       if (!target || target.id === prev.activeTabId) return prev;
-      const syncedTabs = prev.tabs.map((t) => ({
-        ...t,
-        viewState: liveViewStateByTabRef.current.get(t.id) ?? t.viewState,
-      }));
-      return { activeTabId: target.id, tabs: syncedTabs };
+      return { activeTabId: target.id, tabs: syncTabsWithLive(prev.tabs) };
     });
   }, []);
 
@@ -404,6 +428,30 @@ export function useWorkspaceTabs({
     []
   );
 
+  const updateTabNotesState = useCallback(
+    (tabId: string, snapshot: NonNullable<WorkspaceTab['notesViewState']>) => {
+      liveNotesViewStateByTabRef.current.set(tabId, snapshot);
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          const raw = window.localStorage.getItem(WORKSPACE_TABS_STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw) as PersistedWorkspaceTabsPayload;
+            if (Array.isArray(parsed.tabs)) {
+              const updated: PersistedWorkspaceTabsPayload = {
+                ...parsed,
+                tabs: parsed.tabs.map((t) =>
+                  t.id === tabId ? { ...t, notesViewState: snapshot } : t
+                ),
+              };
+              window.localStorage.setItem(WORKSPACE_TABS_STORAGE_KEY, JSON.stringify(updated));
+            }
+          }
+        }
+      } catch {}
+    },
+    []
+  );
+
   const openSavedFilterInNewTab = useCallback(
     (filter: StoredSavedFilter) => {
       createTab({
@@ -428,6 +476,7 @@ export function useWorkspaceTabs({
     closeOtherTabs,
     updateTabLayout,
     updateTabViewState,
+    updateTabNotesState,
     openSavedFilterInNewTab,
   };
 }

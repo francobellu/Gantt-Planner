@@ -2180,41 +2180,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     setMultilineInTable((v) => !v);
   };
 
-  const [internalLayoutCycleDir, setInternalLayoutCycleDir] = useState<'to-timeline' | 'to-table'>(
-    'to-timeline'
-  );
-  const layoutCycleDirection = layoutCycleDirectionProp ?? internalLayoutCycleDir;
-
-  const handleCycleLayoutMode = () => {
-    if (onCycleLayoutMode) {
-      onCycleLayoutMode();
-      return;
-    }
-    captureRowHeightSnapshot();
-    if (layoutMode === 'table') {
-      setInternalLayoutCycleDir('to-timeline');
-      if (onChangeViewFormat) onChangeViewFormat('gantt');
-      else setInternalViewFormat('gantt');
-      if (!showTable) {
-        if (onToggleShowTable) onToggleShowTable();
-        else setInternalShowTable(true);
-      }
-    } else if (layoutMode === 'split') {
-      if (layoutCycleDirection === 'to-timeline') {
-        setInternalLayoutCycleDir('to-table');
-        if (onToggleShowTable) onToggleShowTable();
-        else setInternalShowTable(false);
-      } else {
-        setInternalLayoutCycleDir('to-timeline');
-        if (onChangeViewFormat) onChangeViewFormat('table');
-        else setInternalViewFormat('table');
-      }
-    } else {
-      setInternalLayoutCycleDir('to-table');
-      if (onToggleShowTable) onToggleShowTable();
-      else setInternalShowTable(true);
-    }
-  };
+  void layoutCycleDirectionProp;
+  void onCycleLayoutMode;
 
   useEffect(() => {
     const hEl = scrollContainerRef.current;
@@ -3994,9 +3961,13 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       canReadDomScroll && scrollContainerRef.current
         ? scrollContainerRef.current.scrollLeft
         : lastScrollSnapshotRef.current.timelineScrollLeft;
+    const activeVerticalEl =
+      viewFormat === 'notes' || viewFormat === 'table'
+        ? tableRootRef.current
+        : splitPaneRef.current;
     const nextTop =
-      canReadDomScroll && splitPaneRef.current
-        ? splitPaneRef.current.scrollTop
+      canReadDomScroll && activeVerticalEl
+        ? activeVerticalEl.scrollTop
         : lastScrollSnapshotRef.current.timelineScrollTop;
     const nextTableLeft =
       canReadDomScroll && tableRootRef.current
@@ -4074,7 +4045,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
 
     const applySavedScroll = () => {
       const container = scrollContainerRef.current;
-      const verticalScroller = splitPaneRef.current;
+      const verticalScroller =
+        viewFormat === 'notes' || viewFormat === 'table'
+          ? tableRootRef.current
+          : splitPaneRef.current;
       const tableScroller = tableRootRef.current;
 
       isRestoringScrollRef.current = true;
@@ -4107,7 +4081,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const container = scrollContainerRef.current;
-    const verticalScroller = splitPaneRef.current;
+    const verticalScroller =
+      viewFormat === 'notes' || viewFormat === 'table'
+        ? tableRootRef.current
+        : splitPaneRef.current;
     const tableScroller = tableRootRef.current;
 
     let persistTimer: number | null = null;
@@ -7302,63 +7279,41 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         {/* Left Side: Ping-Pong Layout Switcher (Tabla ↔ Dividida ↔ Cronograma) & Unified Search / Filter Bar */}
         {!embeddedInNotes ? (
         <div className="flex items-center gap-2 min-w-0 flex-1 flex-nowrap">
-          {(() => {
-            const layoutMeta =
-              layoutMode === 'timeline'
-                ? {
-                    ariaLabel: 'Vista Solo Cronograma. Clic para cambiar a Lista + Cronograma',
-                    title: 'Solo Cronograma (clic o T → Lista + Cronograma)',
-                    tooltip: 'Solo Cronograma · T → Dividida',
-                  }
-                : layoutMode === 'split'
-                ? layoutCycleDirection === 'to-timeline'
-                  ? {
-                      ariaLabel: 'Vista Lista + Cronograma. Clic para cambiar a Solo Cronograma',
-                      title: 'Lista + Cronograma (clic o T → Solo Cronograma)',
-                      tooltip: 'Dividida · T → Cronograma',
-                    }
-                  : {
-                      ariaLabel: 'Vista Lista + Cronograma. Clic para cambiar a Vista Tabla',
-                      title: 'Lista + Cronograma (clic o T → Vista Tabla)',
-                      tooltip: 'Dividida · T → Vista Tabla',
-                    }
-                : {
-                    ariaLabel: 'Vista Tabla. Clic para cambiar a Lista + Cronograma',
-                    title: 'Vista Tabla (clic o T → Lista + Cronograma)',
-                    tooltip: 'Vista Tabla · T → Dividida',
-                  };
-            return (
-              <div className="relative group inline-flex items-center shrink-0">
-                <button
-                  type="button"
-                  data-testid="cronograma-toggle-table-btn"
-                  data-layout-mode={layoutMode}
-                  onClick={() => {
-                    if (viewFormat === 'gantt') {
-                      onToggleShowTable ? onToggleShowTable() : setInternalShowTable((p) => !p);
-                    } else {
-                      handleCycleLayoutMode();
-                    }
-                  }}
-                  aria-label={layoutMeta.ariaLabel}
-                  title={
-                    viewFormat === 'gantt'
-                      ? showTable
-                        ? 'Ocultar panel izquierdo (Solo Gantt)'
-                        : 'Mostrar panel izquierdo'
-                      : layoutMeta.title
-                  }
-                  className={`w-7 h-7 flex items-center justify-center rounded-[3px] border transition-all duration-150 active:scale-95 cursor-pointer shrink-0 ${
-                    layoutMode === 'timeline'
-                      ? 'bg-[#F4F4F1] dark:bg-zinc-800/60 border-dashed border-[#0C0C09]/60 dark:border-zinc-600 text-[#0C0C09] dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-800'
-                      : 'bg-white dark:bg-zinc-800 border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-300 hover:text-[#0C0C09] dark:hover:text-zinc-100 hover:border-[#0C0C09]/40'
-                  }`}
-                >
-                  <PanelLeft className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            );
-          })()}
+          <div className="relative group inline-flex items-center shrink-0">
+            <button
+              type="button"
+              data-testid="cronograma-toggle-table-btn"
+              data-layout-mode={layoutMode}
+              disabled={viewFormat === 'table'}
+              onClick={() => {
+                if (viewFormat === 'table') return;
+                onToggleShowTable ? onToggleShowTable() : setInternalShowTable((p) => !p);
+              }}
+              aria-label={
+                viewFormat === 'table'
+                  ? 'En vista Tabla no hay panel lateral que ocultar'
+                  : showTable
+                  ? 'Ocultar panel izquierdo'
+                  : 'Mostrar panel izquierdo'
+              }
+              title={
+                viewFormat === 'table'
+                  ? 'En vista Tabla no hay panel lateral que ocultar'
+                  : showTable
+                  ? 'Ocultar panel izquierdo'
+                  : 'Mostrar panel izquierdo'
+              }
+              className={`w-7 h-7 flex items-center justify-center rounded-[3px] border transition-all duration-150 shrink-0 ${
+                viewFormat === 'table'
+                  ? 'bg-[#F4F4F1] dark:bg-zinc-900 border-[#E2E2DC] dark:border-zinc-800 text-[#A8A8A2] dark:text-zinc-600 opacity-50 cursor-not-allowed'
+                  : !showTable
+                  ? 'bg-[#F4F4F1] dark:bg-zinc-800/60 border-dashed border-[#0C0C09]/60 dark:border-zinc-600 text-[#0C0C09] dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-800 active:scale-95 cursor-pointer'
+                  : 'bg-white dark:bg-zinc-800 border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-300 hover:text-[#0C0C09] dark:hover:text-zinc-100 hover:border-[#0C0C09]/40 active:scale-95 cursor-pointer'
+              }`}
+            >
+              <PanelLeft className="w-3.5 h-3.5" />
+            </button>
+          </div>
 
           <div className="h-4 w-px bg-[#E2E2DC] dark:bg-zinc-800 shrink-0 hidden sm:block" />
 
@@ -8086,7 +8041,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         }`}
       >
         {/* LEFT PANE: Unified Editable Data Table (100% width in Tabla, resizable split in Gantt & Notas) */}
-        {(showTable || viewFormat === 'table' || viewFormat === 'notes') && (
+        {(showTable || viewFormat === 'table') && (
           <>
             <div
               ref={tableRootRef}
@@ -11507,6 +11462,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         {/* RIGHT PANE (NOTES MODE): Resizable Split Handle + Linked Entity Note Editor */}
         {viewFormat === 'notes' && (
           <>
+            {showTable && (
             <div
               data-testid="gantt-split-handle"
               data-expanded={splitExpandedPrevWidth !== null ? 'true' : 'false'}
@@ -11521,6 +11477,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             >
               <GripHorizontal className="w-3 h-3 text-white rotate-90" />
             </div>
+            )}
             <div
               data-testid="gantt-notes-right-pane"
               className="flex-1 min-w-0 h-full flex flex-col overflow-hidden"

@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.20',
+    date: '26 Dic 2026 · 12:43',
+    title: 'Fijar botón PanelLeft en Tabla y guardar scroll/estado UI por pestaña',
+    isLatest: true,
+    features: [
+      'Evitar que PanelLeft cambie de Tabla a Gantt y permitir ocultar panel izquierdo en Notas',
+      'guardar y restaurar scroll vertical (tableRootRef/splitPaneRef) y estado completo de FreeNotesPage por cada pestaña del workspace',
+    ],
+  },
+  {
     version: '1.79.19',
     date: '26 Dic 2026 · 12:40',
     title: 'Sincronizar vista Notas/Planificación por pestaña desde el header',
-    isLatest: true,
     features: [
       'Persistir pageView independiente por pestaña al pulsar el botón Notas del header, al volver de Calendario y al restaurar la pestaña activa',
     ],

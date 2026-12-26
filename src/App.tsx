@@ -737,6 +737,7 @@ export function App({
   const handlePersistFreeNotesViewState = (snapshot: FreeNotesViewStateSnapshot) => {
     const sharedWidth =
       typeof snapshot.sidebarWidth === 'number' ? snapshot.sidebarWidth : undefined;
+    workspaceTabs.updateTabNotesState(workspaceTabs.activeTab.id, snapshot);
     pageViewStateRef.current = {
       ...pageViewStateRef.current,
       notes: {
@@ -5773,6 +5774,7 @@ export function App({
           />
         ) : currentView === 'notes' ? (
           <FreeNotesPage
+            key={workspaceTabs.activeTabId}
             freeNotesOnly
             initialEnabledCategories={['notes']}
             notes={freeNotes.notes}
@@ -5872,11 +5874,12 @@ export function App({
             }}
             storageError={freeNotes.storageError}
             persistedState={{
-              ...pageViewStateRef.current.notes,
+              ...(workspaceTabs.activeTab.notesViewState ?? pageViewStateRef.current.notes),
               sidebarWidth:
                 typeof workspaceTabs.activeTab.viewState.splitWidth === 'number'
                   ? workspaceTabs.activeTab.viewState.splitWidth
-                  : pageViewStateRef.current.notes?.sidebarWidth,
+                  : (workspaceTabs.activeTab.notesViewState?.sidebarWidth ??
+                    pageViewStateRef.current.notes?.sidebarWidth),
             }}
             onPersistState={handlePersistFreeNotesViewState}
           />
