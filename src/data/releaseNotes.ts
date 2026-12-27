@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.35',
+    date: '27 Dic 2026 · 15:03',
+    title: 'Arrastre parcial multinivel en listas (estilo Notion), cierre del popup al arrastrar y numeración jerárquica 1/a/i',
+    isLatest: true,
+    features: [
+      'Soportar selección parcial que comienza dentro de una sublista y termina en un hermano superior moviendo solo los elementos seleccionados sin arrastrar al padre no seleccionado',
+      'ocultar el menú flotante de selección al iniciar el arrastre',
+      'aplicar numeración jerárquica 1. -> a. -> i. en listas numeradas anidadas',
+    ],
+  },
+  {
     version: '1.79.34',
     date: '27 Dic 2026 · 13:58',
     title: 'Arrastre estilo Notion con ghost preview, línea de destino con anidado y resaltado al soltar',
-    isLatest: true,
     features: [
       'Añadir vista previa fantasma semitransparente siguiendo el cursor durante el arrastre de bloques y selecciones multi-bloque',
       'añadir detección horizontal de nivel raíz vs anidado en la línea azul de destino ajustando la sangría relativa al soltar',

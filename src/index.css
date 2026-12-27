@@ -304,6 +304,14 @@ thead .report-col-flip-moving {
   padding-left: 1.4rem;
 }
 
+.notion-lite-editor .notion-lite-prosemirror ol ol {
+  list-style-type: lower-alpha;
+}
+
+.notion-lite-editor .notion-lite-prosemirror ol ol ol {
+  list-style-type: lower-roman;
+}
+
 .notion-lite-editor .notion-lite-prosemirror li {
   tab-size: 2;
 }

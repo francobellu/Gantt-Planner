@@ -120,6 +120,13 @@ interface DraggableRowUnit {
   indexInParent: number;
   /** Optional inclusive end index in parentNode when multiple sibling blocks/items are selected */
   selectedEndIndex?: number;
+  /** Optional cross-level list selection (e.g. starting in a nested sublist and ending at a shallower sibling) */
+  crossLevelSelection?: {
+    nodes: ProseMirrorNode[];
+    deleteRanges: Array<{ from: number; to: number }>;
+    spanFrom: number;
+    spanTo: number;
+  };
   top: number;
   bottom: number;
   height: number;
@@ -457,6 +464,14 @@ function resolveUnitSubtreeRange(
   doc: ProseMirrorNode,
   unit: DraggableRowUnit
 ): { from: number; to: number; nodes: ProseMirrorNode[] } {
+  if (unit.crossLevelSelection && unit.crossLevelSelection.nodes.length > 0) {
+    return {
+      from: unit.crossLevelSelection.spanFrom,
+      to: unit.crossLevelSelection.spanTo,
+      nodes: unit.crossLevelSelection.nodes,
+    };
+  }
+
   const layout = computeIndentCollapseLayout(doc);
 
   if (unit.selectedEndIndex != null && unit.selectedEndIndex > unit.indexInParent) {
@@ -632,6 +647,44 @@ function executeMoveUnitToGap(
   const { state, view } = editor;
   const subtree = resolveUnitSubtreeRange(state.doc, fromUnit);
   if (subtree.nodes.length === 0) return null;
+
+  if (fromUnit.crossLevelSelection) {
+    const { deleteRanges, nodes } = fromUnit.crossLevelSelection;
+    if (deleteRanges.some((r) => gap.pos > r.from && gap.pos < r.to)) return null;
+    const parentNode =
+      fromUnit.parentDepth === 0 ? state.doc : safeNodeAt(state.doc, fromUnit.parentFrom);
+    let nodesToInsert: ProseMirrorNode[] = nodes;
+    const isListItemUnit = fromUnit.nodeType === 'listItem' || fromUnit.nodeType === 'taskItem';
+    if (isListItemUnit && gap.wrapsAsList && parentNode && nodes.length >= 1) {
+      nodesToInsert = [parentNode.type.create(parentNode.attrs, Fragment.fromArray(nodes))];
+    }
+    const tr = state.tr;
+    const insertedFrag = Fragment.fromArray(nodesToInsert);
+    const sortedDeletes = [...deleteRanges].sort((a, b) => b.from - a.from);
+    for (const r of sortedDeletes) {
+      tr.delete(r.from, r.to);
+    }
+    const mappedPos = tr.mapping.map(gap.pos);
+    tr.insert(mappedPos, insertedFrag);
+    try {
+      const startSel = TextSelection.near(
+        tr.doc.resolve(Math.max(1, Math.min(mappedPos + 1, tr.doc.content.size))),
+        1
+      );
+      const endSel = TextSelection.near(
+        tr.doc.resolve(
+          Math.max(1, Math.min(mappedPos + insertedFrag.size - 1, tr.doc.content.size))
+        ),
+        -1
+      );
+      tr.setSelection(TextSelection.create(tr.doc, startSel.from, endSel.to));
+    } catch {
+      // ignore selection fallback
+    }
+    view.dispatch(tr.scrollIntoView());
+    return { movedFrom: mappedPos, movedTo: mappedPos + insertedFrag.size };
+  }
+
   if (gap.pos >= subtree.from && gap.pos <= subtree.to) return null;
 
   let deleteFrom = subtree.from;
@@ -774,6 +827,86 @@ function resolveUnitFromSelection(editor: Editor): DraggableRowUnit | null {
           firstFrom += parentNode.child(i).nodeSize;
         }
         const firstNode = parentNode.child(startIdx);
+
+        // Cross-level partial list selection: e.g. selection starts inside a nested sublist
+        // of item `startIdx` (after its own header text) and ends at sibling item `endIdx`.
+        // Move ONLY the selected nested items + trailing sibling items, leaving parent `startIdx` intact!
+        const isContainerList =
+          containerDepth > 0 &&
+          (parentNode.type.name === 'bulletList' ||
+            parentNode.type.name === 'orderedList' ||
+            parentNode.type.name === 'taskList');
+        if (isContainerList && $from.depth >= containerDepth + 3) {
+          const outerFirstLi = $from.node(containerDepth + 1);
+          const outerHeaderEnd =
+            $from.start(containerDepth + 1) + (outerFirstLi.firstChild?.nodeSize ?? 0);
+          if ($from.pos >= outerHeaderEnd) {
+            let nestedListDepth = -1;
+            for (let d = containerDepth + 2; d <= $from.depth; d += 1) {
+              const nName = $from.node(d).type.name;
+              if (nName === 'bulletList' || nName === 'orderedList' || nName === 'taskList') {
+                nestedListDepth = d;
+                break;
+              }
+            }
+            if (nestedListDepth > 0) {
+              const nestedList = $from.node(nestedListDepth);
+              const nestedStartIdx = $from.index(nestedListDepth);
+              const nestedListFrom = $from.before(nestedListDepth);
+              const nestedListTo = $from.after(nestedListDepth);
+              const selectedNodes: ProseMirrorNode[] = [];
+              let nestedFirstItemFrom = nestedListFrom + 1;
+              for (let i = 0; i < nestedStartIdx; i += 1) {
+                nestedFirstItemFrom += nestedList.child(i).nodeSize;
+              }
+              for (let i = nestedStartIdx; i < nestedList.childCount; i += 1) {
+                selectedNodes.push(nestedList.child(i));
+              }
+              const nestedDeleteRange =
+                nestedStartIdx === 0
+                  ? { from: nestedListFrom, to: nestedListTo }
+                  : { from: nestedFirstItemFrom, to: nestedListTo - 1 };
+
+              let sibCursor = firstFrom + firstNode.nodeSize;
+              const sibStartFrom = sibCursor;
+              let sibEndTo = sibCursor;
+              for (let i = startIdx + 1; i <= endIdx; i += 1) {
+                const sib = parentNode.child(i);
+                selectedNodes.push(sib);
+                sibCursor += sib.nodeSize;
+                sibEndTo = sibCursor;
+              }
+
+              if (selectedNodes.length > 0 && sibEndTo > sibStartFrom) {
+                const deleteRanges = [nestedDeleteRange, { from: sibStartFrom, to: sibEndTo }];
+                return {
+                  uid: `sel-cross-${containerDepth}-${nestedStartIdx}-${endIdx}`,
+                  from: nestedDeleteRange.from,
+                  to: sibEndTo,
+                  depth: containerDepth + 1,
+                  nodeType: selectedNodes[0].type.name,
+                  parentFrom,
+                  parentTo,
+                  parentDepth: containerDepth,
+                  parentChildCount: parentNode.childCount,
+                  indexInParent: startIdx + 1,
+                  selectedEndIndex: endIdx,
+                  crossLevelSelection: {
+                    nodes: selectedNodes,
+                    deleteRanges,
+                    spanFrom: nestedDeleteRange.from,
+                    spanTo: sibEndTo,
+                  },
+                  top: 0,
+                  bottom: 0,
+                  height: 24,
+                  rowLeft: 0,
+                };
+              }
+            }
+          }
+        }
+
         return {
           uid: `sel-${containerDepth}-${startIdx}-${endIdx}`,
           from: firstFrom,
@@ -1847,7 +1980,9 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
 
     const selUnit = resolveUnitFromSelection(editor);
     const selSubtree =
-      selUnit && selUnit.selectedEndIndex != null && selUnit.selectedEndIndex > selUnit.indexInParent
+      selUnit &&
+      (selUnit.crossLevelSelection ||
+        (selUnit.selectedEndIndex != null && selUnit.selectedEndIndex > selUnit.indexInParent))
         ? resolveUnitSubtreeRange(editor.state.doc, selUnit)
         : null;
     const isUnitInsideMultiSelection = Boolean(
@@ -1913,6 +2048,8 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
       }
       moved = true;
       setActionMenuUnit(null);
+      setBubbleCoords(null);
+      setPopupSubMenu(null);
       setDroppedHighlightRect(null);
       const chosen = pickClosestGap(moveEvt.clientX, moveEvt.clientY);
       if (chosen) {
