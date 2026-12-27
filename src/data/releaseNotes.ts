@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.34',
+    date: '27 Dic 2026 · 13:58',
+    title: 'Arrastre estilo Notion con ghost preview, línea de destino con anidado y resaltado al soltar',
+    isLatest: true,
+    features: [
+      'Añadir vista previa fantasma semitransparente siguiendo el cursor durante el arrastre de bloques y selecciones multi-bloque',
+      'añadir detección horizontal de nivel raíz vs anidado en la línea azul de destino ajustando la sangría relativa al soltar',
+      'mostrar resaltado azul suave sobre el bloque recién movido',
+    ],
+  },
+  {
     version: '1.79.33',
     date: '27 Dic 2026 · 13:44',
     title: 'Arrastre completo de selecciones multi-bloque mixtas (listas + hermanos)',
-    isLatest: true,
     features: [
       'Permitir arrastrar desde el tirador izquierdo cualquier selección multi-bloque completa incluso al mezclar listas con hijos y elementos hermanos de distinto nivel, manteniendo la selección tras soltar',
     ],

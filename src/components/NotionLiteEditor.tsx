@@ -132,6 +132,104 @@ interface DropGapTarget {
   lineTop: number;
   lineLeft: number;
   wrapsAsList: boolean;
+  targetIndent?: number;
+}
+
+interface DragGhostLine {
+  text: string;
+  indent: number;
+  bullet: 'dot' | 'check' | 'chevron' | 'none';
+}
+
+function buildDragGhostLines(nodes: ProseMirrorNode[]): {
+  lines: DragGhostLine[];
+  totalCount: number;
+} {
+  const all: DragGhostLine[] = [];
+  const pushList = (listNode: ProseMirrorNode, baseIndent: number) => {
+    for (let i = 0; i < listNode.childCount; i += 1) {
+      const li = listNode.child(i);
+      const firstText = (li.firstChild?.textContent || '').trim() || 'Elemento';
+      const hasSub = li.childCount > 1;
+      all.push({
+        text: firstText,
+        indent: baseIndent,
+        bullet:
+          li.type.name === 'taskItem'
+            ? 'check'
+            : hasSub
+            ? 'chevron'
+            : 'dot',
+      });
+      for (let j = 1; j < li.childCount; j += 1) {
+        const sub = li.child(j);
+        if (
+          sub.type.name === 'bulletList' ||
+          sub.type.name === 'orderedList' ||
+          sub.type.name === 'taskList'
+        ) {
+          pushList(sub, baseIndent + 1);
+        } else {
+          const subText = (sub.textContent || '').trim();
+          if (subText) {
+            all.push({ text: subText, indent: baseIndent + 1, bullet: 'none' });
+          }
+        }
+      }
+    }
+  };
+
+  const rawMinIndent = nodes.reduce((min, n) => {
+    const ind = Number(n.attrs?.indent || 0);
+    return ind < min ? ind : min;
+  }, Infinity);
+  const baseBlockIndent = Number.isFinite(rawMinIndent) ? rawMinIndent : 0;
+
+  for (let i = 0; i < nodes.length; i += 1) {
+    const n = nodes[i];
+    const relIndent = Math.max(0, Number(n.attrs?.indent || 0) - baseBlockIndent);
+    if (
+      n.type.name === 'bulletList' ||
+      n.type.name === 'orderedList' ||
+      n.type.name === 'taskList'
+    ) {
+      pushList(n, relIndent);
+    } else if (n.type.name === 'listItem' || n.type.name === 'taskItem') {
+      const firstText = (n.firstChild?.textContent || '').trim() || 'Elemento';
+      const hasSub = n.childCount > 1;
+      all.push({
+        text: firstText,
+        indent: 0,
+        bullet: n.type.name === 'taskItem' ? 'check' : hasSub ? 'chevron' : 'dot',
+      });
+      for (let j = 1; j < n.childCount; j += 1) {
+        const sub = n.child(j);
+        if (
+          sub.type.name === 'bulletList' ||
+          sub.type.name === 'orderedList' ||
+          sub.type.name === 'taskList'
+        ) {
+          pushList(sub, 1);
+        }
+      }
+    } else {
+      const nextNode = nodes[i + 1];
+      const hasIndentedNext =
+        nextNode != null &&
+        Number(nextNode.attrs?.indent || 0) > Number(n.attrs?.indent || 0);
+      const text = (n.textContent || '').trim() || 'Bloque';
+      all.push({
+        text,
+        indent: relIndent,
+        bullet: hasIndentedNext ? 'chevron' : 'none',
+      });
+    }
+  }
+
+  return {
+    lines: all.slice(0, 6),
+    totalCount: all.length,
+  };
 }
 
 const TABLE_CELL_BG_SWATCHES: Array<{
@@ -433,11 +531,17 @@ function collectDropGapsForUnit(
 ): DropGapTarget[] {
   const gaps: DropGapTarget[] = [];
   const seenKey = new Set<string>();
-  const addLineGap = (pos: number, lineTop: number, lineLeft: number, wrapsAsList: boolean) => {
-    const key = `line-${pos}-${wrapsAsList ? 1 : 0}`;
+  const addLineGap = (
+    pos: number,
+    lineTop: number,
+    lineLeft: number,
+    wrapsAsList: boolean,
+    targetIndent?: number
+  ) => {
+    const key = `line-${pos}-${wrapsAsList ? 1 : 0}-${targetIndent ?? 'x'}`;
     if (seenKey.has(key)) return;
     seenKey.add(key);
-    gaps.push({ kind: 'line', pos, lineTop, lineLeft, wrapsAsList });
+    gaps.push({ kind: 'line', pos, lineTop, lineLeft, wrapsAsList, targetIndent });
   };
 
   const subtree = resolveUnitSubtreeRange(editor.state.doc, fromUnit);
@@ -478,9 +582,24 @@ function collectDropGapsForUnit(
       if (domEl && !domEl.classList.contains('indent-collapsed-hidden')) {
         const rect = domEl.getBoundingClientRect();
         if (!(docPos >= subtree.from && childEnd <= subtree.to)) {
-          addLineGap(docPos, rect.top - canvasRect.top - 2, 44, false);
-          if (i === doc.childCount - 1) {
-            addLineGap(childEnd, rect.bottom - canvasRect.top + 2, 44, false);
+          const childIndent = Math.max(0, Number(childNode.attrs?.indent || 0));
+          addLineGap(docPos, rect.top - canvasRect.top - 2, 44 + childIndent * 24, false, childIndent);
+          if (childIndent > 0) {
+            addLineGap(docPos, rect.top - canvasRect.top - 2, 44, false, 0);
+          }
+          // Allow dropping nested inside/under a paragraph or heading (like Notion toggles)
+          if (childNode.type.name === 'paragraph' || childNode.type.name === 'heading') {
+            const nestedIndent = Math.min(6, childIndent + 1);
+            addLineGap(
+              childEnd,
+              rect.bottom - canvasRect.top + 2,
+              44 + nestedIndent * 24,
+              false,
+              nestedIndent
+            );
+            addLineGap(childEnd, rect.bottom - canvasRect.top + 2, 44, false, 0);
+          } else if (i === doc.childCount - 1) {
+            addLineGap(childEnd, rect.bottom - canvasRect.top + 2, 44, false, 0);
           }
         }
       }
@@ -501,7 +620,7 @@ function collectDropGapsForUnit(
     }
   }
 
-  gaps.sort((a, b) => a.lineTop - b.lineTop);
+  gaps.sort((a, b) => a.lineTop - b.lineTop || a.lineLeft - b.lineLeft);
   return gaps;
 }
 
@@ -509,11 +628,11 @@ function executeMoveUnitToGap(
   editor: Editor,
   fromUnit: DraggableRowUnit,
   gap: DropGapTarget
-): boolean {
+): { movedFrom: number; movedTo: number } | null {
   const { state, view } = editor;
   const subtree = resolveUnitSubtreeRange(state.doc, fromUnit);
-  if (subtree.nodes.length === 0) return false;
-  if (gap.pos >= subtree.from && gap.pos <= subtree.to) return false;
+  if (subtree.nodes.length === 0) return null;
+  if (gap.pos >= subtree.from && gap.pos <= subtree.to) return null;
 
   let deleteFrom = subtree.from;
   let deleteTo = subtree.to;
@@ -533,15 +652,23 @@ function executeMoveUnitToGap(
   }
 
   let nodesToInsert: ProseMirrorNode[] = subtree.nodes;
-  if (
-    (fromUnit.nodeType === 'listItem' || fromUnit.nodeType === 'taskItem') &&
-    gap.wrapsAsList &&
-    parentNode &&
-    subtree.nodes.length >= 1
-  ) {
+  const isListItemUnit = fromUnit.nodeType === 'listItem' || fromUnit.nodeType === 'taskItem';
+  if (isListItemUnit && gap.wrapsAsList && parentNode && subtree.nodes.length >= 1) {
     nodesToInsert = [
       parentNode.type.create(parentNode.attrs, Fragment.fromArray(subtree.nodes)),
     ];
+  } else if (!isListItemUnit && typeof gap.targetIndent === 'number') {
+    const baseIndent = Number(subtree.nodes[0]?.attrs?.indent || 0);
+    const deltaIndent = gap.targetIndent - baseIndent;
+    if (deltaIndent !== 0) {
+      nodesToInsert = subtree.nodes.map((n) => {
+        if (typeof n.attrs?.indent === 'number' || 'indent' in n.attrs) {
+          const nextIndent = Math.max(0, Math.min(6, Number(n.attrs?.indent || 0) + deltaIndent));
+          return n.type.create({ ...n.attrs, indent: nextIndent }, n.content, n.marks);
+        }
+        return n;
+      });
+    }
   }
 
   const tr = state.tr;
@@ -571,7 +698,7 @@ function executeMoveUnitToGap(
     // ignore selection fallback
   }
   view.dispatch(tr.scrollIntoView());
-  return true;
+  return { movedFrom: mappedPos, movedTo: mappedPos + insertedFrag.size };
 }
 
 function promoteSingleItemListUnit(
@@ -882,7 +1009,29 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     kind: 'line';
     lineTop: number;
     lineLeft: number;
+    ghostX: number;
+    ghostY: number;
+    ghostLines: DragGhostLine[];
+    totalCount: number;
   } | null>(null);
+  const [droppedHighlightRect, setDroppedHighlightRect] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const droppedHighlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!droppedHighlightRect) return;
+    const clear = () => setDroppedHighlightRect(null);
+    window.addEventListener('pointerdown', clear, { capture: true, once: true });
+    window.addEventListener('keydown', clear, { capture: true, once: true });
+    return () => {
+      window.removeEventListener('pointerdown', clear, { capture: true });
+      window.removeEventListener('keydown', clear, { capture: true });
+    };
+  }, [droppedHighlightRect]);
 
   const triggerToggleDetails = useCallback((ed: Editor) => {
     insertOutlinerCollapsibleBlock(ed);
@@ -1723,22 +1872,36 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     const canvasRect = canvas.getBoundingClientRect();
     const rowsSnapshot = collectInteractiveRows(editor, pmEl, canvasRect);
     const dropGaps = collectDropGapsForUnit(editor, dragUnit, rowsSnapshot, canvasRect);
+    const dragSubtree = resolveUnitSubtreeRange(editor.state.doc, dragUnit);
+    const ghostPreview = buildDragGhostLines(dragSubtree.nodes);
 
     const startX = e.clientX;
     const startY = e.clientY;
     let moved = false;
     let latestGap: DropGapTarget | null = null;
 
-    const pickClosestGap = (clientY: number): DropGapTarget | null => {
+    const pickClosestGap = (clientX: number, clientY: number): DropGapTarget | null => {
       if (dropGaps.length === 0) return null;
       const relY = clientY - canvasRect.top;
+      const relX = clientX - canvasRect.left;
+      let minVert = Infinity;
+      for (let i = 0; i < dropGaps.length; i += 1) {
+        const d = Math.abs(relY - dropGaps[i].lineTop);
+        if (d < minVert) minVert = d;
+      }
+      // Among gaps within 6px vertically of the closest row boundary, choose the horizontal level
+      // (root vs nested) closest to the pointer X — matching Notion's nested drop indicator.
       let best = dropGaps[0];
-      let bestDist = Math.abs(relY - best.lineTop);
-      for (let i = 1; i < dropGaps.length; i += 1) {
-        const dist = Math.abs(relY - dropGaps[i].lineTop);
-        if (dist < bestDist) {
-          best = dropGaps[i];
-          bestDist = dist;
+      let bestScore = Infinity;
+      for (let i = 0; i < dropGaps.length; i += 1) {
+        const g = dropGaps[i];
+        const vertDist = Math.abs(relY - g.lineTop);
+        if (vertDist > minVert + 6) continue;
+        const horizDist = Math.abs(relX - (g.lineLeft + 24));
+        const score = vertDist * 2 + horizDist;
+        if (score < bestScore) {
+          best = g;
+          bestScore = score;
         }
       }
       return best;
@@ -1750,7 +1913,8 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
       }
       moved = true;
       setActionMenuUnit(null);
-      const chosen = pickClosestGap(moveEvt.clientY);
+      setDroppedHighlightRect(null);
+      const chosen = pickClosestGap(moveEvt.clientX, moveEvt.clientY);
       if (chosen) {
         latestGap = chosen;
         setDragState({
@@ -1758,6 +1922,10 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
           kind: chosen.kind,
           lineTop: chosen.lineTop,
           lineLeft: chosen.lineLeft,
+          ghostX: moveEvt.clientX,
+          ghostY: moveEvt.clientY,
+          ghostLines: ghostPreview.lines,
+          totalCount: ghostPreview.totalCount,
         });
       }
     };
@@ -1773,7 +1941,54 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         return;
       }
       if (latestGap) {
-        executeMoveUnitToGap(editor, dragUnit, latestGap);
+        const moveRes = executeMoveUnitToGap(editor, dragUnit, latestGap);
+        if (moveRes) {
+          requestAnimationFrame(() => {
+            const cEl = canvasRef.current;
+            if (!cEl || !editor.view) return;
+            const cRect = cEl.getBoundingClientRect();
+            let top = Infinity;
+            let bottom = -Infinity;
+            let left = Infinity;
+            let right = -Infinity;
+            try {
+              const doc = editor.state.doc;
+              const startPos = Math.max(0, Math.min(moveRes.movedFrom, doc.content.size));
+              const endPos = Math.max(startPos, Math.min(moveRes.movedTo, doc.content.size));
+              doc.nodesBetween(startPos, endPos, (_node, pos) => {
+                if (pos < startPos || pos >= endPos) return true;
+                const dom = editor.view.nodeDOM(pos);
+                if (dom instanceof HTMLElement) {
+                  const r = dom.getBoundingClientRect();
+                  if (r.width > 0 && r.height > 0) {
+                    top = Math.min(top, r.top);
+                    bottom = Math.max(bottom, r.bottom);
+                    left = Math.min(left, r.left);
+                    right = Math.max(right, r.right);
+                  }
+                }
+                return false;
+              });
+            } catch {
+              // ignore
+            }
+            if (Number.isFinite(top) && bottom > top) {
+              setDroppedHighlightRect({
+                top: Math.max(0, top - cRect.top - 2),
+                left: Math.max(36, left - cRect.left - 6),
+                width: Math.max(80, right - left + 12),
+                height: Math.max(22, bottom - top + 4),
+              });
+              if (droppedHighlightTimerRef.current) {
+                clearTimeout(droppedHighlightTimerRef.current);
+              }
+              droppedHighlightTimerRef.current = setTimeout(() => {
+                setDroppedHighlightRect(null);
+                droppedHighlightTimerRef.current = null;
+              }, 2400);
+            }
+          });
+        }
       }
     };
 
@@ -2426,14 +2641,64 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
           </div>
         )}
 
-        {/* Drop Indicator Line during Drag */}
+        {/* Notion-style highlight overlay on freshly dropped block(s) */}
+        {droppedHighlightRect && !dragState && (
+          <div
+            data-testid="notes-drag-dropped-highlight"
+            style={{
+              top: droppedHighlightRect.top,
+              left: droppedHighlightRect.left,
+              width: droppedHighlightRect.width,
+              height: droppedHighlightRect.height,
+            }}
+            className="pointer-events-none absolute z-10 rounded-[5px] bg-sky-500/15 dark:bg-sky-400/20 ring-1 ring-sky-500/35 dark:ring-sky-400/40 transition-opacity duration-200"
+          />
+        )}
+
+        {/* Drop Indicator Line during Drag (Notion sky-blue with dynamic indent level) */}
         {dragState && (
           <div
             data-testid="notes-drop-line"
             style={{ top: dragState.lineTop, left: dragState.lineLeft }}
-            className="pointer-events-none absolute right-0 z-30 h-0.5 bg-indigo-600 rounded-full"
+            className="pointer-events-none absolute right-2 z-30 h-[2.5px] bg-sky-500 dark:bg-sky-400 rounded-full transition-[left] duration-75"
           >
-            <span className="absolute -left-1 -top-1 w-2.5 h-2.5 rounded-full bg-indigo-600" />
+            <span className="absolute -left-1 -top-[3px] w-2 h-2 rounded-full bg-sky-500 dark:bg-sky-400" />
+          </div>
+        )}
+
+        {/* Floating Semi-Transparent Ghost Preview following the cursor during Drag */}
+        {dragState && dragState.ghostLines.length > 0 && (
+          <div
+            data-testid="notes-drag-ghost"
+            style={{
+              left: dragState.ghostX + 16,
+              top: dragState.ghostY - 12,
+            }}
+            className="pointer-events-none fixed z-50 max-w-[320px] px-3 py-2 rounded-[6px] bg-white/85 dark:bg-zinc-900/85 border border-sky-400/50 dark:border-sky-500/40 shadow-lg backdrop-blur-[2px] opacity-80 text-xs text-[#2F2F2B] dark:text-zinc-200 space-y-0.5"
+          >
+            {dragState.ghostLines.map((line, idx) => (
+              <div
+                key={`${idx}-${line.text.slice(0, 12)}`}
+                style={{ paddingLeft: `${line.indent * 14}px` }}
+                className="flex items-center gap-1.5 truncate leading-snug"
+              >
+                {line.bullet === 'chevron' && (
+                  <span className="text-[10px] opacity-60 shrink-0">▾</span>
+                )}
+                {line.bullet === 'dot' && (
+                  <span className="text-[11px] opacity-60 shrink-0">•</span>
+                )}
+                {line.bullet === 'check' && (
+                  <span className="text-[10px] opacity-60 shrink-0">☐</span>
+                )}
+                <span className="truncate">{line.text}</span>
+              </div>
+            ))}
+            {dragState.totalCount > dragState.ghostLines.length && (
+              <div className="text-[10px] text-[#6B6B66] dark:text-zinc-400 pt-0.5">
+                +{dragState.totalCount - dragState.ghostLines.length} más…
+              </div>
+            )}
           </div>
         )}
 
