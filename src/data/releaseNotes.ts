@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.33',
+    date: '27 Dic 2026 · 13:44',
+    title: 'Arrastre completo de selecciones multi-bloque mixtas (listas + hermanos)',
+    isLatest: true,
+    features: [
+      'Permitir arrastrar desde el tirador izquierdo cualquier selección multi-bloque completa incluso al mezclar listas con hijos y elementos hermanos de distinto nivel, manteniendo la selección tras soltar',
+    ],
+  },
+  {
     version: '1.79.32',
     date: '26 Dic 2026 · 19:53',
     title: 'Movimiento completo de bloques multi-selección y jerarquías, y estabilidad en listas anidadas',
-    isLatest: true,
     features: [
       'Corregir Subir/Bajar/Duplicar/Eliminar y arrastre para actuar sobre el bloque o selección multi-bloque completa respetando subárboles indentados sin partir padres e hijos',
       'añadir safeNodeAt para evitar RangeError al editar/reemplazar contenido',

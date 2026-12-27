@@ -545,13 +545,28 @@ function executeMoveUnitToGap(
   }
 
   const tr = state.tr;
+  const insertedFrag = Fragment.fromArray(nodesToInsert);
   tr.delete(deleteFrom, deleteTo);
   const mappedPos = tr.mapping.map(gap.pos);
-  tr.insert(mappedPos, Fragment.fromArray(nodesToInsert));
+  tr.insert(mappedPos, insertedFrag);
 
   try {
-    const safePos = Math.max(1, Math.min(mappedPos + 1, tr.doc.content.size));
-    tr.setSelection(TextSelection.near(tr.doc.resolve(safePos)));
+    if (fromUnit.selectedEndIndex != null && fromUnit.selectedEndIndex > fromUnit.indexInParent) {
+      const startSel = TextSelection.near(
+        tr.doc.resolve(Math.max(1, Math.min(mappedPos + 1, tr.doc.content.size))),
+        1
+      );
+      const endSel = TextSelection.near(
+        tr.doc.resolve(
+          Math.max(1, Math.min(mappedPos + insertedFrag.size - 1, tr.doc.content.size))
+        ),
+        -1
+      );
+      tr.setSelection(TextSelection.create(tr.doc, startSel.from, endSel.to));
+    } else {
+      const safePos = Math.max(1, Math.min(mappedPos + 1, tr.doc.content.size));
+      tr.setSelection(TextSelection.near(tr.doc.resolve(safePos)));
+    }
   } catch {
     // ignore selection fallback
   }
@@ -1682,14 +1697,27 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     if (!canvas || !pmEl) return;
 
     const selUnit = resolveUnitFromSelection(editor);
-    const dragUnit =
+    const selSubtree =
+      selUnit && selUnit.selectedEndIndex != null && selUnit.selectedEndIndex > selUnit.indexInParent
+        ? resolveUnitSubtreeRange(editor.state.doc, selUnit)
+        : null;
+    const isUnitInsideMultiSelection = Boolean(
       selUnit &&
-      selUnit.selectedEndIndex != null &&
-      selUnit.parentDepth === unit.parentDepth &&
-      selUnit.parentFrom === unit.parentFrom &&
-      unit.indexInParent >= selUnit.indexInParent &&
-      unit.indexInParent <= selUnit.selectedEndIndex
-        ? { ...unit, ...selUnit, top: unit.top, bottom: unit.bottom, height: unit.height, rowLeft: unit.rowLeft }
+        selSubtree &&
+        selSubtree.nodes.length > 1 &&
+        unit.from >= selSubtree.from &&
+        unit.to <= selSubtree.to
+    );
+    const dragUnit =
+      isUnitInsideMultiSelection && selUnit
+        ? {
+            ...unit,
+            ...selUnit,
+            top: unit.top,
+            bottom: unit.bottom,
+            height: unit.height,
+            rowLeft: unit.rowLeft,
+          }
         : unit;
 
     const canvasRect = canvas.getBoundingClientRect();
@@ -1726,7 +1754,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
       if (chosen) {
         latestGap = chosen;
         setDragState({
-          fromUnit: unit,
+          fromUnit: dragUnit,
           kind: chosen.kind,
           lineTop: chosen.lineTop,
           lineLeft: chosen.lineLeft,
