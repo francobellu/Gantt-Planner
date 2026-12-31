@@ -61,6 +61,17 @@ export const NOTION_TEXT_COLORS: NotionColorSwatch[] = [
   { id: 'purple', label: 'Violeta', value: '#9065B0', preview: '#9065B0', darkPreview: '#9A6DD7' },
   { id: 'pink', label: 'Rosa', value: '#C14C8A', preview: '#C14C8A', darkPreview: '#E255A1' },
   { id: 'red', label: 'Rojo', value: '#D44C47', preview: '#D44C47', darkPreview: '#FF7369' },
+  // Stronger / high-contrast vivid options
+  { id: 'black-strong', label: 'Negro intenso', value: '#000000', preview: '#000000', darkPreview: '#FFFFFF' },
+  { id: 'gray-strong', label: 'Gris intenso', value: '#3F3F46', preview: '#3F3F46', darkPreview: '#D4D4D8' },
+  { id: 'red-strong', label: 'Rojo intenso', value: '#DC2626', preview: '#DC2626', darkPreview: '#F87171' },
+  { id: 'orange-strong', label: 'Naranja intenso', value: '#EA580C', preview: '#EA580C', darkPreview: '#FB923C' },
+  { id: 'yellow-strong', label: 'Ámbar intenso', value: '#CA8A04', preview: '#CA8A04', darkPreview: '#FACC15' },
+  { id: 'green-strong', label: 'Verde intenso', value: '#16A34A', preview: '#16A34A', darkPreview: '#4ADE80' },
+  { id: 'blue-strong', label: 'Azul intenso', value: '#2563EB', preview: '#2563EB', darkPreview: '#60A5FA' },
+  { id: 'indigo-strong', label: 'Índigo intenso', value: '#4F46E5', preview: '#4F46E5', darkPreview: '#818CF8' },
+  { id: 'purple-strong', label: 'Violeta intenso', value: '#9333EA', preview: '#9333EA', darkPreview: '#C084FC' },
+  { id: 'pink-strong', label: 'Magenta intenso', value: '#DB2777', preview: '#DB2777', darkPreview: '#F472B6' },
 ];
 
 export const NOTION_BG_COLORS: NotionColorSwatch[] = [
@@ -74,6 +85,17 @@ export const NOTION_BG_COLORS: NotionColorSwatch[] = [
   { id: 'bg-purple', label: 'Fondo violeta', value: '#F6F3F9', preview: '#F6F3F9', darkPreview: 'rgba(144, 101, 176, 0.30)' },
   { id: 'bg-pink', label: 'Fondo rosa', value: '#FAF1F5', preview: '#FAF1F5', darkPreview: 'rgba(193, 76, 138, 0.28)' },
   { id: 'bg-red', label: 'Fondo rojo', value: '#FDEBEC', preview: '#FDEBEC', darkPreview: 'rgba(212, 76, 71, 0.28)' },
+  // Stronger / high-contrast vivid highlight options
+  { id: 'bg-gray-strong', label: 'Fondo gris fuerte', value: '#D4D4D8', preview: '#D4D4D8', darkPreview: 'rgba(161, 161, 170, 0.45)' },
+  { id: 'bg-red-strong', label: 'Fondo rojo fuerte', value: '#FCA5A5', preview: '#FCA5A5', darkPreview: 'rgba(239, 68, 68, 0.48)' },
+  { id: 'bg-orange-strong', label: 'Fondo naranja fuerte', value: '#FDBA74', preview: '#FDBA74', darkPreview: 'rgba(249, 115, 22, 0.48)' },
+  { id: 'bg-yellow-strong', label: 'Fondo amarillo fuerte', value: '#FDE047', preview: '#FDE047', darkPreview: 'rgba(234, 179, 8, 0.48)' },
+  { id: 'bg-green-strong', label: 'Fondo verde fuerte', value: '#86EFAC', preview: '#86EFAC', darkPreview: 'rgba(34, 197, 94, 0.45)' },
+  { id: 'bg-cyan-strong', label: 'Fondo cian fuerte', value: '#67E8F9', preview: '#67E8F9', darkPreview: 'rgba(6, 182, 212, 0.45)' },
+  { id: 'bg-blue-strong', label: 'Fondo azul fuerte', value: '#93C5FD', preview: '#93C5FD', darkPreview: 'rgba(59, 130, 246, 0.48)' },
+  { id: 'bg-indigo-strong', label: 'Fondo índigo fuerte', value: '#A5B4FC', preview: '#A5B4FC', darkPreview: 'rgba(99, 102, 241, 0.48)' },
+  { id: 'bg-purple-strong', label: 'Fondo violeta fuerte', value: '#D8B4FE', preview: '#D8B4FE', darkPreview: 'rgba(168, 85, 247, 0.48)' },
+  { id: 'bg-pink-strong', label: 'Fondo rosa fuerte', value: '#F9A8D4', preview: '#F9A8D4', darkPreview: 'rgba(236, 72, 153, 0.48)' },
 ];
 
 export const RECENT_COLORS_STORAGE_KEY = 'ganttflow_notes_recent_colors_v1';

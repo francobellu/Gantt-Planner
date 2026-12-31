@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.50',
+    date: '31 Dic 2026 · 23:50',
+    title: 'Opciones de colores más fuertes en texto y fondo de Notas',
+    isLatest: true,
+    features: [
+      'Añade 10 colores intensos/de alto contraste a NOTION_TEXT_COLORS y 10 fondos vivos a NOTION_BG_COLORS en NotionPopupMenus manteniendo la paleta clásica y el grid de 5 columnas',
+    ],
+  },
+  {
     version: '1.79.49',
     date: '31 Dic 2026 · 23:46',
     title: 'Seleccionar bloque entero al clicar su tirador en Notas',
-    isLatest: true,
     features: [
       'Al hacer clic sin arrastrar sobre block-drag-handle en NotionLiteEditor selecciona todo el bloque (o su subárbol) con TextSelection manteniendo el menú de bloque',
       'Actualiza tooltip',
