@@ -7304,7 +7304,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     [unifiedVisibleCols]
   );
 
-  const showSearchInsideLeftPanel = !embeddedInNotes && viewFormat === 'notes' && showTable;
+  const showSearchInsideLeftPanel = !embeddedInNotes && (showTable || viewFormat === 'table');
 
   const renderSearchFilterBar = () => (
     <SearchFilterBar
@@ -8208,7 +8208,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               {showSearchInsideLeftPanel && (
                 <div
                   data-testid="wbs-sidebar-search-bar"
-                  className={WORKSPACE_SHELL_TOKENS.sidebarSearchWrapper}
+                  className={`${WORKSPACE_SHELL_TOKENS.sidebarSearchWrapper} h-[71px] flex flex-col justify-center`}
                 >
                   {renderSearchFilterBar()}
                   <div className="mt-1.5 flex items-center justify-between gap-2 px-0.5 text-[10.5px] font-mono text-[#8A8A84] dark:text-zinc-500">
@@ -10006,12 +10006,22 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               );
             })()}
 
+            {/* Matching top spacer when search bar is inside the left WBS panel so timeline rows stay 100% aligned */}
+            {showSearchInsideLeftPanel && (
+              <div
+                aria-hidden="true"
+                className="sticky top-0 z-20 h-[71px] shrink-0 bg-[#F4F4F1] dark:bg-[#18181b] border-b border-[#EAEAE5] dark:border-white/[0.06]"
+              />
+            )}
+
             {/* Minimalist Linear-Style Timeline Header (60px total height) */}
             <div
               ref={calendarHeaderRef}
               data-testid="timeline-calendar-header"
               style={{ height: HEADER_HEIGHT }}
-              className="sticky top-0 z-20 bg-[#F4F4F1] dark:bg-[#18181b] border-b-2 border-[#0C0C09] dark:border-zinc-700 shadow-xs flex flex-col select-none"
+              className={`sticky z-20 bg-[#F4F4F1] dark:bg-[#18181b] border-b-2 border-[#0C0C09] dark:border-zinc-700 shadow-xs flex flex-col select-none ${
+                showSearchInsideLeftPanel ? 'top-[71px]' : 'top-0'
+              }`}
             >
               {/* Top Tier: Month names (MAR, ABR, MAY, JUN...) with dashed vertical division */}
               <div className="flex h-[20px] border-b border-[#E2E2DC] dark:border-zinc-800">

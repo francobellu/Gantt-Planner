@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.59',
+    date: '01 Ene 2027 · 00:45',
+    title: 'Mantener barra de búsqueda en el panel izquierdo en Tabla, Gantt y Notas',
+    isLatest: true,
+    features: [
+      'Extiende showSearchInsideLeftPanel a Tabla, Gantt y Notas con altura fija h-[71px] y un espaciador equivalente sobre timeline-calendar-header para que ni el buscador ni ELEMENTO salten al cambiar de vista',
+    ],
+  },
+  {
     version: '1.79.58',
     date: '01 Ene 2027 · 00:40',
     title: 'Agrupar herramientas de vista en panel desplegable al pasar el cursor',
-    isLatest: true,
     features: [
       'Reúne Columnas, Separadores, Plan/Compacto, S/M/L, Fines de semana, Ruta crítica, Contraer/Expandir, Hitos, Ajustar zoom, Hoy y Métricas detrás del botón compacto Vista con apertura por hover y clic en GanttWorkspace',
     ],
