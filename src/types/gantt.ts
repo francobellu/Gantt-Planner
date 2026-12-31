@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.79.38';
+export const APP_VERSION = '1.79.39';
 
 export const DEFAULT_TRUNCATE_CHAR_LIMIT = 37;
 export const TRUNCATE_LIMIT_STORAGE_KEY = 'ganttflow_truncate_char_limit';
@@ -120,6 +120,7 @@ export interface GanttProject {
   ticketType?: string; // Optional manual classification override (e.g. DIGI, SCR, SSM)
   updated?: boolean; // Flag indicating whether this project has been marked as updated
   createdAt?: string; // ISO-8601 timestamp when this project was created
+  mergedFromProjects?: string[]; // Names of source projects merged into this project
 }
 
 export interface GanttItem {

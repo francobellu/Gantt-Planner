@@ -5094,6 +5094,15 @@ export function describeProjectStateChanges(
       after: nextDesc || 'Vacía',
     });
   }
+  const prevMerged = prevProj.mergedFromProjects || [];
+  const nextMerged = nextProj.mergedFromProjects || [];
+  if (prevMerged.join('\0') !== nextMerged.join('\0')) {
+    diffs.push({
+      field: 'Fusión',
+      before: prevMerged.length > 0 ? prevMerged.join(', ') : '—',
+      after: nextMerged.length > 0 ? nextMerged.join(', ') : '—',
+    });
+  }
   if (Boolean(prevProj.collapsed) !== Boolean(nextProj.collapsed)) {
     diffs.push({
       field: 'Vista',
@@ -5367,15 +5376,29 @@ export function computeHistoryEntryDiff(
     }
   }
 
-  // 2. Deleted projects
+  // 2. Deleted or merged projects
   for (const prevP of prevSnapshot.projects) {
     if (!currProjMap.has(prevP.id)) {
+      const mergedInto = currentSnapshot.projects.find((currP) => {
+        const prevMergedSet = new Set(prevProjMap.get(currP.id)?.mergedFromProjects || []);
+        return (currP.mergedFromProjects || []).some(
+          (name) => name === prevP.name && !prevMergedSet.has(name)
+        );
+      });
       result.push({
         entityType: 'project',
         changeType: 'deleted',
         id: prevP.id,
         name: prevP.name,
-        changes: [{ field: 'Estado', before: 'Activo', after: 'Eliminado' }],
+        changes: [
+          mergedInto
+            ? {
+                field: 'Estado',
+                before: 'Activo',
+                after: `Fusionado en «${mergedInto.name}»`,
+              }
+            : { field: 'Estado', before: 'Activo', after: 'Eliminado' },
+        ],
       });
     }
   }
@@ -6583,6 +6606,14 @@ export function mergeProjectsIntoTarget(
   const nextAlertLevel =
     overrides?.alertLevel !== undefined ? overrides.alertLevel : target.alertLevel;
 
+  const mergedFromProjects = Array.from(
+    new Set([
+      ...(target.mergedFromProjects || []),
+      ...(source.mergedFromProjects || []),
+      source.name,
+    ].filter((name) => Boolean(name && name.trim())))
+  );
+
   const mergedProject: GanttProject = {
     ...target,
     name: overrides?.name?.trim() || target.name,
@@ -6595,6 +6626,7 @@ export function mergeProjectsIntoTarget(
     tags: mergedTags,
     statusComments: mergedComments.length > 0 ? mergedComments : undefined,
     updated: Boolean(target.updated || source.updated) || undefined,
+    mergedFromProjects: mergedFromProjects.length > 0 ? mergedFromProjects : undefined,
   };
 
   const targetHasGeneric = items.some(

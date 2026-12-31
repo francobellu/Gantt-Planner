@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.39',
+    date: '31 Dic 2026 · 22:50',
+    title: 'Modal obligatorio y registro de fusión en historial',
+    isLatest: true,
+    features: [
+      'Muestra siempre el modal de confirmación antes de fusionar proyectos incluso sin conflictos',
+      'Registra mergedFromProjects y detalla los proyectos fusionados en el historial y panel de cambios',
+    ],
+  },
+  {
     version: '1.79.38',
     date: '31 Dic 2026 · 22:43',
     title: 'Tooltips con atajos de teclado en botones',
-    isLatest: true,
     features: [
       'Añade atajos faltantes en tooltips de navegación (⌥←/⌥→), vistas Tabla/Gantt (T), panel derecho (I o ]) y pestañas Detalles/Cambios (D/C)',
     ],

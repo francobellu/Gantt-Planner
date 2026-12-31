@@ -83,9 +83,23 @@ export const MergeProjectModal: React.FC<MergeProjectModalProps> = ({
         </div>
 
         <div className="p-4 space-y-3.5">
+          <div className="p-2.5 rounded-[4px] bg-amber-50/80 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 text-[11px] text-amber-950 dark:text-amber-200">
+            Estás a punto de fusionar <strong>«{sourceProject.name}»</strong> dentro de{' '}
+            <strong>«{targetProject.name}»</strong>. El proyecto origen se eliminará y todo su contenido pasará al proyecto destino.
+          </div>
+
           <div className="p-2.5 rounded-[4px] bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-900 dark:text-emerald-200">
             Se conservarán <strong>todos los comentarios de seguimiento, descripción, etiquetas y tareas</strong> de ambos proyectos.
           </div>
+
+          {!conflicts.releaseDiffers &&
+            !conflicts.platformDiffers &&
+            !conflicts.alertDiffers &&
+            !conflicts.hasDuplicateGenericTasks && (
+              <div className="p-2.5 rounded-[4px] bg-[#FAFAF8] dark:bg-zinc-950/40 border border-[#E2E2DC] dark:border-zinc-700 text-[11px] text-[#6B6B66] dark:text-zinc-300">
+                No se detectaron conflictos de release, plataforma ni alerta entre ambos proyectos. Confirma para continuar con la fusión.
+              </div>
+            )}
 
           {conflicts.releaseDiffers && (
             <div className="space-y-1">

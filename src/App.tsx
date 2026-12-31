@@ -4495,15 +4495,6 @@ export function App({
     const targetProj = guardAppProjectUnlocked(targetId, 'fusionar en proyecto bloqueado');
     if (!targetProj) return;
     const conflicts = detectProjectMergeConflicts(sourceProj, targetProj, items);
-    const hasConflicts =
-      conflicts.releaseDiffers ||
-      conflicts.platformDiffers ||
-      conflicts.alertDiffers ||
-      conflicts.hasDuplicateGenericTasks;
-    if (!hasConflicts) {
-      executeMergeProjects(sourceId, targetId);
-      return;
-    }
     setPendingProjectMerge({ source: sourceProj, target: targetProj, conflicts });
   };
 
