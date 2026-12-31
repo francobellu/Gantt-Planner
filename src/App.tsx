@@ -18,7 +18,6 @@ import {
   FileText,
   Flame,
   FolderKanban,
-  FolderPlus,
   Layers,
   Maximize2,
   Moon,
@@ -5487,6 +5486,7 @@ export function App({
       onAutoColorTasks={handleAutoColorTasks}
       onDeleteProject={handleDeleteProject}
       onCreateProject={handleCreateProject}
+      onOpenNewProjectWizard={() => setHeaderWizardOpen(true)}
       onCreateDigiTask={handleCreateDigiTask}
       onCreateTaskDirect={handleCreateTaskDirect}
       onCreateUnassignedTask={handleCreateUnassignedTask}
@@ -5770,20 +5770,8 @@ export function App({
           )}
         </div>
 
-        {/* RIGHT: Nuevo Proyecto (icon-only) + Import/Export/Excel + Quick Theme Toggle + Unified Tools & Settings */}
+        {/* RIGHT: Import/Export/Excel + Quick Theme Toggle + Unified Tools & Settings */}
         <div data-testid="header-right-actions" className="flex items-center gap-2 shrink-0">
-
-          {/* Botón Nuevo Proyecto (solo icono) a la izquierda de la botonera superior */}
-          <button
-            type="button"
-            data-testid="header-new-project-wizard-btn"
-            onClick={() => setHeaderWizardOpen(true)}
-            className="p-1.5 rounded-[4px] border border-[#0C0C09] dark:border-zinc-700 bg-[#0C0C09] hover:bg-[#312C85] dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-[#0C0C09] transition shadow-none cursor-pointer flex items-center justify-center shrink-0"
-            title="Nuevo Proyecto (asistente guiado)"
-            aria-label="Nuevo Proyecto"
-          >
-            <FolderPlus className="w-3.5 h-3.5" />
-          </button>
 
           {/* Botones de Importar, Exportar JSON y Descargar Excel a la derecha de la barra superior */}
           <div ref={excelMenuRef} className="relative shrink-0">

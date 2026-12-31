@@ -33,6 +33,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  FolderPlus,
   FileText,
   Flame,
   FolderKanban,
@@ -288,6 +289,7 @@ interface GanttWorkspaceProps {
     position?: 'before' | 'after'
   ) => void;
   onChangeProjectColor?: (projectId: string, newColor: TaskColor) => void;
+  onOpenNewProjectWizard?: () => void;
   onAutoColorProjects?: (releaseId?: string) => void;
   onAutoColorTasks?: (projectId: string) => void;
   onDeleteProject?: (projectId: string) => void;
@@ -758,6 +760,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   onAutoColorTasks,
   onDeleteProject,
   onCreateProject,
+  onOpenNewProjectWizard,
   onCreateDigiTask,
   onCreateTaskDirect,
   onCreateUnassignedTask,
@@ -7426,6 +7429,18 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             >
               Planificación
             </span>
+            {onOpenNewProjectWizard && (
+              <button
+                type="button"
+                data-testid="header-new-project-wizard-btn"
+                onClick={onOpenNewProjectWizard}
+                className={`${WORKSPACE_SHELL_TOKENS.collapseBtnEnabled} ml-auto`}
+                title="Nuevo Proyecto (asistente guiado)"
+                aria-label="Nuevo Proyecto"
+              >
+                <FolderPlus className="w-[16px] h-[16px]" />
+              </button>
+            )}
           </div>
 
           <div

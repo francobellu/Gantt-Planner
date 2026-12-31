@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.56',
+    date: '01 Ene 2027 · 00:22',
+    title: 'Mover botón Nuevo Proyecto a la cabecera del panel izquierdo de Planificación',
+    isLatest: true,
+    features: [
+      'Traslada header-new-project-wizard-btn desde la barra superior global al extremo derecho de planificacion-toolbar-left en GanttWorkspace con el mismo tamaño y estilo que notes-create-btn',
+    ],
+  },
+  {
     version: '1.79.55',
     date: '01 Ene 2027 · 00:15',
     title: 'Scaffolding único WORKSPACE_SHELL_TOKENS y divisor continuo 1px',
-    isLatest: true,
     features: [
       'Centraliza colores, bordes y controles compartidos de Notas y Planificación en workspaceShellTokens.ts',
       'Reemplaza la barra negra de 6px del separador por un divisor sutil continuo de 1px igual que en Notas',
