@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.46',
+    date: '31 Dic 2026 · 23:36',
+    title: 'Barra de búsqueda en panel izquierdo y botón lateral unificado',
+    isLatest: true,
+    features: [
+      'Mueve SearchFilterBar dentro del panel izquierdo (wbs-sidebar-search-bar) encima de ELEMENTO en la vista Notas de GanttWorkspace manteniendo la alineación en Gantt',
+      'Unifica visualmente el botón de ocultar/mostrar panel izquierdo con el de la página de Notas',
+    ],
+  },
+  {
     version: '1.79.45',
     date: '31 Dic 2026 · 23:30',
     title: 'Pestaña Etiquetas en Ajustes con usos, renombrar y eliminar',
-    isLatest: true,
     features: [
       'Añade la categoría Etiquetas en SettingsModal con listado completo de etiquetas por defecto y personalizadas, elementos asignados (incluidos ocultos), búsqueda, renombrar y eliminar en todo el plan',
     ],

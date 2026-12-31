@@ -7282,6 +7282,64 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     [unifiedVisibleCols]
   );
 
+  const showSearchInsideLeftPanel = !embeddedInNotes && viewFormat === 'notes' && showTable;
+
+  const renderSearchFilterBar = () => (
+    <SearchFilterBar
+      testIdPrefix="table"
+      searchQuery={tableSearchQuery}
+      onChangeSearchQuery={setTableSearchQuery}
+      excludeQuery={tableExcludeQuery}
+      onChangeExcludeQuery={setTableExcludeQuery}
+      searchFields={searchFields}
+      onChangeSearchFields={setSearchFields}
+      selectedType={tableTypeFilter}
+      onChangeSelectedType={setTableTypeFilter}
+      selectedPlatform={activePlatformFilter}
+      onChangeSelectedPlatform={handleSelectPlatformFilter}
+      selectedAlert={tableAlertFilter}
+      onChangeSelectedAlert={setTableAlertFilter}
+      releases={releases.filter((r) => !hiddenReleaseIds || !hiddenReleaseIds.includes(r.id))}
+      selectedRelease={tableReleaseFilter}
+      onChangeSelectedRelease={setTableReleaseFilter}
+      teams={availableTeams}
+      selectedTeam={tableTeamFilter}
+      onChangeSelectedTeam={setTableTeamFilter}
+      tags={availableTags}
+      selectedTag={tableTagFilter}
+      onChangeSelectedTag={setTableTagFilter}
+      showSubtasksOnFilter={showSubtasksOnFilter}
+      onChangeShowSubtasksOnFilter={setShowSubtasksOnFilter}
+      showParentsOnFilter={showParentsOnFilter}
+      onChangeShowParentsOnFilter={setShowParentsOnFilter}
+      showParentsReadOnly={false}
+      initialShowSearchFieldsMenu={initialShowSearchFieldsMenu}
+      initialShowAdvancedPanel={initialShowAdvancedPanel}
+      enableBuiltInSavedFilters={true}
+      initialBuiltInActiveFilterId={activeSavedFilterId}
+      onBuiltInActiveFilterIdChange={setActiveSavedFilterId}
+      ganttVisibleColumns={visibleColumns}
+      onApplyGanttVisibleColumns={(cols) => {
+        applyUnifiedSavedFilterColumns({ ganttVisibleColumns: cols });
+      }}
+      onOpenSavedFilterInNewTab={onOpenSavedFilterInNewTab}
+      onClearFilters={() => {
+        setTableSearchQuery('');
+        setTableExcludeQuery('');
+        setTableTypeFilter('all');
+        handleSelectPlatformFilter('all');
+        setTableAlertFilter('all');
+        setTableReleaseFilter('all');
+        setTableTeamFilter('all');
+        setTableTagFilter('all');
+        setShowSubtasksOnFilter(false);
+        setShowParentsOnFilter(true);
+        setSearchFields({ ...DEFAULT_GANTT_SEARCH_FIELDS });
+        setActiveSavedFilterId(null);
+      }}
+    />
+  );
+
   return (
     <div
       data-testid="gantt-workspace-root"
@@ -7323,15 +7381,15 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                   ? 'Ocultar panel izquierdo'
                   : 'Mostrar panel izquierdo'
               }
-              className={`w-7 h-7 flex items-center justify-center rounded-[3px] border transition-all duration-150 shrink-0 ${
+              className={`w-7 h-7 flex items-center justify-center rounded-[6px] transition-all duration-150 shrink-0 ${
                 viewFormat === 'table'
-                  ? 'bg-[#F4F4F1] dark:bg-zinc-900 border-[#E2E2DC] dark:border-zinc-800 text-[#A8A8A2] dark:text-zinc-600 opacity-50 cursor-not-allowed'
+                  ? 'text-[#A8A8A2] dark:text-zinc-600 opacity-45 cursor-not-allowed'
                   : !showTable
-                  ? 'bg-[#F4F4F1] dark:bg-zinc-800/60 border-dashed border-[#0C0C09]/60 dark:border-zinc-600 text-[#0C0C09] dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-800 active:scale-95 cursor-pointer'
-                  : 'bg-white dark:bg-zinc-800 border-[#E2E2DC] dark:border-zinc-700 text-[#6B6B66] dark:text-zinc-300 hover:text-[#0C0C09] dark:hover:text-zinc-100 hover:border-[#0C0C09]/40 active:scale-95 cursor-pointer'
+                  ? 'bg-black/[0.06] dark:bg-white/[0.08] text-[#191918] dark:text-[#F0F0ED] hover:bg-black/[0.1] dark:hover:bg-white/[0.12] active:scale-95 cursor-pointer'
+                  : 'text-[#787774] dark:text-[#8E8E8B] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] hover:text-[#191918] dark:hover:text-[#F0F0ED] active:scale-95 cursor-pointer'
               }`}
             >
-              <PanelLeft className="w-3.5 h-3.5" />
+              <PanelLeft className="w-[17px] h-[17px]" />
             </button>
           </div>
 
@@ -7402,60 +7460,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             </div>
           )}
 
-          {/* Unified Gmail-style Search & Filter Bar */}
-          <SearchFilterBar
-            testIdPrefix="table"
-            searchQuery={tableSearchQuery}
-            onChangeSearchQuery={setTableSearchQuery}
-            excludeQuery={tableExcludeQuery}
-            onChangeExcludeQuery={setTableExcludeQuery}
-            searchFields={searchFields}
-            onChangeSearchFields={setSearchFields}
-            selectedType={tableTypeFilter}
-            onChangeSelectedType={setTableTypeFilter}
-            selectedPlatform={activePlatformFilter}
-            onChangeSelectedPlatform={handleSelectPlatformFilter}
-            selectedAlert={tableAlertFilter}
-            onChangeSelectedAlert={setTableAlertFilter}
-            releases={releases.filter((r) => !hiddenReleaseIds || !hiddenReleaseIds.includes(r.id))}
-            selectedRelease={tableReleaseFilter}
-            onChangeSelectedRelease={setTableReleaseFilter}
-            teams={availableTeams}
-            selectedTeam={tableTeamFilter}
-            onChangeSelectedTeam={setTableTeamFilter}
-            tags={availableTags}
-            selectedTag={tableTagFilter}
-            onChangeSelectedTag={setTableTagFilter}
-            showSubtasksOnFilter={showSubtasksOnFilter}
-            onChangeShowSubtasksOnFilter={setShowSubtasksOnFilter}
-            showParentsOnFilter={showParentsOnFilter}
-            onChangeShowParentsOnFilter={setShowParentsOnFilter}
-            showParentsReadOnly={false}
-            initialShowSearchFieldsMenu={initialShowSearchFieldsMenu}
-            initialShowAdvancedPanel={initialShowAdvancedPanel}
-            enableBuiltInSavedFilters={true}
-            initialBuiltInActiveFilterId={activeSavedFilterId}
-            onBuiltInActiveFilterIdChange={setActiveSavedFilterId}
-            ganttVisibleColumns={visibleColumns}
-            onApplyGanttVisibleColumns={(cols) => {
-              applyUnifiedSavedFilterColumns({ ganttVisibleColumns: cols });
-            }}
-            onOpenSavedFilterInNewTab={onOpenSavedFilterInNewTab}
-            onClearFilters={() => {
-              setTableSearchQuery('');
-              setTableExcludeQuery('');
-              setTableTypeFilter('all');
-              handleSelectPlatformFilter('all');
-              setTableAlertFilter('all');
-              setTableReleaseFilter('all');
-              setTableTeamFilter('all');
-              setTableTagFilter('all');
-              setShowSubtasksOnFilter(false);
-              setShowParentsOnFilter(true);
-              setSearchFields({ ...DEFAULT_GANTT_SEARCH_FIELDS });
-              setActiveSavedFilterId(null);
-            }}
-          />
+          {/* Unified Gmail-style Search & Filter Bar (moves into the left WBS panel when in Notas split view) */}
+          {!showSearchInsideLeftPanel && renderSearchFilterBar()}
         </div>
         ) : (
           <div className="flex items-center gap-2 min-w-0 text-[11px] font-mono text-[#6B6B66] dark:text-zinc-400">
@@ -8076,13 +8082,23 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                     }`
               }`}
             >
+              {showSearchInsideLeftPanel && (
+                <div
+                  data-testid="wbs-sidebar-search-bar"
+                  className="sticky top-0 left-0 z-40 px-2.5 py-2 bg-white dark:bg-[#0C0C09] border-b border-[#E2E2DC] dark:border-zinc-800 shrink-0"
+                >
+                  {renderSearchFilterBar()}
+                </div>
+              )}
               <div style={{ minWidth: tableMinWidth }} className="flex flex-col">
                 {/* Sticky 40px Unified Column Header (supports resize, double-click auto-fit, drag reorder & right-click menu) */}
                 <div
                   ref={tableHeaderRef}
                   data-testid="wbs-table-header"
                   style={{ height: HEADER_HEIGHT, minWidth: tableMinWidth }}
-                  className="flex items-stretch bg-[#F4F4F1] dark:bg-[#18181b] border-b border-[#0C0C09] dark:border-zinc-800 text-[10px] font-mono font-bold uppercase tracking-wider text-[#0C0C09] dark:text-zinc-300 shrink-0 select-none shadow-xs sticky top-0 z-30"
+                  className={`flex items-stretch bg-[#F4F4F1] dark:bg-[#18181b] border-b border-[#0C0C09] dark:border-zinc-800 text-[10px] font-mono font-bold uppercase tracking-wider text-[#0C0C09] dark:text-zinc-300 shrink-0 select-none shadow-xs sticky z-30 ${
+                    showSearchInsideLeftPanel ? 'top-[49px]' : 'top-0'
+                  }`}
                 >
                   {/* Frozen Elemento Header (sticky left-0 in Tabla mode!) */}
                   <div
