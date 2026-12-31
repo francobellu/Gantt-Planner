@@ -149,8 +149,10 @@ export const BooleanSearchInput: React.FC<BooleanSearchInputProps> = ({
       className={`flex items-center gap-1.5 rounded-[8px] border transition-colors ${
         isToolbar ? 'pl-2.5 pr-1.5 h-7 max-w-full' : 'px-2.5 py-1.5'
       } ${
-        active
+        active && isToolbar
           ? 'border-[#0C0C09] dark:border-indigo-400 bg-white dark:bg-[#191918] shadow-xs'
+          : active && !isToolbar
+          ? 'border-indigo-300 dark:border-indigo-500/70 bg-white dark:bg-[#191918]'
           : 'border-[#DFDFDA] dark:border-[#353533] bg-white/95 dark:bg-[#191918] hover:border-zinc-400 dark:hover:border-zinc-500'
       } focus-within:border-indigo-500 dark:focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/15 ${containerClassName}`}
     >

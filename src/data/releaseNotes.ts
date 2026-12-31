@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.52',
+    date: '31 Dic 2026 · 23:56',
+    title: 'Unificar borde y ancho de la barra de búsqueda lateral',
+    isLatest: true,
+    features: [
+      'Iguala el aspecto de BooleanSearchInput y SearchFilterBar en modo sidebar: usa borde suave índigo cuando hay filtros activos en lugar de borde negro intenso y ocupa todo el ancho del panel lateral',
+    ],
+  },
+  {
     version: '1.79.51',
     date: '31 Dic 2026 · 23:53',
     title: 'Evitar solapar la barra de formato con el menú de bloque en Notas',
-    isLatest: true,
     features: [
       'Oculta el menú flotante de formato (bubbleCoords) mientras el menú contextual del tirador de bloque (actionMenuUnit) está abierto en NotionLiteEditor',
     ],

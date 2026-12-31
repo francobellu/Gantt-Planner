@@ -508,7 +508,12 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
       className="flex items-center gap-1.5 min-w-0 flex-wrap"
     >
       {/* Unified Boolean Search Input + Gmail-style Advanced Filter Panel */}
-      <div ref={panelContainerRef} className="relative flex items-center min-w-0 max-w-full shrink-0">
+      <div
+        ref={panelContainerRef}
+        className={`relative flex items-center min-w-0 max-w-full ${
+          searchInputVariant === 'sidebar' ? 'w-full' : 'shrink-0'
+        }`}
+      >
         <BooleanSearchInput
           variant={searchInputVariant}
           inputRef={inputRef}
