@@ -7288,6 +7288,11 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     <SearchFilterBar
       testIdPrefix="table"
       searchInputVariant={showSearchInsideLeftPanel ? 'sidebar' : undefined}
+      searchPlaceholder={
+        showSearchInsideLeftPanel ? 'Buscar… "exacta", AND, OR, -excluir' : undefined
+      }
+      shortcutHint={showSearchInsideLeftPanel ? '/' : undefined}
+      shortcutTitle={showSearchInsideLeftPanel ? 'Enfocar búsqueda (/)' : undefined}
       searchQuery={tableSearchQuery}
       onChangeSearchQuery={setTableSearchQuery}
       excludeQuery={tableExcludeQuery}
@@ -8092,9 +8097,19 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               {showSearchInsideLeftPanel && (
                 <div
                   data-testid="wbs-sidebar-search-bar"
-                  className="sticky top-0 left-0 z-40 px-2.5 py-2 bg-white dark:bg-[#0C0C09] border-b border-[#E2E2DC] dark:border-zinc-800 shrink-0"
+                  className="sticky top-0 left-0 z-40 px-2.5 pt-2 pb-1.5 bg-white dark:bg-[#0C0C09] border-b border-[#E2E2DC] dark:border-zinc-800 shrink-0"
                 >
                   {renderSearchFilterBar()}
+                  <div className="mt-1.5 flex items-center justify-between gap-2 px-0.5 text-[10.5px] font-mono text-[#8A8A84] dark:text-zinc-500">
+                    <span className="truncate">
+                      {tableSearchQuery.trim()
+                        ? `${displayRows.length} elems.`
+                        : '↑↓ navegar · Enter editar'}
+                    </span>
+                    {!tableSearchQuery.trim() && (
+                      <span className="shrink-0">{displayRows.length} elems.</span>
+                    )}
+                  </div>
                 </div>
               )}
               <div style={{ minWidth: tableMinWidth }} className="flex flex-col">
@@ -8104,7 +8119,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                   data-testid="wbs-table-header"
                   style={{ height: HEADER_HEIGHT, minWidth: tableMinWidth }}
                   className={`flex items-stretch bg-[#F4F4F1] dark:bg-[#18181b] border-b border-[#0C0C09] dark:border-zinc-800 text-[10px] font-mono font-bold uppercase tracking-wider text-[#0C0C09] dark:text-zinc-300 shrink-0 select-none shadow-xs sticky z-30 ${
-                    showSearchInsideLeftPanel ? 'top-[49px]' : 'top-0'
+                    showSearchInsideLeftPanel ? 'top-[71px]' : 'top-0'
                   }`}
                 >
                   {/* Frozen Elemento Header (sticky left-0 in Tabla mode!) */}

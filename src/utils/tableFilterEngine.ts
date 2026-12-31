@@ -111,6 +111,9 @@ export function matchesProjectTextQuery(
     if (linked) {
       const plain = extractPlainTextFromNoteHtml(linked.contentHtml);
       if (plain) parts.push(plain);
+      if (linked.tags?.length) {
+        parts.push(linked.tags.map((t) => `#${t} ${t}`).join(' '));
+      }
     }
     if (proj.statusComments?.length) {
       for (const c of proj.statusComments) {
@@ -155,6 +158,9 @@ export function matchesItemTextQuery(
     if (linked) {
       const plain = extractPlainTextFromNoteHtml(linked.contentHtml);
       if (plain) parts.push(plain);
+      if (linked.tags?.length) {
+        parts.push(linked.tags.map((t) => `#${t} ${t}`).join(' '));
+      }
     }
     if (item.statusComments?.length) {
       for (const c of item.statusComments) {
@@ -332,6 +338,9 @@ export function evaluateTableHierarchyFilter(
       if (linked) {
         const plain = extractPlainTextFromNoteHtml(linked.contentHtml);
         if (plain) parts.push(plain);
+        if (linked.tags?.length) {
+          parts.push(linked.tags.map((t) => `#${t} ${t}`).join(' '));
+        }
       }
     }
     if (parts.length === 0) return false;

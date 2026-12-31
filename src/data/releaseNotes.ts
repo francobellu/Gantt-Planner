@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.53',
+    date: '01 Ene 2027 · 00:03',
+    title: 'Paridad visual y funcional de búsqueda (#Seguimiento) en panel izquierdo',
+    isLatest: true,
+    features: [
+      'Incluye linked.tags en tableFilterEngine para que #Seguimiento encuentre los mismos elementos en Planificación que en Notas',
+      'Corrige el badge [1] de SearchFilterBar (showParentsOnFilter por defecto es true)',
+      'Añade placeholder, pill de atajo / y fila de conteo bajo la barra de búsqueda lateral en GanttWorkspace',
+    ],
+  },
+  {
     version: '1.79.52',
     date: '31 Dic 2026 · 23:56',
     title: 'Unificar borde y ancho de la barra de búsqueda lateral',
-    isLatest: true,
     features: [
       'Iguala el aspecto de BooleanSearchInput y SearchFilterBar en modo sidebar: usa borde suave índigo cuando hay filtros activos en lugar de borde negro intenso y ocupa todo el ancho del panel lateral',
     ],
