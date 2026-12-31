@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.60',
+    date: '01 Ene 2027 · 00:51',
+    title: 'Separar apertura por clic y hover del menú Vista',
+    isLatest: true,
+    features: [
+      'Separa toolsPopoverPinned y toolsPopoverHovered en GanttWorkspace con cierre por clic fuera y Escape para que el desplegable Vista se pueda fijar abierto por clic de forma independiente al hover y a los submenús internos',
+    ],
+  },
+  {
     version: '1.79.59',
     date: '01 Ene 2027 · 00:45',
     title: 'Mantener barra de búsqueda en el panel izquierdo en Tabla, Gantt y Notas',
-    isLatest: true,
     features: [
       'Extiende showSearchInsideLeftPanel a Tabla, Gantt y Notas con altura fija h-[71px] y un espaciador equivalente sobre timeline-calendar-header para que ni el buscador ni ELEMENTO salten al cambiar de vista',
     ],

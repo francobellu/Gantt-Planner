@@ -2252,24 +2252,47 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   }, [headerColMenu]);
 
   const [showColumnsMenu, setShowColumnsMenu] = useState<boolean>(false);
-  const [toolsPopoverOpen, setToolsPopoverOpen] = useState<boolean>(false);
+  const [toolsPopoverHovered, setToolsPopoverHovered] = useState<boolean>(false);
+  const [toolsPopoverPinned, setToolsPopoverPinned] = useState<boolean>(false);
+  const toolsPopoverRef = useRef<HTMLDivElement>(null);
   const toolsPopoverTimerRef = useRef<number | null>(null);
   const openToolsPopover = () => {
     if (toolsPopoverTimerRef.current !== null) {
       window.clearTimeout(toolsPopoverTimerRef.current);
       toolsPopoverTimerRef.current = null;
     }
-    setToolsPopoverOpen(true);
+    setToolsPopoverHovered(true);
   };
   const scheduleCloseToolsPopover = () => {
     if (toolsPopoverTimerRef.current !== null) {
       window.clearTimeout(toolsPopoverTimerRef.current);
     }
     toolsPopoverTimerRef.current = window.setTimeout(() => {
-      setToolsPopoverOpen(false);
+      setToolsPopoverHovered(false);
       toolsPopoverTimerRef.current = null;
-    }, 160);
+    }, 180);
   };
+  useEffect(() => {
+    if (!toolsPopoverPinned) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (toolsPopoverRef.current && !toolsPopoverRef.current.contains(e.target as Node)) {
+        setToolsPopoverPinned(false);
+        setToolsPopoverHovered(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setToolsPopoverPinned(false);
+        setToolsPopoverHovered(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [toolsPopoverPinned]);
   const columnsMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -7559,6 +7582,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           }`}
         >
           <div
+            ref={toolsPopoverRef}
             className="relative"
             onMouseEnter={openToolsPopover}
             onMouseLeave={scheduleCloseToolsPopover}
@@ -7566,12 +7590,18 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             <button
               type="button"
               data-testid="toolbar-tools-trigger-btn"
-              aria-expanded={toolsPopoverOpen}
+              aria-expanded={toolsPopoverPinned || toolsPopoverHovered || showColumnsMenu || showMilestonesMenu}
               aria-label="Herramientas de vista"
-              title="Herramientas de vista (pasa el cursor o haz clic para mostrar columnas, estilo, tamaño, ruta crítica, zoom y métricas)"
-              onClick={() => setToolsPopoverOpen((prev) => !prev)}
+              title="Herramientas de vista (clic para fijar abierto · pasa el cursor para desplegar)"
+              onClick={() => {
+                setToolsPopoverPinned((prev) => {
+                  const next = !prev;
+                  if (!next) setToolsPopoverHovered(false);
+                  return next;
+                });
+              }}
               className={`relative h-7 px-2 inline-flex items-center gap-1.5 rounded-[6px] border text-[11px] font-medium transition cursor-pointer shrink-0 ${
-                toolsPopoverOpen
+                toolsPopoverPinned || toolsPopoverHovered || showColumnsMenu || showMilestonesMenu
                   ? 'border-indigo-400 bg-indigo-50 text-indigo-700 dark:border-indigo-500/70 dark:bg-indigo-950/60 dark:text-indigo-200'
                   : 'border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#6B6B66] dark:text-zinc-300 hover:text-[#0C0C09] dark:hover:text-white hover:border-[#0C0C09]/40'
               }`}
@@ -7588,7 +7618,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               onMouseEnter={openToolsPopover}
               onMouseLeave={scheduleCloseToolsPopover}
               className={`absolute right-0 top-full pt-1.5 z-50 transition-all duration-150 ${
-                toolsPopoverOpen || showColumnsMenu || showMilestonesMenu
+                toolsPopoverPinned || toolsPopoverHovered || showColumnsMenu || showMilestonesMenu
                   ? 'opacity-100 pointer-events-auto translate-y-0'
                   : 'opacity-0 pointer-events-none -translate-y-1'
               }`}
