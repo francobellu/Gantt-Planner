@@ -7287,6 +7287,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   const renderSearchFilterBar = () => (
     <SearchFilterBar
       testIdPrefix="table"
+      searchInputVariant={showSearchInsideLeftPanel ? 'sidebar' : undefined}
       searchQuery={tableSearchQuery}
       onChangeSearchQuery={setTableSearchQuery}
       excludeQuery={tableExcludeQuery}

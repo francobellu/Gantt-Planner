@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.48',
+    date: '31 Dic 2026 · 23:42',
+    title: 'Igualar estilo de la barra de búsqueda con Notas',
+    isLatest: true,
+    features: [
+      'Pasa searchInputVariant=\'sidebar\' a SearchFilterBar cuando se muestra dentro del panel lateral izquierdo de Planificación (vista Notas) para igualar exactamente su estilo con la página de Notas',
+    ],
+  },
+  {
     version: '1.79.47',
     date: '31 Dic 2026 · 23:38',
     title: 'Alinear posición exacta del botón de panel izquierdo',
-    isLatest: true,
     features: [
       'Iguala la altura (44px) y el padding lateral (px-2.5) de cronograma-toolbar con NotionNotesSidebar para que el botón de ocultar/mostrar panel izquierdo no se mueva ni un píxel al cambiar entre Notas y Gantt',
     ],
