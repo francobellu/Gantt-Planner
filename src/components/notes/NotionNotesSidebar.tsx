@@ -1879,7 +1879,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
       >
         {/* Top Notion Header Bar: kept fixed & identical whether Planif. is active or not */}
         {!isSyncedWithTimeline && (
-        <div className="h-11 px-2.5 flex items-center justify-between gap-1 shrink-0">
+        <div className="min-h-[42px] h-[42px] px-3 flex items-center justify-between gap-1 shrink-0">
           <div className="flex items-center gap-1.5 min-w-0">
             <button
               type="button"

@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.47',
+    date: '31 Dic 2026 · 23:38',
+    title: 'Alinear posición exacta del botón de panel izquierdo',
+    isLatest: true,
+    features: [
+      'Iguala la altura (44px) y el padding lateral (px-2.5) de cronograma-toolbar con NotionNotesSidebar para que el botón de ocultar/mostrar panel izquierdo no se mueva ni un píxel al cambiar entre Notas y Gantt',
+    ],
+  },
+  {
     version: '1.79.46',
     date: '31 Dic 2026 · 23:36',
     title: 'Barra de búsqueda en panel izquierdo y botón lateral unificado',
-    isLatest: true,
     features: [
       'Mueve SearchFilterBar dentro del panel izquierdo (wbs-sidebar-search-bar) encima de ELEMENTO en la vista Notas de GanttWorkspace manteniendo la alineación en Gantt',
       'Unifica visualmente el botón de ocultar/mostrar panel izquierdo con el de la página de Notas',

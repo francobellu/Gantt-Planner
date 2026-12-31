@@ -7392,6 +7392,12 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               <PanelLeft className="w-[17px] h-[17px]" />
             </button>
           </div>
+          <span
+            data-testid="planificacion-sidebar-title"
+            className="text-[13px] font-medium text-[#787774] dark:text-[#989792] truncate shrink-0"
+          >
+            Planificación
+          </span>
 
           <div className="h-4 w-px bg-[#E2E2DC] dark:bg-zinc-800 shrink-0 hidden sm:block" />
 
