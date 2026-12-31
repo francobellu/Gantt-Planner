@@ -8211,7 +8211,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       <div
         ref={splitPaneRef}
         data-testid="unified-scroll-container"
-        className={`flex-1 min-h-0 flex relative bg-white dark:bg-[#0C0C09] ${
+        className={`flex-1 min-h-0 flex relative z-0 bg-white dark:bg-[#0C0C09] ${
           viewFormat === 'notes' || viewFormat === 'table'
             ? 'overflow-hidden items-stretch'
             : 'overflow-y-auto overflow-x-hidden items-start'

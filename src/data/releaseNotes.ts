@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.61',
+    date: '01 Ene 2027 · 00:57',
+    title: 'Corregir oclusión del menú Vista',
+    isLatest: true,
+    features: [
+      'Aíslo el stacking context de unified-scroll-container con z-0 para evitar que la barra de búsqueda lateral tape o recorte los menús Vista y Columnas en Tabla, Gantt y Notas',
+    ],
+  },
+  {
     version: '1.79.60',
     date: '01 Ene 2027 · 00:51',
     title: 'Separar apertura por clic y hover del menú Vista',
-    isLatest: true,
     features: [
       'Separa toolsPopoverPinned y toolsPopoverHovered en GanttWorkspace con cierre por clic fuera y Escape para que el desplegable Vista se pueda fijar abierto por clic de forma independiente al hover y a los submenús internos',
     ],
