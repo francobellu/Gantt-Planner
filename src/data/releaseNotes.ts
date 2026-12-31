@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.57',
+    date: '01 Ene 2027 · 00:33',
+    title: 'Igualar altura de cabecera derecha entre Notas y Planificación',
+    isLatest: true,
+    features: [
+      'Cambia h-11 (44px) a min-h-[42px] h-[42px] en FreeNotesPage para eliminar el salto vertical de 2px respecto a cronograma-toolbar',
+    ],
+  },
+  {
     version: '1.79.56',
     date: '01 Ene 2027 · 00:22',
     title: 'Mover botón Nuevo Proyecto a la cabecera del panel izquierdo de Planificación',
-    isLatest: true,
     features: [
       'Traslada header-new-project-wizard-btn desde la barra superior global al extremo derecho de planificacion-toolbar-left en GanttWorkspace con el mismo tamaño y estilo que notes-create-btn',
     ],

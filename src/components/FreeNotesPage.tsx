@@ -1417,7 +1417,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
       {/* Unified Live Editable Writing Canvas (always editable, even during Universal Search) */}
       <section className="flex-1 min-w-0 h-full flex flex-col bg-white dark:bg-[#191919]">
         {/* Top Note Utility Bar */}
-        <div className={`shrink-0 h-11 px-4 ${WORKSPACE_SHELL_TOKENS.rightHeaderBg} ${WORKSPACE_SHELL_TOKENS.headerBorderBottom} flex items-center justify-between gap-3 text-xs overflow-hidden`}>
+        <div className={`shrink-0 min-h-[42px] h-[42px] px-4 ${WORKSPACE_SHELL_TOKENS.rightHeaderBg} ${WORKSPACE_SHELL_TOKENS.headerBorderBottom} flex items-center justify-between gap-3 text-xs overflow-hidden`}>
           <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
             {sidebarCollapsed && (
               <button
