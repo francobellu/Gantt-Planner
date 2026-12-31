@@ -30,6 +30,7 @@ import type {
   FreeNotesOrganizationMode,
   FreeNotesViewStateSnapshot,
   FreeNoteTemplate,
+  NotesSidebarTreeState,
   NotesStructuredFilters,
 } from '../types/notes';
 import {
@@ -280,6 +281,36 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     embeddedTimelineScrollTop: persistedState?.embeddedTimelineScrollTop ?? 0,
   });
 
+  const initialSidebarTreeState = useMemo<NotesSidebarTreeState>(
+    () => ({
+      filterCollapsedHierarchyKeys: persistedState?.filterCollapsedHierarchyKeys,
+      expandedNoteIds: persistedState?.expandedNoteIds,
+      planningSectionExpanded: persistedState?.planningSectionExpanded,
+      pagesExpanded: persistedState?.pagesExpanded,
+      favoritesExpanded: persistedState?.favoritesExpanded,
+      filterSectionOverrides: persistedState?.filterSectionOverrides,
+    }),
+    // Only capture initial persisted tree state on mount of this tab instance
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+  const sidebarTreeStateRef = useRef<NotesSidebarTreeState>(initialSidebarTreeState);
+
+  const handleSidebarTreeStateChange = useCallback((nextTree: NotesSidebarTreeState) => {
+    sidebarTreeStateRef.current = nextTree;
+    const nextSnap: FreeNotesViewStateSnapshot = {
+      ...currentViewStateRef.current,
+      filterCollapsedHierarchyKeys: nextTree.filterCollapsedHierarchyKeys,
+      expandedNoteIds: nextTree.expandedNoteIds,
+      planningSectionExpanded: nextTree.planningSectionExpanded,
+      pagesExpanded: nextTree.pagesExpanded,
+      favoritesExpanded: nextTree.favoritesExpanded,
+      filterSectionOverrides: nextTree.filterSectionOverrides,
+    };
+    currentViewStateRef.current = nextSnap;
+    onPersistStateRef.current?.(nextSnap);
+  }, []);
+
   const currentViewStateRef = useRef<FreeNotesViewStateSnapshot>({
     activeNoteId,
     searchQuery,
@@ -292,6 +323,12 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     enabledCategories,
     detailPaneMode,
     structuredFilters,
+    filterCollapsedHierarchyKeys: initialSidebarTreeState.filterCollapsedHierarchyKeys,
+    expandedNoteIds: initialSidebarTreeState.expandedNoteIds,
+    planningSectionExpanded: initialSidebarTreeState.planningSectionExpanded,
+    pagesExpanded: initialSidebarTreeState.pagesExpanded,
+    favoritesExpanded: initialSidebarTreeState.favoritesExpanded,
+    filterSectionOverrides: initialSidebarTreeState.filterSectionOverrides,
     hierarchyScrollTop: lastScrollSnapshotRef.current.hierarchyScrollTop,
     listScrollTop: lastScrollSnapshotRef.current.listScrollTop,
     editorScrollTop: lastScrollSnapshotRef.current.editorScrollTop,
@@ -348,6 +385,12 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
       enabledCategories,
       detailPaneMode,
       structuredFilters,
+      filterCollapsedHierarchyKeys: sidebarTreeStateRef.current.filterCollapsedHierarchyKeys,
+      expandedNoteIds: sidebarTreeStateRef.current.expandedNoteIds,
+      planningSectionExpanded: sidebarTreeStateRef.current.planningSectionExpanded,
+      pagesExpanded: sidebarTreeStateRef.current.pagesExpanded,
+      favoritesExpanded: sidebarTreeStateRef.current.favoritesExpanded,
+      filterSectionOverrides: sidebarTreeStateRef.current.filterSectionOverrides,
       hierarchyScrollTop: nextHierarchyTop,
       listScrollTop: nextListTop,
       editorScrollTop: nextEditorTop,
@@ -1271,6 +1314,8 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
         <NotionNotesSidebar
           hideTopModeControls={freeNotesOnly || showSharedTopModeStrip}
           collapsiblePlanningSection={freeNotesOnly && Boolean(planHierarchy)}
+          initialTreeState={initialSidebarTreeState}
+          onTreeStateChange={handleSidebarTreeStateChange}
           notes={notes}
           filteredNotes={filteredNotes}
           activeNote={activeNote}

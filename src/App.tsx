@@ -5635,6 +5635,7 @@ export function App({
             onRenameTab={workspaceTabs.renameTab}
             onCloseTab={workspaceTabs.closeTab}
             onCloseOtherTabs={workspaceTabs.closeOtherTabs}
+            onReorderTabs={workspaceTabs.reorderTabs}
           />
 
           {/* Indicador discreto cuando hay proyectos ocultos (la gestión completa está en Ajustes → Proyectos) */}

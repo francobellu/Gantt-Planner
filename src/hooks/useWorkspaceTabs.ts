@@ -30,6 +30,32 @@ export function resolveRelativeTabIndex(
   return (safeIdx + delta + totalTabs) % totalTabs;
 }
 
+export function reorderTabsList<T extends { id: string }>(
+  tabs: T[],
+  sourceTabId: string,
+  targetTabId: string,
+  position: 'before' | 'after' = 'before'
+): T[] {
+  if (!sourceTabId || !targetTabId || sourceTabId === targetTabId) return tabs;
+  const sourceIdx = tabs.findIndex((t) => t.id === sourceTabId);
+  const targetIdxOriginal = tabs.findIndex((t) => t.id === targetTabId);
+  if (sourceIdx === -1 || targetIdxOriginal === -1) return tabs;
+
+  const movingTab = tabs[sourceIdx];
+  const remaining = tabs.filter((_, idx) => idx !== sourceIdx);
+  const targetIdx = remaining.findIndex((t) => t.id === targetTabId);
+  if (targetIdx === -1) return tabs;
+
+  const insertIdx = position === 'after' ? targetIdx + 1 : targetIdx;
+  const next = [...remaining];
+  next.splice(insertIdx, 0, movingTab);
+
+  if (next.every((t, idx) => t.id === tabs[idx].id)) {
+    return tabs;
+  }
+  return next;
+}
+
 export function resolveTabSearchQuery(
   tab: Pick<WorkspaceTab, 'pageView' | 'viewState' | 'notesViewState'>
 ): string {
@@ -170,6 +196,13 @@ function cloneNotesViewState(
     ...ns,
     enabledCategories: ns.enabledCategories ? [...ns.enabledCategories] : undefined,
     structuredFilters: ns.structuredFilters ? { ...ns.structuredFilters } : undefined,
+    filterCollapsedHierarchyKeys: ns.filterCollapsedHierarchyKeys
+      ? [...ns.filterCollapsedHierarchyKeys]
+      : undefined,
+    expandedNoteIds: ns.expandedNoteIds ? [...ns.expandedNoteIds] : undefined,
+    filterSectionOverrides: ns.filterSectionOverrides
+      ? { ...ns.filterSectionOverrides }
+      : undefined,
   };
 }
 
@@ -512,6 +545,18 @@ export function useWorkspaceTabs({
     []
   );
 
+  const reorderTabs = useCallback(
+    (sourceTabId: string, targetTabId: string, position: 'before' | 'after' = 'before') => {
+      setState((prev) => {
+        const syncedTabs = syncTabsWithLive(prev.tabs);
+        const reordered = reorderTabsList(syncedTabs, sourceTabId, targetTabId, position);
+        if (reordered === syncedTabs) return prev;
+        return { ...prev, tabs: reordered };
+      });
+    },
+    []
+  );
+
   const openSavedFilterInNewTab = useCallback(
     (filter: StoredSavedFilter) => {
       createTab({
@@ -534,6 +579,7 @@ export function useWorkspaceTabs({
     renameTab,
     closeTab,
     closeOtherTabs,
+    reorderTabs,
     updateTabLayout,
     updateTabViewState,
     updateTabNotesState,

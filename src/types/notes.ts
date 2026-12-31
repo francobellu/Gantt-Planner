@@ -183,6 +183,18 @@ export interface FreeNoteTemplate {
   contentHtml: string;
 }
 
+export interface NotesSidebarTreeState {
+  filterCollapsedHierarchyKeys?: string[];
+  expandedNoteIds?: string[];
+  planningSectionExpanded?: boolean;
+  pagesExpanded?: boolean;
+  favoritesExpanded?: boolean;
+  filterSectionOverrides?: {
+    planning?: boolean;
+    freeNotes?: boolean;
+  };
+}
+
 export interface FreeNotesViewStateSnapshot {
   activeNoteId: string | null;
   searchQuery: string;
@@ -196,6 +208,15 @@ export interface FreeNotesViewStateSnapshot {
   enabledCategories?: Array<'planning' | 'notes' | 'calendar'>;
   detailPaneMode?: 'note' | 'timeline';
   structuredFilters?: NotesStructuredFilters;
+  filterCollapsedHierarchyKeys?: string[];
+  expandedNoteIds?: string[];
+  planningSectionExpanded?: boolean;
+  pagesExpanded?: boolean;
+  favoritesExpanded?: boolean;
+  filterSectionOverrides?: {
+    planning?: boolean;
+    freeNotes?: boolean;
+  };
   hierarchyScrollTop?: number;
   listScrollTop?: number;
   editorScrollTop?: number;

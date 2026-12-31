@@ -57,6 +57,7 @@ import {
   type FreeNotesHierarchyStyle,
   type FreeNotesOrganizationMode,
   type FreeNoteTemplate,
+  type NotesSidebarTreeState,
   type NotesStructuredFilters,
 } from '../../types/notes';
 import { PROJECT_COLORS, type ProjectAlertLevel, type TaskColor } from '../../types/gantt';
@@ -225,6 +226,8 @@ export interface NotionNotesSidebarProps {
   /** When true, renders Planning element notes as a collapsible section (collapsed by default) inside the Notes sidebar instead of a separate toggle button. */
   collapsiblePlanningSection?: boolean;
   hideTopModeControls?: boolean;
+  initialTreeState?: NotesSidebarTreeState;
+  onTreeStateChange?: (state: NotesSidebarTreeState) => void;
 }
 
 const MIN_SIDEBAR_WIDTH = 216;
@@ -315,6 +318,8 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   syncedTopSpacerPx = 0,
   collapsiblePlanningSection = false,
   hideTopModeControls = false,
+  initialTreeState,
+  onTreeStateChange,
 }) => {
   const [quickTab, setQuickTab] = useState<QuickTab>('all');
   const [addingFolder, setAddingFolder] = useState(false);
@@ -325,13 +330,22 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   const [filterSectionOverrides, setFilterSectionOverrides] = useState<{
     planning?: boolean;
     freeNotes?: boolean;
-  }>({});
+  }>(() => (initialTreeState?.filterSectionOverrides ? { ...initialTreeState.filterSectionOverrides } : {}));
+  const prevSearchForSectionsRef = useRef(searchQuery);
   useEffect(() => {
+    if (prevSearchForSectionsRef.current === searchQuery) return;
+    prevSearchForSectionsRef.current = searchQuery;
     setFilterSectionOverrides({});
   }, [searchQuery]);
-  const [favoritesExpanded, setFavoritesExpanded] = useState(true);
-  const [planningSectionExpanded, setPlanningSectionExpanded] = useState(false);
-  const [pagesExpanded, setPagesExpanded] = useState(true);
+  const [favoritesExpanded, setFavoritesExpanded] = useState(
+    initialTreeState?.favoritesExpanded ?? true
+  );
+  const [planningSectionExpanded, setPlanningSectionExpanded] = useState(
+    initialTreeState?.planningSectionExpanded ?? false
+  );
+  const [pagesExpanded, setPagesExpanded] = useState(
+    initialTreeState?.pagesExpanded ?? true
+  );
   const [collapsedHierarchyKeys, setCollapsedHierarchyKeys] = useState<Set<string>>(() => {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
@@ -353,11 +367,24 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     } catch {}
   }, [collapsedHierarchyKeys]);
   const [filterCollapsedHierarchyKeys, setFilterCollapsedHierarchyKeys] = useState<Set<string>>(
-    () => new Set()
+    () =>
+      Array.isArray(initialTreeState?.filterCollapsedHierarchyKeys)
+        ? new Set(initialTreeState.filterCollapsedHierarchyKeys.map(String))
+        : new Set()
   );
 
-  // Reset temporary search-mode collapse overrides whenever the search/filter query changes
+  // Reset temporary search-mode collapse overrides only when search/filter query actually changes after mount
+  const prevFilterCollapseDepsRef = useRef({ searchQuery, selectedFolder, quickTab });
   useEffect(() => {
+    const prev = prevFilterCollapseDepsRef.current;
+    if (
+      prev.searchQuery === searchQuery &&
+      prev.selectedFolder === selectedFolder &&
+      prev.quickTab === quickTab
+    ) {
+      return;
+    }
+    prevFilterCollapseDepsRef.current = { searchQuery, selectedFolder, quickTab };
     setFilterCollapsedHierarchyKeys(new Set());
   }, [searchQuery, selectedFolder, quickTab]);
   const [internalHierarchyStyle, setInternalHierarchyStyle] = useState<FreeNotesHierarchyStyle>(() => {
@@ -630,12 +657,40 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     return map;
   }, [planHierarchy]);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => {
+    if (Array.isArray(initialTreeState?.expandedNoteIds)) {
+      return new Set(initialTreeState.expandedNoteIds.map(String));
+    }
     const parents = new Set<string>();
     for (const n of notes) {
       if (n.parentId) parents.add(n.parentId);
     }
     return parents;
   });
+
+  const onTreeStateChangeRef = useRef(onTreeStateChange);
+  onTreeStateChangeRef.current = onTreeStateChange;
+  const didMountTreeStateRef = useRef(false);
+  useEffect(() => {
+    if (!didMountTreeStateRef.current) {
+      didMountTreeStateRef.current = true;
+      return;
+    }
+    onTreeStateChangeRef.current?.({
+      filterCollapsedHierarchyKeys: Array.from(filterCollapsedHierarchyKeys),
+      expandedNoteIds: Array.from(expandedIds),
+      planningSectionExpanded,
+      pagesExpanded,
+      favoritesExpanded,
+      filterSectionOverrides: { ...filterSectionOverrides },
+    });
+  }, [
+    filterCollapsedHierarchyKeys,
+    expandedIds,
+    planningSectionExpanded,
+    pagesExpanded,
+    favoritesExpanded,
+    filterSectionOverrides,
+  ]);
   const [openRowMenu, setOpenRowMenu] = useState<{
     noteId: string;
     top: number;

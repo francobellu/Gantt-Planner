@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.37',
+    date: '31 Dic 2026 · 22:38',
+    title: 'Persistencia de árbol en Notas y reordenar pestañas',
+    isLatest: true,
+    features: [
+      'Persiste el estado colapsado/expandido del árbol de Notas por pestaña al volver a ella',
+      'Añade reordenamiento de pestañas por arrastrar y soltar y menú contextual',
+      'Incluye tests unitarios/SSR para ambos comportamientos',
+    ],
+  },
+  {
     version: '1.79.36',
     date: '31 Dic 2026 · 22:01',
     title: 'Estado independiente por pestaña en Notas y botones Notas/Calendario a la izquierda',
-    isLatest: true,
     features: [
       'Conservación por pestaña de búsqueda/etiquetas (#seguimiento), filtros estructurados y nota activa al cambiar de pestaña',
       'Sincronización de notesViewState al duplicar/crear/cerrar pestañas e indicador de filtro activo en Notas',

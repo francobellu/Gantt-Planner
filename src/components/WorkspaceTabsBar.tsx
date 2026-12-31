@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Copy, FileText, Pencil, Plus, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Copy, FileText, Pencil, Plus, X } from 'lucide-react';
 import { WorkspaceLayoutMode, WorkspaceTab } from '../types/gantt';
 import { getTabLayoutMode, hasTabActiveFilter } from '../hooks/useWorkspaceTabs';
+
+const TAB_DRAG_MIME = 'text/x-gantt-tab-id';
 
 interface WorkspaceTabsBarProps {
   tabs: WorkspaceTab[];
@@ -12,6 +14,7 @@ interface WorkspaceTabsBarProps {
   onRenameTab: (tabId: string, nextTitle: string) => void;
   onCloseTab: (tabId: string) => void;
   onCloseOtherTabs: (tabId: string) => void;
+  onReorderTabs?: (sourceTabId: string, targetTabId: string, position: 'before' | 'after') => void;
 }
 
 function LayoutModeMiniIcon({ mode }: { mode: WorkspaceLayoutMode }) {
@@ -80,9 +83,15 @@ export const WorkspaceTabsBar: React.FC<WorkspaceTabsBarProps> = ({
   onRenameTab,
   onCloseTab,
   onCloseOtherTabs,
+  onReorderTabs,
 }) => {
   const [renamingTabId, setRenamingTabId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
+  const [draggingTabId, setDraggingTabId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{
+    tabId: string;
+    position: 'before' | 'after';
+  } | null>(null);
   const [contextMenu, setContextMenu] = useState<{
     tabId: string;
     x: number;
@@ -134,7 +143,9 @@ export const WorkspaceTabsBar: React.FC<WorkspaceTabsBarProps> = ({
           const mode = getTabLayoutMode(tab);
           const hasFilter = hasTabActiveFilter(tab);
           const modeLabel =
-            mode === 'timeline'
+            mode === 'notes'
+              ? 'Notas'
+              : mode === 'timeline'
               ? 'Solo Cronograma'
               : mode === 'split'
               ? 'Dividida'
@@ -142,6 +153,12 @@ export const WorkspaceTabsBar: React.FC<WorkspaceTabsBarProps> = ({
           const querySummary = tab.viewState?.tableSearchQuery?.trim()
             ? ` · Filtro: "${tab.viewState.tableSearchQuery.trim()}"`
             : '';
+          const canDrag = Boolean(onReorderTabs) && tabs.length > 1 && renamingTabId !== tab.id;
+          const isDraggingThis = draggingTabId === tab.id;
+          const isDropBefore =
+            dropTarget?.tabId === tab.id && dropTarget.position === 'before' && draggingTabId !== tab.id;
+          const isDropAfter =
+            dropTarget?.tabId === tab.id && dropTarget.position === 'after' && draggingTabId !== tab.id;
 
           return (
             <div
@@ -149,6 +166,58 @@ export const WorkspaceTabsBar: React.FC<WorkspaceTabsBarProps> = ({
               data-testid={`workspace-tab-${tab.id}`}
               data-active={isActive ? 'true' : 'false'}
               data-tab-layout={mode}
+              draggable={canDrag}
+              onDragStart={(e) => {
+                if (!canDrag) return;
+                setDraggingTabId(tab.id);
+                setDropTarget(null);
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData(TAB_DRAG_MIME, tab.id);
+                e.dataTransfer.setData('text/plain', tab.id);
+              }}
+              onDragOver={(e) => {
+                if (!onReorderTabs) return;
+                const isTabDrag =
+                  Boolean(draggingTabId) ||
+                  Array.from(e.dataTransfer.types || []).includes(TAB_DRAG_MIME);
+                if (!isTabDrag) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                if (draggingTabId === tab.id) {
+                  if (dropTarget) setDropTarget(null);
+                  return;
+                }
+                const rect = e.currentTarget.getBoundingClientRect();
+                const pos: 'before' | 'after' =
+                  e.clientX < rect.left + rect.width / 2 ? 'before' : 'after';
+                if (!dropTarget || dropTarget.tabId !== tab.id || dropTarget.position !== pos) {
+                  setDropTarget({ tabId: tab.id, position: pos });
+                }
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                  setDropTarget((prev) => (prev?.tabId === tab.id ? null : prev));
+                }
+              }}
+              onDrop={(e) => {
+                if (!onReorderTabs) return;
+                const sourceId = draggingTabId || e.dataTransfer.getData(TAB_DRAG_MIME);
+                if (!sourceId) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const rect = e.currentTarget.getBoundingClientRect();
+                const pos: 'before' | 'after' =
+                  e.clientX < rect.left + rect.width / 2 ? 'before' : 'after';
+                if (sourceId !== tab.id) {
+                  onReorderTabs(sourceId, tab.id, pos);
+                }
+                setDraggingTabId(null);
+                setDropTarget(null);
+              }}
+              onDragEnd={() => {
+                setDraggingTabId(null);
+                setDropTarget(null);
+              }}
               onClick={() => {
                 if (renamingTabId !== tab.id) onSelectTab(tab.id);
               }}
@@ -162,16 +231,28 @@ export const WorkspaceTabsBar: React.FC<WorkspaceTabsBarProps> = ({
                 setContextMenu({
                   tabId: tab.id,
                   x: Math.min(e.clientX, typeof window !== 'undefined' ? window.innerWidth - 190 : e.clientX),
-                  y: Math.min(e.clientY, typeof window !== 'undefined' ? window.innerHeight - 150 : e.clientY),
+                  y: Math.min(e.clientY, typeof window !== 'undefined' ? window.innerHeight - 190 : e.clientY),
                 });
               }}
-              title={`${tab.title} (${modeLabel})${querySummary} · ⌥Tab / ⇧⌥Tab · ⌥${idx + 1} · Doble clic para renombrar · Clic derecho para más opciones`}
-              className={`group inline-flex items-center gap-1.5 h-7 px-2 rounded-[4px] text-xs transition cursor-pointer select-none shrink-0 ${
+              title={`${tab.title} (${modeLabel})${querySummary} · ⌥Tab / ⇧⌥Tab · ⌥${idx + 1} · Arrastra para reordenar · Doble clic para renombrar · Clic derecho para más opciones`}
+              className={`relative group inline-flex items-center gap-1.5 h-7 px-2 rounded-[4px] text-xs transition cursor-pointer select-none shrink-0 ${
                 isActive
                   ? 'bg-white dark:bg-zinc-800 text-[#0C0C09] dark:text-white font-semibold shadow-xs border border-[#0C0C09]/15 dark:border-zinc-700'
                   : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-200 hover:bg-white/50 dark:hover:bg-zinc-800/50 border border-transparent'
-              }`}
+              } ${isDraggingThis ? 'opacity-45' : ''}`}
             >
+              {isDropBefore && (
+                <span
+                  data-testid="workspace-tab-drop-indicator"
+                  className="pointer-events-none absolute -left-[2px] top-1 bottom-1 w-0.5 rounded-full bg-indigo-500 dark:bg-indigo-400 z-10"
+                />
+              )}
+              {isDropAfter && (
+                <span
+                  data-testid="workspace-tab-drop-indicator"
+                  className="pointer-events-none absolute -right-[2px] top-1 bottom-1 w-0.5 rounded-full bg-indigo-500 dark:bg-indigo-400 z-10"
+                />
+              )}
               <LayoutModeMiniIcon mode={mode} />
 
               {renamingTabId === tab.id ? (
@@ -276,6 +357,45 @@ export const WorkspaceTabsBar: React.FC<WorkspaceTabsBarProps> = ({
           </button>
           {tabs.length > 1 && (
             <>
+              {onReorderTabs && (() => {
+                const ctxIdx = tabs.findIndex((t) => t.id === contextMenu.tabId);
+                const canMoveLeft = ctxIdx > 0;
+                const canMoveRight = ctxIdx >= 0 && ctxIdx < tabs.length - 1;
+                if (!canMoveLeft && !canMoveRight) return null;
+                return (
+                  <>
+                    <div className="my-1 border-t border-[#E2E2DC] dark:border-zinc-800" />
+                    {canMoveLeft && (
+                      <button
+                        type="button"
+                        data-testid="workspace-tab-ctx-move-left"
+                        onClick={() => {
+                          onReorderTabs(contextMenu.tabId, tabs[ctxIdx - 1].id, 'before');
+                          setContextMenu(null);
+                        }}
+                        className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5 opacity-75" />
+                        <span>Mover a la izquierda</span>
+                      </button>
+                    )}
+                    {canMoveRight && (
+                      <button
+                        type="button"
+                        data-testid="workspace-tab-ctx-move-right"
+                        onClick={() => {
+                          onReorderTabs(contextMenu.tabId, tabs[ctxIdx + 1].id, 'after');
+                          setContextMenu(null);
+                        }}
+                        className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
+                      >
+                        <ArrowRight className="w-3.5 h-3.5 opacity-75" />
+                        <span>Mover a la derecha</span>
+                      </button>
+                    )}
+                  </>
+                );
+              })()}
               <div className="my-1 border-t border-[#E2E2DC] dark:border-zinc-800" />
               <button
                 type="button"
