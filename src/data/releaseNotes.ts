@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.41',
+    date: '31 Dic 2026 · 23:08',
+    title: 'Mostrar todas las releases al filtrar por Tipo: Release',
+    isLatest: true,
+    features: [
+      'Incluye las releases vacías del catálogo en tableFilterEngine y GanttWorkspace cuando el filtro de tipo es RELEASE',
+      'Añade test unitario',
+    ],
+  },
+  {
     version: '1.79.40',
     date: '31 Dic 2026 · 22:52',
     title: 'Explicación detallada en modal de fusión de proyectos',
-    isLatest: true,
     features: [
       'Detalla en MergeProjectModal qué sucede con tareas/hitos, seguimiento/descripción, etiquetas/URL, eliminación del origen, historial y deshacer (⌘Z)',
     ],

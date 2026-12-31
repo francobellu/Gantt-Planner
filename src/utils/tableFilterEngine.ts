@@ -497,6 +497,9 @@ export function evaluateTableHierarchyFilter(
       }
 
       const candidateReleaseIds = new Set<string>();
+      for (const rel of releases) {
+        candidateReleaseIds.add(rel.id);
+      }
       for (const pg of scopedProjectGroups) {
         candidateReleaseIds.add(pg.project.releaseId || '__unassigned__');
       }

@@ -4427,7 +4427,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         }
       }
       const visibleProjects = visibleProjectGroups.map((g) => g.project);
-      if (visibleProjects.length === 0) {
+      if (visibleProjects.length === 0 && tableTypeFilter !== 'RELEASE') {
         return rows;
       }
       const allowedProjIds = new Set(visibleProjects.map((p) => p.id));
@@ -4443,7 +4443,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         releases
       );
       const releaseGroups: ComputedReleaseGroup[] = (() => {
-        if (hasActiveFilters || !linkedNoteBridge?.notesMap || !releases || releases.length === 0) {
+        const includeAllCatalogReleases = tableTypeFilter === 'RELEASE';
+        const includeNotedEmptyReleases = !hasActiveFilters && Boolean(linkedNoteBridge?.notesMap);
+        if ((!includeAllCatalogReleases && !includeNotedEmptyReleases) || !releases || releases.length === 0) {
           return rawReleaseGroups;
         }
         const byRelId = new Map(rawReleaseGroups.map((rg) => [rg.release.id, rg]));
@@ -4453,7 +4455,22 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           if (existing) {
             ordered.push(existing);
             byRelId.delete(rel.id);
-          } else {
+          } else if (includeAllCatalogReleases) {
+            if (hierarchyFilter.matchedReleaseIds.has(rel.id)) {
+              const span = getReleaseDateSpan(rel);
+              ordered.push({
+                release: rel,
+                projectGroups: [],
+                startDate: span?.startDate || '',
+                endDate: span?.endDate || '',
+                duration: span?.duration || 0,
+                progress: 0,
+                tasksCount: 0,
+                milestonesCount: 0,
+                violationsCount: 0,
+              });
+            }
+          } else if (linkedNoteBridge?.notesMap) {
             const relNote = linkedNoteBridge.notesMap.get(`release:${rel.id}`);
             if (hasVisibleNoteContent(relNote)) {
               const span = getReleaseDateSpan(rel);
