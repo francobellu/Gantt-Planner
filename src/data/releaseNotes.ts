@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.55',
+    date: '01 Ene 2027 · 00:15',
+    title: 'Scaffolding único WORKSPACE_SHELL_TOKENS y divisor continuo 1px',
+    isLatest: true,
+    features: [
+      'Centraliza colores, bordes y controles compartidos de Notas y Planificación en workspaceShellTokens.ts',
+      'Reemplaza la barra negra de 6px del separador por un divisor sutil continuo de 1px igual que en Notas',
+      'Extiende el borde inferior de la cabecera derecha hasta el borde derecho',
+    ],
+  },
+  {
     version: '1.79.54',
     date: '01 Ene 2027 · 00:08',
     title: 'Separador vertical continuo y bordes unificados entre Planificación y Notas',
-    isLatest: true,
     features: [
       'Extiende el separador vertical sutil (#E2E2DC) a través de la barra superior de Planificación alineado con splitWidth',
       'Elimina la línea horizontal entre [◫] Planificación y el buscador lateral en vista Notas para unificar el aspecto con NotionNotesSidebar',

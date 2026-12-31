@@ -160,6 +160,7 @@ import {
 import { useTableKeyboardNavigation, TableNavRow } from '../hooks/useTableKeyboardNavigation';
 import { collectAvailableTeams, evaluateTableHierarchyFilter } from '../utils/tableFilterEngine';
 import { getProjectAccent } from '../utils/themeTokens';
+import { WORKSPACE_SHELL_TOKENS } from '../utils/workspaceShellTokens';
 import {
   ROW_PROJECT_BAND_PX,
   ROW_SELECTED_BAR_PX,
@@ -7358,10 +7359,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       <div
         ref={cronogramaToolbarRef}
         data-testid="cronograma-toolbar"
-        className={`min-h-[42px] bg-[#F4F4F1] dark:bg-zinc-900 flex items-stretch justify-between flex-wrap shrink-0 select-none z-40 ${
+        className={`min-h-[42px] flex items-stretch justify-between flex-wrap shrink-0 select-none z-40 ${
           !embeddedInNotes && showTable && viewFormat !== 'table'
-            ? ''
-            : 'border-b border-[#0C0C09] dark:border-zinc-800 py-1 px-3 gap-2'
+            ? WORKSPACE_SHELL_TOKENS.rightHeaderBg
+            : `${WORKSPACE_SHELL_TOKENS.rightHeaderBg} ${WORKSPACE_SHELL_TOKENS.headerBorderBottom} py-1 px-3 gap-2`
         }`}
       >
         {/* Left Side: Ping-Pong Layout Switcher + Title (split aligned with left panel when in split/notes mode) */}
@@ -7376,10 +7377,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             style={showTable && viewFormat !== 'table' ? { width: splitWidth } : undefined}
             className={`flex items-center gap-1.5 shrink-0 ${
               showTable && viewFormat !== 'table'
-                ? `px-3 py-1 border-r border-[#E2E2DC] dark:border-zinc-800 ${
-                    showSearchInsideLeftPanel
-                      ? 'bg-white dark:bg-[#0C0C09]'
-                      : 'border-b border-[#E2E2DC] dark:border-zinc-800'
+                ? `px-3 py-1 ${WORKSPACE_SHELL_TOKENS.splitDividerRight} ${WORKSPACE_SHELL_TOKENS.leftSidebarBg} ${
+                    showSearchInsideLeftPanel ? '' : WORKSPACE_SHELL_TOKENS.headerBorderBottom
                   } ${
                     isDraggingSplit ? '' : 'transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
                   }`
@@ -7410,20 +7409,20 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                     ? 'Ocultar panel izquierdo'
                     : 'Mostrar panel izquierdo'
                 }
-                className={`w-7 h-7 flex items-center justify-center rounded-[6px] transition-all duration-150 shrink-0 ${
+                className={
                   viewFormat === 'table'
-                    ? 'text-[#A8A8A2] dark:text-zinc-600 opacity-45 cursor-not-allowed'
+                    ? 'w-7 h-7 flex items-center justify-center rounded-[6px] text-[#A8A8A2] dark:text-zinc-600 opacity-45 cursor-not-allowed shrink-0'
                     : !showTable
-                    ? 'bg-black/[0.06] dark:bg-white/[0.08] text-[#191918] dark:text-[#F0F0ED] hover:bg-black/[0.1] dark:hover:bg-white/[0.12] active:scale-95 cursor-pointer'
-                    : 'text-[#787774] dark:text-[#8E8E8B] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] hover:text-[#191918] dark:hover:text-[#F0F0ED] active:scale-95 cursor-pointer'
-                }`}
+                    ? WORKSPACE_SHELL_TOKENS.collapseBtnCollapsed
+                    : WORKSPACE_SHELL_TOKENS.collapseBtnEnabled
+                }
               >
                 <PanelLeft className="w-[17px] h-[17px]" />
               </button>
             </div>
             <span
               data-testid="planificacion-sidebar-title"
-              className="text-[13px] font-medium text-[#787774] dark:text-[#989792] truncate shrink-0"
+              className={WORKSPACE_SHELL_TOKENS.sidebarTitle}
             >
               Planificación
             </span>
@@ -7433,7 +7432,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             data-testid="planificacion-toolbar-right"
             className={`flex items-center gap-2 min-w-0 flex-1 flex-nowrap ${
               showTable && viewFormat !== 'table'
-                ? 'px-3 py-1 border-b border-[#E2E2DC] dark:border-zinc-800'
+                ? `px-3 py-1 ${WORKSPACE_SHELL_TOKENS.rightHeaderBg} ${WORKSPACE_SHELL_TOKENS.headerBorderBottom}`
                 : ''
             }`}
           >
@@ -7519,7 +7518,13 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         )}
 
         {/* Right Side: Unified Columns/Presets Picker + Mode-Specific Controls */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div
+          className={`flex items-center gap-1.5 shrink-0 ${
+            !embeddedInNotes && showTable && viewFormat !== 'table'
+              ? `pr-3 py-1 ${WORKSPACE_SHELL_TOKENS.rightHeaderBg} ${WORKSPACE_SHELL_TOKENS.headerBorderBottom}`
+              : ''
+          }`}
+        >
           {/* Unified Column & Preset Picker (works in Tabla and Gantt; hidden in Notas where only Elemento is shown) */}
           {!embeddedInNotes && viewFormat !== 'notes' && (
           <div ref={columnsMenuRef} className="relative" data-dropdown-container="true">
@@ -8119,7 +8124,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               className={`relative flex flex-col bg-white dark:bg-[#0C0C09] select-none ${
                 viewFormat === 'table'
                   ? 'flex-1 min-w-0 h-full overflow-auto'
-                  : `overflow-x-auto shrink-0 border-r border-[#E2E2DC] dark:border-zinc-800 ${
+                  : `overflow-x-auto shrink-0 ${WORKSPACE_SHELL_TOKENS.splitDividerRight} ${
+                      showSearchInsideLeftPanel ? WORKSPACE_SHELL_TOKENS.leftSidebarBg : ''
+                    } ${
                       viewFormat === 'notes' ? 'h-full overflow-y-auto max-w-[58%]' : ''
                     } ${
                       isDraggingSplit ? '' : 'transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
@@ -8129,7 +8136,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               {showSearchInsideLeftPanel && (
                 <div
                   data-testid="wbs-sidebar-search-bar"
-                  className="sticky top-0 left-0 z-40 px-2.5 pt-2 pb-1.5 bg-white dark:bg-[#0C0C09] border-b border-[#E2E2DC] dark:border-zinc-800 shrink-0"
+                  className={WORKSPACE_SHELL_TOKENS.sidebarSearchWrapper}
                 >
                   {renderSearchFilterBar()}
                   <div className="mt-1.5 flex items-center justify-between gap-2 px-0.5 text-[10.5px] font-mono text-[#8A8A84] dark:text-zinc-500">
@@ -9864,7 +9871,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                 data-expanded={splitExpandedPrevWidth !== null ? 'true' : 'false'}
                 onMouseDown={handleSplitMouseDown}
                 onDoubleClick={handleSplitDoubleClick}
-                className="w-1.5 self-stretch cursor-col-resize bg-[#0C0C09] dark:bg-zinc-700 hover:bg-[#312C85] dark:hover:bg-[#312C85] transition-colors flex items-center justify-center group shrink-0 animate-proto-timeline-enter"
+                className="w-1.5 -ml-[2px] -mr-[3px] relative z-20 self-stretch cursor-col-resize bg-transparent hover:bg-indigo-500/40 dark:hover:bg-indigo-400/40 transition-colors flex items-center justify-center group shrink-0 animate-proto-timeline-enter"
                 title={
                   splitExpandedPrevWidth !== null
                     ? 'Doble clic para restaurar el ancho anterior · Arrastra para redimensionar'
@@ -11558,7 +11565,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               data-expanded={splitExpandedPrevWidth !== null ? 'true' : 'false'}
               onMouseDown={handleSplitMouseDown}
               onDoubleClick={handleSplitDoubleClick}
-              className="w-1.5 self-stretch cursor-col-resize bg-[#0C0C09] dark:bg-zinc-700 hover:bg-[#312C85] dark:hover:bg-[#312C85] transition-colors flex items-center justify-center group shrink-0"
+              className="w-1.5 -ml-[2px] -mr-[3px] relative z-20 self-stretch cursor-col-resize bg-transparent hover:bg-indigo-500/40 dark:hover:bg-indigo-400/40 transition-colors flex items-center justify-center group shrink-0"
               title={
                 splitExpandedPrevWidth !== null
                   ? 'Doble clic para restaurar el ancho anterior · Arrastra para redimensionar'

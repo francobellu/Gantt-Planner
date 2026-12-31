@@ -62,6 +62,7 @@ import {
 } from '../../types/notes';
 import { PROJECT_COLORS, type ProjectAlertLevel, type TaskColor } from '../../types/gantt';
 import { getProjectAccent, PROJECT_ACCENT_COLORS } from '../../utils/themeTokens';
+import { WORKSPACE_SHELL_TOKENS } from '../../utils/workspaceShellTokens';
 import {
   EntityIdBadge,
   ProjectInlineTrailingBadges,
@@ -1875,7 +1876,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
       <aside
         data-testid="notes-sidebar"
         style={{ width: `${width}px` }}
-        className="h-full shrink-0 border-r border-[#E8E8E4] dark:border-white/[0.07] bg-[#F7F7F5] dark:bg-[#202020] text-[#37352F] dark:text-[#D4D4D1] flex flex-col select-none"
+        className={`h-full shrink-0 ${WORKSPACE_SHELL_TOKENS.splitDividerRight} ${WORKSPACE_SHELL_TOKENS.leftSidebarBg} ${WORKSPACE_SHELL_TOKENS.leftSidebarText} flex flex-col select-none`}
       >
         {/* Top Notion Header Bar: kept fixed & identical whether Planif. is active or not */}
         {!isSyncedWithTimeline && (
@@ -1885,12 +1886,12 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
               type="button"
               data-testid="notes-sidebar-collapse-btn"
               onClick={onCollapseSidebar}
-              className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[#787774] dark:text-[#8E8E8B] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] hover:text-[#191918] dark:hover:text-[#F0F0ED] transition cursor-pointer"
+              className={WORKSPACE_SHELL_TOKENS.collapseBtnEnabled}
               title="Ocultar barra lateral (⌘\\)"
             >
               <PanelLeft className="w-[17px] h-[17px]" />
             </button>
-            <span className="text-[13px] font-medium text-[#787774] dark:text-[#989792] truncate">
+            <span className={WORKSPACE_SHELL_TOKENS.sidebarTitle}>
               Notas
             </span>
           </div>
@@ -1904,7 +1905,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                   folder: selectedFolder !== 'all' ? selectedFolder : 'General',
                 })
               }
-              className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[#787774] dark:text-[#8E8E8B] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] hover:text-[#191918] dark:hover:text-[#F0F0ED] transition cursor-pointer"
+              className={WORKSPACE_SHELL_TOKENS.collapseBtnEnabled}
               title="Nueva página"
             >
               <SquarePen className="w-[16px] h-[16px]" />
