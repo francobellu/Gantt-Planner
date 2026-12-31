@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.45',
+    date: '31 Dic 2026 · 23:30',
+    title: 'Pestaña Etiquetas en Ajustes con usos, renombrar y eliminar',
+    isLatest: true,
+    features: [
+      'Añade la categoría Etiquetas en SettingsModal con listado completo de etiquetas por defecto y personalizadas, elementos asignados (incluidos ocultos), búsqueda, renombrar y eliminar en todo el plan',
+    ],
+  },
+  {
     version: '1.79.44',
     date: '31 Dic 2026 · 23:19',
     title: 'Evitar sugerir etiquetas ya asignadas en el panel derecho',
-    isLatest: true,
     features: [
       'Añade excludedTags en TagInput para impedir sugerir o duplicar las etiquetas por defecto (#release, #proyecto, #tarea) y ya asignadas',
       'Incluye releases al calcular allTags en RightSidePanel',

@@ -4153,6 +4153,99 @@ export function App({
     return target;
   };
 
+  const handleRenameTagAcrossPlan = useCallback(
+    (oldTag: string, newTag: string) => {
+      const oldKey = oldTag.trim().replace(/^#+/, '').toLowerCase();
+      const nextClean = newTag.trim().replace(/^#+/, '');
+      if (!oldKey || !nextClean) return;
+      const remap = (tags?: string[]) => {
+        if (!tags || tags.length === 0) return tags;
+        const out: string[] = [];
+        const seen = new Set<string>();
+        let changed = false;
+        for (const t of tags) {
+          const clean = t.trim().replace(/^#+/, '');
+          const isMatch = clean.toLowerCase() === oldKey;
+          const val = isMatch ? nextClean : clean;
+          if (isMatch) changed = true;
+          const valKey = val.toLowerCase();
+          if (val && !seen.has(valKey)) {
+            seen.add(valKey);
+            out.push(val);
+          }
+        }
+        return changed ? (out.length > 0 ? out : undefined) : tags;
+      };
+      const nextReleases = releases.map((r) => {
+        const nextTags = remap(r.tags);
+        return nextTags === r.tags ? r : { ...r, tags: nextTags };
+      });
+      const nextProjects = effectiveProjects.map((p) => {
+        const nextTags = remap(p.tags);
+        return nextTags === p.tags ? p : { ...p, tags: nextTags };
+      });
+      const nextItems = items.map((it) => {
+        const nextTags = remap(it.tags);
+        return nextTags === it.tags ? it : { ...it, tags: nextTags };
+      });
+      setReleases(nextReleases);
+      setProjects(nextProjects);
+      setItems(nextItems);
+      recordPlanChange(
+        'edit_project',
+        'Etiquetas',
+        `Renombrar etiqueta #${oldTag} → #${nextClean}`,
+        nextItems,
+        nextProjects,
+        undefined,
+        { releases: nextReleases, prevReleases: releases }
+      );
+      showToast(`Etiqueta #${oldTag} renombrada a #${nextClean}`);
+    },
+    [releases, effectiveProjects, items]
+  );
+
+  const handleDeleteTagAcrossPlan = useCallback(
+    (tagToDelete: string) => {
+      const targetKey = tagToDelete.trim().replace(/^#+/, '').toLowerCase();
+      if (!targetKey) return;
+      const strip = (tags?: string[]) => {
+        if (!tags || tags.length === 0) return tags;
+        const filtered = tags.filter(
+          (t) => t.trim().replace(/^#+/, '').toLowerCase() !== targetKey
+        );
+        if (filtered.length === tags.length) return tags;
+        return filtered.length > 0 ? filtered : undefined;
+      };
+      const nextReleases = releases.map((r) => {
+        const nextTags = strip(r.tags);
+        return nextTags === r.tags ? r : { ...r, tags: nextTags };
+      });
+      const nextProjects = effectiveProjects.map((p) => {
+        const nextTags = strip(p.tags);
+        return nextTags === p.tags ? p : { ...p, tags: nextTags };
+      });
+      const nextItems = items.map((it) => {
+        const nextTags = strip(it.tags);
+        return nextTags === it.tags ? it : { ...it, tags: nextTags };
+      });
+      setReleases(nextReleases);
+      setProjects(nextProjects);
+      setItems(nextItems);
+      recordPlanChange(
+        'edit_project',
+        'Etiquetas',
+        `Eliminar etiqueta #${tagToDelete} de todo el plan`,
+        nextItems,
+        nextProjects,
+        undefined,
+        { releases: nextReleases, prevReleases: releases }
+      );
+      showToast(`Etiqueta #${tagToDelete} eliminada de todo el plan`);
+    },
+    [releases, effectiveProjects, items]
+  );
+
   const handleUpdateProject = (updatedProj: GanttProject) => {
     const prevProj = effectiveProjects.find((p) => p.id === updatedProj.id);
     const onlyUpdatedFlagChanged =
@@ -6546,6 +6639,8 @@ export function App({
         onChangeNoteTemplates={handleChangeNoteTemplates}
         showQuickNoteTemplates={showQuickNoteTemplates}
         onToggleShowQuickNoteTemplates={handleToggleShowQuickNoteTemplates}
+        onRenameTagAcrossPlan={handleRenameTagAcrossPlan}
+        onDeleteTagAcrossPlan={handleDeleteTagAcrossPlan}
       />
 
       {/* Release Notes Modal (Changelog de versiones) */}

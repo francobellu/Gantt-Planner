@@ -65,7 +65,7 @@ import { ReleasesModal } from './ReleasesModal';
 import { PlanHistoryPage } from './PlanHistoryPage';
 import { HelpPage } from './HelpPage';
 
-export type SettingsCategory = 'general' | 'projects' | 'releases' | 'history' | 'help' | 'changelog';
+export type SettingsCategory = 'general' | 'projects' | 'releases' | 'tags' | 'history' | 'help' | 'changelog';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -127,6 +127,9 @@ interface SettingsModalProps {
   onChangeNoteTemplates?: (next: FreeNoteTemplate[]) => void;
   showQuickNoteTemplates?: boolean;
   onToggleShowQuickNoteTemplates?: () => void;
+  // Tags management category
+  onRenameTagAcrossPlan?: (oldTag: string, newTag: string) => void;
+  onDeleteTagAcrossPlan?: (tag: string) => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -185,10 +188,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChangeNoteTemplates,
   showQuickNoteTemplates = true,
   onToggleShowQuickNoteTemplates,
+  onRenameTagAcrossPlan,
+  onDeleteTagAcrossPlan,
 }) => {
   const [activeCategory, setActiveCategory] = useState<SettingsCategory>(initialCategory);
   const [categorySearch, setCategorySearch] = useState('');
   const [projectSearch, setProjectSearch] = useState('');
+  const [tagSearch, setTagSearch] = useState('');
+  const [renamingTagKey, setRenamingTagKey] = useState<string | null>(null);
+  const [renameTagDraft, setRenameTagDraft] = useState('');
+  const [expandedTagKeys, setExpandedTagKeys] = useState<Set<string>>(() => new Set());
   const [holidayInput, setHolidayInput] = useState('');
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
   const [tplIcon, setTplIcon] = useState('📝');
@@ -244,6 +253,91 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [newTicketTypeLabel, setNewTicketTypeLabel] = useState('');
   const [newTicketTypePrefixes, setNewTicketTypePrefixes] = useState('');
 
+  const tagUsages = React.useMemo(() => {
+    const selectedProjSet = new Set(
+      selectedProjectIds && selectedProjectIds.length > 0
+        ? selectedProjectIds
+        : projects.map((p) => p.id)
+    );
+    const hiddenRelSet = new Set(hiddenReleaseIds || []);
+    const projNameById = new Map(projects.map((p) => [p.id, p.name]));
+
+    type TagUsageEntity = {
+      kind: 'release' | 'project' | 'task' | 'milestone';
+      id: string;
+      label: string;
+      isHidden: boolean;
+      isDefault: boolean;
+    };
+    const map = new Map<
+      string,
+      { tag: string; isDefault: boolean; entities: TagUsageEntity[] }
+    >();
+    const pushUsage = (rawTag: string, entity: TagUsageEntity, isDefaultTag = false) => {
+      const cleaned = String(rawTag || '').trim().replace(/^#+/, '');
+      if (!cleaned) return;
+      const key = cleaned.toLowerCase();
+      let entry = map.get(key);
+      if (!entry) {
+        entry = { tag: cleaned, isDefault: isDefaultTag, entities: [] };
+        map.set(key, entry);
+      } else if (isDefaultTag) {
+        entry.isDefault = true;
+      }
+      if (!entry.entities.some((e) => e.kind === entity.kind && e.id === entity.id)) {
+        entry.entities.push(entity);
+      }
+    };
+
+    for (const rel of releases) {
+      const isHidden = hiddenRelSet.has(rel.id);
+      pushUsage(
+        'release',
+        { kind: 'release', id: rel.id, label: `${rel.code}${rel.name ? ` · ${rel.name}` : ''}`, isHidden, isDefault: true },
+        true
+      );
+      for (const t of rel.tags || []) {
+        pushUsage(t, {
+          kind: 'release',
+          id: rel.id,
+          label: `${rel.code}${rel.name ? ` · ${rel.name}` : ''}`,
+          isHidden,
+          isDefault: false,
+        });
+      }
+    }
+    for (const proj of projects) {
+      const isHidden = !selectedProjSet.has(proj.id) || (proj.releaseId ? hiddenRelSet.has(proj.releaseId) : false);
+      pushUsage(
+        'proyecto',
+        { kind: 'project', id: proj.id, label: proj.name, isHidden, isDefault: true },
+        true
+      );
+      for (const t of proj.tags || []) {
+        pushUsage(t, { kind: 'project', id: proj.id, label: proj.name, isHidden, isDefault: false });
+      }
+    }
+    for (const it of items) {
+      const parentHidden = it.projectId ? !selectedProjSet.has(it.projectId) : false;
+      const relHidden = it.releaseId ? hiddenRelSet.has(it.releaseId) : false;
+      const isHidden = Boolean(it.hidden || parentHidden || relHidden);
+      const projLabel = it.projectId ? projNameById.get(it.projectId) : undefined;
+      const entityLabel = projLabel ? `${it.name} (${projLabel})` : it.name;
+      const kind: 'task' | 'milestone' = it.type === 'milestone' ? 'milestone' : 'task';
+      if (kind === 'task') {
+        pushUsage('tarea', { kind, id: it.id, label: entityLabel, isHidden, isDefault: true }, true);
+      }
+      for (const t of it.tags || []) {
+        pushUsage(t, { kind, id: it.id, label: entityLabel, isHidden, isDefault: false });
+      }
+    }
+
+    return Array.from(map.values()).sort((a, b) => {
+      if (a.isDefault !== b.isDefault) return a.isDefault ? 1 : -1;
+      return a.tag.localeCompare(b.tag, 'es');
+    });
+  }, [releases, projects, items, selectedProjectIds, hiddenReleaseIds]);
+
   if (!isOpen) return null;
 
   const presets = [20, 28, 37, 50, 75, 100];
@@ -287,6 +381,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       iconBg: 'bg-indigo-600',
       badge: releases.length > 0 ? releases.length : undefined,
       keywords: 'releases catalogo hitos qg calendario excel importar exportar lineas guia proyectos',
+    },
+    {
+      id: 'tags',
+      label: 'Etiquetas',
+      subtitle: 'Catálogo, usos, renombrar y eliminar',
+      icon: <Tag className="w-3.5 h-3.5 text-white" />,
+      iconBg: 'bg-teal-600',
+      badge: tagUsages.length > 0 ? tagUsages.length : undefined,
+      keywords: 'etiquetas tags hash usos buscar renombrar eliminar release proyecto tarea ocultos',
     },
     {
       id: 'history',
@@ -386,6 +489,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 general: 'Ajustes generales de visualización, calendario laboral y copias de seguridad (atajo: G)',
                 projects: 'Seleccionar proyectos visibles en el espacio de trabajo, crear o eliminar proyectos',
                 releases: 'Catálogo de releases oficiales, fechas e hitos Quality Gate',
+                tags: 'Catálogo completo de etiquetas usadas, elementos asignados, renombrar y eliminar',
                 history: 'Historial cronológico y agrupado de todos los cambios del plan (atajo: H)',
                 help: 'Manual interactivo, guía de funcionalidades y atajos de teclado (atajo: A)',
                 changelog: 'Notas de versión y novedades publicadas en GanttFlow (atajo: V)',
@@ -1838,6 +1942,204 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               />
             </div>
           )}
+
+          {activeCategory === 'tags' && (() => {
+            const q = tagSearch.trim().replace(/^#+/, '').toLowerCase();
+            const filteredTags = q
+              ? tagUsages.filter(
+                  (u) =>
+                    u.tag.toLowerCase().includes(q) ||
+                    u.entities.some((e) => e.label.toLowerCase().includes(q))
+                )
+              : tagUsages;
+            const customCount = tagUsages.filter((u) => !u.isDefault).length;
+
+            return (
+              <div
+                data-testid="settings-panel-tags"
+                className="flex-1 overflow-y-auto p-5 space-y-4 select-text"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E2E2DC] dark:border-zinc-800">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#0C0C09] dark:text-white flex items-center gap-2">
+                      <Tag className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                      <span>Etiquetas del plan</span>
+                    </h3>
+                    <p className="text-[11px] text-[#6B6B66] dark:text-zinc-400 mt-0.5">
+                      {customCount} personalizada(s) · {tagUsages.length - customCount} por defecto (#release, #proyecto, #tarea). Incluye elementos ocultos.
+                    </p>
+                  </div>
+                  <div className="relative w-56">
+                    <Search className="w-3.5 h-3.5 text-[#6B6B66] dark:text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      data-testid="settings-tags-search-input"
+                      value={tagSearch}
+                      onChange={(e) => setTagSearch(e.target.value)}
+                      placeholder="Buscar etiqueta o elemento..."
+                      className="w-full pl-8 pr-2.5 py-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none focus:border-teal-500"
+                    />
+                  </div>
+                </div>
+
+                {filteredTags.length === 0 ? (
+                  <div className="py-10 text-center text-xs text-[#6B6B66] dark:text-zinc-400 border border-dashed border-[#E2E2DC] dark:border-zinc-800 rounded-[8px]">
+                    No se encontraron etiquetas que coincidan con «{tagSearch}».
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {filteredTags.map((entry) => {
+                      const key = entry.tag.toLowerCase();
+                      const isExpanded = expandedTagKeys.has(key) || filteredTags.length <= 6;
+                      const isRenaming = renamingTagKey === key;
+                      const hiddenCount = entry.entities.filter((e) => e.isHidden).length;
+
+                      return (
+                        <div
+                          key={key}
+                          data-testid={`settings-tag-row-${entry.tag}`}
+                          className="rounded-[8px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8] dark:bg-zinc-900/50 overflow-hidden"
+                        >
+                          <div className="px-3 py-2 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              {isRenaming ? (
+                                <form
+                                  onSubmit={(e) => {
+                                    e.preventDefault();
+                                    const nextClean = renameTagDraft.trim().replace(/^#+/, '');
+                                    if (nextClean && nextClean.toLowerCase() !== key) {
+                                      onRenameTagAcrossPlan?.(entry.tag, nextClean);
+                                    }
+                                    setRenamingTagKey(null);
+                                  }}
+                                  className="flex items-center gap-1.5"
+                                >
+                                  <input
+                                    type="text"
+                                    autoFocus
+                                    value={renameTagDraft}
+                                    onChange={(e) => setRenameTagDraft(e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Escape') setRenamingTagKey(null);
+                                    }}
+                                    className="px-2 py-0.5 rounded-[4px] border border-teal-500 bg-white dark:bg-zinc-950 text-xs font-mono outline-none w-36"
+                                  />
+                                  <button
+                                    type="submit"
+                                    className="px-2 py-0.5 rounded-[4px] bg-teal-600 text-white text-[11px] font-semibold cursor-pointer"
+                                  >
+                                    Guardar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setRenamingTagKey(null)}
+                                    className="px-2 py-0.5 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 text-[11px] cursor-pointer"
+                                  >
+                                    Cancelar
+                                  </button>
+                                </form>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedTagKeys((prev) => {
+                                        const next = new Set(prev);
+                                        if (next.has(key)) next.delete(key);
+                                        else next.add(key);
+                                        return next;
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white dark:bg-zinc-800 border border-[#D4D4CC] dark:border-zinc-700 font-mono text-[11px] font-semibold text-[#0C0C09] dark:text-zinc-100 cursor-pointer hover:border-teal-500"
+                                  >
+                                    <span>#{entry.tag}</span>
+                                  </button>
+                                  {entry.isDefault && (
+                                    <span className="px-1.5 py-0.5 rounded-[3px] bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 text-[10px] font-medium">
+                                      Por defecto
+                                    </span>
+                                  )}
+                                  <span className="text-[11px] text-[#6B6B66] dark:text-zinc-400">
+                                    {entry.entities.length} elemento(s)
+                                    {hiddenCount > 0 ? ` · ${hiddenCount} oculto(s)` : ''}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+
+                            {!entry.isDefault && !isRenaming && (
+                              <div className="flex items-center gap-1 shrink-0">
+                                {onRenameTagAcrossPlan && (
+                                  <button
+                                    type="button"
+                                    data-testid={`settings-tag-rename-${entry.tag}`}
+                                    onClick={() => {
+                                      setRenamingTagKey(key);
+                                      setRenameTagDraft(entry.tag);
+                                    }}
+                                    className="px-2 py-1 rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-black/5 dark:hover:bg-white/10 text-[11px] cursor-pointer"
+                                  >
+                                    Renombrar
+                                  </button>
+                                )}
+                                {onDeleteTagAcrossPlan && (
+                                  <button
+                                    type="button"
+                                    data-testid={`settings-tag-delete-${entry.tag}`}
+                                    onClick={() => onDeleteTagAcrossPlan(entry.tag)}
+                                    className="px-2 py-1 rounded-[4px] border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 text-rose-700 dark:text-rose-300 text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                    <span>Eliminar</span>
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          {isExpanded && (
+                            <div className="px-3 pb-2.5 pt-1 border-t border-[#E2E2DC]/70 dark:border-zinc-800/70 flex flex-wrap gap-1.5">
+                              {entry.entities.slice(0, 40).map((ent) => (
+                                <span
+                                  key={`${ent.kind}:${ent.id}`}
+                                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] border text-[10.5px] ${
+                                    ent.isHidden
+                                      ? 'border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200'
+                                      : 'border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[#0C0C09] dark:text-zinc-200'
+                                  }`}
+                                >
+                                  <span className="font-mono text-[9px] font-bold opacity-70 uppercase">
+                                    {ent.kind === 'release'
+                                      ? 'REL'
+                                      : ent.kind === 'project'
+                                      ? 'PROY'
+                                      : ent.kind === 'milestone'
+                                      ? 'HITO'
+                                      : 'TAREA'}
+                                  </span>
+                                  <span className="truncate max-w-[220px]">{ent.label}</span>
+                                  {ent.isHidden && (
+                                    <span className="text-[9px] font-semibold uppercase opacity-80">
+                                      (oculto)
+                                    </span>
+                                  )}
+                                </span>
+                              ))}
+                              {entry.entities.length > 40 && (
+                                <span className="text-[10.5px] text-[#6B6B66] dark:text-zinc-400 self-center">
+                                  +{entry.entities.length - 40} más
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {activeCategory === 'history' && (
             <div
