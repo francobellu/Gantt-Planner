@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.49',
+    date: '31 Dic 2026 · 23:46',
+    title: 'Seleccionar bloque entero al clicar su tirador en Notas',
+    isLatest: true,
+    features: [
+      'Al hacer clic sin arrastrar sobre block-drag-handle en NotionLiteEditor selecciona todo el bloque (o su subárbol) con TextSelection manteniendo el menú de bloque',
+      'Actualiza tooltip',
+    ],
+  },
+  {
     version: '1.79.48',
     date: '31 Dic 2026 · 23:42',
     title: 'Igualar estilo de la barra de búsqueda con Notas',
-    isLatest: true,
     features: [
       'Pasa searchInputVariant=\'sidebar\' a SearchFilterBar cuando se muestra dentro del panel lateral izquierdo de Planificación (vista Notas) para igualar exactamente su estilo con la página de Notas',
     ],

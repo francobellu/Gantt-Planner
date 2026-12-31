@@ -2074,6 +2074,22 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
       setDragState(null);
 
       if (!moved) {
+        try {
+          const range = resolveUnitSubtreeRange(editor.state.doc, unit);
+          const tr = editor.state.tr;
+          const maxPos = tr.doc.content.size;
+          const safeFrom = Math.max(0, Math.min(range.from, maxPos));
+          const safeTo = Math.max(safeFrom, Math.min(range.to, maxPos));
+          const startSel = TextSelection.near(tr.doc.resolve(safeFrom), 1);
+          const endSel = TextSelection.near(tr.doc.resolve(safeTo), -1);
+          const selFrom = Math.min(startSel.from, endSel.to);
+          const selTo = Math.max(startSel.from, endSel.to);
+          tr.setSelection(TextSelection.create(tr.doc, selFrom, selTo));
+          editor.view.dispatch(tr);
+          editor.view.focus();
+        } catch {
+          // ignore selection edge cases
+        }
         setActionMenuUnit((prev) => (prev?.uid === unit.uid ? null : unit));
         return;
       }
@@ -2394,7 +2410,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
               data-testid="block-drag-handle"
               onPointerDown={(e) => handleDragHandlePointerDown(e, hoveredUnit)}
               className="w-4 h-5 rounded-[4px] border border-transparent hover:border-[#D8D8D2] dark:hover:border-zinc-700 flex items-center justify-center text-[#787872] hover:text-[#0C0C09] dark:text-zinc-400 dark:hover:text-white hover:bg-[#EAEAE5] dark:hover:bg-zinc-800 transition cursor-grab active:cursor-grabbing"
-              title="Arrastra para mover o clic para menú de bloque"
+              title="Arrastra para mover · Clic para seleccionar el bloque y abrir menú"
               aria-label="Mover elemento"
             >
               <GripVertical className="w-3.5 h-3.5" />
