@@ -30,7 +30,41 @@ export function resolveRelativeTabIndex(
   return (safeIdx + delta + totalTabs) % totalTabs;
 }
 
-export function hasTabActiveFilter(tab: Pick<WorkspaceTab, 'viewState'>): boolean {
+export function resolveTabSearchQuery(
+  tab: Pick<WorkspaceTab, 'pageView' | 'viewState' | 'notesViewState'>
+): string {
+  if (tab.pageView === 'notes') {
+    return tab.notesViewState?.searchQuery ?? tab.viewState?.tableSearchQuery ?? '';
+  }
+  return tab.viewState?.tableSearchQuery ?? tab.notesViewState?.searchQuery ?? '';
+}
+
+export function hasTabActiveFilter(
+  tab: Pick<WorkspaceTab, 'viewState' | 'notesViewState' | 'pageView'>
+): boolean {
+  const ns = tab.notesViewState;
+  if (ns) {
+    if (ns.searchQuery && ns.searchQuery.trim().length > 0) return true;
+    if (
+      ns.selectedFolder &&
+      ns.selectedFolder !== 'all' &&
+      ns.selectedFolder !== 'Todas' &&
+      ns.selectedFolder !== 'Todos'
+    ) {
+      return true;
+    }
+    const sf = ns.structuredFilters;
+    if (
+      sf &&
+      (sf.type !== 'all' ||
+        sf.releaseId !== 'all' ||
+        sf.platform !== 'all' ||
+        sf.alertLevel !== 'all' ||
+        sf.team !== 'all')
+    ) {
+      return true;
+    }
+  }
   const vs = tab.viewState;
   if (!vs) return false;
   if (vs.tableSearchQuery && vs.tableSearchQuery.trim().length > 0) return true;
@@ -128,6 +162,17 @@ function cloneViewState(vs: Partial<GanttViewStateSnapshot>): Partial<GanttViewS
   };
 }
 
+function cloneNotesViewState(
+  ns: WorkspaceTab['notesViewState']
+): WorkspaceTab['notesViewState'] {
+  if (!ns) return undefined;
+  return {
+    ...ns,
+    enabledCategories: ns.enabledCategories ? [...ns.enabledCategories] : undefined,
+    structuredFilters: ns.structuredFilters ? { ...ns.structuredFilters } : undefined,
+  };
+}
+
 function generateTabId(): string {
   return `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
@@ -136,6 +181,7 @@ interface UseWorkspaceTabsOptions {
   initialViewFormat: 'gantt' | 'table' | 'notes';
   initialShowTable: boolean;
   initialViewState?: Partial<GanttViewStateSnapshot>;
+  initialNotesViewState?: WorkspaceTab['notesViewState'];
   /** When explicit SSR test props override initialView/initialShowTable, bypass localStorage override on the active tab */
   hasExplicitInitialOverride?: boolean;
 }
@@ -144,6 +190,7 @@ export function useWorkspaceTabs({
   initialViewFormat,
   initialShowTable,
   initialViewState,
+  initialNotesViewState,
   hasExplicitInitialOverride = false,
 }: UseWorkspaceTabsOptions) {
   const [state, setState] = useState<PersistedWorkspaceTabsPayload>(() => {
@@ -153,6 +200,7 @@ export function useWorkspaceTabs({
       viewFormat: initialViewFormat,
       showTable: initialShowTable,
       viewState: initialViewState ? cloneViewState(initialViewState) : {},
+      ...(initialNotesViewState ? { notesViewState: cloneNotesViewState(initialNotesViewState) } : {}),
     };
     if (hasExplicitInitialOverride) {
       return { activeTabId: fallbackTab.id, tabs: [fallbackTab] };
@@ -265,10 +313,7 @@ export function useWorkspaceTabs({
       viewState?: Partial<GanttViewStateSnapshot>;
     }) => {
       setState((prev) => {
-        const syncedTabs = prev.tabs.map((t) => ({
-          ...t,
-          viewState: liveViewStateByTabRef.current.get(t.id) ?? t.viewState,
-        }));
+        const syncedTabs = syncTabsWithLive(prev.tabs);
         const current = syncedTabs.find((t) => t.id === prev.activeTabId) || syncedTabs[0];
         const nextId = generateTabId();
         const nextViewState = opts?.viewState ? cloneViewState(opts.viewState) : {};
@@ -292,14 +337,12 @@ export function useWorkspaceTabs({
 
   const duplicateTab = useCallback((sourceTabId: string) => {
     setState((prev) => {
-      const syncedTabs = prev.tabs.map((t) => ({
-        ...t,
-        viewState: liveViewStateByTabRef.current.get(t.id) ?? t.viewState,
-      }));
+      const syncedTabs = syncTabsWithLive(prev.tabs);
       const source = syncedTabs.find((t) => t.id === sourceTabId) || syncedTabs[0];
       if (!source) return prev;
       const nextId = generateTabId();
       const clonedState = cloneViewState(source.viewState);
+      const clonedNotesState = cloneNotesViewState(source.notesViewState);
       const nextTab: WorkspaceTab = {
         id: nextId,
         title: `${source.title} (copia)`,
@@ -307,8 +350,12 @@ export function useWorkspaceTabs({
         viewFormat: source.viewFormat,
         showTable: source.showTable,
         viewState: clonedState,
+        ...(clonedNotesState ? { notesViewState: clonedNotesState } : {}),
       };
       liveViewStateByTabRef.current.set(nextId, clonedState);
+      if (clonedNotesState) {
+        liveNotesViewStateByTabRef.current.set(nextId, clonedNotesState);
+      }
       const srcIdx = syncedTabs.findIndex((t) => t.id === source.id);
       const nextTabs = [...syncedTabs];
       nextTabs.splice(srcIdx + 1, 0, nextTab);
@@ -334,12 +381,8 @@ export function useWorkspaceTabs({
       const idx = prev.tabs.findIndex((t) => t.id === tabId);
       if (idx === -1) return prev;
       liveViewStateByTabRef.current.delete(tabId);
-      const nextTabs = prev.tabs
-        .filter((t) => t.id !== tabId)
-        .map((t) => ({
-          ...t,
-          viewState: liveViewStateByTabRef.current.get(t.id) ?? t.viewState,
-        }));
+      liveNotesViewStateByTabRef.current.delete(tabId);
+      const nextTabs = syncTabsWithLive(prev.tabs.filter((t) => t.id !== tabId));
       const nextActiveId =
         prev.activeTabId === tabId
           ? nextTabs[Math.max(0, idx - 1)].id
@@ -353,16 +396,14 @@ export function useWorkspaceTabs({
       const target = prev.tabs.find((t) => t.id === keepTabId);
       if (!target || prev.tabs.length <= 1) return prev;
       for (const t of prev.tabs) {
-        if (t.id !== keepTabId) liveViewStateByTabRef.current.delete(t.id);
+        if (t.id !== keepTabId) {
+          liveViewStateByTabRef.current.delete(t.id);
+          liveNotesViewStateByTabRef.current.delete(t.id);
+        }
       }
       return {
         activeTabId: keepTabId,
-        tabs: [
-          {
-            ...target,
-            viewState: liveViewStateByTabRef.current.get(keepTabId) ?? target.viewState,
-          },
-        ],
+        tabs: syncTabsWithLive([target]),
       };
     });
   }, []);
@@ -430,6 +471,8 @@ export function useWorkspaceTabs({
 
   const updateTabNotesState = useCallback(
     (tabId: string, snapshot: NonNullable<WorkspaceTab['notesViewState']>) => {
+      const prevNotesSnap = liveNotesViewStateByTabRef.current.get(tabId);
+      const curViewSnap = liveViewStateByTabRef.current.get(tabId) ?? {};
       liveNotesViewStateByTabRef.current.set(tabId, snapshot);
       try {
         if (typeof window !== 'undefined' && window.localStorage) {
@@ -448,6 +491,23 @@ export function useWorkspaceTabs({
           }
         }
       } catch {}
+
+      const prevHadFilter = hasTabActiveFilter({
+        viewState: curViewSnap,
+        notesViewState: prevNotesSnap,
+      });
+      const nextHadFilter = hasTabActiveFilter({
+        viewState: curViewSnap,
+        notesViewState: snapshot,
+      });
+      if (prevHadFilter !== nextHadFilter) {
+        setState((prev) => ({
+          ...prev,
+          tabs: prev.tabs.map((t) =>
+            t.id === tabId ? { ...t, notesViewState: snapshot } : t
+          ),
+        }));
+      }
     },
     []
   );

@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.36',
+    date: '31 Dic 2026 · 22:01',
+    title: 'Estado independiente por pestaña en Notas y botones Notas/Calendario a la izquierda',
+    isLatest: true,
+    features: [
+      'Conservación por pestaña de búsqueda/etiquetas (#seguimiento), filtros estructurados y nota activa al cambiar de pestaña',
+      'Sincronización de notesViewState al duplicar/crear/cerrar pestañas e indicador de filtro activo en Notas',
+      'Botones Notas y Calendario reubicados junto a los botones de navegación Atrás/Adelante en la barra superior',
+    ],
+  },
+  {
     version: '1.79.35',
     date: '27 Dic 2026 · 15:03',
     title: 'Arrastre parcial multinivel en listas (estilo Notion), cierre del popup al arrastrar y numeración jerárquica 1/a/i',
-    isLatest: true,
     features: [
       'Soportar selección parcial que comienza dentro de una sublista y termina en un hermano superior moviendo solo los elementos seleccionados sin arrastrar al padre no seleccionado',
       'ocultar el menú flotante de selección al iniciar el arrastre',

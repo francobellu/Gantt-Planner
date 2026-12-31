@@ -291,6 +291,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     organizationMode,
     enabledCategories,
     detailPaneMode,
+    structuredFilters,
     hierarchyScrollTop: lastScrollSnapshotRef.current.hierarchyScrollTop,
     listScrollTop: lastScrollSnapshotRef.current.listScrollTop,
     editorScrollTop: lastScrollSnapshotRef.current.editorScrollTop,
@@ -346,6 +347,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
       organizationMode,
       enabledCategories,
       detailPaneMode,
+      structuredFilters,
       hierarchyScrollTop: nextHierarchyTop,
       listScrollTop: nextListTop,
       editorScrollTop: nextEditorTop,
@@ -362,6 +364,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     organizationMode,
     enabledCategories,
     detailPaneMode,
+    structuredFilters,
   ]);
 
   const useIsomorphicLayoutEffect =

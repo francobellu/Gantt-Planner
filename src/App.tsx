@@ -146,7 +146,7 @@ import {
 import { ImportPreviewModal } from './components/ImportPreviewModal';
 import type { UnifiedViewFormat } from './components/UnifiedTableColumns';
 import { WorkspaceTabsBar } from './components/WorkspaceTabsBar';
-import { useWorkspaceTabs } from './hooks/useWorkspaceTabs';
+import { resolveTabSearchQuery, useWorkspaceTabs } from './hooks/useWorkspaceTabs';
 import { PlanHistoryPage } from './components/PlanHistoryPage';
 import { HelpPage } from './components/HelpPage';
 import { FreeNotesPage } from './components/FreeNotesPage';
@@ -516,6 +516,7 @@ export function App({
     initialViewFormat: initialViewFormatResolved,
     initialShowTable: initialShowTableResolved,
     initialViewState: pageViewStateRef.current.gantt,
+    initialNotesViewState: pageViewStateRef.current.notes,
     hasExplicitInitialOverride: Boolean(initialView || initialShowTable !== undefined),
   });
 
@@ -690,7 +691,6 @@ export function App({
     const active = workspaceTabs.activeTab;
     const targetPage = active.pageView === 'notes' ? 'notes' : 'gantt';
     setCurrentView(targetPage);
-    setSharedSearchQuery(active.viewState?.tableSearchQuery ?? '');
   }, [workspaceTabs.activeTabId, workspaceTabs.activeTab]);
 
   useEffect(() => {
@@ -737,10 +737,14 @@ export function App({
     savePersistedPageViewStates(pageViewStateRef.current);
   };
 
-  const handlePersistFreeNotesViewState = (snapshot: FreeNotesViewStateSnapshot) => {
+  const handlePersistFreeNotesViewStateForTab = (
+    tabId: string,
+    snapshot: FreeNotesViewStateSnapshot
+  ) => {
     const sharedWidth =
       typeof snapshot.sidebarWidth === 'number' ? snapshot.sidebarWidth : undefined;
-    workspaceTabs.updateTabNotesState(workspaceTabs.activeTab.id, snapshot);
+    workspaceTabs.updateTabNotesState(tabId, snapshot);
+    if (tabId !== workspaceTabs.activeTab.id) return;
     pageViewStateRef.current = {
       ...pageViewStateRef.current,
       notes: {
@@ -760,7 +764,7 @@ export function App({
       sharedWidth !== undefined &&
       workspaceTabs.activeTab.viewState.splitWidth !== sharedWidth
     ) {
-      workspaceTabs.updateTabViewState(workspaceTabs.activeTab.id, {
+      workspaceTabs.updateTabViewState(tabId, {
         ...workspaceTabs.activeTab.viewState,
         tableSearchQuery: workspaceTabs.activeTab.viewState.tableSearchQuery ?? '',
         splitWidth: sharedWidth,
@@ -2742,10 +2746,46 @@ export function App({
     return [];
   });
 
-  const [sharedSearchQuery, setSharedSearchQuery] = useState<string>('');
-  const [notesStructuredFilters, setNotesStructuredFilters] = useState<NotesStructuredFilters>(
-    DEFAULT_NOTES_STRUCTURED_FILTERS
-  );
+  const [searchQueryByTabId, setSearchQueryByTabId] = useState<Record<string, string>>({});
+  const [notesStructuredFiltersByTabId, setNotesStructuredFiltersByTabId] = useState<
+    Record<string, NotesStructuredFilters>
+  >({});
+  const [activeNoteIdByTabId, setActiveNoteIdByTabId] = useState<Record<string, string | null>>({});
+
+  const activeTabIdForState = workspaceTabs.activeTab.id;
+  const sharedSearchQuery: string =
+    searchQueryByTabId[activeTabIdForState] !== undefined
+      ? searchQueryByTabId[activeTabIdForState]
+      : resolveTabSearchQuery(workspaceTabs.activeTab);
+  const setSharedSearchQuery = (next: string) => {
+    const tabId = workspaceTabs.activeTab.id;
+    setSearchQueryByTabId((prev) => (prev[tabId] === next ? prev : { ...prev, [tabId]: next }));
+  };
+
+  const notesStructuredFilters: NotesStructuredFilters =
+    notesStructuredFiltersByTabId[activeTabIdForState] ??
+    workspaceTabs.activeTab.notesViewState?.structuredFilters ??
+    DEFAULT_NOTES_STRUCTURED_FILTERS;
+  const setNotesStructuredFilters = (next: NotesStructuredFilters) => {
+    const tabId = workspaceTabs.activeTab.id;
+    setNotesStructuredFiltersByTabId((prev) => ({ ...prev, [tabId]: next }));
+  };
+
+  const candidateActiveNoteId =
+    activeNoteIdByTabId[activeTabIdForState] !== undefined
+      ? activeNoteIdByTabId[activeTabIdForState]
+      : workspaceTabs.activeTab.notesViewState?.activeNoteId !== undefined
+        ? workspaceTabs.activeTab.notesViewState.activeNoteId
+        : freeNotes.activeNoteId;
+  const activeTabNoteId =
+    candidateActiveNoteId && freeNotes.notes.some((n) => n.id === candidateActiveNoteId)
+      ? candidateActiveNoteId
+      : freeNotes.activeNoteId;
+  const handleSelectNoteForTab = (noteId: string | null) => {
+    const tabId = workspaceTabs.activeTab.id;
+    setActiveNoteIdByTabId((prev) => (prev[tabId] === noteId ? prev : { ...prev, [tabId]: noteId }));
+    freeNotes.setActiveNoteId(noteId);
+  };
 
   const [hierarchyStyle, setHierarchyStyle] = useState<FreeNotesHierarchyStyle>(() => {
     try {
@@ -5512,34 +5552,6 @@ export function App({
             </button>
           </div>
 
-          <WorkspaceTabsBar
-            tabs={workspaceTabs.tabs}
-            activeTabId={workspaceTabs.activeTabId}
-            onSelectTab={(tabId) => {
-              const targetTab = workspaceTabs.tabs.find((t) => t.id === tabId);
-              workspaceTabs.selectTab(tabId);
-              const nextPage = targetTab?.pageView === 'notes' ? 'notes' : 'gantt';
-              if (currentView !== nextPage) setCurrentView(nextPage);
-              setSharedSearchQuery(targetTab?.viewState?.tableSearchQuery ?? '');
-            }}
-            onCreateTab={() => {
-              setCurrentView('gantt');
-              setSharedSearchQuery('');
-              workspaceTabs.createTab({ pageView: 'gantt' });
-            }}
-            onDuplicateTab={(tabId) => {
-              const sourceTab = workspaceTabs.tabs.find((t) => t.id === tabId);
-              const nextPage = sourceTab?.pageView === 'notes' ? 'notes' : 'gantt';
-              if (currentView !== nextPage) setCurrentView(nextPage);
-              workspaceTabs.duplicateTab(tabId);
-            }}
-            onRenameTab={workspaceTabs.renameTab}
-            onCloseTab={workspaceTabs.closeTab}
-            onCloseOtherTabs={workspaceTabs.closeOtherTabs}
-          />
-
-          <div className="w-px h-5 bg-[#D1D1CB] dark:bg-zinc-700 shrink-0" />
-
           {/* Acceso directo a Página Unificada de Notas y Búsqueda Universal (⌘⇧F) */}
           <button
             type="button"
@@ -5598,6 +5610,32 @@ export function App({
               </span>
             )}
           </button>
+
+          <div className="w-px h-5 bg-[#D1D1CB] dark:bg-zinc-700 shrink-0" />
+
+          <WorkspaceTabsBar
+            tabs={workspaceTabs.tabs}
+            activeTabId={workspaceTabs.activeTabId}
+            onSelectTab={(tabId) => {
+              const targetTab = workspaceTabs.tabs.find((t) => t.id === tabId);
+              workspaceTabs.selectTab(tabId);
+              const nextPage = targetTab?.pageView === 'notes' ? 'notes' : 'gantt';
+              if (currentView !== nextPage) setCurrentView(nextPage);
+            }}
+            onCreateTab={() => {
+              setCurrentView('gantt');
+              workspaceTabs.createTab({ pageView: 'gantt' });
+            }}
+            onDuplicateTab={(tabId) => {
+              const sourceTab = workspaceTabs.tabs.find((t) => t.id === tabId);
+              const nextPage = sourceTab?.pageView === 'notes' ? 'notes' : 'gantt';
+              if (currentView !== nextPage) setCurrentView(nextPage);
+              workspaceTabs.duplicateTab(tabId);
+            }}
+            onRenameTab={workspaceTabs.renameTab}
+            onCloseTab={workspaceTabs.closeTab}
+            onCloseOtherTabs={workspaceTabs.closeOtherTabs}
+          />
 
           {/* Indicador discreto cuando hay proyectos ocultos (la gestión completa está en Ajustes → Proyectos) */}
           {selectedProjectIds.length < effectiveProjects.length && (
@@ -5953,11 +5991,25 @@ export function App({
             freeNotesOnly
             initialEnabledCategories={['notes']}
             notes={freeNotes.notes}
-            activeNoteId={freeNotes.activeNoteId}
-            onSelectNote={freeNotes.setActiveNoteId}
-            onCreateNote={freeNotes.createNote}
+            activeNoteId={activeTabNoteId}
+            onSelectNote={handleSelectNoteForTab}
+            onCreateNote={(template, options) => {
+              const created = freeNotes.createNote(template, options);
+              if (created?.id) {
+                const tabId = workspaceTabs.activeTab.id;
+                setActiveNoteIdByTabId((prev) => ({ ...prev, [tabId]: created.id }));
+              }
+              return created;
+            }}
             onUpdateNote={handleUpdateNoteWithEntitySync}
-            onDuplicateNote={freeNotes.duplicateNote}
+            onDuplicateNote={(id) => {
+              const duplicated = freeNotes.duplicateNote(id);
+              if (duplicated?.id) {
+                const tabId = workspaceTabs.activeTab.id;
+                setActiveNoteIdByTabId((prev) => ({ ...prev, [tabId]: duplicated.id }));
+              }
+              return duplicated;
+            }}
             onDeleteNote={freeNotes.deleteNote}
             onRestoreNote={freeNotes.restoreNote}
             onUndoNotes={freeNotes.undoNotes}
@@ -6049,14 +6101,16 @@ export function App({
             }}
             storageError={freeNotes.storageError}
             persistedState={{
-              ...(workspaceTabs.activeTab.notesViewState ?? pageViewStateRef.current.notes),
+              ...(workspaceTabs.activeTab.notesViewState ?? {}),
               sidebarWidth:
                 typeof workspaceTabs.activeTab.viewState.splitWidth === 'number'
                   ? workspaceTabs.activeTab.viewState.splitWidth
                   : (workspaceTabs.activeTab.notesViewState?.sidebarWidth ??
                     pageViewStateRef.current.notes?.sidebarWidth),
             }}
-            onPersistState={handlePersistFreeNotesViewState}
+            onPersistState={(snap) =>
+              handlePersistFreeNotesViewStateForTab(workspaceTabs.activeTab.id, snap)
+            }
           />
         ) : currentView === 'help' ? (
           <HelpPage

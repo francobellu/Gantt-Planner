@@ -195,6 +195,7 @@ export interface FreeNotesViewStateSnapshot {
   organizationMode?: FreeNotesOrganizationMode;
   enabledCategories?: Array<'planning' | 'notes' | 'calendar'>;
   detailPaneMode?: 'note' | 'timeline';
+  structuredFilters?: NotesStructuredFilters;
   hierarchyScrollTop?: number;
   listScrollTop?: number;
   editorScrollTop?: number;

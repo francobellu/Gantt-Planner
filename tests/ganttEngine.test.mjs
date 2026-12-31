@@ -4509,7 +4509,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.79.35', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.79.36', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5324,7 +5324,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.79.35', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.79.36', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5498,7 +5498,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.79.35', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.79.36', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6022,8 +6022,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.79.35
-  assert.equal(pkg.version, '1.79.35', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.79.36
+  assert.equal(pkg.version, '1.79.36', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6113,7 +6113,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.79.35', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.79.36', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6177,7 +6177,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.79.35') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.79.35');
+    assert.ok(settingsHtml.includes('v1.79.36') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.79.36');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6313,14 +6313,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.79.35');
+    assert.strictEqual(mod.APP_VERSION, '1.79.36');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.79.35', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.79.36', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.79.35 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.79.36 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -8065,7 +8065,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.79.35', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.79.36', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8266,7 +8266,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.79.35', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.79.36', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8347,8 +8347,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.79.35 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.79.35 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.79.36 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.79.36 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8359,7 +8359,7 @@ test('Test 75: v1.79.35 project locking, cascade/dependency protection, plan his
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.79.35', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.79.36', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8421,9 +8421,9 @@ test('Test 75: v1.79.35 project locking, cascade/dependency protection, plan his
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.79.35', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.79.35', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.79.35 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.79.36', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.79.36', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.79.36 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8620,7 +8620,7 @@ test('Test 75: v1.79.35 project locking, cascade/dependency protection, plan his
   }
 });
 
-test('Test 76: v1.79.35 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.79.36 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -16134,6 +16134,7 @@ test('157. Option 1 Header Workspace Tabs (independent search/layout per tab, op
           export {
             getTabLayoutMode,
             hasTabActiveFilter,
+            resolveTabSearchQuery,
             createViewStateFromSavedFilter,
             resolveRelativeTabIndex,
           } from './src/hooks/useWorkspaceTabs.ts';
@@ -16156,19 +16157,41 @@ test('157. Option 1 Header Workspace Tabs (independent search/layout per tab, op
     assert.ok(appHtml.includes('data-testid="workspace-tabs-bar"'), 'App header must render WorkspaceTabsBar');
     assert.ok(appHtml.includes('data-testid="workspace-tab-tab-general"'), 'Default General tab must be rendered');
     assert.ok(appHtml.includes('data-testid="workspace-tab-add-btn"'), 'Header tabs bar must render + new tab button');
+    const navFwdPos = appHtml.indexOf('data-testid="header-nav-forward-btn"');
+    const notesBtnPos = appHtml.indexOf('data-testid="header-notes-btn"');
+    const calBtnPos = appHtml.indexOf('data-testid="header-calendar-btn"');
+    const tabsBarPos = appHtml.indexOf('data-testid="workspace-tabs-bar"');
+    assert.ok(
+      navFwdPos > -1 && notesBtnPos > navFwdPos && calBtnPos > notesBtnPos && tabsBarPos > calBtnPos,
+      'Header must place Notas and Calendario buttons immediately after back/forward nav buttons and before WorkspaceTabsBar'
+    );
 
     // 2. Multi-tab rendering with independent layout modes, filter indicator dots, and close buttons
     const sampleTabs = [
       { id: 't1', title: 'General', viewFormat: 'gantt', showTable: true, viewState: {} },
       { id: 't2', title: 'Xcode 27', viewFormat: 'table', showTable: true, viewState: { tableSearchQuery: 'sdk' } },
       { id: 't3', title: 'QA', viewFormat: 'gantt', showTable: false, viewState: { tableTeamFilter: 'QA' } },
+      {
+        id: 't4',
+        title: 'Vista 2',
+        pageView: 'notes',
+        viewFormat: 'gantt',
+        showTable: true,
+        viewState: {},
+        notesViewState: { searchQuery: '#seguimiento' },
+      },
     ];
     assert.equal(mod.getTabLayoutMode(sampleTabs[0]), 'split');
     assert.equal(mod.getTabLayoutMode(sampleTabs[1]), 'table');
     assert.equal(mod.getTabLayoutMode(sampleTabs[2]), 'timeline');
+    assert.equal(mod.getTabLayoutMode(sampleTabs[3]), 'notes');
     assert.equal(mod.hasTabActiveFilter(sampleTabs[0]), false);
     assert.equal(mod.hasTabActiveFilter(sampleTabs[1]), true);
     assert.equal(mod.hasTabActiveFilter(sampleTabs[2]), true);
+    assert.equal(mod.hasTabActiveFilter(sampleTabs[3]), true);
+    assert.equal(mod.resolveTabSearchQuery(sampleTabs[3]), '#seguimiento');
+    assert.equal(mod.resolveTabSearchQuery(sampleTabs[1]), 'sdk');
+    assert.equal(mod.resolveTabSearchQuery(sampleTabs[0]), '');
 
     const tabsHtml = renderToString(
       React.createElement(mod.WorkspaceTabsBar, {
@@ -21309,10 +21332,11 @@ test('Shared search query state stays synchronized between Notas (FreeNotesPage)
   ]);
 
   assert.ok(
-    appSrc.includes('const [sharedSearchQuery, setSharedSearchQuery] = useState<string>') &&
+    appSrc.includes('const [searchQueryByTabId, setSearchQueryByTabId] = useState<Record<string, string>>') &&
+      appSrc.includes('resolveTabSearchQuery(workspaceTabs.activeTab)') &&
       (appSrc.match(/sharedSearchQuery=\{sharedSearchQuery\}/g) || []).length >= 2 &&
       (appSrc.match(/onChangeSharedSearchQuery=\{setSharedSearchQuery\}/g) || []).length >= 2,
-    'App.tsx must hold sharedSearchQuery and wire it bidirectionally to both FreeNotesPage and GanttWorkspace'
+    'App.tsx must hold per-tab sharedSearchQuery and wire it bidirectionally to both FreeNotesPage and GanttWorkspace'
   );
   assert.ok(
     notesSrc.includes('sharedSearchQuery !== undefined ? sharedSearchQuery : localSearchQuery') &&
