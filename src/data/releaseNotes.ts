@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.40',
+    date: '31 Dic 2026 · 22:52',
+    title: 'Explicación detallada en modal de fusión de proyectos',
+    isLatest: true,
+    features: [
+      'Detalla en MergeProjectModal qué sucede con tareas/hitos, seguimiento/descripción, etiquetas/URL, eliminación del origen, historial y deshacer (⌘Z)',
+    ],
+  },
+  {
     version: '1.79.39',
     date: '31 Dic 2026 · 22:50',
     title: 'Modal obligatorio y registro de fusión en historial',
-    isLatest: true,
     features: [
       'Muestra siempre el modal de confirmación antes de fusionar proyectos incluso sin conflictos',
       'Registra mergedFromProjects y detalla los proyectos fusionados en el historial y panel de cambios',

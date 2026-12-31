@@ -88,8 +88,22 @@ export const MergeProjectModal: React.FC<MergeProjectModalProps> = ({
             <strong>«{targetProject.name}»</strong>. El proyecto origen se eliminará y todo su contenido pasará al proyecto destino.
           </div>
 
-          <div className="p-2.5 rounded-[4px] bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-900 dark:text-emerald-200">
-            Se conservarán <strong>todos los comentarios de seguimiento, descripción, etiquetas y tareas</strong> de ambos proyectos.
+          <div className="p-2.5 rounded-[4px] bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-900 dark:text-emerald-200 space-y-1.5">
+            <div className="font-semibold">¿En qué consiste la fusión?</div>
+            <ul className="list-disc pl-4 space-y-0.5 text-[10.5px] leading-snug">
+              <li>
+                <strong>Tareas e hitos:</strong> pasan todos de «{sourceProject.name}» a «{targetProject.name}», conservando fechas, progreso y dependencias.
+              </li>
+              <li>
+                <strong>Seguimiento y descripción:</strong> los comentarios se combinan sin duplicados (los más recientes primero) y la descripción del origen se añade debajo de la del destino.
+              </li>
+              <li>
+                <strong>Etiquetas y enlace:</strong> se unifican las etiquetas sin repetir y se mantiene la URL del destino (o la del origen si el destino no tiene).
+              </li>
+              <li>
+                <strong>Proyecto origen e historial:</strong> «{sourceProject.name}» se elimina y queda registrado en el historial como fusionado en «{targetProject.name}» (deshacible con <kbd className="font-mono">⌘Z</kbd>).
+              </li>
+            </ul>
           </div>
 
           {!conflicts.releaseDiffers &&
