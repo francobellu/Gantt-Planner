@@ -5525,7 +5525,7 @@ export function App({
               data-testid="header-nav-back-btn"
               disabled={!canNavBack}
               onClick={handleNavBack}
-              title="Atrás en el historial de navegación (⌘[)"
+              title="Atrás en el historial de navegación (⌘[ · ⌥←)"
               aria-label="Atrás"
               className={`w-7 h-7 rounded-[4px] border flex items-center justify-center transition ${
                 canNavBack
@@ -5540,7 +5540,7 @@ export function App({
               data-testid="header-nav-forward-btn"
               disabled={!canNavForward}
               onClick={handleNavForward}
-              title="Adelante en el historial de navegación (⌘])"
+              title="Adelante en el historial de navegación (⌘] · ⌥→)"
               aria-label="Adelante"
               className={`w-7 h-7 rounded-[4px] border flex items-center justify-center transition ${
                 canNavForward
@@ -5865,7 +5865,7 @@ export function App({
                 : 'bg-white dark:bg-zinc-900 border-[#0C0C09] dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
             }`}
             aria-label="Mostrar u ocultar panel lateral de commits"
-            title="Panel lateral de historial de commits"
+            title="Panel lateral de detalles, cambios, commits y warnings (I o ])"
           >
             <PanelRight className="w-4 h-4 text-current" />
             {pendingCommitChanges.length > 0 && (

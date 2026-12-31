@@ -7336,7 +7336,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                     ? 'bg-[#0C0C09] dark:bg-zinc-100 text-white dark:text-[#0C0C09] font-semibold'
                     : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
                 }`}
-                title="Tabla completa con todas las columnas"
+                title="Tabla completa con todas las columnas (T)"
               >
                 <Table2 className="w-3 h-3 shrink-0" />
                 <span className="hidden md:inline">Tabla</span>
@@ -7354,7 +7354,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                     ? 'bg-[#0C0C09] dark:bg-zinc-100 text-white dark:text-[#0C0C09] font-semibold'
                     : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
                 }`}
-                title="Diagrama Gantt junto al panel izquierdo"
+                title="Diagrama Gantt junto al panel izquierdo (T)"
               >
                 <GanttChart className="w-3 h-3 shrink-0" />
                 <span className="hidden md:inline">Gantt</span>

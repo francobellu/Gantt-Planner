@@ -694,7 +694,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
           <button
             type="button"
             data-testid="sidebar-tab-details"
-            title="Detalles"
+            title="Detalles (D)"
             aria-label="Detalles"
             onClick={() => onChangeTab('details')}
             className={`flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-[4px] text-xs font-semibold transition cursor-pointer ${
@@ -709,7 +709,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
           <button
             type="button"
             data-testid="sidebar-tab-changes"
-            title="Cambios"
+            title="Cambios (C)"
             aria-label="Cambios"
             onClick={() => {
               if (activeTab !== 'changes' && activeTab !== 'commits') {

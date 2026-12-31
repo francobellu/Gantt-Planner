@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.38',
+    date: '31 Dic 2026 · 22:43',
+    title: 'Tooltips con atajos de teclado en botones',
+    isLatest: true,
+    features: [
+      'Añade atajos faltantes en tooltips de navegación (⌥←/⌥→), vistas Tabla/Gantt (T), panel derecho (I o ]) y pestañas Detalles/Cambios (D/C)',
+    ],
+  },
+  {
     version: '1.79.37',
     date: '31 Dic 2026 · 22:38',
     title: 'Persistencia de árbol en Notas y reordenar pestañas',
-    isLatest: true,
     features: [
       'Persiste el estado colapsado/expandido del árbol de Notas por pestaña al volver a ella',
       'Añade reordenamiento de pestañas por arrastrar y soltar y menú contextual',
