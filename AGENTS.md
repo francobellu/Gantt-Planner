@@ -1,5 +1,9 @@
 # Reglas del Proyecto (Gantt-Planner)
 
+## Validación Obligatoria en el Navegador Interno
+
+Antes de dar por finalizado o publicar cualquier cambio de interfaz o comportamiento, es **obligatorio** validarlo visual y funcionalmente en el **navegador interno** (comprobando el flujo real de usuario y la posición/comportamiento de los elementos afectados), además de ejecutar los tests automatizados y el build.
+
 ## Publicación Automática y Determinística al Finalizar Cada Feature
 
 Al terminar de implementar cualquier **feature, mejora o corrección** en la rama `main` (salvo que el usuario indique explícitamente no publicar, p. ej. *"no publiques"* / *"sin publicar"*), es **obligatorio** publicar antes de dar por finalizada la respuesta:
