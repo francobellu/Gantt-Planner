@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.58',
+    date: '01 Ene 2027 · 00:40',
+    title: 'Agrupar herramientas de vista en panel desplegable al pasar el cursor',
+    isLatest: true,
+    features: [
+      'Reúne Columnas, Separadores, Plan/Compacto, S/M/L, Fines de semana, Ruta crítica, Contraer/Expandir, Hitos, Ajustar zoom, Hoy y Métricas detrás del botón compacto Vista con apertura por hover y clic en GanttWorkspace',
+    ],
+  },
+  {
     version: '1.79.57',
     date: '01 Ene 2027 · 00:33',
     title: 'Igualar altura de cabecera derecha entre Notas y Planificación',
-    isLatest: true,
     features: [
       'Cambia h-11 (44px) a min-h-[42px] h-[42px] en FreeNotesPage para eliminar el salto vertical de 2px respecto a cronograma-toolbar',
     ],

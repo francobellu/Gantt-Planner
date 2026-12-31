@@ -2252,6 +2252,24 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   }, [headerColMenu]);
 
   const [showColumnsMenu, setShowColumnsMenu] = useState<boolean>(false);
+  const [toolsPopoverOpen, setToolsPopoverOpen] = useState<boolean>(false);
+  const toolsPopoverTimerRef = useRef<number | null>(null);
+  const openToolsPopover = () => {
+    if (toolsPopoverTimerRef.current !== null) {
+      window.clearTimeout(toolsPopoverTimerRef.current);
+      toolsPopoverTimerRef.current = null;
+    }
+    setToolsPopoverOpen(true);
+  };
+  const scheduleCloseToolsPopover = () => {
+    if (toolsPopoverTimerRef.current !== null) {
+      window.clearTimeout(toolsPopoverTimerRef.current);
+    }
+    toolsPopoverTimerRef.current = window.setTimeout(() => {
+      setToolsPopoverOpen(false);
+      toolsPopoverTimerRef.current = null;
+    }, 160);
+  };
   const columnsMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -7532,7 +7550,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           </div>
         )}
 
-        {/* Right Side: Unified Columns/Presets Picker + Mode-Specific Controls */}
+        {/* Right Side: Single compact trigger button that expands all toolbar controls on hover/click */}
         <div
           className={`flex items-center gap-1.5 shrink-0 ${
             !embeddedInNotes && showTable && viewFormat !== 'table'
@@ -7540,6 +7558,42 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               : ''
           }`}
         >
+          <div
+            className="relative"
+            onMouseEnter={openToolsPopover}
+            onMouseLeave={scheduleCloseToolsPopover}
+          >
+            <button
+              type="button"
+              data-testid="toolbar-tools-trigger-btn"
+              aria-expanded={toolsPopoverOpen}
+              aria-label="Herramientas de vista"
+              title="Herramientas de vista (pasa el cursor o haz clic para mostrar columnas, estilo, tamaño, ruta crítica, zoom y métricas)"
+              onClick={() => setToolsPopoverOpen((prev) => !prev)}
+              className={`relative h-7 px-2 inline-flex items-center gap-1.5 rounded-[6px] border text-[11px] font-medium transition cursor-pointer shrink-0 ${
+                toolsPopoverOpen
+                  ? 'border-indigo-400 bg-indigo-50 text-indigo-700 dark:border-indigo-500/70 dark:bg-indigo-950/60 dark:text-indigo-200'
+                  : 'border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#6B6B66] dark:text-zinc-300 hover:text-[#0C0C09] dark:hover:text-white hover:border-[#0C0C09]/40'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Vista</span>
+              {(showCriticalPath || showWeekendShading || showMetricsDrawer) && (
+                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
+              )}
+            </button>
+
+            <div
+              data-testid="toolbar-tools-panel"
+              onMouseEnter={openToolsPopover}
+              onMouseLeave={scheduleCloseToolsPopover}
+              className={`absolute right-0 top-full pt-1.5 z-50 transition-all duration-150 ${
+                toolsPopoverOpen || showColumnsMenu || showMilestonesMenu
+                  ? 'opacity-100 pointer-events-auto translate-y-0'
+                  : 'opacity-0 pointer-events-none -translate-y-1'
+              }`}
+            >
+              <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-[8px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl w-max max-w-[min(92vw,520px)]">
           {/* Unified Column & Preset Picker (works in Tabla and Gantt; hidden in Notas where only Elemento is shown) */}
           {!embeddedInNotes && viewFormat !== 'notes' && (
           <div ref={columnsMenuRef} className="relative" data-dropdown-container="true">
@@ -8117,6 +8171,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             </div>
           </div>
           )}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
