@@ -7354,58 +7354,89 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       data-embedded-in-notes={embeddedInNotes ? 'true' : undefined}
       className="flex flex-col flex-1 w-full min-h-0 bg-white dark:bg-[#0C0C09] rounded-none border-0 shadow-none overflow-hidden"
     >
-      {/* Barra de Herramientas Unificada (altura mínima 42px; se adapta sin recortar cuando hay poco ancho) */}
+      {/* Barra de Herramientas Unificada (altura mínima 42px; el separador vertical divide la barra igual que en Notas) */}
       <div
         ref={cronogramaToolbarRef}
         data-testid="cronograma-toolbar"
-        className="min-h-[42px] py-1 px-3 bg-[#F4F4F1] dark:bg-zinc-900 border-b border-[#0C0C09] dark:border-zinc-800 flex items-center justify-between flex-wrap shrink-0 select-none gap-2 z-40"
+        className={`min-h-[42px] bg-[#F4F4F1] dark:bg-zinc-900 flex items-stretch justify-between flex-wrap shrink-0 select-none z-40 ${
+          !embeddedInNotes && showTable && viewFormat !== 'table'
+            ? ''
+            : 'border-b border-[#0C0C09] dark:border-zinc-800 py-1 px-3 gap-2'
+        }`}
       >
-        {/* Left Side: Ping-Pong Layout Switcher (Tabla ↔ Dividida ↔ Cronograma) & Unified Search / Filter Bar */}
+        {/* Left Side: Ping-Pong Layout Switcher + Title (split aligned with left panel when in split/notes mode) */}
         {!embeddedInNotes ? (
-        <div className="flex items-center gap-2 min-w-0 flex-1 flex-nowrap">
-          <div className="relative group inline-flex items-center shrink-0">
-            <button
-              type="button"
-              data-testid="cronograma-toggle-table-btn"
-              data-layout-mode={layoutMode}
-              disabled={viewFormat === 'table'}
-              onClick={() => {
-                if (viewFormat === 'table') return;
-                onToggleShowTable ? onToggleShowTable() : setInternalShowTable((p) => !p);
-              }}
-              aria-label={
-                viewFormat === 'table'
-                  ? 'En vista Tabla no hay panel lateral que ocultar'
-                  : showTable
-                  ? 'Ocultar panel izquierdo'
-                  : 'Mostrar panel izquierdo'
-              }
-              title={
-                viewFormat === 'table'
-                  ? 'En vista Tabla no hay panel lateral que ocultar'
-                  : showTable
-                  ? 'Ocultar panel izquierdo'
-                  : 'Mostrar panel izquierdo'
-              }
-              className={`w-7 h-7 flex items-center justify-center rounded-[6px] transition-all duration-150 shrink-0 ${
-                viewFormat === 'table'
-                  ? 'text-[#A8A8A2] dark:text-zinc-600 opacity-45 cursor-not-allowed'
-                  : !showTable
-                  ? 'bg-black/[0.06] dark:bg-white/[0.08] text-[#191918] dark:text-[#F0F0ED] hover:bg-black/[0.1] dark:hover:bg-white/[0.12] active:scale-95 cursor-pointer'
-                  : 'text-[#787774] dark:text-[#8E8E8B] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] hover:text-[#191918] dark:hover:text-[#F0F0ED] active:scale-95 cursor-pointer'
-              }`}
-            >
-              <PanelLeft className="w-[17px] h-[17px]" />
-            </button>
-          </div>
-          <span
-            data-testid="planificacion-sidebar-title"
-            className="text-[13px] font-medium text-[#787774] dark:text-[#989792] truncate shrink-0"
+        <div
+          className={`flex items-center min-w-0 ${
+            showTable && viewFormat !== 'table' ? 'flex-1 items-stretch' : 'gap-2 flex-1 flex-nowrap'
+          }`}
+        >
+          <div
+            data-testid="planificacion-toolbar-left"
+            style={showTable && viewFormat !== 'table' ? { width: splitWidth } : undefined}
+            className={`flex items-center gap-1.5 shrink-0 ${
+              showTable && viewFormat !== 'table'
+                ? `px-3 py-1 border-r border-[#E2E2DC] dark:border-zinc-800 ${
+                    showSearchInsideLeftPanel
+                      ? 'bg-white dark:bg-[#0C0C09]'
+                      : 'border-b border-[#E2E2DC] dark:border-zinc-800'
+                  } ${
+                    isDraggingSplit ? '' : 'transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                  }`
+                : ''
+            }`}
           >
-            Planificación
-          </span>
+            <div className="relative group inline-flex items-center shrink-0">
+              <button
+                type="button"
+                data-testid="cronograma-toggle-table-btn"
+                data-layout-mode={layoutMode}
+                disabled={viewFormat === 'table'}
+                onClick={() => {
+                  if (viewFormat === 'table') return;
+                  onToggleShowTable ? onToggleShowTable() : setInternalShowTable((p) => !p);
+                }}
+                aria-label={
+                  viewFormat === 'table'
+                    ? 'En vista Tabla no hay panel lateral que ocultar'
+                    : showTable
+                    ? 'Ocultar panel izquierdo'
+                    : 'Mostrar panel izquierdo'
+                }
+                title={
+                  viewFormat === 'table'
+                    ? 'En vista Tabla no hay panel lateral que ocultar'
+                    : showTable
+                    ? 'Ocultar panel izquierdo'
+                    : 'Mostrar panel izquierdo'
+                }
+                className={`w-7 h-7 flex items-center justify-center rounded-[6px] transition-all duration-150 shrink-0 ${
+                  viewFormat === 'table'
+                    ? 'text-[#A8A8A2] dark:text-zinc-600 opacity-45 cursor-not-allowed'
+                    : !showTable
+                    ? 'bg-black/[0.06] dark:bg-white/[0.08] text-[#191918] dark:text-[#F0F0ED] hover:bg-black/[0.1] dark:hover:bg-white/[0.12] active:scale-95 cursor-pointer'
+                    : 'text-[#787774] dark:text-[#8E8E8B] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] hover:text-[#191918] dark:hover:text-[#F0F0ED] active:scale-95 cursor-pointer'
+                }`}
+              >
+                <PanelLeft className="w-[17px] h-[17px]" />
+              </button>
+            </div>
+            <span
+              data-testid="planificacion-sidebar-title"
+              className="text-[13px] font-medium text-[#787774] dark:text-[#989792] truncate shrink-0"
+            >
+              Planificación
+            </span>
+          </div>
 
-          <div className="h-4 w-px bg-[#E2E2DC] dark:bg-zinc-800 shrink-0 hidden sm:block" />
+          <div
+            data-testid="planificacion-toolbar-right"
+            className={`flex items-center gap-2 min-w-0 flex-1 flex-nowrap ${
+              showTable && viewFormat !== 'table'
+                ? 'px-3 py-1 border-b border-[#E2E2DC] dark:border-zinc-800'
+                : ''
+            }`}
+          >
 
           {/* Unified 3-Way Right-Pane View Switcher (Tabla | Gantt | Notas) on the SAME Left Panel */}
           {onChangeViewFormat && (
@@ -7474,6 +7505,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
 
           {/* Unified Gmail-style Search & Filter Bar (moves into the left WBS panel when in Notas split view) */}
           {!showSearchInsideLeftPanel && renderSearchFilterBar()}
+          </div>
         </div>
         ) : (
           <div className="flex items-center gap-2 min-w-0 text-[11px] font-mono text-[#6B6B66] dark:text-zinc-400">
@@ -8087,7 +8119,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               className={`relative flex flex-col bg-white dark:bg-[#0C0C09] select-none ${
                 viewFormat === 'table'
                   ? 'flex-1 min-w-0 h-full overflow-auto'
-                  : `overflow-x-auto shrink-0 border-r border-[#0C0C09] dark:border-zinc-800 ${
+                  : `overflow-x-auto shrink-0 border-r border-[#E2E2DC] dark:border-zinc-800 ${
                       viewFormat === 'notes' ? 'h-full overflow-y-auto max-w-[58%]' : ''
                     } ${
                       isDraggingSplit ? '' : 'transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'

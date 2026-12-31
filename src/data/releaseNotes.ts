@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.54',
+    date: '01 Ene 2027 · 00:08',
+    title: 'Separador vertical continuo y bordes unificados entre Planificación y Notas',
+    isLatest: true,
+    features: [
+      'Extiende el separador vertical sutil (#E2E2DC) a través de la barra superior de Planificación alineado con splitWidth',
+      'Elimina la línea horizontal entre [◫] Planificación y el buscador lateral en vista Notas para unificar el aspecto con NotionNotesSidebar',
+    ],
+  },
+  {
     version: '1.79.53',
     date: '01 Ene 2027 · 00:03',
     title: 'Paridad visual y funcional de búsqueda (#Seguimiento) en panel izquierdo',
-    isLatest: true,
     features: [
       'Incluye linked.tags en tableFilterEngine para que #Seguimiento encuentre los mismos elementos en Planificación que en Notas',
       'Corrige el badge [1] de SearchFilterBar (showParentsOnFilter por defecto es true)',
