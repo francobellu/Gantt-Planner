@@ -939,7 +939,10 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     persistedState?.activeSavedFilterId ?? null
   );
   const availableTeams = useMemo(() => collectAvailableTeams(items), [items]);
-  const availableTags = useMemo(() => collectAllTags(projects, items), [projects, items]);
+  const availableTags = useMemo(
+    () => collectAllTags(projects, items, releases),
+    [projects, items, releases]
+  );
 
   const [localTablePlatformFilter, setTablePlatformFilter] = useState<'all' | ProjectPlatform>(
     persistedState?.tablePlatformFilter ?? 'all'
@@ -4427,7 +4430,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         }
       }
       const visibleProjects = visibleProjectGroups.map((g) => g.project);
-      if (visibleProjects.length === 0 && tableTypeFilter !== 'RELEASE') {
+      if (visibleProjects.length === 0 && tableTypeFilter !== 'RELEASE' && tableTagFilter === 'all') {
         return rows;
       }
       const allowedProjIds = new Set(visibleProjects.map((p) => p.id));
@@ -4443,7 +4446,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         releases
       );
       const releaseGroups: ComputedReleaseGroup[] = (() => {
-        const includeAllCatalogReleases = tableTypeFilter === 'RELEASE';
+        const includeAllCatalogReleases = tableTypeFilter === 'RELEASE' || tableTagFilter !== 'all';
         const includeNotedEmptyReleases = !hasActiveFilters && Boolean(linkedNoteBridge?.notesMap);
         if ((!includeAllCatalogReleases && !includeNotedEmptyReleases) || !releases || releases.length === 0) {
           return rawReleaseGroups;

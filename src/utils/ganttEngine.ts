@@ -1076,11 +1076,70 @@ export function sanitizeTags(raw: unknown): string[] | undefined {
   return cleaned.length > 0 ? cleaned : undefined;
 }
 
-export function collectAllTags(
-  projects: GanttProject[],
-  items: GanttItem[]
+export function getEffectiveReleaseTags(
+  release: Release,
+  extraTags?: string[]
 ): string[] {
   const map = new Map<string, string>();
+  map.set('release', 'release');
+  for (const t of [...(release.tags || []), ...(extraTags || [])]) {
+    const norm = normalizeTag(t);
+    if (norm && !map.has(norm.toLowerCase())) {
+      map.set(norm.toLowerCase(), norm);
+    }
+  }
+  return Array.from(map.values());
+}
+
+export function getEffectiveProjectTags(project: GanttProject): string[] {
+  const map = new Map<string, string>();
+  map.set('proyecto', 'proyecto');
+  for (const t of project.tags || []) {
+    const norm = normalizeTag(t);
+    if (norm && !map.has(norm.toLowerCase())) {
+      map.set(norm.toLowerCase(), norm);
+    }
+  }
+  return Array.from(map.values());
+}
+
+export function getEffectiveItemTags(item: GanttItem): string[] {
+  const map = new Map<string, string>();
+  if (item.type !== 'milestone') {
+    map.set('tarea', 'tarea');
+  }
+  for (const t of item.tags || []) {
+    const norm = normalizeTag(t);
+    if (norm && !map.has(norm.toLowerCase())) {
+      map.set(norm.toLowerCase(), norm);
+    }
+  }
+  return Array.from(map.values());
+}
+
+export function collectAllTags(
+  projects: GanttProject[],
+  items: GanttItem[],
+  releases: Release[] = []
+): string[] {
+  const map = new Map<string, string>();
+  if (releases.length > 0) {
+    map.set('release', 'release');
+  }
+  if (projects.length > 0) {
+    map.set('proyecto', 'proyecto');
+  }
+  if (items.some((it) => it.type !== 'milestone')) {
+    map.set('tarea', 'tarea');
+  }
+  for (const r of releases) {
+    for (const t of r.tags || []) {
+      const norm = normalizeTag(t);
+      if (norm && !map.has(norm.toLowerCase())) {
+        map.set(norm.toLowerCase(), norm);
+      }
+    }
+  }
   for (const p of projects) {
     for (const t of p.tags || []) {
       const norm = normalizeTag(t);

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.79.41';
+export const APP_VERSION = '1.79.42';
 
 export const DEFAULT_TRUNCATE_CHAR_LIMIT = 37;
 export const TRUNCATE_LIMIT_STORAGE_KEY = 'ganttflow_truncate_char_limit';
@@ -291,6 +291,7 @@ export interface Release {
   milestones: ReleaseMilestone[];
   projectIds?: string[];
   notes?: string;
+  tags?: string[]; // Optional custom tags (releases always carry default tag 'release' effectively)
   linkedNoteId?: string; // ID of the linked FreeNote serving as this release's Seguimiento
 }
 

@@ -1648,10 +1648,21 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
 
                 {/* Tags / Etiquetas */}
                 <div data-testid={`sidebar-task-tags-box-${selectedTask.id}`}>
-                  <label className="flex items-center gap-1 text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
-                    <Tag className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
-                    <span>Etiquetas</span>
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="flex items-center gap-1 text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400">
+                      <Tag className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
+                      <span>Etiquetas</span>
+                    </label>
+                    {selectedTask.type !== 'milestone' && (
+                      <span
+                        data-testid={`sidebar-task-default-tag-${selectedTask.id}`}
+                        className="px-1.5 py-0.5 rounded-[3px] bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/80 text-indigo-700 dark:text-indigo-300 font-mono text-[10px] font-semibold"
+                        title="Etiqueta asignada por defecto a todas las tareas"
+                      >
+                        #tarea
+                      </span>
+                    )}
+                  </div>
                   <TagInput
                     tags={selectedTask.tags || []}
                     allTags={allTags}
@@ -2483,10 +2494,19 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
 
                 {/* Project Tags / Etiquetas */}
                 <div data-testid={`sidebar-project-tags-box-${selectedProject.id}`}>
-                  <label className="flex items-center gap-1 text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
-                    <Tag className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
-                    <span>Etiquetas</span>
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="flex items-center gap-1 text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400">
+                      <Tag className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
+                      <span>Etiquetas</span>
+                    </label>
+                    <span
+                      data-testid={`sidebar-project-default-tag-${selectedProject.id}`}
+                      className="px-1.5 py-0.5 rounded-[3px] bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/80 text-indigo-700 dark:text-indigo-300 font-mono text-[10px] font-semibold"
+                      title="Etiqueta asignada por defecto a todos los proyectos"
+                    >
+                      #proyecto
+                    </span>
+                  </div>
                   <TagInput
                     tags={selectedProject.tags || []}
                     allTags={allTags}
@@ -2887,6 +2907,31 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                   <div>
                     <span className="text-[#6B6B66] dark:text-zinc-400 block">Avance:</span>
                     <span className="font-mono font-semibold">{releaseGroup?.progress ?? 0}%</span>
+                  </div>
+                </div>
+
+                {/* Release Tags / Etiquetas */}
+                <div data-testid={`sidebar-release-tags-box-${selectedRelease.id}`}>
+                  <label className="flex items-center gap-1 text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
+                    <Tag className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                    <span>Etiquetas</span>
+                  </label>
+                  <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-[4px] bg-[#F4F4F1]/60 dark:bg-zinc-900/50 border border-[#E2E2DC] dark:border-zinc-800">
+                    <span
+                      data-testid={`sidebar-release-default-tag-${selectedRelease.id}`}
+                      className="px-1.5 py-0.5 rounded-[3px] bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/80 text-emerald-700 dark:text-emerald-300 font-mono text-[10px] font-semibold"
+                      title="Etiqueta asignada por defecto a todas las releases"
+                    >
+                      #release
+                    </span>
+                    {(selectedRelease.tags || []).map((t) => (
+                      <span
+                        key={t}
+                        className="px-1.5 py-0.5 rounded-[3px] bg-white dark:bg-zinc-800 border border-[#E2E2DC] dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 font-mono text-[10px]"
+                      >
+                        #{t}
+                      </span>
+                    ))}
                   </div>
                 </div>
 

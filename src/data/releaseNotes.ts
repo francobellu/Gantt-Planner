@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.42',
+    date: '31 Dic 2026 · 23:14',
+    title: 'Etiquetas por defecto release, proyecto y tarea',
+    isLatest: true,
+    features: [
+      'Asigna de forma efectiva los tags por defecto release (releases), proyecto (proyectos) y tarea (tareas) en ganttEngine, tableFilterEngine y GanttWorkspace',
+      'Incluye releases vacías al filtrar por etiqueta release',
+      'Añade test unitario',
+    ],
+  },
+  {
     version: '1.79.41',
     date: '31 Dic 2026 · 23:08',
     title: 'Mostrar todas las releases al filtrar por Tipo: Release',
-    isLatest: true,
     features: [
       'Incluye las releases vacías del catálogo en tableFilterEngine y GanttWorkspace cuando el filtro de tipo es RELEASE',
       'Añade test unitario',

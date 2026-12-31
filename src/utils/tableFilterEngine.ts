@@ -7,6 +7,9 @@ import {
 } from '../types/gantt';
 import {
   collectProjectRollupTags,
+  getEffectiveItemTags,
+  getEffectiveProjectTags,
+  getEffectiveReleaseTags,
   groupItemsByProject,
   normalizePlatform,
   normalizeTag,
@@ -348,8 +351,12 @@ export function evaluateTableHierarchyFilter(
     if (criteria.tag !== 'all') {
       const tagList =
         criteria.typeFilter === 'PROYECTO'
-          ? collectProjectRollupTags(pg.project, pg.items)
-          : pg.project.tags;
+          ? [
+              ...getEffectiveProjectTags(pg.project),
+              ...collectProjectRollupTags(pg.project, pg.items),
+              ...pg.items.flatMap((it) => getEffectiveItemTags(it)),
+            ]
+          : getEffectiveProjectTags(pg.project);
       if (!matchesTagFilter(tagList, criteria.tag)) return false;
     }
     if (
@@ -382,7 +389,7 @@ export function evaluateTableHierarchyFilter(
     }
     if (!matchesAlertFilter(it.alertLevel, criteria.alertLevel)) return false;
     if (!matchesTeamFilter(it.assignee, criteria.team)) return false;
-    if (!matchesTagFilter(it.tags, criteria.tag)) return false;
+    if (!matchesTagFilter(getEffectiveItemTags(it), criteria.tag)) return false;
     if (excludeQ) {
       if (matchesItemTextQuery(it, excludeQ, criteria.searchFields, enrichedItemById, linkedNotesMap)) return false;
       if (
@@ -471,8 +478,7 @@ export function evaluateTableHierarchyFilter(
       const hasSubEntityFilters =
         criteria.platform !== 'all' ||
         criteria.alertLevel !== 'all' ||
-        criteria.team !== 'all' ||
-        criteria.tag !== 'all';
+        criteria.team !== 'all';
 
       const releaseIdsWithMatchingSub = new Set<string>();
       if (hasSubEntityFilters) {
@@ -511,6 +517,11 @@ export function evaluateTableHierarchyFilter(
           if (!rel || rel.code !== criteria.releaseCode) continue;
         }
         if (hasSubEntityFilters && !releaseIdsWithMatchingSub.has(relId)) continue;
+        if (criteria.tag !== 'all') {
+          const linked = rel ? resolveLinkedNoteForEntity(linkedNotesMap, 'release', rel.id, rel.linkedNoteId) : undefined;
+          const relTags = rel ? getEffectiveReleaseTags(rel, linked?.tags) : [];
+          if (!matchesTagFilter(relTags, criteria.tag)) continue;
+        }
         if (query && (!rel || !doesReleaseTextMatch(rel, query))) continue;
         if (excludeQ && rel && doesReleaseTextMatch(rel, excludeQ)) continue;
         matchedReleaseIds.add(relId);
@@ -560,14 +571,16 @@ export function evaluateTableHierarchyFilter(
           }
         }
       }
-      // In both modes, include releases that directly match the release-level text/code filters
+      // In both modes, include releases that directly match the release-level text/code/tag filters
       const hasSubEntityOnlyFilters =
         criteria.platform !== 'all' ||
         criteria.alertLevel !== 'all' ||
-        criteria.team !== 'all' ||
-        criteria.tag !== 'all';
+        criteria.team !== 'all';
       if (!hasSubEntityOnlyFilters) {
         const candidateReleaseIds = new Set<string>();
+        for (const rel of releases) {
+          candidateReleaseIds.add(rel.id);
+        }
         for (const pg of scopedProjectGroups) {
           candidateReleaseIds.add(pg.project.releaseId || '__unassigned__');
         }
@@ -577,6 +590,11 @@ export function evaluateTableHierarchyFilter(
           const rel = releaseById.get(relId);
           if (!rel) continue;
           if (criteria.releaseCode !== 'all' && rel.code !== criteria.releaseCode) continue;
+          if (criteria.tag !== 'all') {
+            const linked = resolveLinkedNoteForEntity(linkedNotesMap, 'release', rel.id, rel.linkedNoteId);
+            const relTags = getEffectiveReleaseTags(rel, linked?.tags);
+            if (!matchesTagFilter(relTags, criteria.tag)) continue;
+          }
           if (query && !doesReleaseTextMatch(rel, query)) continue;
           if (excludeQ && doesReleaseTextMatch(rel, excludeQ)) continue;
           matchedReleaseIds.add(relId);
