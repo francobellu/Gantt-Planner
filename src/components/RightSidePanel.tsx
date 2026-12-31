@@ -101,6 +101,7 @@ interface RightSidePanelProps {
   onUpdateItem: (item: GanttItem, cascade: boolean) => void;
   onDeleteTask: (itemId: string) => void;
   onUpdateProject: (project: GanttProject) => void;
+  onUpdateRelease?: (release: Release) => void;
   onDeleteProject?: (projectId: string) => void;
   onToggleProjectLock: (project: GanttProject) => void;
   isFocusMode: boolean;
@@ -185,6 +186,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
   onUpdateItem,
   onDeleteTask,
   onUpdateProject,
+  onUpdateRelease,
   onDeleteProject,
   onToggleProjectLock,
   isFocusMode,
@@ -2912,11 +2914,11 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
 
                 {/* Release Tags / Etiquetas */}
                 <div data-testid={`sidebar-release-tags-box-${selectedRelease.id}`}>
-                  <label className="flex items-center gap-1 text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
-                    <Tag className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                    <span>Etiquetas</span>
-                  </label>
-                  <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-[4px] bg-[#F4F4F1]/60 dark:bg-zinc-900/50 border border-[#E2E2DC] dark:border-zinc-800">
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="flex items-center gap-1 text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400">
+                      <Tag className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                      <span>Etiquetas</span>
+                    </label>
                     <span
                       data-testid={`sidebar-release-default-tag-${selectedRelease.id}`}
                       className="px-1.5 py-0.5 rounded-[3px] bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/80 text-emerald-700 dark:text-emerald-300 font-mono text-[10px] font-semibold"
@@ -2924,15 +2926,32 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                     >
                       #release
                     </span>
-                    {(selectedRelease.tags || []).map((t) => (
-                      <span
-                        key={t}
-                        className="px-1.5 py-0.5 rounded-[3px] bg-white dark:bg-zinc-800 border border-[#E2E2DC] dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 font-mono text-[10px]"
-                      >
-                        #{t}
-                      </span>
-                    ))}
                   </div>
+                  {onUpdateRelease ? (
+                    <TagInput
+                      tags={selectedRelease.tags || []}
+                      allTags={allTags}
+                      onChange={(nextTags) =>
+                        onUpdateRelease({
+                          ...selectedRelease,
+                          tags: nextTags.length > 0 ? nextTags : undefined,
+                        })
+                      }
+                      placeholder="#urgente, #requerimiento..."
+                      testIdPrefix={`sidebar-release-tags-${selectedRelease.id}`}
+                    />
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-[4px] bg-[#F4F4F1]/60 dark:bg-zinc-900/50 border border-[#E2E2DC] dark:border-zinc-800">
+                      {(selectedRelease.tags || []).map((t) => (
+                        <span
+                          key={t}
+                          className="px-1.5 py-0.5 rounded-[3px] bg-white dark:bg-zinc-800 border border-[#E2E2DC] dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 font-mono text-[10px]"
+                        >
+                          #{t}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Release Milestones */}

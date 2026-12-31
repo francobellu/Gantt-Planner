@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.43',
+    date: '31 Dic 2026 · 23:17',
+    title: 'Etiquetas editables en Inspector de Releases',
+    isLatest: true,
+    features: [
+      'Conecta TagInput y onUpdateRelease en RightSidePanel para añadir y quitar etiquetas personalizadas en releases junto al chip por defecto #release',
+    ],
+  },
+  {
     version: '1.79.42',
     date: '31 Dic 2026 · 23:14',
     title: 'Etiquetas por defecto release, proyecto y tarea',
-    isLatest: true,
     features: [
       'Asigna de forma efectiva los tags por defecto release (releases), proyecto (proyectos) y tarea (tareas) en ganttEngine, tableFilterEngine y GanttWorkspace',
       'Incluye releases vacías al filtrar por etiqueta release',

@@ -6225,6 +6225,7 @@ export function App({
             onUpdateItem={handleUpdateInline}
             onDeleteTask={handleDeleteItem}
             onUpdateProject={handleUpdateProject}
+            onUpdateRelease={handleUpdateRelease}
             onDeleteProject={handleDeleteProject}
             linkedNoteBridge={linkedNoteBridge}
             onToggleProjectLock={(proj) => {
