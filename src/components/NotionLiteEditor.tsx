@@ -2856,7 +2856,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         )}
 
         {/* Notion-Style Selection Pop-Up Menu */}
-        {bubbleCoords && !triggerState && editor && (
+        {bubbleCoords && !triggerState && !actionMenuUnit && editor && (
           <NotionSelectionPopup
             editor={editor}
             top={bubbleCoords.top}

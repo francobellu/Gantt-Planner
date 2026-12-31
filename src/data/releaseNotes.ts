@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.51',
+    date: '31 Dic 2026 · 23:53',
+    title: 'Evitar solapar la barra de formato con el menú de bloque en Notas',
+    isLatest: true,
+    features: [
+      'Oculta el menú flotante de formato (bubbleCoords) mientras el menú contextual del tirador de bloque (actionMenuUnit) está abierto en NotionLiteEditor',
+    ],
+  },
+  {
     version: '1.79.50',
     date: '31 Dic 2026 · 23:50',
     title: 'Opciones de colores más fuertes en texto y fondo de Notas',
-    isLatest: true,
     features: [
       'Añade 10 colores intensos/de alto contraste a NOTION_TEXT_COLORS y 10 fondos vivos a NOTION_BG_COLORS en NotionPopupMenus manteniendo la paleta clásica y el grid de 5 columnas',
     ],
