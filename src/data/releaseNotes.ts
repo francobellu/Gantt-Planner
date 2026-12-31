@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.44',
+    date: '31 Dic 2026 · 23:19',
+    title: 'Evitar sugerir etiquetas ya asignadas en el panel derecho',
+    isLatest: true,
+    features: [
+      'Añade excludedTags en TagInput para impedir sugerir o duplicar las etiquetas por defecto (#release, #proyecto, #tarea) y ya asignadas',
+      'Incluye releases al calcular allTags en RightSidePanel',
+    ],
+  },
+  {
     version: '1.79.43',
     date: '31 Dic 2026 · 23:17',
     title: 'Etiquetas editables en Inspector de Releases',
-    isLatest: true,
     features: [
       'Conecta TagInput y onUpdateRelease en RightSidePanel para añadir y quitar etiquetas personalizadas en releases junto al chip por defecto #release',
     ],

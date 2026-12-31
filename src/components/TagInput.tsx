@@ -34,6 +34,7 @@ export interface TagInputProps {
   readOnly?: boolean;
   testIdPrefix?: string;
   extraReadOnlyTags?: string[];
+  excludedTags?: string[];
 }
 
 export const TagInput: React.FC<TagInputProps> = ({
@@ -45,6 +46,7 @@ export const TagInput: React.FC<TagInputProps> = ({
   readOnly = false,
   testIdPrefix = 'tag-input',
   extraReadOnlyTags = [],
+  excludedTags = [],
 }) => {
   const [draft, setDraft] = useState('');
   const [isOpen, setIsOpen] = useState(false);
@@ -55,22 +57,31 @@ export const TagInput: React.FC<TagInputProps> = ({
     [tags]
   );
 
+  const blockedSet = useMemo(
+    () =>
+      new Set([
+        ...tags.map((t) => normalizeTag(t).toLowerCase()),
+        ...excludedTags.map((t) => normalizeTag(t).toLowerCase()),
+      ]),
+    [tags, excludedTags]
+  );
+
   const suggestions = useMemo(() => {
     const q = normalizeTag(draft).toLowerCase();
     return allTags
       .filter((t) => {
         const key = normalizeTag(t).toLowerCase();
-        if (normalizedSet.has(key)) return false;
+        if (blockedSet.has(key)) return false;
         if (!q) return true;
         return key.includes(q);
       })
       .slice(0, 8);
-  }, [allTags, draft, normalizedSet]);
+  }, [allTags, draft, blockedSet]);
 
   const addTag = (raw: string) => {
     const norm = normalizeTag(raw);
     if (!norm) return;
-    if (normalizedSet.has(norm.toLowerCase())) {
+    if (blockedSet.has(norm.toLowerCase())) {
       setDraft('');
       return;
     }
@@ -86,7 +97,7 @@ export const TagInput: React.FC<TagInputProps> = ({
   const cleanDraft = normalizeTag(draft);
   const canCreateNew =
     Boolean(cleanDraft) &&
-    !normalizedSet.has(cleanDraft.toLowerCase()) &&
+    !blockedSet.has(cleanDraft.toLowerCase()) &&
     !suggestions.some((s) => normalizeTag(s).toLowerCase() === cleanDraft.toLowerCase());
 
   const inheritedOnlyTags = useMemo(

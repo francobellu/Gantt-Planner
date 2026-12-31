@@ -413,7 +413,10 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
     setTaskNotes(selectedTask.notes || '');
   }, [selectedTask, projects]);
 
-  const allTags = useMemo(() => collectAllTags(projects, items), [projects, items]);
+  const allTags = useMemo(
+    () => collectAllTags(projects, items, releases),
+    [projects, items, releases]
+  );
 
   const existingTeams = useMemo(() => {
     const map = new Map<string, { name: string; color: TaskColor }>();
@@ -1668,6 +1671,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                   <TagInput
                     tags={selectedTask.tags || []}
                     allTags={allTags}
+                    excludedTags={selectedTask.type !== 'milestone' ? ['tarea'] : []}
                     onChange={(nextTags) =>
                       onUpdateItem(
                         { ...selectedTask, tags: nextTags.length > 0 ? nextTags : undefined },
@@ -2512,6 +2516,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                   <TagInput
                     tags={selectedProject.tags || []}
                     allTags={allTags}
+                    excludedTags={['proyecto']}
                     onChange={(nextTags) =>
                       onUpdateProject({
                         ...selectedProject,
@@ -2931,6 +2936,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                     <TagInput
                       tags={selectedRelease.tags || []}
                       allTags={allTags}
+                      excludedTags={['release']}
                       onChange={(nextTags) =>
                         onUpdateRelease({
                           ...selectedRelease,
