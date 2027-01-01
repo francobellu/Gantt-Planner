@@ -7426,7 +7426,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                   } ${
                     isDraggingSplit ? '' : 'transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
                   }`
-                : ''
+                : `pr-2 mr-1 ${WORKSPACE_SHELL_TOKENS.splitDividerRight}`
             }`}
           >
             <div className="relative group inline-flex items-center shrink-0">
@@ -7558,8 +7558,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             </div>
           )}
 
-          {/* Unified Gmail-style Search & Filter Bar (moves into the left WBS panel when in Notas split view) */}
-          {!showSearchInsideLeftPanel && renderSearchFilterBar()}
+          {/* The Search & Filter Bar always lives inside the left WBS panel (never jumps into the top toolbar when collapsed, matching Notas) */}
           </div>
         </div>
         ) : (

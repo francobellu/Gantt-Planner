@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.62',
+    date: '01 Ene 2027 · 01:08',
+    title: 'Mantener buscador fuera de la barra superior al colapsar',
+    isLatest: true,
+    features: [
+      'Elimino el salto del buscador a cronograma-toolbar al colapsar el panel izquierdo en Gantt y añado el divisor vertical junto al selector de vista para igualar el comportamiento de Notas',
+    ],
+  },
+  {
     version: '1.79.61',
     date: '01 Ene 2027 · 00:57',
     title: 'Corregir oclusión del menú Vista',
-    isLatest: true,
     features: [
       'Aíslo el stacking context de unified-scroll-container con z-0 para evitar que la barra de búsqueda lateral tape o recorte los menús Vista y Columnas en Tabla, Gantt y Notas',
     ],
