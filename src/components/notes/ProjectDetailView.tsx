@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
+  ChevronRight,
   Circle,
   Diamond,
   ExternalLink,
@@ -88,6 +89,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
   onOpenNoteInNotesPage,
 }) => {
   const noteLookup = useMemo(() => buildLinkedNoteLookupMap(notes), [notes]);
+  const [subtaskNotesExpanded, setSubtaskNotesExpanded] = useState<boolean>(false);
   const [hoveredSubtaskPopup, setHoveredSubtaskPopup] = useState<{
     task: ComputedGanttItem;
     code?: string;
@@ -213,6 +215,13 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
         code: resolveEntityTicketCode(task) || task.displayId || task.name,
       });
     }
+    list.sort((a, b) => {
+      const endCmp = String(a.task.endDate || '').localeCompare(String(b.task.endDate || ''));
+      if (endCmp !== 0) return endCmp;
+      const startCmp = String(a.task.startDate || '').localeCompare(String(b.task.startDate || ''));
+      if (startCmp !== 0) return startCmp;
+      return a.task.name.localeCompare(b.task.name);
+    });
     return list;
   }, [resolvedProject, projectTasks, noteLookup, mainNote]);
 
@@ -690,37 +699,60 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
             )}
           </div>
 
-          {/* 2. Subtask notes (for Project view) */}
+          {/* 2. Subtask notes (for Project view) — collapsible single column sorted by endDate ascending */}
           {resolvedProject && subtaskNotes.length > 0 && (
             <div data-testid="project-detail-subtask-notes" className="space-y-2">
-              <div className="text-[10.5px] font-mono font-semibold uppercase text-[#6B6B66] dark:text-zinc-400">
-                {`Notas de subtareas (${subtaskNotes.length})`}
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {subtaskNotes.map(({ task, note, snippet, code }) => (
-                  <button
-                    key={note.id}
-                    type="button"
-                    data-testid={`detail-subtask-note-${note.id}`}
-                    onClick={() =>
-                      onSelectEntity
-                        ? onSelectEntity({ type: 'task', id: task.id, name: task.name })
-                        : onOpenNoteInNotesPage?.(note.id)
-                    }
-                    className="p-2.5 rounded-[8px] border border-[#E2E2DC] dark:border-zinc-800 bg-white dark:bg-zinc-900/60 hover:border-indigo-300 dark:hover:border-indigo-700 text-left cursor-pointer transition space-y-1"
-                  >
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="font-mono text-[9.5px] font-bold px-1 py-0.5 rounded bg-[#F4F4F1] dark:bg-zinc-800 shrink-0">
-                        {code}
-                      </span>
-                      <span className="text-xs font-semibold truncate">{task.name}</span>
-                    </div>
-                    <p className="text-[11px] text-[#6B6B66] dark:text-zinc-400 line-clamp-2">
-                      {snippet || 'Sin contenido todavía'}
-                    </p>
-                  </button>
-                ))}
-              </div>
+              <button
+                type="button"
+                data-testid="project-detail-subtask-notes-toggle"
+                aria-expanded={subtaskNotesExpanded}
+                onClick={() => setSubtaskNotesExpanded((prev) => !prev)}
+                className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-[6px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8] dark:bg-zinc-900/60 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800/70 transition cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-1.5 text-[10.5px] font-mono font-semibold uppercase text-[#6B6B66] dark:text-zinc-300">
+                  <ChevronRight
+                    className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
+                      subtaskNotesExpanded ? 'rotate-90' : ''
+                    }`}
+                  />
+                  <span>{`Notas de subtareas (${subtaskNotes.length})`}</span>
+                </span>
+                <span className="text-[10px] font-mono text-[#8A8A84] dark:text-zinc-400">
+                  Por fecha de fin ↑
+                </span>
+              </button>
+              {subtaskNotesExpanded && (
+                <div className="flex flex-col gap-2">
+                  {subtaskNotes.map(({ task, note, snippet, code }) => (
+                    <button
+                      key={note.id}
+                      type="button"
+                      data-testid={`detail-subtask-note-${note.id}`}
+                      onClick={() =>
+                        onSelectEntity
+                          ? onSelectEntity({ type: 'task', id: task.id, name: task.name })
+                          : onOpenNoteInNotesPage?.(note.id)
+                      }
+                      className="w-full p-2.5 rounded-[8px] border border-[#E2E2DC] dark:border-zinc-800 bg-white dark:bg-zinc-900/60 hover:border-indigo-300 dark:hover:border-indigo-700 text-left cursor-pointer transition space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2 min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-mono text-[9.5px] font-bold px-1 py-0.5 rounded bg-[#F4F4F1] dark:bg-zinc-800 shrink-0">
+                            {code}
+                          </span>
+                          <span className="text-xs font-semibold truncate">{task.name}</span>
+                        </div>
+                        <span className="font-mono text-[10px] text-[#6B6B66] dark:text-zinc-400 shrink-0">
+                          {`Fin: ${task.endDate}`}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#6B6B66] dark:text-zinc-400 line-clamp-2">
+                        {snippet || 'Sin contenido todavía'}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 

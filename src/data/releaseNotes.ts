@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.80.2',
+    date: '01 Ene 2027 · 23:06',
+    title: 'Desplegable Notas de subtareas en 1 columna por fecha de fin',
+    isLatest: true,
+    features: [
+      'Convierto Notas de subtareas en ProjectDetailView en un desplegable colapsable en una única columna, ordenado cronológicamente de forma ascendente por fecha de fin (endDate)',
+    ],
+  },
+  {
     version: '1.80.1',
     date: '01 Ene 2027 · 23:04',
     title: 'Popup de notas al pasar el cursor sobre subtareas',
-    isLatest: true,
     features: [
       'Añado popup flotante con createPortal en ProjectDetailView al hacer hover sobre cualquier subtarea o hito mostrando su código, título, vista previa de notas vinculadas y fechas sin recortes',
     ],
