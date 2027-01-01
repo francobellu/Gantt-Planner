@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.80.1',
+    date: '01 Ene 2027 · 23:04',
+    title: 'Popup de notas al pasar el cursor sobre subtareas',
+    isLatest: true,
+    features: [
+      'Añado popup flotante con createPortal en ProjectDetailView al hacer hover sobre cualquier subtarea o hito mostrando su código, título, vista previa de notas vinculadas y fechas sin recortes',
+    ],
+  },
+  {
     version: '1.80.0',
     date: '01 Ene 2027 · 22:45',
     title: 'Catálogo de desarrolladores y vista Detalle proyecto',
-    isLatest: true,
     features: [
       'Añado catálogo global de desarrolladores en Ajustes y asignación múltiple en proyectos (con creación rápida inline en Inspector y Detalle)',
       'sustituyo la tercera pestaña de Planificación por ProjectDetailView mostrando desarrolladores, subtareas interactivas y notas asociadas (principal, subtareas y notas libres por etiqueta)',

@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
   Circle,
@@ -87,6 +88,18 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
   onOpenNoteInNotesPage,
 }) => {
   const noteLookup = useMemo(() => buildLinkedNoteLookupMap(notes), [notes]);
+  const [hoveredSubtaskPopup, setHoveredSubtaskPopup] = useState<{
+    task: ComputedGanttItem;
+    code?: string;
+    noteText: string;
+    top: number;
+    left: number;
+    placement: 'below' | 'above';
+  } | null>(null);
+
+  useEffect(() => {
+    setHoveredSubtaskPopup(null);
+  }, [selectedEntity?.id, selectedEntity?.type]);
 
   const resolvedProject = useMemo(() => {
     if (!selectedEntity || selectedEntity.type !== 'project') return undefined;
@@ -498,10 +511,39 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                 {projectTasks.map((task) => {
                   const isDone = (task.progress || 0) >= 100;
                   const taskCode = resolveEntityTicketCode(task) || task.displayId;
+                  const linkedTaskNote = resolveLinkedNoteForEntity(
+                    noteLookup,
+                    'task',
+                    task.id,
+                    task.linkedNoteId
+                  );
+                  const notePreview = linkedTaskNote
+                    ? extractPlainTextFromNoteHtml(linkedTaskNote.contentHtml).trim()
+                    : '';
                   return (
                     <div
                       key={task.id}
                       data-testid={`detail-subtask-row-${task.id}`}
+                      onMouseEnter={(e) => {
+                        if (typeof window === 'undefined') return;
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const popupWidth = Math.min(360, window.innerWidth - 24);
+                        const left = Math.max(12, Math.min(rect.left + 24, window.innerWidth - popupWidth - 12));
+                        const spaceBelow = window.innerHeight - rect.bottom;
+                        const placement: 'below' | 'above' = spaceBelow < 180 ? 'above' : 'below';
+                        const top = placement === 'below' ? rect.bottom + 6 : Math.max(12, rect.top - 6);
+                        setHoveredSubtaskPopup({
+                          task,
+                          code: taskCode,
+                          noteText: notePreview,
+                          top,
+                          left,
+                          placement,
+                        });
+                      }}
+                      onMouseLeave={() => {
+                        setHoveredSubtaskPopup((prev) => (prev?.task.id === task.id ? null : prev));
+                      }}
                       className="flex items-center gap-2.5 px-3 py-2 bg-white dark:bg-zinc-900/50 hover:bg-[#FAFAF8] dark:hover:bg-zinc-800/60 transition"
                     >
                       <button
@@ -729,6 +771,46 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
           </div>
         </section>
       </div>
+
+      {/* Hover popup showing the linked notes of a subtask / milestone */}
+      {hoveredSubtaskPopup &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            data-testid="detail-subtask-note-popup"
+            style={{
+              position: 'fixed',
+              top: `${hoveredSubtaskPopup.top}px`,
+              left: `${hoveredSubtaskPopup.left}px`,
+              transform:
+                hoveredSubtaskPopup.placement === 'above' ? 'translateY(-100%)' : undefined,
+              width: 'min(360px, calc(100vw - 24px))',
+              zIndex: 90,
+            }}
+            className="pointer-events-none rounded-[9px] border border-[#0C0C09]/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-2xl p-3 space-y-1.5 text-[#0C0C09] dark:text-zinc-100"
+          >
+            <div className="flex items-center gap-1.5 min-w-0">
+              {hoveredSubtaskPopup.code && (
+                <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#F4F4F1] dark:bg-zinc-800 border border-[#E2E2DC] dark:border-zinc-700 shrink-0">
+                  {hoveredSubtaskPopup.code}
+                </span>
+              )}
+              <span className="text-xs font-semibold truncate">
+                {hoveredSubtaskPopup.task.name}
+              </span>
+            </div>
+            <p className="text-[11.5px] leading-relaxed text-[#4A4A45] dark:text-zinc-300 whitespace-pre-wrap line-clamp-6">
+              {hoveredSubtaskPopup.noteText || 'Sin notas registradas todavía para esta subtarea.'}
+            </p>
+            <div className="pt-1 border-t border-[#EAEAE5] dark:border-zinc-800 flex items-center justify-between gap-2 text-[10px] font-mono text-[#6B6B66] dark:text-zinc-400">
+              <span>
+                {`${hoveredSubtaskPopup.task.startDate} → ${hoveredSubtaskPopup.task.endDate} · ${hoveredSubtaskPopup.task.duration}d`}
+              </span>
+              <span className="text-indigo-600 dark:text-indigo-400">Clic para abrir</span>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };
