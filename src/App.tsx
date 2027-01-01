@@ -6181,6 +6181,7 @@ export function App({
               return created;
             }}
             onUpdateNote={handleUpdateNoteWithEntitySync}
+            onReorderNote={freeNotes.reorderNote}
             onDuplicateNote={(id) => {
               const duplicated = freeNotes.duplicateNote(id);
               if (duplicated?.id) {

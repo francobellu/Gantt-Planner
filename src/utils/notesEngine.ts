@@ -302,6 +302,9 @@ export function sanitizeFreeNote(raw: unknown): FreeNote | null {
     folder,
     tags: finalTags,
     pinned: Boolean(obj.pinned),
+    ...(typeof obj.sortOrder === 'number' && Number.isFinite(obj.sortOrder)
+      ? { sortOrder: obj.sortOrder }
+      : {}),
     ...(linkedEntity ? { linkedEntity } : {}),
     createdAt:
       typeof obj.createdAt === 'string' && !Number.isNaN(Date.parse(obj.createdAt))
@@ -365,11 +368,62 @@ export function sortFreeNotes(notes: FreeNote[]): FreeNote[] {
   return [...notes].sort((a, b) => {
     const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
     if (pinDiff !== 0) return pinDiff;
+    const hasOrderA = typeof a.sortOrder === 'number' && Number.isFinite(a.sortOrder);
+    const hasOrderB = typeof b.sortOrder === 'number' && Number.isFinite(b.sortOrder);
+    if (hasOrderA && hasOrderB) {
+      if (a.sortOrder! !== b.sortOrder!) return a.sortOrder! - b.sortOrder!;
+    } else if (hasOrderA !== hasOrderB) {
+      return hasOrderA ? -1 : 1;
+    }
     const tA = Date.parse(a.updatedAt) || 0;
     const tB = Date.parse(b.updatedAt) || 0;
     if (tB !== tA) return tB - tA;
     return a.title.localeCompare(b.title);
   });
+}
+
+/**
+ * Reorders a note relative to a target note ('before' | 'after' | 'inside').
+ * - 'inside': reparents sourceId under targetId (nested subpage).
+ * - 'before' / 'after': moves sourceId into targetId's parent and splices it right before/after targetId,
+ *   assigning contiguous sortOrder values so the order persists across edits and reloads.
+ */
+export function reorderFreeNotesList(
+  notes: readonly FreeNote[],
+  sourceId: string,
+  targetId: string,
+  position: 'before' | 'after' | 'inside'
+): FreeNote[] {
+  if (!sourceId || !targetId || sourceId === targetId) return [...notes];
+  if (wouldCreateNoteCycle(notes, sourceId, targetId)) return [...notes];
+
+  const sourceNote = notes.find((n) => n.id === sourceId);
+  const targetNote = notes.find((n) => n.id === targetId);
+  if (!sourceNote || !targetNote) return [...notes];
+
+  if (position === 'inside') {
+    const withoutSource = notes.filter((n) => n.id !== sourceId);
+    const updatedSource: FreeNote = { ...sourceNote, parentId: targetId };
+    return sortFreeNotes([...withoutSource, updatedSource]);
+  }
+
+  const nextParentId = targetNote.parentId ?? null;
+  const currentSorted = sortFreeNotes([...notes]);
+  const nextList = currentSorted.filter((n) => n.id !== sourceId);
+  const targetIdx = nextList.findIndex((n) => n.id === targetId);
+  if (targetIdx === -1) return [...notes];
+
+  const updatedSource: FreeNote = {
+    ...sourceNote,
+    ...(nextParentId ? { parentId: nextParentId } : { parentId: null }),
+  };
+  const insertAt = position === 'after' ? targetIdx + 1 : targetIdx;
+  nextList.splice(insertAt, 0, updatedSource);
+
+  return nextList.map((n, idx) => ({
+    ...n,
+    sortOrder: idx,
+  }));
 }
 
 export function mergeImportedFreeNotes(

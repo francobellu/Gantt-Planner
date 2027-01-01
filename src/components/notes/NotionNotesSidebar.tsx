@@ -192,6 +192,7 @@ export interface NotionNotesSidebarProps {
   ) => FreeNote;
   onCreateSubpage: (parentId: string) => void;
   onReparentNote: (noteId: string, nextParentId: string | null) => void;
+  onReorderNote?: (sourceId: string, targetId: string, position: 'before' | 'after' | 'inside') => void;
   onTogglePinNote: (id: string) => void;
   onDuplicateNote: (id: string) => void;
   onDeleteNote: (note: FreeNote) => void;
@@ -290,6 +291,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   onCreateNote,
   onCreateSubpage,
   onReparentNote,
+  onReorderNote,
   onTogglePinNote,
   onDuplicateNote,
   onDeleteNote,
@@ -699,6 +701,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   } | null>(null);
   const [draggingNoteId, setDraggingNoteId] = useState<string | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | 'root' | null>(null);
+  const [dropNotePosition, setDropNotePosition] = useState<'before' | 'after' | 'inside'>('inside');
 
   const rowMenuRef = useRef<HTMLDivElement | null>(null);
   void noteTemplates;
@@ -1094,6 +1097,10 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
         ? entityColorByKey.get(`${entityLookupType}:${doc.entityId}`) || 'indigo'
         : undefined;
     const realEntityAccent = realEntityColor ? getProjectAccent(realEntityColor) : undefined;
+    const noteDragId = doc.linkedNoteId || (doc.source === 'note' ? doc.entityId : undefined);
+    const canDragCard = Boolean(onReorderNote && noteDragId && !hasChildren && doc.source === 'note');
+    const isCardDropHere = Boolean(canDragCard && dropTargetId === noteDragId && draggingNoteId !== noteDragId);
+    const cardDropPosHere = isCardDropHere ? dropNotePosition : null;
 
     return (
       <div
@@ -1102,6 +1109,50 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
         data-occurrence-card="true"
         data-search-doc-id={doc.id}
         data-testid={`universal-search-result-${doc.id}`}
+        draggable={canDragCard || undefined}
+        onDragStart={(e) => {
+          if (!canDragCard || !noteDragId) return;
+          setDraggingNoteId(noteDragId);
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', noteDragId);
+        }}
+        onDragEnd={() => {
+          if (!canDragCard) return;
+          setDraggingNoteId(null);
+          setDropTargetId(null);
+          setDropNotePosition('inside');
+        }}
+        onDragOver={(e) => {
+          if (!canDragCard || !noteDragId || !draggingNoteId || draggingNoteId === noteDragId) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          const relY = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 0.5;
+          const nextPos: 'before' | 'after' | 'inside' =
+            relY < 0.35 ? 'before' : relY > 0.65 ? 'after' : 'inside';
+          if (nextPos === 'inside' && wouldCreateNoteCycle(notes, draggingNoteId, noteDragId)) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          if (dropTargetId !== noteDragId) setDropTargetId(noteDragId);
+          if (dropNotePosition !== nextPos) setDropNotePosition(nextPos);
+        }}
+        onDragLeave={(e) => {
+          if (!canDragCard || !noteDragId) return;
+          if (!e.currentTarget.contains(e.relatedTarget as Node) && dropTargetId === noteDragId) {
+            setDropTargetId(null);
+            setDropNotePosition('inside');
+          }
+        }}
+        onDrop={(e) => {
+          if (!canDragCard || !noteDragId) return;
+          e.preventDefault();
+          const sourceId = draggingNoteId || e.dataTransfer.getData('text/plain');
+          const pos = dropNotePosition;
+          setDraggingNoteId(null);
+          setDropTargetId(null);
+          setDropNotePosition('inside');
+          if (!sourceId || sourceId === noteDragId) return;
+          if (pos === 'inside' && wouldCreateNoteCycle(notes, sourceId, noteDragId)) return;
+          onReorderNote?.(sourceId, noteDragId, pos);
+        }}
         onClick={onClick}
         onContextMenu={(e) => handleUniversalDocContextMenu(e, doc)}
         onKeyDown={(e) => {
@@ -1114,12 +1165,32 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           height: `${cardSizeCfg.rowHeightPx}px`,
           ...(indentPx > 0 ? { marginLeft: `${indentPx}px` } : {}),
         }}
-        className={`text-left px-2.5 rounded-[7px] border transition cursor-pointer flex items-center gap-1.5 min-w-0 ${cardSizeCfg.textCls} ${
-          isSelected
+        className={`relative text-left px-2.5 rounded-[7px] border transition cursor-pointer flex items-center gap-1.5 min-w-0 ${cardSizeCfg.textCls} ${
+          cardDropPosHere === 'inside'
+            ? 'ring-1 ring-indigo-500/80 bg-indigo-500/10 border-indigo-400'
+            : isSelected
             ? 'bg-white dark:bg-[#2A2A28] border-indigo-400 dark:border-indigo-600 shadow-xs'
             : 'bg-transparent border-transparent hover:bg-black/[0.04] dark:hover:bg-white/[0.05]'
         }`}
       >
+        {cardDropPosHere === 'before' && (
+          <span
+            data-testid="note-drop-indicator-before"
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-px left-1 right-1 h-[2px] rounded-full bg-indigo-500 z-20 flex items-center"
+          >
+            <span className="w-2 h-2 rounded-full bg-indigo-500 -ml-1 shrink-0" />
+          </span>
+        )}
+        {cardDropPosHere === 'after' && (
+          <span
+            data-testid="note-drop-indicator-after"
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-px left-1 right-1 h-[2px] rounded-full bg-indigo-500 z-20 flex items-center"
+          >
+            <span className="w-2 h-2 rounded-full bg-indigo-500 -ml-1 shrink-0" />
+          </span>
+        )}
         {hasChildren && onToggleExpand && (
           <button
             type="button"
@@ -1186,6 +1257,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     const hasChildren = children.length > 0;
     const isExpanded = isFiltering ? hasChildren : expandedIds.has(note.id);
     const isDropHere = dropTargetId === note.id && draggingNoteId !== note.id;
+    const dropPosHere = isDropHere ? dropNotePosition : null;
     const isMenuOpen = openRowMenu?.noteId === note.id;
 
     const matchRes = isHierarchyBooleanSearch ? searchResultByNoteId.get(note.id) : undefined;
@@ -1227,26 +1299,51 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           onDragEnd={() => {
             setDraggingNoteId(null);
             setDropTargetId(null);
+            setDropNotePosition('inside');
           }}
           onDragOver={(e) => {
             if (!draggingNoteId || draggingNoteId === note.id) return;
-            if (wouldCreateNoteCycle(notes, draggingNoteId, note.id)) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const relY = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 0.5;
+            const nextPos: 'before' | 'after' | 'inside' =
+              onReorderNote && relY < 0.28
+                ? 'before'
+                : onReorderNote && relY > 0.72
+                ? 'after'
+                : 'inside';
+            if (nextPos === 'inside' && wouldCreateNoteCycle(notes, draggingNoteId, note.id)) return;
             e.preventDefault();
             e.dataTransfer.dropEffect = 'move';
             if (dropTargetId !== note.id) setDropTargetId(note.id);
+            if (dropNotePosition !== nextPos) setDropNotePosition(nextPos);
           }}
-          onDragLeave={() => {
-            if (dropTargetId === note.id) setDropTargetId(null);
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+              if (dropTargetId === note.id) {
+                setDropTargetId(null);
+                setDropNotePosition('inside');
+              }
+            }
           }}
           onDrop={(e) => {
             e.preventDefault();
             const sourceId = draggingNoteId || e.dataTransfer.getData('text/plain');
+            const pos = dropNotePosition;
             setDraggingNoteId(null);
             setDropTargetId(null);
+            setDropNotePosition('inside');
             if (!sourceId || sourceId === note.id) return;
-            if (wouldCreateNoteCycle(notes, sourceId, note.id)) return;
-            setExpandedIds((prev) => new Set(prev).add(note.id));
-            onReparentNote(sourceId, note.id);
+            if (pos === 'inside') {
+              if (wouldCreateNoteCycle(notes, sourceId, note.id)) return;
+              setExpandedIds((prev) => new Set(prev).add(note.id));
+              if (onReorderNote) {
+                onReorderNote(sourceId, note.id, 'inside');
+              } else {
+                onReparentNote(sourceId, note.id);
+              }
+            } else if (onReorderNote) {
+              onReorderNote(sourceId, note.id, pos);
+            }
           }}
           onClick={() => {
             if (matchRes && universalSearch) {
@@ -1258,13 +1355,31 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           onContextMenu={(e) => openNoteRowContextMenu(e, note.id)}
           style={{ paddingLeft: `${6 + depth * 14}px` }}
           className={`group relative h-[30px] pr-1 flex items-center gap-1 rounded-[6px] text-[13.5px] transition-colors cursor-pointer ${
-            isDropHere
+            dropPosHere === 'inside'
               ? 'ring-1 ring-indigo-500/80 bg-indigo-500/10'
               : isActive
               ? 'bg-black/[0.065] dark:bg-[#2C2C2B] text-[#191918] dark:text-[#F2F2EF] font-medium'
               : 'text-[#55544E] dark:text-[#A5A4A0] hover:bg-black/[0.04] dark:hover:bg-white/[0.055] hover:text-[#191918] dark:hover:text-[#ECECE9]'
           }`}
         >
+          {dropPosHere === 'before' && (
+            <span
+              data-testid="note-drop-indicator-before"
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-px left-1 right-1 h-[2px] rounded-full bg-indigo-500 z-20 flex items-center"
+            >
+              <span className="w-2 h-2 rounded-full bg-indigo-500 -ml-1 shrink-0" />
+            </span>
+          )}
+          {dropPosHere === 'after' && (
+            <span
+              data-testid="note-drop-indicator-after"
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-px left-1 right-1 h-[2px] rounded-full bg-indigo-500 z-20 flex items-center"
+            >
+              <span className="w-2 h-2 rounded-full bg-indigo-500 -ml-1 shrink-0" />
+            </span>
+          )}
           {/* Disclosure chevron */}
           <button
             type="button"

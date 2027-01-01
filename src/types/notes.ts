@@ -123,6 +123,7 @@ export interface FreeNote {
   folder: string;
   tags: string[];
   pinned?: boolean;
+  sortOrder?: number;
   linkedEntity?: FreeNoteLinkedEntity;
   createdAt: string;
   updatedAt: string;

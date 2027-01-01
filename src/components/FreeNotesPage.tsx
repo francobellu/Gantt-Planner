@@ -85,6 +85,7 @@ export interface FreeNotesPageProps {
     options?: { parentId?: string | null; folder?: string; icon?: string; title?: string }
   ) => FreeNote;
   onUpdateNote: (id: string, patch: Partial<FreeNote>) => void;
+  onReorderNote?: (sourceId: string, targetId: string, position: 'before' | 'after' | 'inside') => void;
   onDuplicateNote: (id: string) => void;
   onDeleteNote: (id: string) => void;
   onRestoreNote: (note: FreeNote) => void;
@@ -142,6 +143,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   onSelectNote,
   onCreateNote,
   onUpdateNote,
+  onReorderNote,
   onDuplicateNote,
   onDeleteNote,
   onRestoreNote,
@@ -1359,6 +1361,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
           onReparentNote={(noteId, nextParentId) =>
             onUpdateNote(noteId, { parentId: nextParentId })
           }
+          onReorderNote={onReorderNote}
           onTogglePinNote={onTogglePinNote}
           onDuplicateNote={onDuplicateNote}
           onDeleteNote={handleSoftDelete}

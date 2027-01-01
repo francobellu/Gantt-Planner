@@ -10,6 +10,7 @@ import {
   createDefaultWelcomeNote,
   ensureUniqueNoteTitle,
   mergeImportedFreeNotes,
+  reorderFreeNotesList,
   resolveLinkedNoteForEntity,
   sanitizeFreeNotesList,
   sortFreeNotes,
@@ -472,6 +473,16 @@ export function useFreeNotes() {
     });
   }, [pushUndoSnapshot]);
 
+  const reorderNote = useCallback(
+    (sourceId: string, targetId: string, position: 'before' | 'after' | 'inside') => {
+      if (!sourceId || !targetId || sourceId === targetId) return;
+      pushUndoSnapshot('Reordenar nota');
+      hasLocalEditRef.current = true;
+      setNotes((prev) => reorderFreeNotesList(prev, sourceId, targetId, position));
+    },
+    [pushUndoSnapshot]
+  );
+
   const restoreNote = useCallback((note: FreeNote) => {
     hasLocalEditRef.current = true;
     setNotes((prev) => {
@@ -595,6 +606,7 @@ export function useFreeNotes() {
     ensureLinkedNote,
     bulkUpsertNotes,
     updateNote,
+    reorderNote,
     duplicateNote,
     deleteNote,
     restoreNote,
