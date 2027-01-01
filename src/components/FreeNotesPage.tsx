@@ -340,11 +340,15 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   useEffect(() => {
     if (restoredNoteRef.current) return;
     restoredNoteRef.current = true;
+    // Do not clobber an explicit activeNoteId (e.g. selected entity when navigating from Planificación)
+    if (activeNoteId && notes.some((n) => n.id === activeNoteId)) {
+      return;
+    }
     const savedId = persistedState?.activeNoteId;
     if (savedId && notes.some((n) => n.id === savedId)) {
       onSelectNote(savedId);
     }
-  }, [persistedState?.activeNoteId, notes, onSelectNote]);
+  }, [persistedState?.activeNoteId, activeNoteId, notes, onSelectNote]);
 
   useEffect(() => {
     setEditingLinkedTitle(false);

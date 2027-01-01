@@ -715,7 +715,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
           <button
             type="button"
             data-testid="sidebar-tab-changes"
-            title="Cambios (C)"
+            title="Cambios"
             aria-label="Cambios"
             onClick={() => {
               if (activeTab !== 'changes' && activeTab !== 'commits') {

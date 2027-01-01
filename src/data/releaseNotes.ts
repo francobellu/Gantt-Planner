@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.67',
+    date: '01 Ene 2027 · 21:33',
+    title: 'Selector exclusivo Planificación/Notas/Calendario y atajos P/N/C',
+    isLatest: true,
+    features: [
+      'Unifico Planificación, Notas y Calendario en un selector segmentado exclusivo',
+      'configuro atajos globales P, N y C (retirando C de Cambios)',
+      'y mantengo el elemento seleccionado de Planificación al pasar a Notas evitando que FreeNotesPage sobrescriba activeNoteId al montar',
+    ],
+  },
+  {
     version: '1.79.66',
     date: '01 Ene 2027 · 21:19',
     title: 'Generar códigos únicos TEMP-XXXXXX y sustituirlos por HDEV',
-    isLatest: true,
     features: [
       'Asigno códigos temporales únicos TEMP-XXXXXX a proyectos y tareas sin código definitivo (preservándolos en sanitizeProject/sanitizeGanttItem), sustituyo los badges P1/#P1/P1-T1 en Tabla, Gantt, Inspector y Notas, y los reemplazo automáticamente al renombrar con un código HDEV',
     ],

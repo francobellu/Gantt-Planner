@@ -14,6 +14,7 @@ import {
   Diamond,
   Download,
   Eye,
+  GanttChart,
   FileSpreadsheet,
   FileText,
   Flame,
@@ -176,6 +177,7 @@ import {
   loadFreeNoteTemplates,
   loadShowQuickNoteTemplates,
   migrateLegacyStatusCommentsToNotes,
+  resolveLinkedNoteForEntity,
   saveFreeNoteTemplates,
   saveShowQuickNoteTemplates,
   syncLinkedNoteTitlesFromPlan,
@@ -616,6 +618,26 @@ export function App({
         : 'gantt';
     if (normalized === 'notes' || normalized === 'gantt') {
       workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, { pageView: normalized });
+    }
+    if (normalized === 'notes') {
+      const sel = panelShortcutsRef.current.selectedEntity;
+      if (sel) {
+        const entityLinkedId =
+          sel.type === 'release'
+            ? releases.find((r) => r.id === sel.id)?.linkedNoteId
+            : sel.type === 'project'
+            ? projects.find((p) => p.id === sel.id)?.linkedNoteId
+            : items.find((it) => it.id === sel.id)?.linkedNoteId;
+        const linkedNote = resolveLinkedNoteForEntity(
+          linkedNotesMap,
+          sel.type,
+          sel.id,
+          entityLinkedId
+        );
+        if (linkedNote?.id) {
+          handleSelectNoteForTab(linkedNote.id);
+        }
+      }
     }
     if (normalized === currentView) return;
     setCurrentView(normalized);
@@ -2271,7 +2293,22 @@ export function App({
             '[role="dialog"]:not([data-testid="settings-modal"]):not([data-testid="contextual-help-modal"])'
           )
         ) {
-          if (keyLower === 't' && currentViewRef.current !== 'notes') {
+          if (keyLower === 'p') {
+            e.preventDefault();
+            setShowSettingsModal(false);
+            setUniversalSearchActive(false);
+            navigateToViewRef.current('gantt');
+          } else if (keyLower === 'n') {
+            e.preventDefault();
+            setShowSettingsModal(false);
+            setUniversalSearchActive(false);
+            navigateToViewRef.current('notes');
+          } else if (keyLower === 'c') {
+            e.preventDefault();
+            setShowSettingsModal(false);
+            setUniversalSearchActive(false);
+            navigateToViewRef.current('calendar');
+          } else if (keyLower === 't' && currentViewRef.current !== 'notes') {
             e.preventDefault();
             setShowSettingsModal(false);
             togglePrimaryViewRef.current();
@@ -2305,10 +2342,6 @@ export function App({
               e.preventDefault();
               setShowCommitsSidebar(true);
               setRightSidebarTab('details');
-            } else if (keyLower === 'c') {
-              e.preventDefault();
-              setShowCommitsSidebar(true);
-              setRightSidebarTab('changes');
             } else if (keyLower === 'i' || e.key === ']') {
               e.preventDefault();
               setShowCommitsSidebar((prev) => !prev);
@@ -5680,64 +5713,93 @@ export function App({
             </button>
           </div>
 
-          {/* Acceso directo a Página Unificada de Notas y Búsqueda Universal (⌘⇧F) */}
-          <button
-            type="button"
-            data-testid="header-notes-btn"
-            onClick={() => {
-              setUniversalSearchActive(false);
-              const nextPage: 'gantt' | 'notes' = currentView === 'notes' ? 'gantt' : 'notes';
-              navigateToView(nextPage);
-            }}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border text-xs font-semibold transition cursor-pointer shrink-0 ${
-              currentView === 'notes'
-                ? 'bg-[#0C0C09] border-[#0C0C09] text-white dark:bg-zinc-100 dark:border-white dark:text-[#0C0C09]'
-                : 'bg-white dark:bg-zinc-900 border-[#0C0C09]/35 dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
-            }`}
-            title={
-              currentView === 'notes'
-                ? 'Volver al Cronograma'
-                : 'Abrir Notas y Búsqueda Universal (Cmd/Ctrl+Shift+F)'
-            }
+          {/* Selector exclusivo de página: Planificación | Notas | Calendario */}
+          <div
+            data-testid="header-page-selector"
+            role="group"
+            aria-label="Selector de página"
+            className="inline-flex items-center p-0.5 rounded-[5px] border border-[#0C0C09]/25 dark:border-zinc-700 bg-white dark:bg-zinc-900 shrink-0"
           >
-            <FileText className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-            <span>Notas</span>
-          </button>
-
-          {/* Acceso directo a Página de Calendario (Fechas y Quality Gates detectados) */}
-          <button
-            type="button"
-            data-testid="header-calendar-btn"
-            onClick={() =>
-              setCurrentView((v) =>
-                v === 'calendar'
-                  ? workspaceTabs.activeTab.pageView === 'notes'
-                    ? 'notes'
-                    : 'gantt'
-                  : 'calendar'
-              )
-            }
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border text-xs font-semibold transition cursor-pointer shrink-0 ${
-              currentView === 'calendar'
-                ? 'bg-[#0C0C09] border-[#0C0C09] text-white dark:bg-zinc-100 dark:border-white dark:text-[#0C0C09]'
-                : 'bg-white dark:bg-zinc-900 border-[#0C0C09]/35 dark:border-zinc-700 text-[#0C0C09] dark:text-zinc-200 hover:bg-[#EAEAE5] dark:hover:bg-zinc-800'
-            }`}
-            title={currentView === 'calendar' ? 'Volver al Cronograma' : 'Abrir Calendario de fechas y QGs'}
-          >
-            <Calendar className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-            <span>Calendario</span>
-            {calendarEntries.length > 0 && (
-              <span
-                className={`px-1.5 py-0 rounded-full font-mono text-[10px] font-bold ${
-                  currentView === 'calendar'
-                    ? 'bg-white/20 text-white dark:bg-black/15 dark:text-[#0C0C09]'
-                    : 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+            <button
+              type="button"
+              data-testid="header-planning-btn"
+              aria-pressed={currentView === 'gantt'}
+              onClick={() => {
+                setUniversalSearchActive(false);
+                navigateToView('gantt');
+              }}
+              className={`h-7 flex items-center gap-1.5 px-2.5 rounded-[4px] text-xs font-semibold transition cursor-pointer shrink-0 ${
+                currentView === 'gantt'
+                  ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
+                  : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800/70'
+              }`}
+              title="Ir a Planificación (P)"
+            >
+              <GanttChart
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  currentView === 'gantt' ? 'text-current' : 'text-emerald-600 dark:text-emerald-400'
                 }`}
-              >
-                {calendarEntries.length}
-              </span>
-            )}
-          </button>
+              />
+              <span>Planificación</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="header-notes-btn"
+              aria-pressed={currentView === 'notes'}
+              onClick={() => {
+                setUniversalSearchActive(false);
+                navigateToView('notes');
+              }}
+              className={`h-7 flex items-center gap-1.5 px-2.5 rounded-[4px] text-xs font-semibold transition cursor-pointer shrink-0 ${
+                currentView === 'notes'
+                  ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
+                  : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800/70'
+              }`}
+              title="Abrir Notas y Búsqueda Universal (N · Cmd/Ctrl+Shift+F)"
+            >
+              <FileText
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  currentView === 'notes' ? 'text-current' : 'text-indigo-500'
+                }`}
+              />
+              <span>Notas</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="header-calendar-btn"
+              aria-pressed={currentView === 'calendar'}
+              onClick={() => {
+                setUniversalSearchActive(false);
+                setCurrentView('calendar');
+              }}
+              className={`h-7 flex items-center gap-1.5 px-2.5 rounded-[4px] text-xs font-semibold transition cursor-pointer shrink-0 ${
+                currentView === 'calendar'
+                  ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
+                  : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800/70'
+              }`}
+              title="Abrir Calendario de fechas y QGs (C)"
+            >
+              <Calendar
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  currentView === 'calendar' ? 'text-current' : 'text-sky-500'
+                }`}
+              />
+              <span>Calendario</span>
+              {calendarEntries.length > 0 && (
+                <span
+                  className={`px-1.5 py-0 rounded-full font-mono text-[10px] font-bold ${
+                    currentView === 'calendar'
+                      ? 'bg-white/20 text-white dark:bg-black/15 dark:text-[#0C0C09]'
+                      : 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                  }`}
+                >
+                  {calendarEntries.length}
+                </span>
+              )}
+            </button>
+          </div>
 
           <div className="w-px h-5 bg-[#D1D1CB] dark:bg-zinc-700 shrink-0" />
 
