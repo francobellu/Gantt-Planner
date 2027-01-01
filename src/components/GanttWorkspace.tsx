@@ -7328,16 +7328,18 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   );
 
   const showSearchInsideLeftPanel = !embeddedInNotes && (showTable || viewFormat === 'table');
+  const showSearchAboveTimeline = !embeddedInNotes && !showTable && viewFormat === 'gantt';
+  const useSidebarSearchStyle = showSearchInsideLeftPanel || showSearchAboveTimeline;
 
   const renderSearchFilterBar = () => (
     <SearchFilterBar
       testIdPrefix="table"
-      searchInputVariant={showSearchInsideLeftPanel ? 'sidebar' : undefined}
+      searchInputVariant={useSidebarSearchStyle ? 'sidebar' : undefined}
       searchPlaceholder={
-        showSearchInsideLeftPanel ? 'Buscar… "exacta", AND, OR, -excluir' : undefined
+        useSidebarSearchStyle ? 'Buscar… "exacta", AND, OR, -excluir' : undefined
       }
-      shortcutHint={showSearchInsideLeftPanel ? '/' : undefined}
-      shortcutTitle={showSearchInsideLeftPanel ? 'Enfocar búsqueda (/)' : undefined}
+      shortcutHint={useSidebarSearchStyle ? '/' : undefined}
+      shortcutTitle={useSidebarSearchStyle ? 'Enfocar búsqueda (/)' : undefined}
       searchQuery={tableSearchQuery}
       onChangeSearchQuery={setTableSearchQuery}
       excludeQuery={tableExcludeQuery}
@@ -7470,6 +7472,70 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             >
               Planificación
             </span>
+            {/* Unified 3-Way Right-Pane View Switcher (Tabla | Gantt | Notas) right beside the screen title, visible whether left panel is open or collapsed */}
+            {onChangeViewFormat && (
+              <div
+                data-testid="workspace-view-switcher"
+                className="inline-flex items-center p-0.5 rounded-[4px] border border-[#0C0C09]/25 dark:border-zinc-700 bg-white dark:bg-zinc-900 shrink-0 ml-1"
+              >
+                <button
+                  type="button"
+                  data-testid="workspace-view-btn-table"
+                  aria-label="Tabla"
+                  aria-pressed={viewFormat === 'table'}
+                  onClick={() => {
+                    onChangeViewFormat('table');
+                    if (!showTable) onToggleShowTable ? onToggleShowTable() : setInternalShowTable(true);
+                  }}
+                  className={`h-6 w-6 rounded-[3px] text-[11px] font-medium inline-flex items-center justify-center transition cursor-pointer ${
+                    viewFormat === 'table'
+                      ? 'bg-[#0C0C09] dark:bg-zinc-100 text-white dark:text-[#0C0C09] font-semibold'
+                      : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                  }`}
+                  title="Tabla completa con todas las columnas (T)"
+                >
+                  <Table2 className="w-3.5 h-3.5 shrink-0" />
+                </button>
+                <button
+                  type="button"
+                  data-testid="workspace-view-btn-gantt"
+                  aria-label="Gantt"
+                  aria-pressed={viewFormat === 'gantt'}
+                  onClick={() => {
+                    onChangeViewFormat('gantt');
+                    if (!showTable) onToggleShowTable ? onToggleShowTable() : setInternalShowTable(true);
+                  }}
+                  className={`h-6 w-6 rounded-[3px] text-[11px] font-medium inline-flex items-center justify-center transition cursor-pointer ${
+                    viewFormat === 'gantt'
+                      ? 'bg-[#0C0C09] dark:bg-zinc-100 text-white dark:text-[#0C0C09] font-semibold'
+                      : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                  }`}
+                  title="Diagrama Gantt junto al panel izquierdo (T)"
+                >
+                  <GanttChart className="w-3.5 h-3.5 shrink-0" />
+                </button>
+                {renderSelectedEntityNotesPane && (
+                  <button
+                    type="button"
+                    data-testid="workspace-view-btn-notes"
+                    aria-label="Notas"
+                    aria-pressed={viewFormat === 'notes'}
+                    onClick={() => {
+                      onChangeViewFormat('notes');
+                      if (!showTable) onToggleShowTable ? onToggleShowTable() : setInternalShowTable(true);
+                    }}
+                    className={`h-6 w-6 rounded-[3px] text-[11px] font-medium inline-flex items-center justify-center transition cursor-pointer ${
+                      viewFormat === 'notes'
+                        ? 'bg-[#0C0C09] dark:bg-zinc-100 text-white dark:text-[#0C0C09] font-semibold'
+                        : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
+                    }`}
+                    title="Notas asociadas al elemento seleccionado"
+                  >
+                    <FileText className="w-3.5 h-3.5 shrink-0" />
+                  </button>
+                )}
+              </div>
+            )}
             {onOpenNewProjectWizard && (
               <button
                 type="button"
@@ -7492,73 +7558,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                 : ''
             }`}
           >
-
-          {/* Unified 3-Way Right-Pane View Switcher (Tabla | Gantt | Notas) on the SAME Left Panel */}
-          {onChangeViewFormat && (
-            <div
-              data-testid="workspace-view-switcher"
-              className="inline-flex items-center p-0.5 rounded-[4px] border border-[#0C0C09]/25 dark:border-zinc-700 bg-white dark:bg-zinc-900 shrink-0"
-            >
-              <button
-                type="button"
-                data-testid="workspace-view-btn-table"
-                aria-pressed={viewFormat === 'table'}
-                onClick={() => {
-                  onChangeViewFormat('table');
-                  if (!showTable) onToggleShowTable ? onToggleShowTable() : setInternalShowTable(true);
-                }}
-                className={`h-6 px-2 rounded-[3px] text-[11px] font-medium inline-flex items-center gap-1 transition cursor-pointer ${
-                  viewFormat === 'table'
-                    ? 'bg-[#0C0C09] dark:bg-zinc-100 text-white dark:text-[#0C0C09] font-semibold'
-                    : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
-                }`}
-                title="Tabla completa con todas las columnas (T)"
-              >
-                <Table2 className="w-3 h-3 shrink-0" />
-                <span className="hidden md:inline">Tabla</span>
-              </button>
-              <button
-                type="button"
-                data-testid="workspace-view-btn-gantt"
-                aria-pressed={viewFormat === 'gantt'}
-                onClick={() => {
-                  onChangeViewFormat('gantt');
-                  if (!showTable) onToggleShowTable ? onToggleShowTable() : setInternalShowTable(true);
-                }}
-                className={`h-6 px-2 rounded-[3px] text-[11px] font-medium inline-flex items-center gap-1 transition cursor-pointer ${
-                  viewFormat === 'gantt'
-                    ? 'bg-[#0C0C09] dark:bg-zinc-100 text-white dark:text-[#0C0C09] font-semibold'
-                    : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
-                }`}
-                title="Diagrama Gantt junto al panel izquierdo (T)"
-              >
-                <GanttChart className="w-3 h-3 shrink-0" />
-                <span className="hidden md:inline">Gantt</span>
-              </button>
-              {renderSelectedEntityNotesPane && (
-                <button
-                  type="button"
-                  data-testid="workspace-view-btn-notes"
-                  aria-pressed={viewFormat === 'notes'}
-                  onClick={() => {
-                    onChangeViewFormat('notes');
-                    if (!showTable) onToggleShowTable ? onToggleShowTable() : setInternalShowTable(true);
-                  }}
-                  className={`h-6 px-2 rounded-[3px] text-[11px] font-medium inline-flex items-center gap-1 transition cursor-pointer ${
-                    viewFormat === 'notes'
-                      ? 'bg-[#0C0C09] dark:bg-zinc-100 text-white dark:text-[#0C0C09] font-semibold'
-                      : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
-                  }`}
-                  title="Notas asociadas al elemento seleccionado"
-                >
-                  <FileText className="w-3 h-3 shrink-0" />
-                  <span className="hidden md:inline">Notas</span>
-                </button>
-              )}
-            </div>
-          )}
-
-          {/* The Search & Filter Bar always lives inside the left WBS panel (never jumps into the top toolbar when collapsed, matching Notas) */}
+          {/* The Search & Filter Bar always lives inside the left WBS panel (or full-width right above Gantt when left panel is collapsed) */}
           </div>
         </div>
         ) : (
@@ -8205,6 +8205,26 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Persistent search row when left panel is collapsed in Gantt view (keeps exact h-[71px] height and zero jump) */}
+      {showSearchAboveTimeline && (
+        <div
+          data-testid="wbs-sidebar-search-bar"
+          className="relative z-0 px-2.5 pt-2 pb-1.5 bg-[#F7F7F5] dark:bg-[#202020] border-b border-[#EAEAE5] dark:border-white/[0.06] shrink-0 h-[71px] flex flex-col justify-center"
+        >
+          {renderSearchFilterBar()}
+          <div className="mt-1.5 flex items-center justify-between gap-2 px-0.5 text-[10.5px] font-mono text-[#8A8A84] dark:text-zinc-500">
+            <span className="truncate">
+              {tableSearchQuery.trim()
+                ? `${displayRows.length} elems.`
+                : '↑↓ navegar · Enter editar'}
+            </span>
+            {!tableSearchQuery.trim() && (
+              <span className="shrink-0">{displayRows.length} elems.</span>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Main Synchronized Single-Vertical-Scroll Split View */}
       <div

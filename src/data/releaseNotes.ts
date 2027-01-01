@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.64',
+    date: '01 Ene 2027 · 01:23',
+    title: 'Buscador persistente en Gantt y botonera en panel izquierdo',
+    isLatest: true,
+    features: [
+      'Mantengo la barra de búsqueda visible a todo ancho sobre el cronograma al colapsar el panel izquierdo en Gantt (sin salto vertical) y muevo la botonera compacta Tabla/Gantt/Notas junto a Planificación en todas las vistas',
+    ],
+  },
+  {
     version: '1.79.63',
     date: '01 Ene 2027 · 01:15',
     title: 'Evitar recorte del panel Búsqueda avanzada y filtros',
-    isLatest: true,
     features: [
       'Renderizo el panel de búsqueda avanzada y filtros mediante createPortal en document.body con position fixed para que nunca se recorte por el overflow ni por la altura del panel lateral izquierdo',
     ],
