@@ -10,10 +10,22 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.80.6',
+    date: '02 Ene 2027 · 00:28',
+    title: 'Corregir OR con #tags, ancho del desplegable y contadores en Notas',
+    isLatest: true,
+    features: [
+      'Evita que los chips en modo Y bloqueen expresiones booleanas explícitas (#testTagX OR #testTagY) en Notas',
+      'splitQueryHashtags ahora infiere queryTagMode=or y limpia operadores OR/AND colgantes en Planificación',
+      'ajusta el desplegable # con ResizeObserver al ancho exacto del input (0px de desborde)',
+      'unifica la franja de tags de Notas sobre selectedNotesTags, elimina el badge AND/OR duplicado y hace que el contador de coincidencias sume solo resultados visibles',
+      'no cuenta chips visibles en el badge del botón de filtros',
+    ],
+  },
+  {
     version: '1.80.5',
     date: '02 Ene 2027 · 00:17',
     title: 'Autocompletado #tag unificado y chips multietiqueta Y/O en buscadores',
-    isLatest: true,
     features: [
       'Añade autocompletado portaleado al escribir # en SearchFilterBar (compartido en Planificación y Notas) con badges de origen (Sistema/Estructurada/Inline), conteo de usos y navegación por teclado (↑↓, Enter/Tab, Esc)',
       'convierte la sugerencia elegida en chips exactos con conmutador Y (AND) / O (OR) cuando hay 2+ etiquetas',

@@ -64,6 +64,7 @@ import { PROJECT_COLORS, type ProjectAlertLevel, type TaskColor } from '../../ty
 import { getProjectAccent, PROJECT_ACCENT_COLORS } from '../../utils/themeTokens';
 import { WORKSPACE_SHELL_TOKENS } from '../../utils/workspaceShellTokens';
 import {
+  extractQueryHashtagKeys,
   getEffectiveNoteTags,
   matchesTagFilters,
   extractInlineHashtagsFromHtml,
@@ -991,6 +992,17 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     quickTab === 'pinned' ||
     activeStructuredFiltersCount > 0;
 
+  const queryHashtagKeys = useMemo(
+    () => extractQueryHashtagKeys(searchQuery),
+    [searchQuery]
+  );
+  // Only apply chip-level tag filtering for tags NOT already explicitly governed by `searchQuery`
+  // (e.g. when the user writes `#testTagX OR #testTagY`, do not let default `Y` chips hide OR matches).
+  const effectiveNotesTagChips = useMemo(
+    () => selectedNotesTags.filter((t) => !queryHashtagKeys.has(t.trim().replace(/^#+/, '').toLowerCase())),
+    [selectedNotesTags, queryHashtagKeys]
+  );
+
   const displayedNotes = useMemo(() => {
     const base = isHierarchyBooleanSearch
       ? notes.filter((n) => {
@@ -1002,9 +1014,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
       : quickTab === 'pinned'
       ? filteredNotes.filter((n) => Boolean(n.pinned))
       : filteredNotes;
-    if (selectedNotesTags.length === 0) return base;
+    if (effectiveNotesTagChips.length === 0) return base;
     return base.filter((n) =>
-      matchesTagFilters(getEffectiveNoteTags(n), selectedNotesTags, notesTagMatchMode)
+      matchesTagFilters(getEffectiveNoteTags(n), effectiveNotesTagChips, notesTagMatchMode)
     );
   }, [
     isHierarchyBooleanSearch,
@@ -1013,7 +1025,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     filteredNotes,
     quickTab,
     selectedFolder,
-    selectedNotesTags,
+    effectiveNotesTagChips,
     notesTagMatchMode,
   ]);
 
@@ -1153,17 +1165,17 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
             }
             return false;
           });
-    if (selectedNotesTags.length === 0) return base;
+    if (effectiveNotesTagChips.length === 0) return base;
     const noteById = new Map(notes.map((n) => [n.id, n]));
     return base.filter((res) => {
       const linkedNote = res.doc.linkedNoteId ? noteById.get(res.doc.linkedNoteId) : undefined;
-      return matchesTagFilters(getEffectiveNoteTags(linkedNote), selectedNotesTags, notesTagMatchMode);
+      return matchesTagFilters(getEffectiveNoteTags(linkedNote), effectiveNotesTagChips, notesTagMatchMode);
     });
   }, [
     universalSearch,
     noCategoriesActive,
     activeStructuredFiltersCount,
-    selectedNotesTags,
+    effectiveNotesTagChips,
     notesTagMatchMode,
     notes,
     filterType,
@@ -2320,26 +2332,30 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
             }}
           />
 
-          {/* Active boolean syntax hints + summary count when searching or in Lista mode */}
-          {(showingFlatList || trimmedQuery.length > 0) && universalSearch && (
-            <div className="flex items-center justify-between gap-1 px-0.5 text-[10px] text-[#787774] dark:text-[#969590]">
-              <BooleanSyntaxBadges
-                parsed={universalSearch.parsed}
-                trimmedQuery={trimmedQuery}
-                emptyHint="↑↓ navegar · Enter editar · F3 coinc."
-              />
-              <span
-                data-testid="universal-search-summary-count"
-                className="font-mono shrink-0"
-              >
-                {filteredUniversalResults.length}{' '}
-                {filteredUniversalResults.length === 1 ? 'elem.' : 'elems.'}
-                {trimmedQuery && universalSearch.totalOccurrences > 0
-                  ? ` · ${universalSearch.totalOccurrences} coinc.`
-                  : ''}
-              </span>
-            </div>
-          )}
+          {/* Active summary count (avoid duplicating AND/OR badges already rendered inside BooleanSearchInput) */}
+          {(showingFlatList || trimmedQuery.length > 0) && universalSearch && (() => {
+            const visibleOccurrences = filteredUniversalResults.reduce(
+              (sum, r) => sum + r.matchCount,
+              0
+            );
+            return (
+              <div className="flex items-center justify-between gap-1 px-0.5 text-[10px] text-[#787774] dark:text-[#969590]">
+                <span className="truncate">
+                  {!trimmedQuery ? '↑↓ navegar · Enter editar · F3 coinc.' : ''}
+                </span>
+                <span
+                  data-testid="universal-search-summary-count"
+                  className="font-mono shrink-0"
+                >
+                  {filteredUniversalResults.length}{' '}
+                  {filteredUniversalResults.length === 1 ? 'elem.' : 'elems.'}
+                  {trimmedQuery && visibleOccurrences > 0
+                    ? ` · ${visibleOccurrences} coinc.`
+                    : ''}
+                </span>
+              </div>
+            );
+          })()}
         </div>
 
         {/* 2-Mode Organization Toggle: Jerarquía (Árbol) vs Lista (Plana NV) */}
@@ -2527,25 +2543,35 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           <>
         {/* Direct Always-Visible Prioritized Multi-Select Tags Strip (writes #tags directly into searchQuery) */}
         {!isSyncedWithTimeline && !isPlanningHierarchyActive && (() => {
-          const activeSearchTags = new Set(
-            Array.from(searchQuery.matchAll(/#([^\s#]+)/g)).map((m) => m[1].toLowerCase())
+          const activeChipTags = new Set(
+            selectedNotesTags.map((t) => t.trim().replace(/^#+/, '').toLowerCase())
           );
+          const activeSearchTags = new Set([
+            ...Array.from(queryHashtagKeys),
+            ...activeChipTags,
+          ]);
           const toggleTagInSearch = (tag: string) => {
+            const lower = tag.toLowerCase();
             const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const re = new RegExp(`(^|\\s)#${escaped}(?=\\s|$)`, 'gi');
-            if (re.test(searchQuery)) {
+            if (activeChipTags.has(lower)) {
+              setSelectedNotesTags((prev) =>
+                prev.filter((t) => t.trim().replace(/^#+/, '').toLowerCase() !== lower)
+              );
+            } else if (re.test(searchQuery)) {
               const cleaned = searchQuery
                 .replace(re, ' ')
                 .replace(/\s{2,}/g, ' ')
                 .trim();
               onChangeSearchQuery(cleaned);
             } else {
-              const base = searchQuery.trim();
-              onChangeSearchQuery(base ? `${base} #${tag}` : `#${tag}`);
+              // Single source of truth: toggle tag chip in selectedNotesTags
+              setSelectedNotesTags((prev) => [...prev, tag]);
             }
             if (selectedFolder !== 'all') onChangeSelectedFolder('all');
           };
           const clearAllSearchTags = () => {
+            setSelectedNotesTags([]);
             const cleaned = searchQuery
               .replace(/(^|\s)#[^\s#]+/g, ' ')
               .replace(/\s{2,}/g, ' ')

@@ -299,14 +299,17 @@ export function transformInlineTagInHtml(
 }
 
 /**
- * Splits a search query into exact #tag tokens (outside double quotes) and the remaining free-text query.
- * Example: `#proyecto #iOS login` -> `{ tagTokens: ['proyecto', 'iOS'], textQuery: 'login' }`
+ * Splits a search query into exact #tag tokens (outside double quotes), the remaining free-text query,
+ * and an inferred tag match mode (`'or'` when #tag tokens are joined with boolean OR and no AND).
+ * Example: `#testTagX OR #testTagY` -> `{ tagTokens: ['testTagX', 'testTagY'], textQuery: '', queryTagMode: 'or' }`
+ * Example: `#proyecto #iOS login` -> `{ tagTokens: ['proyecto', 'iOS'], textQuery: 'login', queryTagMode: 'and' }`
  */
 export function splitQueryHashtags(rawQuery?: string | null): {
   tagTokens: string[];
   textQuery: string;
+  queryTagMode: 'and' | 'or';
 } {
-  if (!rawQuery) return { tagTokens: [], textQuery: '' };
+  if (!rawQuery) return { tagTokens: [], textQuery: '', queryTagMode: 'and' };
   const tagMap = new Map<string, string>();
   let inQuotes = false;
   let out = '';
@@ -332,7 +335,7 @@ export function splitQueryHashtags(rawQuery?: string | null): {
           tagMap.set(key, label);
         }
         i += 1 + label.length;
-        // Avoid leaving double spaces
+        // Keep a single separator space
         if (s[i] === ' ' && out.endsWith(' ')) {
           i += 1;
         }
@@ -342,10 +345,39 @@ export function splitQueryHashtags(rawQuery?: string | null): {
     out += ch;
     i += 1;
   }
+
+  const tagTokens = Array.from(tagMap.values());
+  let textQuery = out.replace(/\s{2,}/g, ' ').trim();
+  let queryTagMode: 'and' | 'or' = 'and';
+
+  if (tagTokens.length > 0) {
+    const strippedUpper = textQuery.replace(/\([^)]*\)/g, ' ');
+    const hasOr = /\bOR\b/i.test(strippedUpper);
+    const hasAnd = /\bAND\b/i.test(strippedUpper);
+    if (tagTokens.length >= 2 && hasOr && !hasAnd) {
+      queryTagMode = 'or';
+    }
+    // Remove dangling boolean operators left behind after stripping #tag tokens
+    textQuery = textQuery
+      .replace(/^(?:\s*\b(?:AND|OR)\b\s*)+/i, '')
+      .replace(/(?:\s*\b(?:AND|OR)\b\s*)+$/i, '')
+      .replace(/\s*\b(?:OR|AND)\b\s*(?=\b(?:OR|AND)\b)/gi, ' ')
+      .replace(/\(\s*\)/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
   return {
-    tagTokens: Array.from(tagMap.values()),
-    textQuery: out.replace(/\s{2,}/g, ' ').trim(),
+    tagTokens,
+    textQuery,
+    queryTagMode,
   };
+}
+
+/** Returns lowercase keys of standalone #tag tokens present in a query outside quotes. */
+export function extractQueryHashtagKeys(rawQuery?: string | null): Set<string> {
+  const { tagTokens } = splitQueryHashtags(rawQuery);
+  return new Set(tagTokens.map((t) => t.toLowerCase()));
 }
 
 /**

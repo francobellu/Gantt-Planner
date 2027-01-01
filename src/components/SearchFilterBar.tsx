@@ -337,26 +337,51 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
       return;
     }
     const updateTagMenuPos = () => {
-      const rect = panelContainerRef.current?.getBoundingClientRect();
+      const targetEl =
+        panelContainerRef.current?.querySelector<HTMLElement>(
+          '[data-testid="boolean-search-input-container"]'
+        ) || panelContainerRef.current;
+      const rect = targetEl?.getBoundingClientRect();
       if (!rect) return;
+      const width = Math.max(160, Math.min(Math.round(rect.width), window.innerWidth - 16));
       setTagMenuPos({
-        top: rect.bottom + 4,
-        left: Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 220) - 8)),
-        width: Math.max(rect.width, 220),
+        top: Math.round(rect.bottom + 4),
+        left: Math.max(8, Math.min(Math.round(rect.left), window.innerWidth - width - 8)),
+        width,
       });
     };
     updateTagMenuPos();
+    const targetEl =
+      panelContainerRef.current?.querySelector<HTMLElement>(
+        '[data-testid="boolean-search-input-container"]'
+      ) || panelContainerRef.current;
+    const ro =
+      typeof ResizeObserver !== 'undefined' && targetEl
+        ? new ResizeObserver(() => updateTagMenuPos())
+        : null;
+    if (ro && targetEl) ro.observe(targetEl);
     window.addEventListener('resize', updateTagMenuPos);
     window.addEventListener('scroll', updateTagMenuPos, true);
     return () => {
+      ro?.disconnect();
       window.removeEventListener('resize', updateTagMenuPos);
       window.removeEventListener('scroll', updateTagMenuPos, true);
     };
-  }, [tagMenuOpen]);
+  }, [tagMenuOpen, searchQuery]);
 
   const applyTagChipSuggestion = (tag: string) => {
     const clean = tag.trim().replace(/^#+/, '');
     if (!clean) return;
+    // If the user is writing a boolean expression (e.g. `#a OR #b`), complete the hashtag in-place
+    // instead of ripping half the boolean expression out into a separate chip.
+    const hasBooleanExpr = /\b(OR|AND|NOT)\b|[()]/i.test(searchQuery);
+    if (hasBooleanExpr) {
+      const next = searchQuery.replace(/(^|\s)#[A-Za-zÀ-ÿ0-9_-]*$/, `$1#${clean}`);
+      onChangeSearchQuery(next);
+      setTagMenuDismissedQuery(next);
+      inputRef?.current?.focus();
+      return;
+    }
     const strippedQuery = searchQuery
       .replace(/(^|\s)#[A-Za-zÀ-ÿ0-9_-]*$/, '$1')
       .replace(/\s{2,}/g, ' ')
@@ -468,11 +493,11 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
   if (selectedRelease !== 'all') activeCriteriaCount += 1;
   if (selectedTeam && selectedTeam !== 'all') activeCriteriaCount += 1;
   if (selectedTag && selectedTag !== 'all') activeCriteriaCount += 1;
-  if (selectedTags.length > 0) activeCriteriaCount += selectedTags.length;
   if (showSubtasksToggle && showSubtasksOnFilter) activeCriteriaCount += 1;
   if (showParentsToggle && !showParentsReadOnly && !showParentsOnFilter) activeCriteriaCount += 1;
 
-  const hasActiveFilters = Boolean(searchQuery.trim()) || activeCriteriaCount > 0;
+  const hasActiveFilters =
+    Boolean(searchQuery.trim()) || activeCriteriaCount > 0 || selectedTags.length > 0;
 
   const applyFilter = (f: StoredSavedFilter) => {
     if (onSelectExternalSavedFilter) {

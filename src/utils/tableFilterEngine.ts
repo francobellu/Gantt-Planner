@@ -317,13 +317,23 @@ export function evaluateTableHierarchyFilter(
   });
 
   const rawQuery = criteria.searchQuery.trim();
-  const { tagTokens: queryTagTokens, textQuery: query } = splitQueryHashtags(rawQuery);
+  const {
+    tagTokens: queryTagTokens,
+    textQuery: query,
+    queryTagMode,
+  } = splitQueryHashtags(rawQuery);
   const effectiveTags = mergeTagsPreservingCase(
     criteria.tag && criteria.tag !== 'all' ? [criteria.tag] : undefined,
     criteria.tags,
     queryTagTokens
   );
-  const tagMatchMode: 'and' | 'or' = criteria.tagMatchMode === 'or' ? 'or' : 'and';
+  const hasExplicitChips = Boolean(criteria.tags && criteria.tags.length > 0);
+  const tagMatchMode: 'and' | 'or' =
+    queryTagTokens.length >= 2 && queryTagMode === 'or' && !hasExplicitChips
+      ? 'or'
+      : criteria.tagMatchMode === 'or'
+      ? 'or'
+      : 'and';
   const excludeQ = criteria.excludeQuery.trim();
 
   const hasActiveFilters =
