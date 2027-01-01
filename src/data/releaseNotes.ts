@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.80.8',
+    date: '02 Ene 2027 · 00:51',
+    title: 'Añadir chevron desplegable a Privadas y quitar desplegable vacío en notas hoja',
+    isLatest: true,
+    features: [
+      'Iguala la cabecera Privadas de Notas con Fijadas añadiendo el icono ChevronRight rotativo, contador de elementos y botón + al pasar el cursor',
+      'elimina el chevron desplegable y la fila Añadir subpágina en notas sin subpáginas (usando espaciador fijo de 18px para mantener los iconos alineados a 0px)',
+    ],
+  },
+  {
     version: '1.80.7',
     date: '02 Ene 2027 · 00:45',
     title: 'Unificar navegación jerárquica de Notas y Planificación y alinear iconos',
-    isLatest: true,
     features: [
       'Extiende useTableKeyboardNavigation.ts como motor único compartido entre Planificación y Notas (soporte de depth arbitrario, section/note, findParentNavIndex, isExpandableNavRow, hasVisibleChildAtNext, getRowsSnapshot y onActivate)',
       'elimina los dos listeners de teclado duplicados y conflictivos en NotionNotesSidebar.tsx (-115 líneas netas)',

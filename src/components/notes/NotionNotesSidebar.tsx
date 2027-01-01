@@ -1491,28 +1491,28 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
               <span className="w-2 h-2 rounded-full bg-indigo-500 -ml-1 shrink-0" />
             </span>
           )}
-          {/* Disclosure chevron */}
-          <button
-            type="button"
-            aria-label={isExpanded ? 'Contraer subpáginas' : 'Expandir subpáginas'}
-            data-collapsed={isExpanded ? 'false' : 'true'}
-            data-testid={`note-toggle-children-${note.id}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              toggleExpanded(note.id);
-            }}
-            className={`w-[18px] h-[18px] rounded-[4px] flex items-center justify-center shrink-0 hover:bg-black/[0.07] dark:hover:bg-white/[0.08] transition-opacity cursor-pointer ${
-              noteHasChildren
-                ? 'opacity-75'
-                : 'opacity-0 group-hover:opacity-55'
-            }`}
-          >
-            {isExpanded ? (
-              <ChevronDown className="w-3 h-3" />
-            ) : (
-              <ChevronRight className="w-3 h-3" />
-            )}
-          </button>
+          {/* Disclosure chevron (shown only for notes that have subpages; fixed 18px spacer preserves icon alignment) */}
+          {noteHasChildren ? (
+            <button
+              type="button"
+              aria-label={isExpanded ? 'Contraer subpáginas' : 'Expandir subpáginas'}
+              data-collapsed={isExpanded ? 'false' : 'true'}
+              data-testid={`note-toggle-children-${note.id}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleExpanded(note.id);
+              }}
+              className="w-[18px] h-[18px] rounded-[4px] flex items-center justify-center shrink-0 hover:bg-black/[0.07] dark:hover:bg-white/[0.08] opacity-75 transition-opacity cursor-pointer"
+            >
+              {isExpanded ? (
+                <ChevronDown className="w-3 h-3" />
+              ) : (
+                <ChevronRight className="w-3 h-3" />
+              )}
+            </button>
+          ) : (
+            <span className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+          )}
 
           {/* Notion-style page icon (fixed 16x16 slot for pixel-exact column alignment) + unified NOTA badge */}
           {note.icon && note.icon !== '📄' ? (
@@ -1604,22 +1604,11 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           </div>
         </div>
 
-        {/* Children / Empty expansion hint */}
+        {/* Children */}
         {isExpanded && hasChildren && (
           <div className="mt-0.5 space-y-0.5">
             {children.map((child) => renderTreeRow(child))}
           </div>
-        )}
-        {isExpanded && !hasChildren && !isFiltering && (
-          <button
-            type="button"
-            onClick={() => onCreateSubpage(note.id)}
-            style={{ paddingLeft: `${28 + depth * 14}px` }}
-            className="w-full h-[26px] pr-2 flex items-center gap-1.5 text-[12px] text-[#9A9A94] dark:text-[#6B6B68] hover:text-[#55544E] dark:hover:text-[#A5A4A0] hover:bg-black/[0.03] dark:hover:bg-white/[0.03] rounded-[5px] transition cursor-pointer"
-          >
-            <Plus className="w-3 h-3 opacity-70" />
-            <span className="truncate">Añadir subpágina</span>
-          </button>
         )}
       </div>
     );
@@ -4118,7 +4107,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                       setDropTargetId(null);
                       if (sourceId) onReparentNote(sourceId, null);
                     }}
-                    className={`group px-2 py-1 rounded-[5px] flex items-center justify-between transition ${
+                    className={`group px-1.5 py-1 rounded-[5px] flex items-center justify-between gap-1 hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition ${
                       dropTargetId === 'root' ? 'ring-1 ring-indigo-500/80 bg-indigo-500/10' : ''
                     }`}
                   >
@@ -4132,9 +4121,24 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                       data-notes-nav-has-children="true"
                       aria-expanded={pagesExpanded || isFiltering}
                       onClick={() => setPagesExpanded((v) => !v)}
-                      className="flex-1 text-left text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78] hover:text-[#37352F] dark:hover:text-[#C8C8C3] cursor-pointer rounded-[5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/70"
+                      title={
+                        pagesExpanded || isFiltering
+                          ? 'Contraer notas privadas'
+                          : 'Desplegar notas privadas'
+                      }
+                      className="flex-1 min-w-0 flex items-center justify-between text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78] hover:text-[#37352F] dark:hover:text-[#C8C8C3] cursor-pointer rounded-[5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/70"
                     >
-                      {isFiltering ? 'Resultados' : 'Privadas'}
+                      <span className="inline-flex items-center gap-1 min-w-0">
+                        <ChevronRight
+                          className={`w-3 h-3 shrink-0 transition-transform duration-150 ${
+                            pagesExpanded || isFiltering ? 'rotate-90' : ''
+                          }`}
+                        />
+                        <span className="truncate">{isFiltering ? 'Resultados' : 'Privadas'}</span>
+                      </span>
+                      <span className="text-[10px] opacity-70 group-hover:hidden">
+                        {noteTree.length}
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -4143,7 +4147,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                           folder: selectedFolder !== 'all' ? selectedFolder : 'General',
                         })
                       }
-                      className="opacity-0 group-hover:opacity-100 w-4 h-4 rounded-[4px] flex items-center justify-center text-[#8A8A84] hover:text-[#191918] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition cursor-pointer"
+                      className="hidden group-hover:flex w-4 h-4 rounded-[4px] items-center justify-center text-[#8A8A84] hover:text-[#191918] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition cursor-pointer shrink-0"
                       title="Nueva página en Privadas"
                     >
                       <Plus className="w-3 h-3" />
