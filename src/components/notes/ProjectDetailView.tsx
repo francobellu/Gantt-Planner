@@ -1,0 +1,734 @@
+import React, { useEffect, useMemo } from 'react';
+import {
+  CheckCircle2,
+  Circle,
+  Diamond,
+  ExternalLink,
+  FileText,
+  FolderKanban,
+  GanttChart,
+  Plus,
+  Rocket,
+  Table2,
+  Tag,
+  Users,
+} from 'lucide-react';
+import type { ComputedGanttItem, Developer, GanttProject, Release } from '../../types/gantt';
+import type {
+  FreeNote,
+  FreeNoteLinkedEntityType,
+  FreeNoteMentionCandidate,
+  FreeNoteMentionEntityType,
+} from '../../types/notes';
+import {
+  buildLinkedNoteLookupMap,
+  extractPlainTextFromNoteHtml,
+  resolveLinkedNoteForEntity,
+} from '../../utils/notesEngine';
+import { resolveElementUrl, resolveEntityTicketCode } from '../../utils/ganttEngine';
+import { DeveloperMultiSelect } from '../DeveloperMultiSelect';
+import { NotionLiteEditor } from '../NotionLiteEditor';
+
+export interface ProjectDetailViewProps {
+  selectedEntity: { type: FreeNoteLinkedEntityType; id: string; name?: string } | null;
+  releases: Release[];
+  projects: GanttProject[];
+  items: ComputedGanttItem[];
+  notes: FreeNote[];
+  developers: Developer[];
+  mentionCandidates: FreeNoteMentionCandidate[];
+  liveEntityIds: Set<string>;
+  onUpdateProject: (proj: GanttProject) => void;
+  onUpdateItems: (nextItems: ComputedGanttItem[]) => void;
+  onCreateDeveloper?: (input: { name: string; role?: string; team?: string; email?: string }) => Developer | null;
+  onCreateTaskInProject?: (projectId: string) => void;
+  onUpdateNote: (id: string, patch: Partial<FreeNote>) => void;
+  onEnsureLinkedNote: (target: {
+    entityType: FreeNoteLinkedEntityType;
+    entityId: string;
+    title: string;
+    code?: string;
+  }) => FreeNote;
+  onClickMention: (mention: {
+    id: string;
+    entityType: FreeNoteMentionEntityType;
+    label: string;
+  }) => void;
+  onSelectEntity?: (target: { type: FreeNoteLinkedEntityType; id: string; name: string }) => void;
+  onSwitchViewFormat?: (format: 'gantt' | 'table') => void;
+  onOpenNoteInNotesPage?: (noteId: string) => void;
+}
+
+function normalizeTagKey(raw: string): string {
+  return String(raw || '')
+    .trim()
+    .replace(/^#+/, '')
+    .toLowerCase();
+}
+
+export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
+  selectedEntity,
+  releases,
+  projects,
+  items,
+  notes,
+  developers,
+  mentionCandidates,
+  liveEntityIds,
+  onUpdateProject,
+  onUpdateItems,
+  onCreateDeveloper,
+  onCreateTaskInProject,
+  onUpdateNote,
+  onEnsureLinkedNote,
+  onClickMention,
+  onSelectEntity,
+  onSwitchViewFormat,
+  onOpenNoteInNotesPage,
+}) => {
+  const noteLookup = useMemo(() => buildLinkedNoteLookupMap(notes), [notes]);
+
+  const resolvedProject = useMemo(() => {
+    if (!selectedEntity || selectedEntity.type !== 'project') return undefined;
+    return projects.find((p) => p.id === selectedEntity.id);
+  }, [selectedEntity, projects]);
+
+  const resolvedRelease = useMemo(() => {
+    if (!selectedEntity) return undefined;
+    if (selectedEntity.type === 'release') {
+      return releases.find((r) => r.id === selectedEntity.id);
+    }
+    if (resolvedProject?.releaseId) {
+      return releases.find((r) => r.id === resolvedProject.releaseId);
+    }
+    return undefined;
+  }, [selectedEntity, releases, resolvedProject]);
+
+  const resolvedTask = useMemo(() => {
+    if (!selectedEntity || selectedEntity.type !== 'task') return undefined;
+    return items.find((it) => it.id === selectedEntity.id);
+  }, [selectedEntity, items]);
+
+  const taskParentProject = useMemo(() => {
+    if (!resolvedTask?.projectId) return undefined;
+    return projects.find((p) => p.id === resolvedTask.projectId);
+  }, [resolvedTask, projects]);
+
+  const taskParentRelease = useMemo(() => {
+    const rid = resolvedTask?.releaseId || taskParentProject?.releaseId;
+    return rid ? releases.find((r) => r.id === rid) : undefined;
+  }, [resolvedTask, taskParentProject, releases]);
+
+  const projectTasks = useMemo(() => {
+    if (!resolvedProject) return [];
+    return items.filter((it) => it.projectId === resolvedProject.id);
+  }, [resolvedProject, items]);
+
+  const releaseProjects = useMemo(() => {
+    if (!selectedEntity || selectedEntity.type !== 'release' || !resolvedRelease) return [];
+    return projects.filter((p) => p.releaseId === resolvedRelease.id);
+  }, [selectedEntity, resolvedRelease, projects]);
+
+  const activeMeta = useMemo(() => {
+    if (!selectedEntity) return null;
+    if (selectedEntity.type === 'project' && resolvedProject) {
+      const code =
+        resolveEntityTicketCode(resolvedProject) ||
+        (resolvedProject.projectIndex ? `P${resolvedProject.projectIndex}` : undefined);
+      return {
+        entityType: 'project' as const,
+        entityId: resolvedProject.id,
+        title: resolvedProject.name,
+        code,
+        linkedNoteId: resolvedProject.linkedNoteId,
+      };
+    }
+    if (selectedEntity.type === 'release' && resolvedRelease) {
+      return {
+        entityType: 'release' as const,
+        entityId: resolvedRelease.id,
+        title: resolvedRelease.name || resolvedRelease.code,
+        code: resolvedRelease.code,
+        linkedNoteId: resolvedRelease.linkedNoteId,
+      };
+    }
+    if (selectedEntity.type === 'task' && resolvedTask) {
+      const code = resolveEntityTicketCode(resolvedTask) || resolvedTask.displayId;
+      return {
+        entityType: 'task' as const,
+        entityId: resolvedTask.id,
+        title: resolvedTask.name,
+        code,
+        linkedNoteId: resolvedTask.linkedNoteId,
+      };
+    }
+    return null;
+  }, [selectedEntity, resolvedProject, resolvedRelease, resolvedTask]);
+
+  const mainNote = useMemo(() => {
+    if (!activeMeta) return undefined;
+    return resolveLinkedNoteForEntity(
+      noteLookup,
+      activeMeta.entityType,
+      activeMeta.entityId,
+      activeMeta.linkedNoteId
+    );
+  }, [noteLookup, activeMeta]);
+
+  useEffect(() => {
+    if (!activeMeta || mainNote) return;
+    onEnsureLinkedNote({
+      entityType: activeMeta.entityType,
+      entityId: activeMeta.entityId,
+      title: activeMeta.title,
+      code: activeMeta.code,
+    });
+  }, [activeMeta, mainNote, onEnsureLinkedNote]);
+
+  // Subtask linked notes (for Project detail view)
+  const subtaskNotes = useMemo(() => {
+    if (!resolvedProject) return [];
+    const list: Array<{ task: ComputedGanttItem; note: FreeNote; snippet: string; code: string }> = [];
+    for (const task of projectTasks) {
+      const n = resolveLinkedNoteForEntity(noteLookup, 'task', task.id, task.linkedNoteId);
+      if (!n || n.id === mainNote?.id) continue;
+      const snippet = extractPlainTextFromNoteHtml(n.contentHtml).trim();
+      list.push({
+        task,
+        note: n,
+        snippet,
+        code: resolveEntityTicketCode(task) || task.displayId || task.name,
+      });
+    }
+    return list;
+  }, [resolvedProject, projectTasks, noteLookup, mainNote]);
+
+  // Free notes whose tags match this entity's code (HDEV-.../TEMP-XXXXXX) or any custom tag
+  const taggedFreeNotes = useMemo(() => {
+    if (!activeMeta) return [];
+    const matchKeys = new Set<string>();
+    if (activeMeta.code) {
+      matchKeys.add(normalizeTagKey(activeMeta.code));
+    }
+    if (resolvedProject) {
+      if (resolvedProject.tempCode) matchKeys.add(normalizeTagKey(resolvedProject.tempCode));
+      for (const t of resolvedProject.tags || []) {
+        const k = normalizeTagKey(t);
+        if (k && k !== 'proyecto') matchKeys.add(k);
+      }
+    } else if (resolvedTask) {
+      if (resolvedTask.tempCode) matchKeys.add(normalizeTagKey(resolvedTask.tempCode));
+      for (const t of resolvedTask.tags || []) {
+        const k = normalizeTagKey(t);
+        if (k && k !== 'tarea') matchKeys.add(k);
+      }
+    } else if (resolvedRelease) {
+      matchKeys.add(normalizeTagKey(resolvedRelease.code));
+      for (const t of resolvedRelease.tags || []) {
+        const k = normalizeTagKey(t);
+        if (k && k !== 'release') matchKeys.add(k);
+      }
+    }
+    if (matchKeys.size === 0) return [];
+
+    const excludeIds = new Set<string>();
+    if (mainNote) excludeIds.add(mainNote.id);
+    for (const sn of subtaskNotes) excludeIds.add(sn.note.id);
+
+    return notes
+      .filter((n) => {
+        if (excludeIds.has(n.id)) return false;
+        return (n.tags || []).some((t) => matchKeys.has(normalizeTagKey(t)));
+      })
+      .map((note) => ({
+        note,
+        snippet: extractPlainTextFromNoteHtml(note.contentHtml).trim(),
+        matchedTags: (note.tags || []).filter((t) => matchKeys.has(normalizeTagKey(t))),
+      }));
+  }, [activeMeta, resolvedProject, resolvedTask, resolvedRelease, mainNote, subtaskNotes, notes]);
+
+  if (!selectedEntity || !activeMeta) {
+    return (
+      <div
+        data-testid="project-detail-empty"
+        className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-white dark:bg-[#141413] text-[#6B6B66] dark:text-zinc-400"
+      >
+        <FolderKanban className="w-10 h-10 mb-3 opacity-35 text-indigo-500" />
+        <h3 className="text-sm font-semibold text-[#0C0C09] dark:text-zinc-100">
+          Selecciona un proyecto, release o tarea
+        </h3>
+        <p className="text-xs mt-1 max-w-sm">
+          Aquí verás sus desarrolladores asignados, subtareas, la nota principal de seguimiento y las notas relacionadas por etiqueta.
+        </p>
+      </div>
+    );
+  }
+
+  const projectProgress =
+    projectTasks.length > 0
+      ? Math.round(projectTasks.reduce((sum, t) => sum + (t.progress || 0), 0) / projectTasks.length)
+      : 0;
+
+  const toggleTaskDone = (task: ComputedGanttItem) => {
+    const nextProgress = (task.progress || 0) >= 100 ? 0 : 100;
+    onUpdateItems(
+      items.map((it) => (it.id === task.id ? { ...it, progress: nextProgress } : it))
+    );
+  };
+
+  const jiraUrl =
+    resolvedProject
+      ? resolveElementUrl(resolvedProject)
+      : resolvedTask
+      ? resolveElementUrl(resolvedTask)
+      : undefined;
+
+  return (
+    <div
+      data-testid="project-detail-view"
+      data-entity-type={activeMeta.entityType}
+      data-entity-id={activeMeta.entityId}
+      className="flex-1 min-h-0 overflow-y-auto bg-white dark:bg-[#141413] text-[#0C0C09] dark:text-zinc-100"
+    >
+      <div className="max-w-4xl mx-auto px-5 sm:px-7 py-5 space-y-6">
+        {/* Breadcrumb + quick view switch actions */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#6B6B66] dark:text-zinc-400">
+          <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+            {activeMeta.entityType === 'release' && <Rocket className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
+            {activeMeta.entityType === 'project' && <FolderKanban className="w-3.5 h-3.5 text-indigo-500 shrink-0" />}
+            {activeMeta.entityType === 'task' && <FileText className="w-3.5 h-3.5 text-sky-500 shrink-0" />}
+            {activeMeta.entityType === 'project' && resolvedRelease && (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onSelectEntity?.({ type: 'release', id: resolvedRelease.id, name: resolvedRelease.name || resolvedRelease.code })
+                  }
+                  className="hover:underline cursor-pointer"
+                >
+                  {resolvedRelease.code}
+                </button>
+                <span>›</span>
+              </>
+            )}
+            {activeMeta.entityType === 'task' && taskParentRelease && (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onSelectEntity?.({ type: 'release', id: taskParentRelease.id, name: taskParentRelease.name || taskParentRelease.code })
+                  }
+                  className="hover:underline cursor-pointer"
+                >
+                  {taskParentRelease.code}
+                </button>
+                <span>›</span>
+              </>
+            )}
+            {activeMeta.entityType === 'task' && taskParentProject && (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onSelectEntity?.({ type: 'project', id: taskParentProject.id, name: taskParentProject.name })
+                  }
+                  className="hover:underline cursor-pointer truncate max-w-[220px]"
+                >
+                  {taskParentProject.name}
+                </button>
+                <span>›</span>
+              </>
+            )}
+            <span className="text-[#0C0C09] dark:text-zinc-200 font-semibold truncate">
+              {activeMeta.title}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onSwitchViewFormat && (
+              <>
+                <button
+                  type="button"
+                  data-testid="detail-goto-gantt-btn"
+                  onClick={() => onSwitchViewFormat('gantt')}
+                  className="px-2 py-1 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 inline-flex items-center gap-1 text-[10.5px] font-sans font-medium cursor-pointer"
+                >
+                  <GanttChart className="w-3 h-3" />
+                  <span>Gantt</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="detail-goto-table-btn"
+                  onClick={() => onSwitchViewFormat('table')}
+                  className="px-2 py-1 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 inline-flex items-center gap-1 text-[10.5px] font-sans font-medium cursor-pointer"
+                >
+                  <Table2 className="w-3 h-3" />
+                  <span>Tabla</span>
+                </button>
+              </>
+            )}
+            {jiraUrl && (
+              <a
+                href={jiraUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-2 py-1 rounded-[5px] border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 inline-flex items-center gap-1 text-[10.5px] font-sans font-medium"
+              >
+                <ExternalLink className="w-3 h-3" />
+                <span>Jira</span>
+              </a>
+            )}
+          </div>
+        </div>
+
+        {/* Title & Summary Badges */}
+        <div className="space-y-2 pb-4 border-b border-[#EAEAE5] dark:border-zinc-800">
+          <h2
+            data-testid="project-detail-title"
+            className="font-display text-2xl font-bold tracking-tight text-[#0C0C09] dark:text-zinc-50"
+          >
+            {activeMeta.title}
+          </h2>
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+            {activeMeta.code && (
+              <span
+                data-testid="project-detail-code-badge"
+                className="px-1.5 py-0.5 rounded bg-[#F4F4F1] dark:bg-zinc-800 border border-[#E2E2DC] dark:border-zinc-700 font-bold text-[#0C0C09] dark:text-zinc-100"
+              >
+                {activeMeta.code}
+              </span>
+            )}
+            {resolvedProject?.platform && (
+              <span className="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300">
+                {resolvedProject.platform}
+              </span>
+            )}
+            {resolvedTask?.platform && (
+              <span className="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300">
+                {resolvedTask.platform}
+              </span>
+            )}
+            {resolvedProject && (
+              <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-semibold">
+                {`${projectProgress}% completado · ${projectTasks.length} ${projectTasks.length === 1 ? 'tarea' : 'tareas'}`}
+              </span>
+            )}
+            {resolvedTask && (
+              <span className="px-1.5 py-0.5 rounded bg-[#F4F4F1] dark:bg-zinc-800 text-[#6B6B66] dark:text-zinc-300">
+                {`${resolvedTask.startDate} → ${resolvedTask.endDate} · ${resolvedTask.duration}d · ${resolvedTask.progress || 0}%`}
+              </span>
+            )}
+          </div>
+          {resolvedProject && projectTasks.length > 0 && (
+            <div className="h-1.5 w-full max-w-sm rounded-full bg-[#EAEAE5] dark:bg-zinc-800 overflow-hidden">
+              <div
+                className="h-full bg-indigo-500 transition-all"
+                style={{ width: `${projectProgress}%` }}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* PROJECT: Desarrolladores asignados */}
+        {resolvedProject && (
+          <section data-testid="project-detail-developers-section" className="space-y-2">
+            <h3 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#6B6B66] dark:text-zinc-400 flex items-center gap-1.5">
+              <Users className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+              <span>{`Desarrolladores (${(resolvedProject.developerIds || []).length})`}</span>
+            </h3>
+            <DeveloperMultiSelect
+              developers={developers}
+              selectedIds={resolvedProject.developerIds || []}
+              onChangeSelectedIds={(nextIds) =>
+                onUpdateProject({
+                  ...resolvedProject,
+                  developerIds: nextIds.length > 0 ? nextIds : undefined,
+                })
+              }
+              onCreateDeveloper={onCreateDeveloper}
+              testIdPrefix="detail-dev-select"
+            />
+          </section>
+        )}
+
+        {/* TASK: Parent project developers (read-only context) */}
+        {resolvedTask && taskParentProject && (taskParentProject.developerIds || []).length > 0 && (
+          <section className="space-y-1.5">
+            <h3 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#6B6B66] dark:text-zinc-400 flex items-center gap-1.5">
+              <Users className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+              <span>Desarrolladores del proyecto</span>
+            </h3>
+            <DeveloperMultiSelect
+              developers={developers}
+              selectedIds={taskParentProject.developerIds || []}
+              onChangeSelectedIds={() => {}}
+              disabled
+              compact
+              testIdPrefix="detail-task-parent-devs"
+            />
+          </section>
+        )}
+
+        {/* PROJECT: Subtareas e hitos */}
+        {resolvedProject && (
+          <section data-testid="project-detail-subtasks-section" className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#6B6B66] dark:text-zinc-400">
+                {`Subtareas e hitos (${projectTasks.length})`}
+              </h3>
+              {onCreateTaskInProject && (
+                <button
+                  type="button"
+                  data-testid="detail-add-task-btn"
+                  onClick={() => onCreateTaskInProject(resolvedProject.id)}
+                  className="px-2 py-1 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Nueva tarea</span>
+                </button>
+              )}
+            </div>
+
+            {projectTasks.length === 0 ? (
+              <div className="p-4 rounded-[8px] border border-dashed border-[#E2E2DC] dark:border-zinc-800 text-xs text-[#6B6B66] dark:text-zinc-400">
+                Este proyecto aún no tiene subtareas ni hitos.
+              </div>
+            ) : (
+              <div className="rounded-[8px] border border-[#E2E2DC] dark:border-zinc-800 divide-y divide-[#EAEAE5] dark:divide-zinc-800 overflow-hidden">
+                {projectTasks.map((task) => {
+                  const isDone = (task.progress || 0) >= 100;
+                  const taskCode = resolveEntityTicketCode(task) || task.displayId;
+                  return (
+                    <div
+                      key={task.id}
+                      data-testid={`detail-subtask-row-${task.id}`}
+                      className="flex items-center gap-2.5 px-3 py-2 bg-white dark:bg-zinc-900/50 hover:bg-[#FAFAF8] dark:hover:bg-zinc-800/60 transition"
+                    >
+                      <button
+                        type="button"
+                        data-testid={`detail-subtask-toggle-${task.id}`}
+                        onClick={() => toggleTaskDone(task)}
+                        className="shrink-0 text-[#8A8A84] hover:text-emerald-600 cursor-pointer"
+                        title={isDone ? 'Marcar pendiente (0%)' : 'Marcar completada (100%)'}
+                      >
+                        {isDone ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                        ) : (
+                          <Circle className="w-4 h-4" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onSelectEntity?.({ type: 'task', id: task.id, name: task.name })}
+                        className="min-w-0 flex-1 flex items-center gap-2 text-left cursor-pointer"
+                      >
+                        {task.type === 'milestone' && (
+                          <Diamond className="w-3 h-3 text-amber-500 fill-current shrink-0" />
+                        )}
+                        {taskCode && (
+                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#F4F4F1] dark:bg-zinc-800 text-[#0C0C09] dark:text-zinc-200 shrink-0">
+                            {taskCode}
+                          </span>
+                        )}
+                        <span
+                          className={`text-xs font-medium truncate ${
+                            isDone ? 'line-through opacity-60' : ''
+                          }`}
+                        >
+                          {task.name}
+                        </span>
+                      </button>
+                      <div className="hidden sm:flex items-center gap-2 text-[10.5px] font-mono text-[#6B6B66] dark:text-zinc-400 shrink-0">
+                        {task.assignee && (
+                          <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300">
+                            {task.assignee}
+                          </span>
+                        )}
+                        <span>{`${task.duration}d`}</span>
+                        <span>{`${task.progress || 0}%`}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* RELEASE: Child projects summary */}
+        {selectedEntity.type === 'release' && resolvedRelease && (
+          <section className="space-y-2">
+            <h3 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#6B6B66] dark:text-zinc-400">
+              {`Proyectos en esta Release (${releaseProjects.length})`}
+            </h3>
+            {releaseProjects.length === 0 ? (
+              <div className="p-4 rounded-[8px] border border-dashed border-[#E2E2DC] dark:border-zinc-800 text-xs text-[#6B6B66] dark:text-zinc-400">
+                No hay proyectos asignados a esta release.
+              </div>
+            ) : (
+              <div className="rounded-[8px] border border-[#E2E2DC] dark:border-zinc-800 divide-y divide-[#EAEAE5] dark:divide-zinc-800 overflow-hidden">
+                {releaseProjects.map((proj) => {
+                  const pCode =
+                    resolveEntityTicketCode(proj) || (proj.projectIndex ? `P${proj.projectIndex}` : undefined);
+                  const devCount = (proj.developerIds || []).length;
+                  return (
+                    <button
+                      key={proj.id}
+                      type="button"
+                      onClick={() => onSelectEntity?.({ type: 'project', id: proj.id, name: proj.name })}
+                      className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left bg-white dark:bg-zinc-900/50 hover:bg-[#FAFAF8] dark:hover:bg-zinc-800/60 cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        {pCode && (
+                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#F4F4F1] dark:bg-zinc-800 shrink-0">
+                            {pCode}
+                          </span>
+                        )}
+                        <span className="text-xs font-medium truncate">{proj.name}</span>
+                      </div>
+                      <span className="text-[10.5px] font-mono text-[#6B6B66] dark:text-zinc-400 shrink-0">
+                        {devCount > 0 ? `${devCount} dev${devCount > 1 ? 's' : ''}` : ''}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ASSOCIATED NOTES: 1) Main tracking note, 2) Subtask notes, 3) Tagged free notes */}
+        <section data-testid="project-detail-notes-section" className="space-y-4">
+          <h3 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#6B6B66] dark:text-zinc-400 flex items-center gap-1.5">
+            <FileText className="w-3.5 h-3.5 text-indigo-500" />
+            <span>Notas asociadas</span>
+          </h3>
+
+          {/* 1. Primary linked note (inline editable) */}
+          <div className="rounded-[10px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8]/60 dark:bg-zinc-900/40 p-3.5">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="text-[10.5px] font-mono font-semibold text-indigo-700 dark:text-indigo-300 uppercase">
+                Nota principal de seguimiento
+              </span>
+              {mainNote && onOpenNoteInNotesPage && (
+                <button
+                  type="button"
+                  onClick={() => onOpenNoteInNotesPage(mainNote.id)}
+                  className="text-[10.5px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                >
+                  Abrir en Notas
+                </button>
+              )}
+            </div>
+            {mainNote ? (
+              <NotionLiteEditor
+                key={mainNote.id}
+                contentHtml={mainNote.contentHtml}
+                onChangeHtml={(nextHtml) => onUpdateNote(mainNote.id, { contentHtml: nextHtml })}
+                mentionCandidates={mentionCandidates}
+                liveEntityIds={liveEntityIds}
+                onClickMention={onClickMention}
+                compactHeight
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  onEnsureLinkedNote({
+                    entityType: activeMeta.entityType,
+                    entityId: activeMeta.entityId,
+                    title: activeMeta.title,
+                    code: activeMeta.code,
+                  })
+                }
+                className="px-3 py-1.5 rounded-[5px] bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer"
+              >
+                Crear nota principal
+              </button>
+            )}
+          </div>
+
+          {/* 2. Subtask notes (for Project view) */}
+          {resolvedProject && subtaskNotes.length > 0 && (
+            <div data-testid="project-detail-subtask-notes" className="space-y-2">
+              <div className="text-[10.5px] font-mono font-semibold uppercase text-[#6B6B66] dark:text-zinc-400">
+                {`Notas de subtareas (${subtaskNotes.length})`}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {subtaskNotes.map(({ task, note, snippet, code }) => (
+                  <button
+                    key={note.id}
+                    type="button"
+                    data-testid={`detail-subtask-note-${note.id}`}
+                    onClick={() =>
+                      onSelectEntity
+                        ? onSelectEntity({ type: 'task', id: task.id, name: task.name })
+                        : onOpenNoteInNotesPage?.(note.id)
+                    }
+                    className="p-2.5 rounded-[8px] border border-[#E2E2DC] dark:border-zinc-800 bg-white dark:bg-zinc-900/60 hover:border-indigo-300 dark:hover:border-indigo-700 text-left cursor-pointer transition space-y-1"
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-mono text-[9.5px] font-bold px-1 py-0.5 rounded bg-[#F4F4F1] dark:bg-zinc-800 shrink-0">
+                        {code}
+                      </span>
+                      <span className="text-xs font-semibold truncate">{task.name}</span>
+                    </div>
+                    <p className="text-[11px] text-[#6B6B66] dark:text-zinc-400 line-clamp-2">
+                      {snippet || 'Sin contenido todavía'}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 3. Free notes matching project/entity code or tags */}
+          <div data-testid="project-detail-tagged-notes" className="space-y-2">
+            <div className="text-[10.5px] font-mono font-semibold uppercase text-[#6B6B66] dark:text-zinc-400 flex items-center gap-1">
+              <Tag className="w-3 h-3" />
+              <span>{`Notas libres por etiqueta (${taggedFreeNotes.length})`}</span>
+            </div>
+            {taggedFreeNotes.length === 0 ? (
+              <div className="p-3 rounded-[8px] border border-dashed border-[#E2E2DC] dark:border-zinc-800 text-[11px] text-[#6B6B66] dark:text-zinc-400">
+                {activeMeta.code
+                  ? `No hay notas libres con el tag #${activeMeta.code}. Añade ese tag a cualquier nota en Notas para vincularla aquí.`
+                  : 'No hay notas libres etiquetadas con este elemento.'}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {taggedFreeNotes.map(({ note, snippet, matchedTags }) => (
+                  <button
+                    key={note.id}
+                    type="button"
+                    data-testid={`detail-tagged-note-${note.id}`}
+                    onClick={() => onOpenNoteInNotesPage?.(note.id)}
+                    className="p-2.5 rounded-[8px] border border-[#E2E2DC] dark:border-zinc-800 bg-white dark:bg-zinc-900/60 hover:border-indigo-300 dark:hover:border-indigo-700 text-left cursor-pointer transition space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <span className="text-xs font-semibold truncate">
+                        {note.title.trim() || 'Nota sin título'}
+                      </span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {matchedTags.slice(0, 2).map((t) => (
+                          <span
+                            key={t}
+                            className="font-mono text-[9.5px] px-1 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800"
+                          >
+                            {`#${t}`}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-[#6B6B66] dark:text-zinc-400 line-clamp-2">
+                      {snippet || 'Sin contenido todavía'}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+};

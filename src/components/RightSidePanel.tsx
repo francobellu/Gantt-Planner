@@ -23,10 +23,12 @@ import {
   Tag,
   Trash2,
   Unlock,
+  Users,
   X,
 } from 'lucide-react';
 import {
   ComputedGanttItem,
+  Developer,
   FocusEntity,
   GanttItem,
   GanttProject,
@@ -67,6 +69,7 @@ import {
 } from './notes/LinkedNoteSeguimientoEditor';
 import { extractPlainTextFromNoteHtml, resolveLinkedNoteForEntity, statusCommentsToNoteHtml } from '../utils/notesEngine';
 import { TagInput } from './TagInput';
+import { DeveloperMultiSelect } from './DeveloperMultiSelect';
 
 export type RightSidebarTab = 'details' | 'changes' | 'commits' | 'warnings';
 export type WarningsSubTab = 'conflicts' | 'duplicates';
@@ -141,6 +144,8 @@ interface RightSidePanelProps {
   currentHistoryIndex?: number;
   onRestoreHistorySnapshot?: (entry: PlanHistoryEntry, index: number) => void;
   linkedNoteBridge?: LinkedNoteBridge;
+  developers?: Developer[];
+  onCreateDeveloper?: (input: { name: string; role?: string; team?: string; email?: string }) => Developer | null;
 }
 
 export const RIGHT_PANEL_DEFAULT_WIDTH = 384;
@@ -221,6 +226,8 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
   currentHistoryIndex,
   onRestoreHistorySnapshot,
   linkedNoteBridge,
+  developers = [],
+  onCreateDeveloper,
 }) => {
   const [panelWidth, setPanelWidth] = useState<number>(() => {
     if (typeof window === 'undefined') return RIGHT_PANEL_DEFAULT_WIDTH;
@@ -2499,6 +2506,27 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                   />
                 </div>
                 )}
+
+                {/* Project Developers / Desarrolladores */}
+                <div data-testid={`sidebar-project-developers-box-${selectedProject.id}`}>
+                  <label className="flex items-center gap-1 text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
+                    <Users className="w-3 h-3 text-sky-600 dark:text-sky-400" />
+                    <span>{`Desarrolladores (${(selectedProject.developerIds || []).length})`}</span>
+                  </label>
+                  <DeveloperMultiSelect
+                    developers={developers}
+                    selectedIds={selectedProject.developerIds || []}
+                    onChangeSelectedIds={(nextIds) =>
+                      onUpdateProject({
+                        ...selectedProject,
+                        developerIds: nextIds.length > 0 ? nextIds : undefined,
+                      })
+                    }
+                    onCreateDeveloper={onCreateDeveloper}
+                    compact
+                    testIdPrefix={`sidebar-proj-dev-select-${selectedProject.id}`}
+                  />
+                </div>
 
                 {/* Project Tags / Etiquetas */}
                 <div data-testid={`sidebar-project-tags-box-${selectedProject.id}`}>

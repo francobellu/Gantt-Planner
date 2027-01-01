@@ -152,6 +152,8 @@ import { PlanHistoryPage } from './components/PlanHistoryPage';
 import { HelpPage } from './components/HelpPage';
 import { FreeNotesPage } from './components/FreeNotesPage';
 import { LinkedEntityNotePane } from './components/notes/LinkedEntityNotePane';
+import { ProjectDetailView } from './components/notes/ProjectDetailView';
+import { useDevelopers } from './hooks/useDevelopers';
 import { NotionLiteEditor } from './components/NotionLiteEditor';
 import { CalendarPage } from './components/CalendarPage';
 import { RichChipNavigationContext } from './components/DateChipBadge';
@@ -2557,6 +2559,20 @@ export function App({
 
   // Free Notes state, @mention candidates & live entity existence set
   const freeNotes = useFreeNotes();
+  const developersStore = useDevelopers();
+  const handleDeleteDeveloperWithCleanup = useCallback(
+    (devId: string) => {
+      developersStore.deleteDeveloper(devId);
+      setProjects((prev) =>
+        prev.map((p) => {
+          if (!p.developerIds?.includes(devId)) return p;
+          const nextIds = p.developerIds.filter((id) => id !== devId);
+          return { ...p, developerIds: nextIds.length > 0 ? nextIds : undefined };
+        })
+      );
+    },
+    [developersStore]
+  );
 
   // In-session Back / Forward navigation history across views, tabs, and notes
   type NavHistoryEntry = {
@@ -5633,14 +5649,20 @@ export function App({
       onChangeHierarchyStyle={setHierarchyStyle}
       hierarchySize={hierarchySize}
       onChangeHierarchySize={setHierarchySize}
-      renderSelectedEntityNotesPane={(target, activeQuery) => (
-        <LinkedEntityNotePane
+      renderSelectedEntityNotesPane={(target) => (
+        <ProjectDetailView
           selectedEntity={target}
+          releases={releases}
+          projects={effectiveProjects}
+          items={computedItems}
           notes={freeNotes.notes}
-          planHierarchy={notesPlanHierarchy}
+          developers={developersStore.developers}
           mentionCandidates={noteMentionCandidates}
           liveEntityIds={liveEntityIds}
-          searchQuery={activeQuery}
+          onUpdateProject={handleUpdateProject}
+          onUpdateItems={handleUpdateItems}
+          onCreateDeveloper={developersStore.createDeveloper}
+          onCreateTaskInProject={(projectId) => handleCreateTaskDirect(projectId)}
           onUpdateNote={handleUpdateNoteWithEntitySync}
           onEnsureLinkedNote={freeNotes.ensureLinkedNote}
           onClickMention={(mention) => {
@@ -5658,6 +5680,10 @@ export function App({
           onSwitchViewFormat={(fmt) => {
             switchViewFormat(fmt);
             setShowTable(true);
+          }}
+          onOpenNoteInNotesPage={(noteId) => {
+            handleSelectNoteForTab(noteId);
+            navigateToView('notes');
           }}
         />
       )}
@@ -6393,6 +6419,8 @@ export function App({
             className="fixed top-12 right-0 bottom-0 z-40 flex shadow-2xl"
           >
           <RightSidePanel
+            developers={developersStore.developers}
+            onCreateDeveloper={developersStore.createDeveloper}
             activeTab={rightSidebarTab}
             onChangeTab={setRightSidebarTab}
             onClose={() => {
@@ -6674,6 +6702,10 @@ export function App({
 
       {/* Settings Modal (macOS System Settings style: General | Releases | Historial | Versiones) */}
       <SettingsModal
+        developers={developersStore.developers}
+        onCreateDeveloper={developersStore.createDeveloper}
+        onUpdateDeveloper={developersStore.updateDeveloper}
+        onDeleteDeveloper={handleDeleteDeveloperWithCleanup}
         isOpen={showSettingsModal}
         onClose={() => setShowSettingsModal(false)}
         initialCategory={settingsCategory}

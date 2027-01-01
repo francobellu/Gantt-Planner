@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.80.0',
+    date: '01 Ene 2027 · 22:45',
+    title: 'Catálogo de desarrolladores y vista Detalle proyecto',
+    isLatest: true,
+    features: [
+      'Añado catálogo global de desarrolladores en Ajustes y asignación múltiple en proyectos (con creación rápida inline en Inspector y Detalle)',
+      'sustituyo la tercera pestaña de Planificación por ProjectDetailView mostrando desarrolladores, subtareas interactivas y notas asociadas (principal, subtareas y notas libres por etiqueta)',
+    ],
+  },
+  {
     version: '1.79.71',
     date: '01 Ene 2027 · 22:16',
     title: 'Habilitar navegación por teclado dentro de Seguimiento en Notas',
-    isLatest: true,
     features: [
       'Añado data-notes-nav-item y soporte de data-collapsed en las filas de Fijadas, Releases, Proyectos y Tareas dentro de NotionNotesSidebar, y fuerzo hierarchy en FreeNotesPage cuando freeNotesOnly está activo para que un estado previo list no oculte las secciones',
     ],

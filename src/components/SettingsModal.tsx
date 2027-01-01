@@ -16,6 +16,7 @@ import {
   Sparkles,
   Search,
   Tag,
+  Users,
   CheckCircle2,
   FolderKanban,
   Lock,
@@ -48,6 +49,7 @@ import {
   DEFAULT_ANTI_DUPLICATE_CONFIG,
   DEFAULT_TICKET_TYPE_RULES,
   DEFAULT_TRUNCATE_CHAR_LIMIT,
+  Developer,
   GanttItem,
   GanttProject,
   PlanHistoryEntry,
@@ -65,7 +67,7 @@ import { ReleasesModal } from './ReleasesModal';
 import { PlanHistoryPage } from './PlanHistoryPage';
 import { HelpPage } from './HelpPage';
 
-export type SettingsCategory = 'general' | 'projects' | 'releases' | 'tags' | 'history' | 'help' | 'changelog';
+export type SettingsCategory = 'general' | 'projects' | 'releases' | 'developers' | 'tags' | 'history' | 'help' | 'changelog';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -130,6 +132,11 @@ interface SettingsModalProps {
   // Tags management category
   onRenameTagAcrossPlan?: (oldTag: string, newTag: string) => void;
   onDeleteTagAcrossPlan?: (tag: string) => void;
+  // Developers catalog category
+  developers?: Developer[];
+  onCreateDeveloper?: (input: { name: string; role?: string; team?: string; email?: string }) => Developer | null;
+  onUpdateDeveloper?: (id: string, patch: Partial<Omit<Developer, 'id'>>) => void;
+  onDeleteDeveloper?: (id: string) => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -190,6 +197,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleShowQuickNoteTemplates,
   onRenameTagAcrossPlan,
   onDeleteTagAcrossPlan,
+  developers = [],
+  onCreateDeveloper,
+  onUpdateDeveloper,
+  onDeleteDeveloper,
 }) => {
   const [activeCategory, setActiveCategory] = useState<SettingsCategory>(initialCategory);
   const [categorySearch, setCategorySearch] = useState('');
@@ -252,6 +263,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const [newTicketTypeLabel, setNewTicketTypeLabel] = useState('');
   const [newTicketTypePrefixes, setNewTicketTypePrefixes] = useState('');
+  const [devSearch, setDevSearch] = useState('');
+  const [newDevName, setNewDevName] = useState('');
+  const [newDevRole, setNewDevRole] = useState('');
+  const [newDevTeam, setNewDevTeam] = useState('');
+  const [newDevEmail, setNewDevEmail] = useState('');
+  const [editingDevId, setEditingDevId] = useState<string | null>(null);
+  const [editingDevDraft, setEditingDevDraft] = useState<{ name: string; role: string; team: string; email: string }>({
+    name: '',
+    role: '',
+    team: '',
+    email: '',
+  });
 
   const tagUsages = React.useMemo(() => {
     const selectedProjSet = new Set(
@@ -383,6 +406,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       keywords: 'releases catalogo hitos qg calendario excel importar exportar lineas guia proyectos',
     },
     {
+      id: 'developers',
+      label: 'Desarrolladores',
+      subtitle: 'Catálogo de personas y asignaciones',
+      icon: <Users className="w-3.5 h-3.5 text-white" />,
+      iconBg: 'bg-sky-600',
+      badge: developers.length > 0 ? developers.length : undefined,
+      keywords: 'desarrolladores developers devs equipo personas asignar rol email',
+    },
+    {
       id: 'tags',
       label: 'Etiquetas',
       subtitle: 'Catálogo, usos, renombrar y eliminar',
@@ -489,6 +521,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 general: 'Ajustes generales de visualización, calendario laboral y copias de seguridad (atajo: G)',
                 projects: 'Seleccionar proyectos visibles en el espacio de trabajo, crear o eliminar proyectos',
                 releases: 'Catálogo de releases oficiales, fechas e hitos Quality Gate',
+                developers: 'Catálogo global de desarrolladores para asignar a proyectos (nombre, rol, equipo, email)',
                 tags: 'Catálogo completo de etiquetas usadas, elementos asignados, renombrar y eliminar',
                 history: 'Historial cronológico y agrupado de todos los cambios del plan (atajo: H)',
                 help: 'Manual interactivo, guía de funcionalidades y atajos de teclado (atajo: A)',
@@ -1942,6 +1975,266 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               />
             </div>
           )}
+
+          {activeCategory === 'developers' && (() => {
+            const q = devSearch.trim().toLowerCase();
+            const filteredDevs = q
+              ? developers.filter(
+                  (d) =>
+                    d.name.toLowerCase().includes(q) ||
+                    (d.role || '').toLowerCase().includes(q) ||
+                    (d.team || '').toLowerCase().includes(q) ||
+                    (d.email || '').toLowerCase().includes(q)
+                )
+              : developers;
+            const handleAddDev = () => {
+              if (!onCreateDeveloper || !newDevName.trim()) return;
+              onCreateDeveloper({
+                name: newDevName.trim(),
+                role: newDevRole.trim() || undefined,
+                team: newDevTeam.trim() || undefined,
+                email: newDevEmail.trim() || undefined,
+              });
+              setNewDevName('');
+              setNewDevRole('');
+              setNewDevTeam('');
+              setNewDevEmail('');
+            };
+            return (
+              <div data-testid="settings-panel-developers" className="p-5 sm:p-6 space-y-5 max-w-4xl">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-bold text-[#0C0C09] dark:text-white flex items-center gap-2">
+                      <Users className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                      <span>Desarrolladores</span>
+                    </h3>
+                    <p className="text-xs text-[#6B6B66] dark:text-zinc-400 mt-0.5">
+                      Catálogo reutilizable para asociar uno o más desarrolladores a cada proyecto.
+                    </p>
+                  </div>
+                  <div className="relative w-56">
+                    <Search className="w-3.5 h-3.5 text-[#6B6B66] dark:text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      data-testid="settings-developers-search-input"
+                      value={devSearch}
+                      onChange={(e) => setDevSearch(e.target.value)}
+                      placeholder="Buscar desarrollador..."
+                      className="w-full pl-8 pr-2.5 py-1.5 rounded-[7px] bg-[#F4F4F1] dark:bg-zinc-900 border border-[#E2E2DC] dark:border-zinc-800 text-xs text-[#0C0C09] dark:text-zinc-100 outline-none focus:ring-1 focus:ring-sky-500"
+                    />
+                  </div>
+                </div>
+
+                {/* Add developer form */}
+                {onCreateDeveloper && (
+                  <div className="p-3.5 rounded-[10px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8] dark:bg-zinc-900/60 space-y-2.5">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#6B6B66] dark:text-zinc-400">
+                      Añadir desarrollador
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                      <input
+                        type="text"
+                        data-testid="settings-dev-new-name"
+                        value={newDevName}
+                        onChange={(e) => setNewDevName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleAddDev();
+                        }}
+                        placeholder="Nombre *"
+                        className="px-2.5 py-1.5 rounded-[6px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-[#0C0C09] dark:text-zinc-100 outline-none focus:border-sky-500"
+                      />
+                      <input
+                        type="text"
+                        data-testid="settings-dev-new-role"
+                        value={newDevRole}
+                        onChange={(e) => setNewDevRole(e.target.value)}
+                        placeholder="Rol (ej. Senior iOS)"
+                        className="px-2.5 py-1.5 rounded-[6px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-[#0C0C09] dark:text-zinc-100 outline-none focus:border-sky-500"
+                      />
+                      <input
+                        type="text"
+                        data-testid="settings-dev-new-team"
+                        value={newDevTeam}
+                        onChange={(e) => setNewDevTeam(e.target.value)}
+                        placeholder="Equipo (ej. Mobile)"
+                        className="px-2.5 py-1.5 rounded-[6px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-[#0C0C09] dark:text-zinc-100 outline-none focus:border-sky-500"
+                      />
+                      <div className="flex gap-1.5">
+                        <input
+                          type="email"
+                          data-testid="settings-dev-new-email"
+                          value={newDevEmail}
+                          onChange={(e) => setNewDevEmail(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') handleAddDev();
+                          }}
+                          placeholder="Email (opcional)"
+                          className="min-w-0 flex-1 px-2.5 py-1.5 rounded-[6px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-[#0C0C09] dark:text-zinc-100 outline-none focus:border-sky-500"
+                        />
+                        <button
+                          type="button"
+                          data-testid="settings-dev-add-btn"
+                          onClick={handleAddDev}
+                          disabled={!newDevName.trim()}
+                          className="px-3 py-1.5 rounded-[6px] bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Añadir</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Developer list */}
+                {filteredDevs.length === 0 ? (
+                  <div className="p-8 text-center rounded-[10px] border border-dashed border-[#E2E2DC] dark:border-zinc-800 text-xs text-[#6B6B66] dark:text-zinc-400">
+                    {developers.length === 0
+                      ? 'Todavía no hay desarrolladores en el catálogo. Añade el primero arriba o desde la vista Detalle de un proyecto.'
+                      : 'No hay desarrolladores que coincidan con la búsqueda.'}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {filteredDevs.map((dev) => {
+                      const assignedProjects = projects.filter((p) =>
+                        (p.developerIds || []).includes(dev.id)
+                      );
+                      const isEditing = editingDevId === dev.id;
+                      return (
+                        <div
+                          key={dev.id}
+                          data-testid={`settings-dev-row-${dev.id}`}
+                          className="p-3 rounded-[9px] border border-[#E2E2DC] dark:border-zinc-800 bg-white dark:bg-zinc-900/70 flex flex-col gap-2"
+                        >
+                          {isEditing ? (
+                            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                              <input
+                                type="text"
+                                value={editingDevDraft.name}
+                                onChange={(e) => setEditingDevDraft((d) => ({ ...d, name: e.target.value }))}
+                                className="px-2 py-1 rounded border border-sky-400 bg-white dark:bg-zinc-950 text-xs outline-none"
+                                placeholder="Nombre"
+                              />
+                              <input
+                                type="text"
+                                value={editingDevDraft.role}
+                                onChange={(e) => setEditingDevDraft((d) => ({ ...d, role: e.target.value }))}
+                                className="px-2 py-1 rounded border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs outline-none"
+                                placeholder="Rol"
+                              />
+                              <input
+                                type="text"
+                                value={editingDevDraft.team}
+                                onChange={(e) => setEditingDevDraft((d) => ({ ...d, team: e.target.value }))}
+                                className="px-2 py-1 rounded border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs outline-none"
+                                placeholder="Equipo"
+                              />
+                              <div className="flex gap-1.5">
+                                <input
+                                  type="email"
+                                  value={editingDevDraft.email}
+                                  onChange={(e) => setEditingDevDraft((d) => ({ ...d, email: e.target.value }))}
+                                  className="min-w-0 flex-1 px-2 py-1 rounded border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs outline-none"
+                                  placeholder="Email"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onUpdateDeveloper?.(dev.id, editingDevDraft);
+                                    setEditingDevId(null);
+                                  }}
+                                  className="px-2.5 py-1 rounded bg-sky-600 text-white text-xs font-semibold cursor-pointer"
+                                >
+                                  Guardar
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingDevId(null)}
+                                  className="px-2 py-1 rounded border border-[#E2E2DC] dark:border-zinc-700 text-xs cursor-pointer"
+                                >
+                                  Cancelar
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-between gap-3 flex-wrap">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="font-bold text-xs text-[#0C0C09] dark:text-zinc-100">
+                                    {dev.name}
+                                  </span>
+                                  {dev.role && (
+                                    <span className="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-[10px] font-medium">
+                                      {dev.role}
+                                    </span>
+                                  )}
+                                  {dev.team && (
+                                    <span className="px-1.5 py-0.5 rounded bg-[#F4F4F1] dark:bg-zinc-800 text-[#6B6B66] dark:text-zinc-300 text-[10px] font-mono">
+                                      {dev.team}
+                                    </span>
+                                  )}
+                                  {dev.email && (
+                                    <span className="text-[10.5px] text-[#6B6B66] dark:text-zinc-400">
+                                      {dev.email}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="mt-1 flex items-center gap-1.5 flex-wrap text-[10px] text-[#6B6B66] dark:text-zinc-400">
+                                  <span className="font-mono font-semibold">
+                                    {assignedProjects.length} {assignedProjects.length === 1 ? 'proyecto' : 'proyectos'}
+                                  </span>
+                                  {assignedProjects.map((p) => (
+                                    <span
+                                      key={p.id}
+                                      className="px-1.5 py-0.5 rounded bg-[#F4F4F1] dark:bg-zinc-800 text-[#0C0C09] dark:text-zinc-200 truncate max-w-[180px]"
+                                    >
+                                      {p.name}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {onUpdateDeveloper && (
+                                  <button
+                                    type="button"
+                                    data-testid={`settings-dev-edit-${dev.id}`}
+                                    onClick={() => {
+                                      setEditingDevId(dev.id);
+                                      setEditingDevDraft({
+                                        name: dev.name,
+                                        role: dev.role || '',
+                                        team: dev.team || '',
+                                        email: dev.email || '',
+                                      });
+                                    }}
+                                    className="px-2 py-1 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-[11px] font-medium cursor-pointer"
+                                  >
+                                    Editar
+                                  </button>
+                                )}
+                                {onDeleteDeveloper && (
+                                  <button
+                                    type="button"
+                                    data-testid={`settings-dev-delete-${dev.id}`}
+                                    onClick={() => onDeleteDeveloper(dev.id)}
+                                    className="p-1.5 rounded-[5px] text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                                    title={`Eliminar a ${dev.name}`}
+                                    aria-label={`Eliminar a ${dev.name}`}
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {activeCategory === 'tags' && (() => {
             const q = tagSearch.trim().replace(/^#+/, '').toLowerCase();

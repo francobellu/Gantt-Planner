@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.79.71';
+export const APP_VERSION = '1.80.0';
 
 export const DEFAULT_TRUNCATE_CHAR_LIMIT = 37;
 export const TRUNCATE_LIMIT_STORAGE_KEY = 'ganttflow_truncate_char_limit';
@@ -101,6 +101,17 @@ export interface FitToProjectResult {
   targetProjectId: string;
 }
 
+export const DEVELOPERS_STORAGE_KEY = 'ganttflow_developers_v1';
+
+export interface Developer {
+  id: string;
+  name: string;
+  role?: string;
+  team?: string;
+  email?: string;
+  color?: TaskColor;
+}
+
 export interface GanttProject {
   id: string;
   name: string;
@@ -118,6 +129,7 @@ export interface GanttProject {
   tags?: string[]; // Optional temporary / cross-cutting tags (e.g. urgente, requerimientoXX)
   statusComments?: StatusComment[]; // Legacy chronological status update log (migrated to linkedNoteId)
   linkedNoteId?: string; // ID of the linked FreeNote serving as this project's Seguimiento
+  developerIds?: string[]; // IDs of developers from the global catalog assigned to this project
   ticketType?: string; // Optional manual classification override (e.g. DIGI, SCR, SSM)
   updated?: boolean; // Flag indicating whether this project has been marked as updated
   createdAt?: string; // ISO-8601 timestamp when this project was created

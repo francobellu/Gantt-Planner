@@ -1422,6 +1422,15 @@ export function sanitizeProject(
     isTempTicketCode(raw.tempCode) && !extractDefinitiveTicketCode(rawName)
       ? String(raw.tempCode).trim().toUpperCase()
       : undefined;
+  const developerIds = Array.isArray(raw.developerIds)
+    ? Array.from(
+        new Set(
+          raw.developerIds
+            .map((idVal) => (idVal != null ? String(idVal).trim() : ''))
+            .filter(Boolean)
+        )
+      )
+    : undefined;
   const createdAt = sanitizeCreatedAt(raw.createdAt);
 
   let projectIndex: number | undefined;
@@ -1457,6 +1466,7 @@ export function sanitizeProject(
     ...(linkedNoteId ? { linkedNoteId } : {}),
     ...(ticketType ? { ticketType } : {}),
     ...(tempCode ? { tempCode } : {}),
+    ...(developerIds && developerIds.length > 0 ? { developerIds } : {}),
     ...(createdAt ? { createdAt } : {}),
     collapsed: Boolean(raw.collapsed),
     isDemo: isDemoProject({ ...raw, id }),
