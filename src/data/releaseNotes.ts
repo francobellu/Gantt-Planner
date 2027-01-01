@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.65',
+    date: '01 Ene 2027 · 01:26',
+    title: 'Incluir Notas en el ciclo del atajo T',
+    isLatest: true,
+    features: [
+      'El atajo T incluye ahora la vista Notas (Tabla → Dividida → Cronograma → Notas → Dividida → Tabla) cuando hay un elemento seleccionado, y mantiene el ciclo original si no hay selección',
+    ],
+  },
+  {
     version: '1.79.64',
     date: '01 Ene 2027 · 01:23',
     title: 'Buscador persistente en Gantt y botonera en panel izquierdo',
-    isLatest: true,
     features: [
       'Mantengo la barra de búsqueda visible a todo ancho sobre el cronograma al colapsar el panel izquierdo en Gantt (sin salto vertical) y muevo la botonera compacta Tabla/Gantt/Notas junto a Planificación en todas las vistas',
     ],

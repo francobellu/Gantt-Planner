@@ -647,7 +647,10 @@ export function App({
       setCurrentView('gantt');
       return;
     }
-    // Ping-pong cycle: Tabla → Dividida → Cronograma → Dividida → Tabla
+    const canCycleNotes = Boolean(panelShortcutsRef.current.selectedEntity);
+    // Ping-pong cycle:
+    //   With selectedEntity:    Tabla → Dividida → Cronograma → Notas → Dividida → Tabla
+    //   Without selectedEntity: Tabla → Dividida → Cronograma → Dividida → Tabla
     beforeViewFormatChangeRef.current?.();
     if (viewFormat === 'table') {
       // Tabla -> Dividida (próximo paso: Cronograma)
@@ -665,8 +668,16 @@ export function App({
         setLayoutCycleDirection('to-timeline');
         workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, { viewFormat: 'table', showTable: true });
       }
+    } else if (viewFormat === 'gantt' && !showTable) {
+      // Cronograma -> Notas (si hay un elemento seleccionado) o Dividida (próximo paso: Tabla)
+      layoutCycleDirectionRef.current = 'to-table';
+      setLayoutCycleDirection('to-table');
+      workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, {
+        viewFormat: canCycleNotes ? 'notes' : 'gantt',
+        showTable: true,
+      });
     } else {
-      // Cronograma -> Dividida (próximo paso: Tabla)
+      // Notas -> Dividida (próximo paso: Tabla)
       layoutCycleDirectionRef.current = 'to-table';
       setLayoutCycleDirection('to-table');
       workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, { viewFormat: 'gantt', showTable: true });

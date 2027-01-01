@@ -7529,7 +7529,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                         ? 'bg-[#0C0C09] dark:bg-zinc-100 text-white dark:text-[#0C0C09] font-semibold'
                         : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
                     }`}
-                    title="Notas asociadas al elemento seleccionado"
+                    title="Notas asociadas al elemento seleccionado (T)"
                   >
                     <FileText className="w-3.5 h-3.5 shrink-0" />
                   </button>
