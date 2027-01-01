@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
@@ -20,6 +20,14 @@ import { AndroidIcon, AppleIosIcon } from './PlatformIcons';
 import { SAVED_FILTERS_STORAGE_KEY, useSavedFilters } from '../hooks/useSavedFilters';
 import { BooleanSearchInput } from './BooleanSearchInput';
 import type { ParsedBooleanQuery } from '../utils/universalSearchEngine';
+import type { TagOrigin } from '../utils/tagEngine';
+
+export interface SearchTagSuggestion {
+  tag: string;
+  isSystem?: boolean;
+  origins?: TagOrigin[];
+  usageCount?: number;
+}
 
 export interface GanttSearchFieldsConfig {
   name: boolean;
@@ -126,8 +134,14 @@ export interface SearchFilterBarProps {
   selectedTeam?: string;
   onChangeSelectedTeam?: (next: string) => void;
   tags?: string[];
+  tagSuggestions?: SearchTagSuggestion[];
   selectedTag?: string;
   onChangeSelectedTag?: (next: string) => void;
+  /** Multi-tag exact chips (shared between Planificación and Notas) */
+  selectedTags?: string[];
+  onChangeSelectedTags?: (next: string[]) => void;
+  tagMatchMode?: 'and' | 'or';
+  onChangeTagMatchMode?: (next: 'and' | 'or') => void;
   showSubtasksOnFilter: boolean;
   onChangeShowSubtasksOnFilter: (next: boolean) => void;
   showSubtasksToggle?: boolean;
@@ -197,8 +211,13 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
   selectedTeam = 'all',
   onChangeSelectedTeam,
   tags = [],
+  tagSuggestions,
   selectedTag = 'all',
   onChangeSelectedTag,
+  selectedTags = [],
+  onChangeSelectedTags,
+  tagMatchMode = 'and',
+  onChangeTagMatchMode,
   showSubtasksOnFilter,
   onChangeShowSubtasksOnFilter,
   showSubtasksToggle = true,
@@ -257,7 +276,112 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
 
   const panelContainerRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const tagMenuRef = useRef<HTMLDivElement>(null);
   const [panelMaxHeight, setPanelMaxHeight] = useState<number | undefined>(undefined);
+  const [tagMenuPos, setTagMenuPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  const [tagActiveIdx, setTagActiveIdx] = useState<number>(0);
+  const [tagMenuDismissedQuery, setTagMenuDismissedQuery] = useState<string | null>(null);
+
+  const normalizedTagSuggestions = useMemo<SearchTagSuggestion[]>(() => {
+    if (tagSuggestions && tagSuggestions.length > 0) return tagSuggestions;
+    return tags.map((t) => ({ tag: t }));
+  }, [tagSuggestions, tags]);
+
+  const activeHashtagMatch = useMemo(() => {
+    if (tagMenuDismissedQuery === searchQuery) return null;
+    const match = searchQuery.match(/(?:^|\s)#([A-Za-zÀ-ÿ0-9_-]*)$/);
+    return match ? match[1] : null;
+  }, [searchQuery, tagMenuDismissedQuery]);
+
+  const selectedTagSet = useMemo(
+    () =>
+      new Set([
+        ...selectedTags.map((t) => t.trim().replace(/^#+/, '').toLowerCase()),
+        ...(selectedTag && selectedTag !== 'all'
+          ? [selectedTag.trim().replace(/^#+/, '').toLowerCase()]
+          : []),
+      ]),
+    [selectedTags, selectedTag]
+  );
+
+  const filteredTagSuggestions = useMemo(() => {
+    if (activeHashtagMatch === null) return [];
+    const partial = activeHashtagMatch.toLowerCase();
+    const list = normalizedTagSuggestions.filter((item) => {
+      const lower = item.tag.toLowerCase();
+      if (selectedTagSet.has(lower)) return false;
+      if (!partial) return true;
+      return lower.includes(partial);
+    });
+    list.sort((a, b) => {
+      const aStarts = partial && a.tag.toLowerCase().startsWith(partial) ? 1 : 0;
+      const bStarts = partial && b.tag.toLowerCase().startsWith(partial) ? 1 : 0;
+      if (aStarts !== bStarts) return bStarts - aStarts;
+      const aCount = a.usageCount ?? 0;
+      const bCount = b.usageCount ?? 0;
+      if (bCount !== aCount) return bCount - aCount;
+      return a.tag.localeCompare(b.tag, 'es');
+    });
+    return list.slice(0, 8);
+  }, [activeHashtagMatch, normalizedTagSuggestions, selectedTagSet]);
+
+  const tagMenuOpen = filteredTagSuggestions.length > 0;
+
+  useEffect(() => {
+    setTagActiveIdx(0);
+  }, [activeHashtagMatch, filteredTagSuggestions.length]);
+
+  useEffect(() => {
+    if (!tagMenuOpen) {
+      setTagMenuPos(null);
+      return;
+    }
+    const updateTagMenuPos = () => {
+      const rect = panelContainerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setTagMenuPos({
+        top: rect.bottom + 4,
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 220) - 8)),
+        width: Math.max(rect.width, 220),
+      });
+    };
+    updateTagMenuPos();
+    window.addEventListener('resize', updateTagMenuPos);
+    window.addEventListener('scroll', updateTagMenuPos, true);
+    return () => {
+      window.removeEventListener('resize', updateTagMenuPos);
+      window.removeEventListener('scroll', updateTagMenuPos, true);
+    };
+  }, [tagMenuOpen]);
+
+  const applyTagChipSuggestion = (tag: string) => {
+    const clean = tag.trim().replace(/^#+/, '');
+    if (!clean) return;
+    const strippedQuery = searchQuery
+      .replace(/(^|\s)#[A-Za-zÀ-ÿ0-9_-]*$/, '$1')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    if (onChangeSelectedTags) {
+      const exists = selectedTags.some((t) => t.toLowerCase() === clean.toLowerCase());
+      if (!exists) {
+        onChangeSelectedTags([...selectedTags, clean]);
+      }
+      onChangeSearchQuery(strippedQuery);
+    } else if (onChangeSelectedTag) {
+      onChangeSelectedTag(clean);
+      onChangeSearchQuery(strippedQuery);
+    } else {
+      const next = searchQuery.replace(/(^|\s)#[A-Za-zÀ-ÿ0-9_-]*$/, `$1#${clean} `);
+      onChangeSearchQuery(next);
+    }
+    setTagMenuDismissedQuery(null);
+    inputRef?.current?.focus();
+  };
+
+  const removeSelectedTagChip = (tag: string) => {
+    if (!onChangeSelectedTags) return;
+    onChangeSelectedTags(selectedTags.filter((t) => t.toLowerCase() !== tag.toLowerCase()));
+  };
   const [panelPos, setPanelPos] = useState<{ top: number; left: number; maxHeight: number } | null>(
     null
   );
@@ -344,6 +468,7 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
   if (selectedRelease !== 'all') activeCriteriaCount += 1;
   if (selectedTeam && selectedTeam !== 'all') activeCriteriaCount += 1;
   if (selectedTag && selectedTag !== 'all') activeCriteriaCount += 1;
+  if (selectedTags.length > 0) activeCriteriaCount += selectedTags.length;
   if (showSubtasksToggle && showSubtasksOnFilter) activeCriteriaCount += 1;
   if (showParentsToggle && !showParentsReadOnly && !showParentsOnFilter) activeCriteriaCount += 1;
 
@@ -547,6 +672,29 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
           shortcutTitle={shortcutTitle}
           parsedQuery={parsedQuery}
           onKeyDown={(e) => {
+            if (tagMenuOpen) {
+              if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                setTagActiveIdx((idx) => (idx + 1) % filteredTagSuggestions.length);
+                return;
+              }
+              if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                setTagActiveIdx((idx) => (idx - 1 + filteredTagSuggestions.length) % filteredTagSuggestions.length);
+                return;
+              }
+              if (e.key === 'Tab' || e.key === 'Enter') {
+                e.preventDefault();
+                const chosen = filteredTagSuggestions[tagActiveIdx] || filteredTagSuggestions[0];
+                if (chosen) applyTagChipSuggestion(chosen.tag);
+                return;
+              }
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                setTagMenuDismissedQuery(searchQuery);
+                return;
+              }
+            }
             if (e.key === 'Enter') setPanelOpen(false);
           }}
           showInlineSyntaxBadges
@@ -1317,6 +1465,113 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Portaled #tag Autocomplete Dropdown (shared across Planificación and Notas) */}
+      {tagMenuOpen &&
+        tagMenuPos &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={tagMenuRef}
+            data-testid={`${testIdPrefix}-search-tag-autocomplete`}
+            style={{
+              position: 'fixed',
+              top: `${tagMenuPos.top}px`,
+              left: `${tagMenuPos.left}px`,
+              width: `${tagMenuPos.width}px`,
+              zIndex: 90,
+            }}
+            className="rounded-[8px] border border-[#DFDFDA] dark:border-zinc-700 bg-white dark:bg-[#252524] shadow-xl py-1 text-xs overflow-hidden"
+            onMouseDown={(e) => e.preventDefault()}
+          >
+            <div className="px-2.5 py-1 text-[10px] font-medium text-[#8A8A84] dark:text-zinc-400 flex items-center justify-between border-b border-[#EFEFEB] dark:border-zinc-800">
+              <span>Etiquetas</span>
+              <span className="font-mono text-[9px] opacity-80">↑↓ · Enter/Tab</span>
+            </div>
+            <div className="max-h-56 overflow-y-auto py-0.5">
+              {filteredTagSuggestions.map((item, idx) => {
+                const isActive = idx === tagActiveIdx;
+                const originBadge = item.isSystem
+                  ? { label: 'Sistema', cls: 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800' }
+                  : item.origins?.includes('inline') && !item.origins?.includes('structured')
+                  ? { label: 'Inline', cls: 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800' }
+                  : item.origins?.includes('structured')
+                  ? { label: 'Estructurada', cls: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800' }
+                  : null;
+                return (
+                  <button
+                    key={item.tag.toLowerCase()}
+                    type="button"
+                    data-testid={`${testIdPrefix}-tag-suggestion-${item.tag}`}
+                    onMouseEnter={() => setTagActiveIdx(idx)}
+                    onClick={() => applyTagChipSuggestion(item.tag)}
+                    className={`w-full px-2.5 py-1.5 flex items-center justify-between gap-2 text-left cursor-pointer transition-colors ${
+                      isActive
+                        ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-100'
+                        : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    <span className="font-mono font-semibold text-[11px] truncate">#{item.tag}</span>
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      {originBadge && (
+                        <span className={`px-1 py-0 rounded border text-[9px] font-medium ${originBadge.cls}`}>
+                          {originBadge.label}
+                        </span>
+                      )}
+                      {typeof item.usageCount === 'number' && (
+                        <span className="text-[10px] font-mono text-[#8A8A84] dark:text-zinc-400">
+                          {item.usageCount}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Selected Multi-Tag Chips with AND / OR toggle */}
+      {selectedTags.length > 0 && (
+        <div
+          data-testid={`${testIdPrefix}-selected-tag-chips`}
+          className="flex items-center gap-1 flex-wrap w-full pt-0.5"
+        >
+          {selectedTags.length >= 2 && onChangeTagMatchMode && (
+            <button
+              type="button"
+              data-testid={`${testIdPrefix}-tag-match-mode-toggle`}
+              onClick={() => onChangeTagMatchMode(tagMatchMode === 'and' ? 'or' : 'and')}
+              className="px-1.5 h-5 rounded-[4px] border border-indigo-300 dark:border-indigo-700 bg-indigo-100 dark:bg-indigo-950/80 text-indigo-800 dark:text-indigo-200 font-mono text-[9.5px] font-bold cursor-pointer hover:bg-indigo-200 dark:hover:bg-indigo-900/70"
+              title={
+                tagMatchMode === 'and'
+                  ? 'Coincidir TODAS las etiquetas (Y / AND). Clic para cambiar a O (OR).'
+                  : 'Coincidir AL MENOS UNA etiqueta (O / OR). Clic para cambiar a Y (AND).'
+              }
+            >
+              {tagMatchMode === 'and' ? 'Y' : 'O'}
+            </button>
+          )}
+          {selectedTags.map((tag) => (
+            <span
+              key={tag.toLowerCase()}
+              data-testid={`${testIdPrefix}-selected-tag-chip-${tag}`}
+              className="inline-flex items-center gap-1 px-1.5 h-5 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-300 dark:border-teal-800 text-teal-800 dark:text-teal-200 font-mono text-[10px] font-semibold"
+            >
+              <span>#{tag}</span>
+              <button
+                type="button"
+                onClick={() => removeSelectedTagChip(tag)}
+                className="hover:text-rose-600 cursor-pointer"
+                title={`Quitar etiqueta #${tag}`}
+              >
+                <X className="w-2.5 h-2.5" />
+              </button>
+            </span>
+          ))}
         </div>
       )}
 

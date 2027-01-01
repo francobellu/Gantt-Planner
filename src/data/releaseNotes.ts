@@ -10,10 +10,21 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.80.5',
+    date: '02 Ene 2027 · 00:17',
+    title: 'Autocompletado #tag unificado y chips multietiqueta Y/O en buscadores',
+    isLatest: true,
+    features: [
+      'Añade autocompletado portaleado al escribir # en SearchFilterBar (compartido en Planificación y Notas) con badges de origen (Sistema/Estructurada/Inline), conteo de usos y navegación por teclado (↑↓, Enter/Tab, Esc)',
+      'convierte la sugerencia elegida en chips exactos con conmutador Y (AND) / O (OR) cuando hay 2+ etiquetas',
+      'añade splitQueryHashtags y matchesTagFilters en tagEngine.ts para coincidencia exacta de #tag en texto libre incluyendo etiquetas de sistema',
+      'añade test unitario para splitQueryHashtags y filtrado multietiqueta',
+    ],
+  },
+  {
     version: '1.80.4',
     date: '02 Ene 2027 · 00:02',
     title: 'Unificar sistema de etiquetas estructuradas e inline',
-    isLatest: true,
     features: [
       'Nuevo motor tagEngine.ts que unifica etiquetas de sistema, chips estructurados y #hashtags inline en notas y descripciones',
       'el filtro Etiqueta en GanttWorkspace y ProjectDetailView ahora detecta #hashtags inline',

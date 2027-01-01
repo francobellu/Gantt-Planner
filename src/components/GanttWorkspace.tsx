@@ -941,23 +941,33 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   const [tableTagFilter, setTableTagFilter] = useState<string>(
     persistedState?.tableTagFilter ?? 'all'
   );
+  const [tableSelectedTags, setTableSelectedTags] = useState<string[]>([]);
+  const [tableTagMatchMode, setTableTagMatchMode] = useState<'and' | 'or'>('and');
   const [activeSavedFilterId, setActiveSavedFilterId] = useState<string | null>(
     persistedState?.activeSavedFilterId ?? null
   );
   const availableTeams = useMemo(() => collectAvailableTeams(items), [items]);
-  const availableTags = useMemo(() => {
+  const availableTagCatalog = useMemo(() => {
     const notes = linkedNoteBridge?.notes || [];
     if (notes.length === 0) {
-      return collectAllTags(projects, items, releases);
+      return collectAllTags(projects, items, releases).map((tag) => ({
+        tag,
+        isSystem: tag === 'release' || tag === 'proyecto' || tag === 'tarea',
+        origins: undefined,
+        usageCount: undefined,
+      }));
     }
-    const catalog = collectUnifiedTagCatalog({
+    return collectUnifiedTagCatalog({
       releases,
       projects,
       items,
       notes,
     });
-    return catalog.map((entry) => entry.tag);
   }, [projects, items, releases, linkedNoteBridge?.notes]);
+  const availableTags = useMemo(
+    () => availableTagCatalog.map((entry) => entry.tag),
+    [availableTagCatalog]
+  );
 
   const [localTablePlatformFilter, setTablePlatformFilter] = useState<'all' | ProjectPlatform>(
     persistedState?.tablePlatformFilter ?? 'all'
@@ -4365,6 +4375,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         releaseCode: tableReleaseFilter,
         team: tableTeamFilter,
         tag: tableTagFilter,
+        tags: tableSelectedTags,
+        tagMatchMode: tableTagMatchMode,
         alertLevel: tableAlertFilter,
         platform: effectiveTablePlatform,
         searchQuery: tableSearchQuery,
@@ -4388,6 +4400,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     tableReleaseFilter,
     tableTeamFilter,
     tableTagFilter,
+    tableSelectedTags,
+    tableTagMatchMode,
     tableAlertFilter,
     effectiveTablePlatform,
     tableSearchQuery,
@@ -7370,8 +7384,13 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       selectedTeam={tableTeamFilter}
       onChangeSelectedTeam={setTableTeamFilter}
       tags={availableTags}
+      tagSuggestions={availableTagCatalog}
       selectedTag={tableTagFilter}
       onChangeSelectedTag={setTableTagFilter}
+      selectedTags={tableSelectedTags}
+      onChangeSelectedTags={setTableSelectedTags}
+      tagMatchMode={tableTagMatchMode}
+      onChangeTagMatchMode={setTableTagMatchMode}
       showSubtasksOnFilter={showSubtasksOnFilter}
       onChangeShowSubtasksOnFilter={setShowSubtasksOnFilter}
       showParentsOnFilter={showParentsOnFilter}
@@ -7396,6 +7415,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
         setTableReleaseFilter('all');
         setTableTeamFilter('all');
         setTableTagFilter('all');
+        setTableSelectedTags([]);
+        setTableTagMatchMode('and');
         setShowSubtasksOnFilter(false);
         setShowParentsOnFilter(true);
         setSearchFields({ ...DEFAULT_GANTT_SEARCH_FIELDS });

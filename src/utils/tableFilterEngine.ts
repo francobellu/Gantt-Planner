@@ -15,7 +15,12 @@ import {
   normalizeTag,
 } from './ganttEngine';
 import { checkTaskReleaseCompliance } from './releaseEngine';
-import { getUnifiedEntityTags } from './tagEngine';
+import {
+  getUnifiedEntityTags,
+  matchesTagFilters,
+  mergeTagsPreservingCase,
+  splitQueryHashtags,
+} from './tagEngine';
 import type { GanttSearchFieldsConfig, UnifiedRowTypeFilter } from '../components/SearchFilterBar';
 import type { FreeNote } from '../types/notes';
 import {
@@ -200,7 +205,11 @@ export interface TableHierarchyFilterCriteria {
   typeFilter: UnifiedRowTypeFilter;
   releaseCode: string; // 'all' or release.code
   team: string; // 'all' or team name
-  tag: string; // 'all' or tag string
+  tag: string; // 'all' or legacy single tag string
+  /** Optional multi-tag exact filter chips (combined with legacy `tag` and inline `#tag` tokens) */
+  tags?: string[];
+  /** Combine mode for multiple selected tags: 'and' (default) or 'or' */
+  tagMatchMode?: 'and' | 'or';
   alertLevel: 'all' | ProjectAlertLevel;
   platform: 'all' | ProjectPlatform;
   searchQuery: string;
@@ -307,14 +316,21 @@ export function evaluateTableHierarchyFilter(
     return true;
   });
 
-  const query = criteria.searchQuery.trim();
+  const rawQuery = criteria.searchQuery.trim();
+  const { tagTokens: queryTagTokens, textQuery: query } = splitQueryHashtags(rawQuery);
+  const effectiveTags = mergeTagsPreservingCase(
+    criteria.tag && criteria.tag !== 'all' ? [criteria.tag] : undefined,
+    criteria.tags,
+    queryTagTokens
+  );
+  const tagMatchMode: 'and' | 'or' = criteria.tagMatchMode === 'or' ? 'or' : 'and';
   const excludeQ = criteria.excludeQuery.trim();
 
   const hasActiveFilters =
     criteria.typeFilter !== 'all' ||
     criteria.releaseCode !== 'all' ||
     criteria.team !== 'all' ||
-    criteria.tag !== 'all' ||
+    effectiveTags.length > 0 ||
     criteria.alertLevel !== 'all' ||
     criteria.platform !== 'all' ||
     Boolean(query) ||
@@ -358,7 +374,7 @@ export function evaluateTableHierarchyFilter(
       const hasMatchingTeam = pg.items.some((it) => matchesTeamFilter(it.assignee, criteria.team));
       if (!hasMatchingTeam) return false;
     }
-    if (criteria.tag !== 'all') {
+    if (effectiveTags.length > 0) {
       const linkedProjNote = resolveLinkedNoteForEntity(
         linkedNotesMap,
         'project',
@@ -386,7 +402,7 @@ export function evaluateTableHierarchyFilter(
               ),
             ]
           : projTags;
-      if (!matchesTagFilter(tagList, criteria.tag)) return false;
+      if (!matchesTagFilters(tagList, effectiveTags, tagMatchMode)) return false;
     }
     if (
       excludeQ &&
@@ -419,14 +435,15 @@ export function evaluateTableHierarchyFilter(
     if (!matchesAlertFilter(it.alertLevel, criteria.alertLevel)) return false;
     if (!matchesTeamFilter(it.assignee, criteria.team)) return false;
     if (
-      !matchesTagFilter(
+      !matchesTagFilters(
         getUnifiedEntityTags({
           entityType: 'task',
           structuredTags: it.tags,
           descriptionOrNotes: it.notes,
           linkedNote: resolveLinkedNoteForEntity(linkedNotesMap, 'task', it.id, it.linkedNoteId),
         }),
-        criteria.tag
+        effectiveTags,
+        tagMatchMode
       )
     )
       return false;
@@ -533,7 +550,16 @@ export function evaluateTableHierarchyFilter(
             const platOk = matchesPlatformFilter(it.platform || pg.project.platform, criteria.platform);
             const alertOk = matchesAlertFilter(it.alertLevel, criteria.alertLevel);
             const teamOk = matchesTeamFilter(it.assignee, criteria.team);
-            const tagOk = matchesTagFilter(it.tags, criteria.tag);
+            const tagOk = matchesTagFilters(
+              getUnifiedEntityTags({
+                entityType: 'task',
+                structuredTags: it.tags,
+                descriptionOrNotes: it.notes,
+                linkedNote: resolveLinkedNoteForEntity(linkedNotesMap, 'task', it.id, it.linkedNoteId),
+              }),
+              effectiveTags,
+              tagMatchMode
+            );
             if (platOk && alertOk && teamOk && tagOk) {
               releaseIdsWithMatchingSub.add(relId);
               break;
@@ -557,10 +583,16 @@ export function evaluateTableHierarchyFilter(
           if (!rel || rel.code !== criteria.releaseCode) continue;
         }
         if (hasSubEntityFilters && !releaseIdsWithMatchingSub.has(relId)) continue;
-        if (criteria.tag !== 'all') {
+        if (effectiveTags.length > 0) {
           const linked = rel ? resolveLinkedNoteForEntity(linkedNotesMap, 'release', rel.id, rel.linkedNoteId) : undefined;
-          const relTags = rel ? getEffectiveReleaseTags(rel, linked?.tags) : [];
-          if (!matchesTagFilter(relTags, criteria.tag)) continue;
+          const relTags = rel
+            ? getUnifiedEntityTags({
+                entityType: 'release',
+                structuredTags: rel.tags,
+                linkedNote: linked,
+              })
+            : [];
+          if (!matchesTagFilters(relTags, effectiveTags, tagMatchMode)) continue;
         }
         if (query && (!rel || !doesReleaseTextMatch(rel, query))) continue;
         if (excludeQ && rel && doesReleaseTextMatch(rel, excludeQ)) continue;
@@ -630,10 +662,14 @@ export function evaluateTableHierarchyFilter(
           const rel = releaseById.get(relId);
           if (!rel) continue;
           if (criteria.releaseCode !== 'all' && rel.code !== criteria.releaseCode) continue;
-          if (criteria.tag !== 'all') {
+          if (effectiveTags.length > 0) {
             const linked = resolveLinkedNoteForEntity(linkedNotesMap, 'release', rel.id, rel.linkedNoteId);
-            const relTags = getEffectiveReleaseTags(rel, linked?.tags);
-            if (!matchesTagFilter(relTags, criteria.tag)) continue;
+            const relTags = getUnifiedEntityTags({
+              entityType: 'release',
+              structuredTags: rel.tags,
+              linkedNote: linked,
+            });
+            if (!matchesTagFilters(relTags, effectiveTags, tagMatchMode)) continue;
           }
           if (query && !doesReleaseTextMatch(rel, query)) continue;
           if (excludeQ && doesReleaseTextMatch(rel, excludeQ)) continue;

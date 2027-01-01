@@ -64,6 +64,12 @@ import { PROJECT_COLORS, type ProjectAlertLevel, type TaskColor } from '../../ty
 import { getProjectAccent, PROJECT_ACCENT_COLORS } from '../../utils/themeTokens';
 import { WORKSPACE_SHELL_TOKENS } from '../../utils/workspaceShellTokens';
 import {
+  getEffectiveNoteTags,
+  matchesTagFilters,
+  extractInlineHashtagsFromHtml,
+  type TagOrigin,
+} from '../../utils/tagEngine';
+import {
   EntityIdBadge,
   ProjectInlineTrailingBadges,
   ProjectRowHeader,
@@ -975,26 +981,41 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     };
   }, [openRowMenu]);
 
+  const [selectedNotesTags, setSelectedNotesTags] = useState<string[]>([]);
+  const [notesTagMatchMode, setNotesTagMatchMode] = useState<'and' | 'or'>('and');
+
   const isFiltering =
     Boolean(searchQuery.trim()) ||
+    selectedNotesTags.length > 0 ||
     selectedFolder !== 'all' ||
     quickTab === 'pinned' ||
     activeStructuredFiltersCount > 0;
 
   const displayedNotes = useMemo(() => {
-    if (isHierarchyBooleanSearch) {
-      return notes.filter((n) => {
-        if (!searchResultByNoteId.has(n.id)) return false;
-        if (quickTab === 'pinned' && !n.pinned) return false;
-        if (selectedFolder !== 'all' && !noteMatchesTag(n, selectedFolder)) return false;
-        return true;
-      });
-    }
-    if (quickTab === 'pinned') {
-      return filteredNotes.filter((n) => Boolean(n.pinned));
-    }
-    return filteredNotes;
-  }, [isHierarchyBooleanSearch, notes, searchResultByNoteId, filteredNotes, quickTab, selectedFolder]);
+    const base = isHierarchyBooleanSearch
+      ? notes.filter((n) => {
+          if (!searchResultByNoteId.has(n.id)) return false;
+          if (quickTab === 'pinned' && !n.pinned) return false;
+          if (selectedFolder !== 'all' && !noteMatchesTag(n, selectedFolder)) return false;
+          return true;
+        })
+      : quickTab === 'pinned'
+      ? filteredNotes.filter((n) => Boolean(n.pinned))
+      : filteredNotes;
+    if (selectedNotesTags.length === 0) return base;
+    return base.filter((n) =>
+      matchesTagFilters(getEffectiveNoteTags(n), selectedNotesTags, notesTagMatchMode)
+    );
+  }, [
+    isHierarchyBooleanSearch,
+    notes,
+    searchResultByNoteId,
+    filteredNotes,
+    quickTab,
+    selectedFolder,
+    selectedNotesTags,
+    notesTagMatchMode,
+  ]);
 
   const pinnedShortcuts = useMemo(
     () => notes.filter((n) => Boolean(n.pinned)),
@@ -1079,25 +1100,72 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
 
   const noCategoriesActive = Boolean(universalSearch && activeCategorySet.size === 0);
 
+  const notesTagSuggestions = useMemo(() => {
+    const map = new Map<string, { tag: string; origins: TagOrigin[]; usageCount: number }>();
+    const bump = (raw: string, origin: TagOrigin) => {
+      const clean = String(raw || '').trim().replace(/^#+/, '');
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      const prev = map.get(key);
+      if (!prev) {
+        map.set(key, { tag: clean, origins: [origin], usageCount: 1 });
+      } else {
+        if (!prev.origins.includes(origin)) prev.origins.push(origin);
+        prev.usageCount += 1;
+      }
+    };
+    for (const n of notes) {
+      const seenInNote = new Set<string>();
+      for (const t of n.tags || []) {
+        const key = String(t || '').trim().replace(/^#+/, '').toLowerCase();
+        if (!key) continue;
+        bump(t, 'structured');
+        seenInNote.add(key);
+      }
+      for (const t of extractInlineHashtagsFromHtml(n.contentHtml)) {
+        const key = t.toLowerCase();
+        if (!seenInNote.has(key)) {
+          bump(t, 'inline');
+          seenInNote.add(key);
+        }
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => {
+      if (b.usageCount !== a.usageCount) return b.usageCount - a.usageCount;
+      return a.tag.localeCompare(b.tag, 'es');
+    });
+  }, [notes]);
+
   const filteredUniversalResults = useMemo(() => {
     if (!universalSearch || noCategoriesActive) return [];
-    if (activeStructuredFiltersCount === 0) return universalSearch.results;
-    return universalSearch.results.filter((res) => {
-      const { doc } = res;
-      if (
-        doc.source === 'release' ||
-        doc.source === 'project' ||
-        doc.source === 'task' ||
-        doc.source === 'milestone'
-      ) {
-        return matchesStructuredFilters(doc.source, doc.entityId);
-      }
-      return false;
+    const base =
+      activeStructuredFiltersCount === 0
+        ? universalSearch.results
+        : universalSearch.results.filter((res) => {
+            const { doc } = res;
+            if (
+              doc.source === 'release' ||
+              doc.source === 'project' ||
+              doc.source === 'task' ||
+              doc.source === 'milestone'
+            ) {
+              return matchesStructuredFilters(doc.source, doc.entityId);
+            }
+            return false;
+          });
+    if (selectedNotesTags.length === 0) return base;
+    const noteById = new Map(notes.map((n) => [n.id, n]));
+    return base.filter((res) => {
+      const linkedNote = res.doc.linkedNoteId ? noteById.get(res.doc.linkedNoteId) : undefined;
+      return matchesTagFilters(getEffectiveNoteTags(linkedNote), selectedNotesTags, notesTagMatchMode);
     });
   }, [
     universalSearch,
     noCategoriesActive,
     activeStructuredFiltersCount,
+    selectedNotesTags,
+    notesTagMatchMode,
+    notes,
     filterType,
     filterRelease,
     filterPlatform,
@@ -2148,33 +2216,6 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
       !collapsiblePlanningSection
   );
 
-  const searchTagSuggestions = useMemo(() => {
-    const match = searchQuery.match(/(?:^|\s)#([^\s#]*)$/);
-    if (!match) return [];
-    const partial = match[1].toLowerCase();
-    const activeTagsLower = new Set(
-      Array.from(searchQuery.matchAll(/#([^\s#]+)/g)).map((m) => m[1].toLowerCase())
-    );
-    const filtered = foldersList.filter(
-      (t) =>
-        t.toLowerCase().includes(partial) &&
-        !(partial.length > 0 && t.toLowerCase() === partial && activeTagsLower.has(partial))
-    );
-    filtered.sort((a, b) => {
-      const aStarts = a.toLowerCase().startsWith(partial) ? 1 : 0;
-      const bStarts = b.toLowerCase().startsWith(partial) ? 1 : 0;
-      if (aStarts !== bStarts) return bStarts - aStarts;
-      return a.localeCompare(b, 'es');
-    });
-    return filtered.slice(0, 8);
-  }, [searchQuery, foldersList]);
-
-  const applySearchTagSuggestion = (tag: string) => {
-    const next = searchQuery.replace(/(^|\s)#[^\s#]*$/, `$1#${tag} `);
-    onChangeSearchQuery(next);
-    searchInputRef.current?.focus();
-  };
-
   return (
     <div className="relative flex h-full shrink-0">
       <aside
@@ -2219,21 +2260,8 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
         </div>
         )}
 
-        {/* Unified SearchFilterBar (identical BooleanSearchInput, Gmail-style popover & saved filter chips as Planificación) */}
-        <div
-          className="px-2.5 pb-2 shrink-0 space-y-1.5"
-          onKeyDown={(e) => {
-            if (
-              e.key === 'Tab' &&
-              !e.shiftKey &&
-              searchTagSuggestions.length > 0 &&
-              (e.target === searchInputRef.current || e.target instanceof HTMLInputElement)
-            ) {
-              e.preventDefault();
-              applySearchTagSuggestion(searchTagSuggestions[0]);
-            }
-          }}
-        >
+        {/* Unified SearchFilterBar (identical BooleanSearchInput, #tag autocomplete, multi-tag chips & Gmail-style popover as Planificación) */}
+        <div className="px-2.5 pb-2 shrink-0 space-y-1.5">
           <SearchFilterBar
             testIdPrefix="notes"
             searchInputVariant="sidebar"
@@ -2241,6 +2269,11 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
             searchInputTestId={universalSearch ? 'universal-search-input' : 'notes-search-input'}
             searchQuery={searchQuery}
             onChangeSearchQuery={onChangeSearchQuery}
+            tagSuggestions={notesTagSuggestions}
+            selectedTags={selectedNotesTags}
+            onChangeSelectedTags={setSelectedNotesTags}
+            tagMatchMode={notesTagMatchMode}
+            onChangeTagMatchMode={setNotesTagMatchMode}
             searchFields={DEFAULT_GANTT_SEARCH_FIELDS}
             onChangeSearchFields={() => {}}
             selectedType={filterType as UnifiedRowTypeFilter}
@@ -2281,43 +2314,11 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
             parsedQuery={universalSearch?.parsed}
             onClearFilters={() => {
               onChangeSearchQuery('');
+              setSelectedNotesTags([]);
+              setNotesTagMatchMode('and');
               clearStructuredFilters();
             }}
           />
-
-          {/* Automatic #tag recognition & autocomplete dropdown while typing # in search */}
-          {searchTagSuggestions.length > 0 && (
-            <div
-              data-testid="notes-search-tag-autocomplete"
-              className="rounded-[7px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-[#252524] shadow-md p-1 flex flex-wrap items-center gap-1"
-            >
-              <span className="px-1.5 py-0.5 text-[10px] font-medium text-[#8A8A84] dark:text-zinc-400">
-                Tags (Tab):
-              </span>
-              {searchTagSuggestions.map((tag, idx) => (
-                <button
-                  key={tag}
-                  type="button"
-                  data-testid={`notes-search-tag-suggestion-${tag}`}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    applySearchTagSuggestion(tag);
-                  }}
-                  title={idx === 0 ? `Pulsa Tab o clic para completar #${tag}` : `Completar #${tag}`}
-                  className={`px-1.5 py-0.5 rounded-[4px] border text-[10.5px] font-mono font-semibold transition cursor-pointer inline-flex items-center gap-1 ${
-                    idx === 0
-                      ? 'bg-violet-600 border-violet-600 text-white hover:bg-violet-700'
-                      : 'bg-violet-50 dark:bg-violet-950/50 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/60'
-                  }`}
-                >
-                  <span>#{tag}</span>
-                  {idx === 0 && (
-                    <span className="text-[9px] opacity-80 font-sans">Tab</span>
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
 
           {/* Active boolean syntax hints + summary count when searching or in Lista mode */}
           {(showingFlatList || trimmedQuery.length > 0) && universalSearch && (

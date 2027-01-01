@@ -297,3 +297,73 @@ export function transformInlineTagInHtml(
 
   return { html: changed ? nextParts.join('') : html, changed };
 }
+
+/**
+ * Splits a search query into exact #tag tokens (outside double quotes) and the remaining free-text query.
+ * Example: `#proyecto #iOS login` -> `{ tagTokens: ['proyecto', 'iOS'], textQuery: 'login' }`
+ */
+export function splitQueryHashtags(rawQuery?: string | null): {
+  tagTokens: string[];
+  textQuery: string;
+} {
+  if (!rawQuery) return { tagTokens: [], textQuery: '' };
+  const tagMap = new Map<string, string>();
+  let inQuotes = false;
+  let out = '';
+  let i = 0;
+  const s = rawQuery;
+  while (i < s.length) {
+    const ch = s[i];
+    if (ch === '"') {
+      inQuotes = !inQuotes;
+      out += ch;
+      i += 1;
+      continue;
+    }
+    const prev = i > 0 ? s[i - 1] : '';
+    const isStart = i === 0 || /[\s([{"'«,:;]/.test(prev);
+    if (!inQuotes && isStart && ch === '#') {
+      const rest = s.slice(i + 1);
+      const m = rest.match(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9_-]*)/);
+      if (m) {
+        const label = m[1];
+        const key = label.toLowerCase();
+        if (!tagMap.has(key)) {
+          tagMap.set(key, label);
+        }
+        i += 1 + label.length;
+        // Avoid leaving double spaces
+        if (s[i] === ' ' && out.endsWith(' ')) {
+          i += 1;
+        }
+        continue;
+      }
+    }
+    out += ch;
+    i += 1;
+  }
+  return {
+    tagTokens: Array.from(tagMap.values()),
+    textQuery: out.replace(/\s{2,}/g, ' ').trim(),
+  };
+}
+
+/**
+ * Checks whether an entity's unified tag list matches one or more selected tags
+ * under AND (all must match) or OR (at least one must match) semantics.
+ */
+export function matchesTagFilters(
+  entityTags: readonly string[] | undefined,
+  selectedTags: readonly string[],
+  mode: 'and' | 'or' = 'and'
+): boolean {
+  const required = selectedTags
+    .map((t) => normalizeTagKey(t))
+    .filter((t) => t && t !== 'all');
+  if (required.length === 0) return true;
+  const entitySet = new Set((entityTags || []).map((t) => normalizeTagKey(t)).filter(Boolean));
+  if (mode === 'or') {
+    return required.some((req) => entitySet.has(req));
+  }
+  return required.every((req) => entitySet.has(req));
+}
