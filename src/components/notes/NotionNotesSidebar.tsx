@@ -378,6 +378,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
         key === 'Home' ||
         key === 'End' ||
         key === ' ' ||
+        key === 'Enter' ||
         (!e.altKey && !e.shiftKey && (keyLower === 'j' || keyLower === 'k'));
       if (!isNavKey) return;
 
@@ -405,7 +406,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
         setPlanningSectionExpanded(expand);
         const toggleButtons = Array.from(
           root.querySelectorAll<HTMLButtonElement>(
-            expand ? 'button[aria-label="Expandir"]' : 'button[aria-label="Contraer"]'
+            expand
+              ? 'button[aria-label="Expandir"], button[data-collapsed="true"]'
+              : 'button[aria-label="Contraer"], button[data-collapsed="false"]'
           )
         );
         for (const btn of toggleButtons) btn.click();
@@ -464,7 +467,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           current.click();
           return;
         }
-        const expandBtn = current.querySelector<HTMLButtonElement>('button[aria-label="Expandir"]');
+        const expandBtn = current.querySelector<HTMLButtonElement>(
+          'button[aria-label="Expandir"], button[data-collapsed="true"]'
+        );
         if (expandBtn) {
           expandBtn.click();
           return;
@@ -485,7 +490,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           current.click();
           return;
         }
-        const collapseBtn = current.querySelector<HTMLButtonElement>('button[aria-label="Contraer"]');
+        const collapseBtn = current.querySelector<HTMLButtonElement>(
+          'button[aria-label="Contraer"], button[data-collapsed="false"]'
+        );
         if (collapseBtn) {
           collapseBtn.click();
           return;
@@ -509,13 +516,19 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           return;
         }
         const chevronBtn = current.querySelector<HTMLButtonElement>(
-          'button[aria-label="Expandir"], button[aria-label="Contraer"]'
+          'button[aria-label="Expandir"], button[aria-label="Contraer"], button[data-collapsed="true"], button[data-collapsed="false"]'
         );
         if (chevronBtn) {
           e.preventDefault();
           chevronBtn.click();
           return;
         }
+      }
+
+      if (key === 'Enter' && current) {
+        e.preventDefault();
+        current.click();
+        return;
       }
     };
 
@@ -3060,8 +3073,10 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                           <div
                             key={`fav-${note.id}`}
                             data-testid={`note-fav-item-${note.id}`}
+                            data-notes-nav-item="true"
+                            tabIndex={0}
                             onClick={() => onSelectNote(note.id)}
-                            className={`group h-[30px] pl-2 pr-1 flex items-center gap-2 rounded-[6px] text-[13.5px] cursor-pointer transition-colors ${
+                            className={`group h-[30px] pl-2 pr-1 flex items-center gap-2 rounded-[6px] text-[13.5px] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/70 ${
                               isActive
                                 ? 'bg-black/[0.065] dark:bg-[#2C2C2B] text-[#191918] dark:text-[#F2F2EF] font-medium'
                                 : 'text-[#55544E] dark:text-[#A5A4A0] hover:bg-black/[0.04] dark:hover:bg-white/[0.055] hover:text-[#191918] dark:hover:text-[#ECECE9]'
@@ -3185,6 +3200,8 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                   ? `note-list-item-${proj.note.id}`
                                   : `notes-hierarchy-project-${proj.entityId}`
                               }
+                              data-notes-nav-item="true"
+                              tabIndex={0}
                               data-entity-color={projColor}
                               draggable={
                                  Boolean(hierarchyActions?.onAssignProjectToRelease) &&
@@ -3434,6 +3451,8 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                   <div
                                     key={task.note.id}
                                     data-testid={`note-list-item-${task.note.id}`}
+                                    data-notes-nav-item="true"
+                                    tabIndex={0}
                                     data-hierarchy-nav-row="true"
                                     data-hierarchy-active={activeNote?.id === task.note.id ? 'true' : undefined}
                                     data-entity-color={taskColor}
@@ -3811,6 +3830,8 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                           ? `note-list-item-${rel.note.id}`
                                           : `notes-hierarchy-release-${rel.entityId}`
                                       }
+                                      data-notes-nav-item="true"
+                                      tabIndex={0}
                                       onDragOver={(e) => {
                                         if (draggingHierarchyItem?.kind === 'project') {
                                           e.preventDefault();

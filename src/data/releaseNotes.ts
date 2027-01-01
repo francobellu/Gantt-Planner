@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.71',
+    date: '01 Ene 2027 · 22:16',
+    title: 'Habilitar navegación por teclado dentro de Seguimiento en Notas',
+    isLatest: true,
+    features: [
+      'Añado data-notes-nav-item y soporte de data-collapsed en las filas de Fijadas, Releases, Proyectos y Tareas dentro de NotionNotesSidebar, y fuerzo hierarchy en FreeNotesPage cuando freeNotesOnly está activo para que un estado previo list no oculte las secciones',
+    ],
+  },
+  {
     version: '1.79.70',
     date: '01 Ene 2027 · 21:58',
     title: 'Mostrar siempre secciones y selector Jerarquía/Lista en Notas',
-    isLatest: true,
     features: [
       'Restauro notes-org-mode-toggle y los filtros de categoría en el panel izquierdo de Notas y cambio el modo por defecto a hierarchy para que Fijadas, Notas libres y Seguimiento aparezcan siempre visibles y navegables',
     ],

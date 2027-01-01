@@ -207,7 +207,9 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   );
   const [sidebarWidth, setSidebarWidth] = useState<number>(persistedState?.sidebarWidth ?? 252);
   const [organizationMode, setOrganizationMode] = useState<FreeNotesOrganizationMode>(() =>
-    normalizeFreeNotesOrgMode(persistedState?.organizationMode ?? loadFreeNotesOrgMode())
+    freeNotesOnly
+      ? 'hierarchy'
+      : normalizeFreeNotesOrgMode(persistedState?.organizationMode ?? loadFreeNotesOrgMode())
   );
   const [emojiMenuOpen, setEmojiMenuOpen] = useState(false);
   const [editingLinkedTitle, setEditingLinkedTitle] = useState(false);
