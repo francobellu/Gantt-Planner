@@ -17,6 +17,7 @@ import {
   resolveLinkedNoteForEntity,
 } from '../../utils/notesEngine';
 import { parseBooleanSearchQuery } from '../../utils/universalSearchEngine';
+import { resolveEntityTicketCode } from '../../utils/ganttEngine';
 import { NotionLiteEditor } from '../NotionLiteEditor';
 import { SubElementNotesSection } from './LinkedNoteSeguimientoEditor';
 
@@ -87,7 +88,7 @@ export const LinkedEntityNotePane: React.FC<LinkedEntityNotePaneProps> = ({
       const rel = proj.releaseId
         ? planHierarchy.releases.find((r) => r.id === proj.releaseId)
         : undefined;
-      const code = proj.projectIndex ? `P${proj.projectIndex}` : undefined;
+      const code = resolveEntityTicketCode(proj) || (proj.projectIndex ? `P${proj.projectIndex}` : undefined);
       return {
         entityType: 'project' as const,
         entityId: proj.id,
@@ -112,7 +113,7 @@ export const LinkedEntityNotePane: React.FC<LinkedEntityNotePaneProps> = ({
       entityType: 'task' as const,
       entityId: item.id,
       title: item.name,
-      code: item.displayId,
+      code: resolveEntityTicketCode(item) || item.displayId,
       linkedNoteId: item.linkedNoteId,
       breadcrumb: crumb,
       assignee: item.assignee,

@@ -1,5 +1,5 @@
 import type { ComputedGanttItem, GanttItem, GanttProject, Release, StatusComment } from '../types/gantt';
-import { extractTicketCode, getUnifiedStatusNote } from './ganttEngine';
+import { extractTicketCode, getUnifiedStatusNote, resolveEntityTicketCode } from './ganttEngine';
 import type {
   FreeNote,
   FreeNoteLinkedEntity,
@@ -677,7 +677,7 @@ export function buildMentionCandidates(
 
   for (const proj of projects) {
     const code =
-      extractTicketCode(proj.name) || (proj.projectIndex ? `P${proj.projectIndex}` : undefined);
+      resolveEntityTicketCode(proj) || (proj.projectIndex ? `P${proj.projectIndex}` : undefined);
     const rel = proj.releaseId ? releaseById.get(proj.releaseId) : undefined;
     candidates.push({
       id: proj.id,
@@ -691,7 +691,7 @@ export function buildMentionCandidates(
 
   for (const it of items) {
     if (it.hidden) continue;
-    const code = extractTicketCode(it.name) || it.displayId || it.wbsCode || String(it.wbs);
+    const code = resolveEntityTicketCode(it) || it.displayId || it.wbsCode || String(it.wbs);
     const proj = it.projectId ? projectById.get(it.projectId) : undefined;
     candidates.push({
       id: it.id,
@@ -2671,7 +2671,7 @@ export function migrateLegacyStatusCommentsToNotes(params: {
     if (!ensureAllEntities && !hasLegacyComments && !hasLegacyDesc) return proj;
 
     const unified = getUnifiedStatusNote(proj.statusComments);
-    const ticket = extractTicketCode(proj.name);
+    const ticket = resolveEntityTicketCode(proj);
     const code = ticket || `P${proj.projectIndex ?? idx + 1}`;
     const noteId = buildDefaultLinkedNoteId('project', proj.id);
     let initialHtml = hasLegacyComments ? statusCommentsToNoteHtml(proj.statusComments) : '<p></p>';
@@ -2809,13 +2809,13 @@ export function syncLinkedNoteTitlesFromPlan(params: {
       if (!entry) continue;
       const { project, idx } = entry;
       expectedTitle = (project.name || '').trim();
-      expectedCode = extractTicketCode(project.name) || `P${project.projectIndex ?? idx + 1}`;
+      expectedCode = resolveEntityTicketCode(project) || `P${project.projectIndex ?? idx + 1}`;
     } else if (entityType === 'task') {
       const item = itemById.get(entityId);
       if (!item) continue;
       expectedTitle = (item.name || '').trim();
       expectedCode =
-        extractTicketCode(item.name) || (item.taskIndex ? `T${item.taskIndex}` : undefined);
+        resolveEntityTicketCode(item) || (item.taskIndex ? `T${item.taskIndex}` : undefined);
     }
 
     if (!expectedTitle) continue;

@@ -15,6 +15,7 @@ import {
   calculateEndDateFromDuration,
   collectProjectRollupComments,
   extractTicketCode,
+  resolveEntityTicketCode,
   formatDateDisplay,
   getItemEffectiveColor,
   getLatestStatusComment,
@@ -740,7 +741,7 @@ export function renderUnifiedProjectCell(
   const alignCls = isFixedRowHeight ? 'items-center overflow-hidden' : 'items-start py-1.5';
   const borderCls = 'border-r border-[#E2E2DC] dark:border-zinc-800';
 
-  const projectDisplayCode = extractTicketCode(project.name) || `P${projectIndex}`;
+  const projectDisplayCode = resolveEntityTicketCode(project) || `P${projectIndex}`;
 
   switch (colKey) {
     case 'displayId':
@@ -1049,7 +1050,7 @@ export function renderUnifiedProjectCell(
               createdAt: subNote.createdAt,
               updatedAt: subNote.updatedAt,
               sourceCode:
-                extractTicketCode(subIt.name) ||
+                resolveEntityTicketCode(subIt) ||
                 subIt.displayId ||
                 `P${projectIndex}-T${subIt.taskIndex || subIt.wbs}`,
               sourceName: subIt.name,
@@ -1186,7 +1187,7 @@ export function renderUnifiedItemCell(
   const effRel = effRelId ? releaseById.get(effRelId) : undefined;
   const violations = effRel ? checkTaskReleaseCompliance(item, project, effRel) : [];
 
-  const itemDisplayCode = extractTicketCode(item.name) || displayId;
+  const itemDisplayCode = resolveEntityTicketCode(item) || displayId;
 
   switch (colKey) {
     case 'displayId':

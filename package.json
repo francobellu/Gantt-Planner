@@ -1,7 +1,7 @@
 {
   "name": "gantt-planner",
   "private": true,
-  "version": "1.79.65",
+  "version": "1.79.66",
   "type": "module",
   "scripts": {
     "dev": "vite",

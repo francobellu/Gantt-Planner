@@ -133,6 +133,7 @@ import {
   toggleComparedCommitId,
   upsertScenarioInList,
   getItemEffectiveColor,
+  syncPlanTempCodes,
 } from './utils/ganttEngine';
 import { GanttWorkspace } from './components/GanttWorkspace';
 import {
@@ -2691,6 +2692,36 @@ export function App({
     }
   }, [freeNotes.isHydrated, releases, projects, items, freeNotes.notes, freeNotes.bulkUpsertNotes]);
 
+  // Keep unique TEMP-XXXXXX codes assigned to projects/tasks without a definitive HDEV-/Jira code,
+  // and clear/replace them automatically once renamed with a definitive code.
+  useEffect(() => {
+    const res = syncPlanTempCodes(projects, items);
+    if (!res.changed) return;
+    if (res.nextProjects !== projects) {
+      setProjects(res.nextProjects);
+    }
+    if (res.nextItems !== items) {
+      setItems(res.nextItems);
+    }
+    if (res.replacements.length > 0 && freeNotes.isHydrated) {
+      const replacementMap = new Map(res.replacements.map((r) => [r.oldTempCode.toUpperCase(), r.newCode]));
+      const updatedNotes = freeNotes.notes.reduce<FreeNote[]>((acc, note) => {
+        const currentCode = note.linkedEntity?.code?.trim().toUpperCase();
+        if (currentCode && replacementMap.has(currentCode)) {
+          const nextCode = replacementMap.get(currentCode)!;
+          acc.push({
+            ...note,
+            linkedEntity: note.linkedEntity ? { ...note.linkedEntity, code: nextCode } : note.linkedEntity,
+          });
+        }
+        return acc;
+      }, []);
+      if (updatedNotes.length > 0) {
+        freeNotes.bulkUpsertNotes(updatedNotes);
+      }
+    }
+  }, [projects, items, freeNotes.isHydrated, freeNotes.notes, freeNotes.bulkUpsertNotes]);
+
   // Keep linked note titles & codes automatically synchronized when Releases, Projects, or Tasks are renamed
   useEffect(() => {
     if (!freeNotes.isHydrated) return;
@@ -2901,6 +2932,7 @@ export function App({
           collapsed: Boolean(p.collapsed),
           locked: Boolean(p.locked),
           projectIndex: p.projectIndex ?? idx + 1,
+          tempCode: p.tempCode,
           linkedNoteId: p.linkedNoteId,
           platform: p.platform,
           alertLevel: p.alertLevel,
@@ -2935,6 +2967,7 @@ export function App({
           color: getItemEffectiveColor(it),
           isExternal: it.isExternal,
           taskIndex: it.taskIndex,
+          tempCode: it.tempCode,
           displayId: taskDisplayId,
           progress: it.progress,
           linkedNoteId: it.linkedNoteId,

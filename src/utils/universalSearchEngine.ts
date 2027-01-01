@@ -5,6 +5,7 @@ import {
   detectElementTicketType,
   extractTicketCode,
   getItemEffectiveColor,
+  resolveEntityTicketCode,
 } from './ganttEngine';
 import {
   buildLinkedNoteLookupMap,
@@ -569,7 +570,7 @@ export function buildUniversalSearchIndex(params: {
     const linkedNote = resolveLinkedNoteForEntity(linkedMap, 'project', proj.id, proj.linkedNoteId);
     if (linkedNote) consumedNoteIds.add(linkedNote.id);
     const notePlain = linkedNote ? extractPlainTextFromNoteHtml(linkedNote.contentHtml) : '';
-    const ticket = extractTicketCode(proj.name);
+    const ticket = resolveEntityTicketCode(proj);
     const code = ticket || `P${proj.projectIndex ?? idx + 1}`;
     const rel = proj.releaseId ? releaseById.get(proj.releaseId) : undefined;
     const meta: UniversalSearchMetadataField[] = [];
@@ -615,7 +616,7 @@ export function buildUniversalSearchIndex(params: {
     const linkedNote = resolveLinkedNoteForEntity(linkedMap, 'task', item.id, item.linkedNoteId);
     if (linkedNote) consumedNoteIds.add(linkedNote.id);
     const notePlain = linkedNote ? extractPlainTextFromNoteHtml(linkedNote.contentHtml) : '';
-    const ticket = extractTicketCode(item.name);
+    const ticket = resolveEntityTicketCode(item);
     const code = ticket || item.displayId || (item.taskIndex ? `T${item.taskIndex}` : undefined);
     const parentProj = item.projectId ? projectById.get(item.projectId) : undefined;
     const rel = item.releaseId

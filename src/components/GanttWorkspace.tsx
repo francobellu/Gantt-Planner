@@ -104,6 +104,7 @@ import {
   DependencyPortSide,
   EXTERNAL_MILESTONES_GROUP_ID,
   extractTicketCode,
+  resolveEntityTicketCode,
   filterGroupsBySelectedProjects,
   formatDateDisplay,
   formatDateISO,
@@ -8923,14 +8924,14 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 label:
                                   group.project.id === EXTERNAL_MILESTONES_GROUP_ID
                                     ? '◆ EXT'
-                                    : extractTicketCode(group.project.name) || `P${group.projectIndex}`,
+                                    : resolveEntityTicketCode(group.project) || `P${group.projectIndex}`,
                                 badgeBgClass: projTheme.badge,
                                 progress: group.progress,
                                 testId: `project-id-badge-${group.project.id}`,
                                 title:
                                   group.project.id === EXTERNAL_MILESTONES_GROUP_ID
                                     ? 'Hitos externos independientes de proyectos y releases'
-                                    : `P${group.projectIndex} · Configuración de ${group.project.name} (Release, descripción, color · ${group.progress}% completado)`,
+                                    : `${resolveEntityTicketCode(group.project) || `P${group.projectIndex}`} · Configuración de ${group.project.name} (Release, descripción, color · ${group.progress}% completado)`,
                                 onClick: () =>
                                   useRightSidebarInspector
                                     ? handleSelectProject(group.project)
@@ -9070,7 +9071,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                     setCommentsDrawerTarget({
                                       entityType: 'project',
                                       id: group.project.id,
-                                      code: `P${group.projectIndex}`,
+                                      code: resolveEntityTicketCode(group.project) || `P${group.projectIndex}`,
                                     });
                                   }}
                                   itemsCount={group.items.length}
@@ -9451,7 +9452,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                         (groupByProject && group.projectIndex
                           ? `P${group.projectIndex}-T${item.taskIndex || item.wbs}`
                           : `T${item.taskIndex || item.wbs}`);
-                      const taskBadgeLabel = extractTicketCode(item.name) || taskDisplayId;
+                      const taskBadgeLabel = resolveEntityTicketCode(item) || taskDisplayId;
 
                       return (
                         <div

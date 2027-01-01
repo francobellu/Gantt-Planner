@@ -22,6 +22,9 @@ const codeUrl = `data:text/javascript;base64,${Buffer.from(
 const {
   calculateEndDateFromDuration,
   calculateDurationFromDates,
+  isTempTicketCode,
+  resolveEntityTicketCode,
+  syncPlanTempCodes,
   sanitizeProject,
   sanitizeGanttItem,
   wouldCreateCycle,
@@ -4509,7 +4512,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.79.65', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.79.66', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5324,7 +5327,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.79.65', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.79.66', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5498,7 +5501,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.79.65', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.79.66', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6022,8 +6025,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.79.65
-  assert.equal(pkg.version, '1.79.65', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.79.66
+  assert.equal(pkg.version, '1.79.66', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6113,7 +6116,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.79.65', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.79.66', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6177,7 +6180,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.79.65') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.79.65');
+    assert.ok(settingsHtml.includes('v1.79.66') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.79.66');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6313,14 +6316,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.79.65');
+    assert.strictEqual(mod.APP_VERSION, '1.79.66');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.79.65', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.79.66', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.79.65 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.79.66 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -8065,7 +8068,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.79.65', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.79.66', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8266,7 +8269,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.79.65', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.79.66', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8347,8 +8350,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.79.65 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.79.65 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.79.66 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.79.66 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8359,7 +8362,7 @@ test('Test 75: v1.79.65 project locking, cascade/dependency protection, plan his
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.79.65', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.79.66', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8421,9 +8424,9 @@ test('Test 75: v1.79.65 project locking, cascade/dependency protection, plan his
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.79.65', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.79.65', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.79.65 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.79.66', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.79.66', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.79.66 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8620,7 +8623,7 @@ test('Test 75: v1.79.65 project locking, cascade/dependency protection, plan his
   }
 });
 
-test('Test 76: v1.79.65 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.79.66 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -23709,4 +23712,59 @@ test('Notas and Planificación share unified WORKSPACE_SHELL_TOKENS scaffolding'
   assert.ok(gwSrc.includes('WORKSPACE_SHELL_TOKENS'), 'GanttWorkspace uses WORKSPACE_SHELL_TOKENS');
   assert.ok(fnSrc.includes('WORKSPACE_SHELL_TOKENS'), 'FreeNotesPage uses WORKSPACE_SHELL_TOKENS');
   assert.ok(nsSrc.includes('WORKSPACE_SHELL_TOKENS'), 'NotionNotesSidebar uses WORKSPACE_SHELL_TOKENS');
+});
+
+test('TEMP-XXXXXX codes are uniquely generated without HDEV and replaced once renamed with HDEV code', async () => {
+  const projects = [
+    { id: 'p1', name: 'Proyecto sin código' },
+    { id: 'p2', name: 'HDEV-776683 Actualizar Onetrust' },
+  ];
+  const items = [
+    { id: 't1', name: 'Tarea temporal A' },
+    { id: 't2', name: 'Tarea temporal B' },
+    { id: 't3', name: 'HDEV-112233 Tarea definitiva' },
+  ];
+
+  // 1. Initial sync assigns unique TEMP-XXXXXX only to entities without definitive ticket codes
+  const first = syncPlanTempCodes(projects, items);
+  assert.equal(first.changed, true);
+  assert.ok(isTempTicketCode(first.nextProjects[0].tempCode), 'Project without HDEV gets TEMP-XXXXXX');
+  assert.equal(first.nextProjects[1].tempCode, undefined, 'Project with HDEV has no tempCode');
+  assert.ok(isTempTicketCode(first.nextItems[0].tempCode), 'Task A without HDEV gets TEMP-XXXXXX');
+  assert.ok(isTempTicketCode(first.nextItems[1].tempCode), 'Task B without HDEV gets TEMP-XXXXXX');
+  assert.equal(first.nextItems[2].tempCode, undefined, 'Task with HDEV has no tempCode');
+  const assigned = [
+    first.nextProjects[0].tempCode,
+    first.nextItems[0].tempCode,
+    first.nextItems[1].tempCode,
+  ];
+  assert.equal(new Set(assigned).size, 3, 'All generated TEMP codes must be unique');
+
+  // 2. Idempotent on second run
+  const second = syncPlanTempCodes(first.nextProjects, first.nextItems);
+  assert.equal(second.changed, false);
+  assert.equal(second.nextProjects, first.nextProjects);
+  assert.equal(second.nextItems, first.nextItems);
+
+  // 3. resolveEntityTicketCode returns tempCode or definitive HDEV code
+  assert.equal(resolveEntityTicketCode(first.nextProjects[0]), first.nextProjects[0].tempCode);
+  assert.equal(resolveEntityTicketCode(first.nextProjects[1]), 'HDEV-776683');
+
+  // 4. Renaming an entity with HDEV clears tempCode and records replacement
+  const oldTaskTemp = first.nextItems[0].tempCode;
+  const renamedItems = first.nextItems.map((it) =>
+    it.id === 't1' ? { ...it, name: 'HDEV-998877 Tarea renombrada' } : it
+  );
+  const third = syncPlanTempCodes(first.nextProjects, renamedItems);
+  assert.equal(third.changed, true);
+  assert.equal(third.nextItems[0].tempCode, undefined, 'tempCode cleared once HDEV code is added');
+  assert.equal(resolveEntityTicketCode(third.nextItems[0]), 'HDEV-998877');
+  assert.deepEqual(third.replacements, [
+    {
+      entityType: 'task',
+      entityId: 't1',
+      oldTempCode: oldTaskTemp,
+      newCode: 'HDEV-998877',
+    },
+  ]);
 });

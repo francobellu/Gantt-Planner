@@ -837,6 +837,190 @@ export function extractTicketCode(name?: string): string | undefined {
   return `${match[1]}-${match[2]}`;
 }
 
+export const TEMP_TICKET_CODE_REGEX = /^TEMP-[A-Z0-9]{6}$/i;
+const TEMP_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+/** Returns true if code matches the temporary ticket format TEMP-XXXXXX. */
+export function isTempTicketCode(code?: string | null): boolean {
+  if (!code) return false;
+  return TEMP_TICKET_CODE_REGEX.test(String(code).trim());
+}
+
+/**
+ * Extracts a definitive (non-TEMP) ticket code such as HDEV-776683, DIGI-23360, SCR-12, HUAT-45.
+ */
+export function extractDefinitiveTicketCode(name?: string | null): string | undefined {
+  const code = extractTicketCode(name ?? undefined);
+  if (!code || code.toUpperCase().startsWith('TEMP-')) return undefined;
+  return code;
+}
+
+/**
+ * Generates a unique temporary ticket code of the form TEMP-XXXXXX (6 chars, avoiding ambiguous O/0/I/1).
+ */
+export function generateTempTicketCode(existingCodes?: Iterable<string>): string {
+  const used = new Set<string>();
+  if (existingCodes) {
+    for (const c of existingCodes) {
+      if (c) used.add(String(c).trim().toUpperCase());
+    }
+  }
+  for (let attempt = 0; attempt < 200; attempt++) {
+    let suffix = '';
+    for (let i = 0; i < 6; i++) {
+      const idx = Math.floor(Math.random() * TEMP_CODE_ALPHABET.length);
+      suffix += TEMP_CODE_ALPHABET[idx];
+    }
+    const candidate = `TEMP-${suffix}`;
+    if (!used.has(candidate)) {
+      return candidate;
+    }
+  }
+  // Extremely unlikely fallback using timestamp base36
+  const fallback = Date.now().toString(36).toUpperCase().slice(-6).padStart(6, 'X');
+  return `TEMP-${fallback}`;
+}
+
+/** Collects all existing TEMP-XXXXXX codes currently assigned across projects and items. */
+export function collectUsedTempCodes(
+  projects?: Array<{ tempCode?: string | null }>,
+  items?: Array<{ tempCode?: string | null }>
+): Set<string> {
+  const used = new Set<string>();
+  for (const p of projects || []) {
+    if (isTempTicketCode(p.tempCode)) used.add(String(p.tempCode).trim().toUpperCase());
+  }
+  for (const it of items || []) {
+    if (isTempTicketCode(it.tempCode)) used.add(String(it.tempCode).trim().toUpperCase());
+  }
+  return used;
+}
+
+/**
+ * Resolves the effective display/ticket code for a project or task:
+ * 1. Definitive ticket code extracted from name (e.g. HDEV-776683, DIGI-23360)
+ * 2. Persistent temporary code (TEMP-XXXXXX) if present
+ * 3. undefined
+ */
+export function resolveEntityTicketCode(
+  entity?: { name?: string | null; tempCode?: string | null } | null
+): string | undefined {
+  if (!entity) return undefined;
+  const definitive = extractDefinitiveTicketCode(entity.name);
+  if (definitive) return definitive;
+  if (isTempTicketCode(entity.tempCode)) {
+    return String(entity.tempCode).trim().toUpperCase();
+  }
+  return undefined;
+}
+
+/**
+ * Synchronizes an entity's tempCode against its current name:
+ * - If name contains a definitive ticket code (HDEV-..., DIGI-..., etc.), clears tempCode.
+ * - Otherwise preserves a valid existing tempCode or assigns a new unique TEMP-XXXXXX.
+ */
+export function syncEntityTempCode<T extends { name: string; tempCode?: string }>(
+  entity: T,
+  existingCodes?: Set<string>
+): { entity: T; replacedTempCode?: string; newDefinitiveCode?: string; changed: boolean } {
+  const definitive = extractDefinitiveTicketCode(entity.name);
+  if (definitive) {
+    if (entity.tempCode) {
+      const oldTemp = entity.tempCode;
+      const next = { ...entity };
+      delete next.tempCode;
+      return {
+        entity: next,
+        replacedTempCode: oldTemp,
+        newDefinitiveCode: definitive,
+        changed: true,
+      };
+    }
+    return { entity, changed: false };
+  }
+  if (isTempTicketCode(entity.tempCode)) {
+    const normalized = String(entity.tempCode).trim().toUpperCase();
+    existingCodes?.add(normalized);
+    if (entity.tempCode !== normalized) {
+      return { entity: { ...entity, tempCode: normalized }, changed: true };
+    }
+    return { entity, changed: false };
+  }
+  const generated = generateTempTicketCode(existingCodes);
+  existingCodes?.add(generated);
+  return { entity: { ...entity, tempCode: generated }, changed: true };
+}
+
+export interface TempCodeReplacement {
+  entityType: 'project' | 'task';
+  entityId: string;
+  oldTempCode: string;
+  newCode: string;
+}
+
+/**
+ * Synchronizes TEMP-XXXXXX codes across all projects and items idempotently.
+ * Returns original array references when no changes are needed.
+ */
+export function syncPlanTempCodes<
+  P extends { id: string; name: string; tempCode?: string },
+  I extends { id: string; name: string; tempCode?: string },
+>(
+  projects: P[],
+  items: I[]
+): {
+  nextProjects: P[];
+  nextItems: I[];
+  changed: boolean;
+  replacements: TempCodeReplacement[];
+} {
+  const used = collectUsedTempCodes(projects, items);
+  const replacements: TempCodeReplacement[] = [];
+  let projectsChanged = false;
+  let itemsChanged = false;
+
+  const nextProjects = projects.map((p) => {
+    const res = syncEntityTempCode(p, used);
+    if (res.changed) {
+      projectsChanged = true;
+      if (res.replacedTempCode && res.newDefinitiveCode) {
+        replacements.push({
+          entityType: 'project',
+          entityId: p.id,
+          oldTempCode: res.replacedTempCode,
+          newCode: res.newDefinitiveCode,
+        });
+      }
+      return res.entity;
+    }
+    return p;
+  });
+
+  const nextItems = items.map((it) => {
+    const res = syncEntityTempCode(it, used);
+    if (res.changed) {
+      itemsChanged = true;
+      if (res.replacedTempCode && res.newDefinitiveCode) {
+        replacements.push({
+          entityType: 'task',
+          entityId: it.id,
+          oldTempCode: res.replacedTempCode,
+          newCode: res.newDefinitiveCode,
+        });
+      }
+      return res.entity;
+    }
+    return it;
+  });
+
+  return {
+    nextProjects: projectsChanged ? nextProjects : projects,
+    nextItems: itemsChanged ? nextItems : items,
+    changed: projectsChanged || itemsChanged,
+    replacements,
+  };
+}
+
 export type ElementTicketType = string;
 
 export function normalizeTicketTypeRules(raw: unknown): TicketTypeRule[] {
@@ -1234,6 +1418,10 @@ export function sanitizeProject(
     typeof raw.ticketType === 'string' && raw.ticketType.trim()
       ? raw.ticketType.trim().toUpperCase().slice(0, 16)
       : undefined;
+  const tempCode =
+    isTempTicketCode(raw.tempCode) && !extractDefinitiveTicketCode(rawName)
+      ? String(raw.tempCode).trim().toUpperCase()
+      : undefined;
   const createdAt = sanitizeCreatedAt(raw.createdAt);
 
   let projectIndex: number | undefined;
@@ -1268,6 +1456,7 @@ export function sanitizeProject(
     ...(statusComments ? { statusComments } : {}),
     ...(linkedNoteId ? { linkedNoteId } : {}),
     ...(ticketType ? { ticketType } : {}),
+    ...(tempCode ? { tempCode } : {}),
     ...(createdAt ? { createdAt } : {}),
     collapsed: Boolean(raw.collapsed),
     isDemo: isDemoProject({ ...raw, id }),
@@ -1610,6 +1799,10 @@ export function sanitizeGanttItem(
     typeof raw.ticketType === 'string' && raw.ticketType.trim()
       ? raw.ticketType.trim().toUpperCase().slice(0, 16)
       : undefined;
+  const tempCode =
+    isTempTicketCode(raw.tempCode) && !extractDefinitiveTicketCode(resolvedName)
+      ? String(raw.tempCode).trim().toUpperCase()
+      : undefined;
   const createdAt = sanitizeCreatedAt(raw.createdAt);
   const result: GanttItem = {
     id,
@@ -1648,6 +1841,7 @@ export function sanitizeGanttItem(
     ...(statusComments ? { statusComments } : {}),
     ...(linkedNoteId ? { linkedNoteId } : {}),
     ...(ticketType ? { ticketType } : {}),
+    ...(tempCode ? { tempCode } : {}),
     ...(raw.updated ? { updated: true } : {}),
     ...(createdAt ? { createdAt } : {}),
   };

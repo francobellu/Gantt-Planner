@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.66',
+    date: '01 Ene 2027 · 21:19',
+    title: 'Generar códigos únicos TEMP-XXXXXX y sustituirlos por HDEV',
+    isLatest: true,
+    features: [
+      'Asigno códigos temporales únicos TEMP-XXXXXX a proyectos y tareas sin código definitivo (preservándolos en sanitizeProject/sanitizeGanttItem), sustituyo los badges P1/#P1/P1-T1 en Tabla, Gantt, Inspector y Notas, y los reemplazo automáticamente al renombrar con un código HDEV',
+    ],
+  },
+  {
     version: '1.79.65',
     date: '01 Ene 2027 · 01:26',
     title: 'Incluir Notas en el ciclo del atajo T',
-    isLatest: true,
     features: [
       'El atajo T incluye ahora la vista Notas (Tabla → Dividida → Cronograma → Notas → Dividida → Tabla) cuando hay un elemento seleccionado, y mantiene el ciclo original si no hay selección',
     ],

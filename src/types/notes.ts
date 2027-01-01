@@ -50,6 +50,7 @@ export interface FreeNotesHierarchyData {
     collapsed?: boolean;
     locked?: boolean;
     projectIndex?: number;
+    tempCode?: string;
     linkedNoteId?: string;
     platform?: string;
     alertLevel?: number;
@@ -65,6 +66,7 @@ export interface FreeNotesHierarchyData {
     color?: string;
     isExternal?: boolean;
     taskIndex?: number;
+    tempCode?: string;
     displayId?: string;
     progress?: number;
     linkedNoteId?: string;
