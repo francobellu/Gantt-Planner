@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.70',
+    date: '01 Ene 2027 · 21:58',
+    title: 'Mostrar siempre secciones y selector Jerarquía/Lista en Notas',
+    isLatest: true,
+    features: [
+      'Restauro notes-org-mode-toggle y los filtros de categoría en el panel izquierdo de Notas y cambio el modo por defecto a hierarchy para que Fijadas, Notas libres y Seguimiento aparezcan siempre visibles y navegables',
+    ],
+  },
+  {
     version: '1.79.69',
     date: '01 Ene 2027 · 21:49',
     title: 'Navegación por teclado en panel izquierdo de Notas',
-    isLatest: true,
     features: [
       'Añado atajos equivalentes a Planificación (flechas/K/J, Home/End, Alt+↑/↓ entre secciones, ←/→/Espacio para colapsar o expandir, Shift+←/→ para todo y Enter) en NotionNotesSidebar cubriendo Fijadas, Seguimiento, Notas libres y todos los subelementos',
     ],

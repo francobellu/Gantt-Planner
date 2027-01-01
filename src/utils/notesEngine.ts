@@ -2891,18 +2891,17 @@ export function syncLinkedNoteTitlesFromPlan(params: {
 }
 
 export function normalizeFreeNotesOrgMode(raw?: string | null): FreeNotesOrganizationMode {
-  if (raw === 'hierarchy') return 'hierarchy';
-  // Legacy 'manual' maps cleanly into the unified flat 'list' mode
-  return 'list';
+  if (raw === 'list' || raw === 'manual') return 'list';
+  return 'hierarchy';
 }
 
 export function loadFreeNotesOrgMode(): FreeNotesOrganizationMode {
-  if (typeof window === 'undefined') return 'list';
+  if (typeof window === 'undefined') return 'hierarchy';
   try {
     const raw = window.localStorage.getItem(FREE_NOTES_ORG_MODE_STORAGE_KEY);
     return normalizeFreeNotesOrgMode(raw);
   } catch {
-    return 'list';
+    return 'hierarchy';
   }
 }
 
