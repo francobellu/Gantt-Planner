@@ -661,15 +661,6 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
               <span className="text-[10.5px] font-mono font-semibold text-indigo-700 dark:text-indigo-300 uppercase">
                 Nota principal de seguimiento
               </span>
-              {mainNote && onOpenNoteInNotesPage && (
-                <button
-                  type="button"
-                  onClick={() => onOpenNoteInNotesPage(mainNote.id)}
-                  className="text-[10.5px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-                >
-                  Abrir en Notas
-                </button>
-              )}
             </div>
             {mainNote ? (
               <NotionLiteEditor

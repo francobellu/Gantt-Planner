@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.80.3',
+    date: '01 Ene 2027 · 23:32',
+    title: 'Mostrar solo notas libres en la página Notas',
+    isLatest: true,
+    features: [
+      'Oculto la sección Seguimiento y filtro búsqueda y editor en FreeNotesPage para notas libres (!linkedEntity)',
+      'quito Abrir en Notas de la nota principal en ProjectDetailView',
+      'y mantengo la última nota libre activa al ir a Notas',
+    ],
+  },
+  {
     version: '1.80.2',
     date: '01 Ene 2027 · 23:06',
     title: 'Desplegable Notas de subtareas en 1 columna por fecha de fin',
-    isLatest: true,
     features: [
       'Convierto Notas de subtareas en ProjectDetailView en un desplegable colapsable en una única columna, ordenado cronológicamente de forma ascendente por fecha de fin (endDate)',
     ],

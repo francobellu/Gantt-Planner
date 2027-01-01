@@ -574,9 +574,14 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     return () => window.clearTimeout(timer);
   }, [deletedUndoNote]);
 
+  const scopedNotes = useMemo(
+    () => (freeNotesOnly ? notes.filter((n) => !n.linkedEntity) : notes),
+    [freeNotesOnly, notes]
+  );
+
   const activeNote = useMemo(
-    () => notes.find((n) => n.id === activeNoteId) ?? notes[0] ?? null,
-    [notes, activeNoteId]
+    () => scopedNotes.find((n) => n.id === activeNoteId) ?? scopedNotes[0] ?? null,
+    [scopedNotes, activeNoteId]
   );
 
   const tagsList = useMemo(() => {
@@ -761,8 +766,11 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
 
   const universalSearchState = useMemo(() => {
     if (!universalSearchDocs) return null;
-    return executeUniversalSearch(universalSearchDocs, searchQuery, enabledCategories);
-  }, [universalSearchDocs, searchQuery, enabledCategories]);
+    const docsPool = freeNotesOnly
+      ? universalSearchDocs.filter((doc) => doc.source === 'note')
+      : universalSearchDocs;
+    return executeUniversalSearch(docsPool, searchQuery, enabledCategories);
+  }, [universalSearchDocs, freeNotesOnly, searchQuery, enabledCategories]);
 
   const activeUniversalResult = useMemo(() => {
     if (!universalSearchState || universalSearchState.results.length === 0) return null;
@@ -1322,11 +1330,11 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
       {!sidebarCollapsed && (
         <NotionNotesSidebar
           hideTopModeControls={freeNotesOnly || showSharedTopModeStrip}
-          collapsiblePlanningSection={freeNotesOnly && Boolean(planHierarchy)}
+          collapsiblePlanningSection={false}
           initialTreeState={initialSidebarTreeState}
           onTreeStateChange={handleSidebarTreeStateChange}
-          notes={notes}
-          filteredNotes={filteredNotes}
+          notes={scopedNotes}
+          filteredNotes={freeNotesOnly ? filteredNotes.filter((n) => !n.linkedEntity) : filteredNotes}
           activeNote={activeNote}
           searchQuery={searchQuery}
           onChangeSearchQuery={setSearchQuery}
@@ -1377,7 +1385,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
               label: entity.label,
             });
           }}
-          planHierarchy={planHierarchy}
+          planHierarchy={freeNotesOnly ? undefined : planHierarchy}
           hierarchyActions={hierarchyActions}
           hierarchyDisplay={hierarchyDisplay}
           hierarchyStyle={hierarchyStyle}

@@ -622,22 +622,14 @@ export function App({
       workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, { pageView: normalized });
     }
     if (normalized === 'notes') {
-      const sel = panelShortcutsRef.current.selectedEntity;
-      if (sel) {
-        const entityLinkedId =
-          sel.type === 'release'
-            ? releases.find((r) => r.id === sel.id)?.linkedNoteId
-            : sel.type === 'project'
-            ? projects.find((p) => p.id === sel.id)?.linkedNoteId
-            : items.find((it) => it.id === sel.id)?.linkedNoteId;
-        const linkedNote = resolveLinkedNoteForEntity(
-          linkedNotesMap,
-          sel.type,
-          sel.id,
-          entityLinkedId
-        );
-        if (linkedNote?.id) {
-          handleSelectNoteForTab(linkedNote.id);
+      const currentActiveId = activeNoteIdByTabId[workspaceTabs.activeTab.id] ?? freeNotes.activeNoteId;
+      const currentActiveNote = currentActiveId
+        ? freeNotes.notes.find((n) => n.id === currentActiveId)
+        : undefined;
+      if (!currentActiveNote || currentActiveNote.linkedEntity) {
+        const firstFreeNote = freeNotes.notes.find((n) => !n.linkedEntity);
+        if (firstFreeNote?.id) {
+          handleSelectNoteForTab(firstFreeNote.id);
         }
       }
     }
