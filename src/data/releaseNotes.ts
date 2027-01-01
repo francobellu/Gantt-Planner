@@ -10,10 +10,22 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.80.7',
+    date: '02 Ene 2027 · 00:45',
+    title: 'Unificar navegación jerárquica de Notas y Planificación y alinear iconos',
+    isLatest: true,
+    features: [
+      'Extiende useTableKeyboardNavigation.ts como motor único compartido entre Planificación y Notas (soporte de depth arbitrario, section/note, findParentNavIndex, isExpandableNavRow, hasVisibleChildAtNext, getRowsSnapshot y onActivate)',
+      'elimina los dos listeners de teclado duplicados y conflictivos en NotionNotesSidebar.tsx (-115 líneas netas)',
+      'añade metadatos de navegación a Fijadas, Privadas, Seguimiento, releases, proyectos, tareas y notas',
+      'alinea todos los iconos en caja fija 16x16 (0px de desalineación entre Fijadas y Privadas)',
+      'añade test unitario para los helpers de jerarquía',
+    ],
+  },
+  {
     version: '1.80.6',
     date: '02 Ene 2027 · 00:28',
     title: 'Corregir OR con #tags, ancho del desplegable y contadores en Notas',
-    isLatest: true,
     features: [
       'Evita que los chips en modo Y bloqueen expresiones booleanas explícitas (#testTagX OR #testTagY) en Notas',
       'splitQueryHashtags ahora infiere queryTagMode=or y limpia operadores OR/AND colgantes en Planificación',

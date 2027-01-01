@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react';
 
 export interface TableNavRow {
-  kind: 'release' | 'project' | 'item';
+  kind: 'release' | 'project' | 'item' | 'section' | 'note';
+  /** Optional explicit tree depth (0 = root/section, 1 = child, 2 = grandchild, ...).
+   *  When omitted, kind-based fallback is used: release (0) → project (1) → item (2). */
+  depth?: number;
   isCollapsed?: boolean;
   hasChildren?: boolean;
   hasHiddenChildren?: boolean;
@@ -12,6 +15,8 @@ export interface UseTableKeyboardNavigationConfig<T extends TableNavRow> {
   enabled?: boolean;
   rows: T[];
   selectedIndex: number;
+  /** Optional lazy row reader (e.g. for DOM-ordered trees like Notas sidebar). */
+  getRowsSnapshot?: () => { rows: T[]; selectedIndex: number };
   onSelectIndex: (index: number, row: T) => void;
   onToggleCollapse: (row: T) => void;
   onExpandHiddenChildren?: (row: T) => void;
@@ -22,11 +27,62 @@ export interface UseTableKeyboardNavigationConfig<T extends TableNavRow> {
   onEdit?: (row: T) => void;
   onOpenOptions?: (row: T) => void;
   onCreateChild?: (row: T) => void;
+  /** Optional activation handler on Enter (used by Notas sidebar). */
+  onActivate?: (row: T) => void;
+}
+
+/** Returns whether a row can be expanded/collapsed as a tree container. */
+export function isExpandableNavRow(row: TableNavRow): boolean {
+  if (row.kind === 'item') return false;
+  return row.hasChildren !== false;
+}
+
+/** Returns whether a row counts as a top-level/group jump target for Alt+↑/↓. */
+export function isGroupJumpNavRow(row: TableNavRow): boolean {
+  return row.kind === 'section' || row.kind === 'release' || row.kind === 'project';
+}
+
+/** Returns the index of the direct parent row, or -1 if already at root level. */
+export function findParentNavIndex<T extends TableNavRow>(rows: T[], currentPos: number): number {
+  const currentRow = rows[currentPos];
+  if (!currentRow) return -1;
+  if (typeof currentRow.depth === 'number') {
+    const targetDepth = currentRow.depth;
+    if (targetDepth <= 0) return -1;
+    for (let i = currentPos - 1; i >= 0; i--) {
+      const candidateDepth = typeof rows[i].depth === 'number' ? rows[i].depth! : 0;
+      if (candidateDepth < targetDepth) {
+        return i;
+      }
+    }
+    return -1;
+  }
+  if (currentRow.kind === 'project') {
+    for (let i = currentPos - 1; i >= 0; i--) {
+      if (rows[i].kind === 'release') return i;
+    }
+  } else if (currentRow.kind === 'item') {
+    for (let i = currentPos - 1; i >= 0; i--) {
+      if (rows[i].kind === 'project') return i;
+    }
+  }
+  return -1;
+}
+
+/** Returns true when `rows[currentPos + 1]` is inside `rows[currentPos]`'s subtree. */
+export function hasVisibleChildAtNext<T extends TableNavRow>(rows: T[], currentPos: number): boolean {
+  const currentRow = rows[currentPos];
+  const nextRow = rows[currentPos + 1];
+  if (!currentRow || !nextRow) return false;
+  if (typeof currentRow.depth === 'number' && typeof nextRow.depth === 'number') {
+    return nextRow.depth > currentRow.depth;
+  }
+  return true;
 }
 
 /**
  * Shared keyboard navigation, tree expand/collapse, and contextual row-action hook
- * used identically by both Cronograma (GanttWorkspace) and Planificación (ReportsView).
+ * used identically by Planificación (GanttWorkspace), Informes (ReportsView), and Notas (NotionNotesSidebar).
  */
 export function useTableKeyboardNavigation<T extends TableNavRow>(
   config: UseTableKeyboardNavigationConfig<T>
@@ -43,7 +99,8 @@ export function useTableKeyboardNavigation<T extends TableNavRow>(
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
-          target.isContentEditable)
+          target.isContentEditable ||
+          target.closest?.('[contenteditable="true"], .ProseMirror, [role="dialog"]'))
       ) {
         return;
       }
@@ -51,10 +108,13 @@ export function useTableKeyboardNavigation<T extends TableNavRow>(
 
       const ctx = configRef.current;
       if (ctx.enabled === false) return;
-      const rows = ctx.rows;
+      const snapshot = ctx.getRowsSnapshot
+        ? ctx.getRowsSnapshot()
+        : { rows: ctx.rows, selectedIndex: ctx.selectedIndex };
+      const rows = snapshot.rows;
       if (rows.length === 0) return;
 
-      const currentPos = ctx.selectedIndex;
+      const currentPos = snapshot.selectedIndex;
       const selectAt = (pos: number) => {
         const clamped = Math.max(0, Math.min(rows.length - 1, pos));
         const row = rows[clamped];
@@ -63,13 +123,13 @@ export function useTableKeyboardNavigation<T extends TableNavRow>(
 
       const keyLower = e.key.toLowerCase();
 
-      // Alt + ArrowUp / ArrowDown: jump between releases & projects
+      // Alt + ArrowUp / ArrowDown: jump between group headers (sections, releases & projects) without wrap-around
       if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
         e.preventDefault();
         const dir = e.key === 'ArrowDown' ? 1 : -1;
         const start = currentPos === -1 ? (dir > 0 ? -1 : rows.length) : currentPos;
         for (let i = start + dir; i >= 0 && i < rows.length; i += dir) {
-          if (rows[i].kind === 'release' || rows[i].kind === 'project') {
+          if (isGroupJumpNavRow(rows[i])) {
             selectAt(i);
             return;
           }
@@ -78,7 +138,7 @@ export function useTableKeyboardNavigation<T extends TableNavRow>(
       }
       if (e.altKey) return;
 
-      // Shift + ArrowRight: toggle release project tasks (or expand/collapse all)
+      // Shift + ArrowRight: expand all (or toggle release project tasks when callback provided)
       if (e.shiftKey && e.key === 'ArrowRight') {
         e.preventDefault();
         if (ctx.onToggleShiftArrowRight) {
@@ -121,7 +181,7 @@ export function useTableKeyboardNavigation<T extends TableNavRow>(
 
       if (e.key === 'ArrowRight') {
         e.preventDefault();
-        if (currentRow.kind === 'release' || currentRow.kind === 'project') {
+        if (isExpandableNavRow(currentRow)) {
           if (currentRow.isCollapsed) {
             ctx.onToggleCollapse(currentRow);
           } else if (
@@ -130,7 +190,7 @@ export function useTableKeyboardNavigation<T extends TableNavRow>(
             ctx.onExpandHiddenChildren
           ) {
             ctx.onExpandHiddenChildren(currentRow);
-          } else if (currentPos + 1 < rows.length) {
+          } else if (hasVisibleChildAtNext(rows, currentPos)) {
             selectAt(currentPos + 1);
           }
         }
@@ -139,40 +199,28 @@ export function useTableKeyboardNavigation<T extends TableNavRow>(
 
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        if (currentRow.kind === 'release') {
-          if (!currentRow.isCollapsed && currentRow.hasChildren !== false) {
-            ctx.onToggleCollapse(currentRow);
-          }
-        } else if (currentRow.kind === 'project') {
-          if (!currentRow.isCollapsed && currentRow.hasChildren !== false) {
-            ctx.onToggleCollapse(currentRow);
-          } else {
-            for (let i = currentPos - 1; i >= 0; i--) {
-              if (rows[i].kind === 'release') {
-                selectAt(i);
-                return;
-              }
-            }
-          }
-        } else if (currentRow.kind === 'item') {
-          for (let i = currentPos - 1; i >= 0; i--) {
-            if (rows[i].kind === 'project') {
-              selectAt(i);
-              return;
-            }
+        if (isExpandableNavRow(currentRow) && !currentRow.isCollapsed) {
+          ctx.onToggleCollapse(currentRow);
+        } else {
+          const parentIdx = findParentNavIndex(rows, currentPos);
+          if (parentIdx >= 0) {
+            selectAt(parentIdx);
           }
         }
         return;
       }
 
       if (e.key === ' ') {
-        if (
-          (currentRow.kind === 'release' || currentRow.kind === 'project') &&
-          currentRow.hasChildren !== false
-        ) {
+        if (isExpandableNavRow(currentRow)) {
           e.preventDefault();
           ctx.onToggleCollapse(currentRow);
         }
+        return;
+      }
+
+      if (e.key === 'Enter' && ctx.onActivate) {
+        e.preventDefault();
+        ctx.onActivate(currentRow);
         return;
       }
 

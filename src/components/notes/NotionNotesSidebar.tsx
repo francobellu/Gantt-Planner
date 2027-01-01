@@ -38,7 +38,10 @@ import {
   Unlock,
   X,
 } from 'lucide-react';
-import { BooleanSyntaxBadges } from '../BooleanSearchInput';
+import {
+  useTableKeyboardNavigation,
+  type TableNavRow,
+} from '../../hooks/useTableKeyboardNavigation';
 import {
   DEFAULT_GANTT_SEARCH_FIELDS,
   SearchFilterBar,
@@ -276,10 +279,16 @@ function resolveTaskColorKey(color?: string): TaskColor {
 function renderPageIcon(icon?: string) {
   if (!icon || icon === '📄') {
     return (
-      <FileText className="w-[15px] h-[15px] shrink-0 text-[#8A8A84] dark:text-[#7D7C78]" />
+      <span className="w-4 h-4 inline-flex items-center justify-center shrink-0">
+        <FileText className="w-3.5 h-3.5 text-[#8A8A84] dark:text-[#7D7C78]" />
+      </span>
     );
   }
-  return <span className="text-[14px] leading-none shrink-0">{icon}</span>;
+  return (
+    <span className="w-4 h-4 inline-flex items-center justify-center shrink-0 text-[13px] leading-none">
+      {icon}
+    </span>
+  );
 }
 
 export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
@@ -357,191 +366,6 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     initialTreeState?.pagesExpanded ?? true
   );
   const notesSidebarRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const handleGlobalSidebarNav = (e: KeyboardEvent) => {
-      const root = notesSidebarRef.current;
-      if (!root) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable ||
-          target.closest('[contenteditable="true"], .ProseMirror, [role="dialog"]'))
-      ) {
-        return;
-      }
-      if (e.metaKey || e.ctrlKey) return;
-
-      const key = e.key;
-      const keyLower = key.toLowerCase();
-      const isNavKey =
-        key === 'ArrowDown' ||
-        key === 'ArrowUp' ||
-        key === 'ArrowRight' ||
-        key === 'ArrowLeft' ||
-        key === 'Home' ||
-        key === 'End' ||
-        key === ' ' ||
-        key === 'Enter' ||
-        (!e.altKey && !e.shiftKey && (keyLower === 'j' || keyLower === 'k'));
-      if (!isNavKey) return;
-
-      const items = Array.from(
-        root.querySelectorAll<HTMLElement>('[data-notes-nav-item="true"]')
-      ).filter((el) => el.offsetParent !== null);
-      if (items.length === 0) return;
-
-      const focusItem = (el: HTMLElement | undefined) => {
-        if (!el) return;
-        el.focus({ preventScroll: true });
-        el.scrollIntoView({ block: 'nearest' });
-      };
-
-      const activeEl = document.activeElement as HTMLElement | null;
-      const currentIdx = activeEl ? items.indexOf(activeEl) : -1;
-      const current = currentIdx >= 0 ? items[currentIdx] : undefined;
-
-      // Shift + ArrowRight / ArrowLeft: expand all / collapse all visible sections & nodes
-      if (e.shiftKey && (key === 'ArrowRight' || key === 'ArrowLeft')) {
-        e.preventDefault();
-        const expand = key === 'ArrowRight';
-        setFavoritesExpanded(expand);
-        setPagesExpanded(expand);
-        setPlanningSectionExpanded(expand);
-        const toggleButtons = Array.from(
-          root.querySelectorAll<HTMLButtonElement>(
-            expand
-              ? 'button[aria-label="Expandir"], button[data-collapsed="true"]'
-              : 'button[aria-label="Contraer"], button[data-collapsed="false"]'
-          )
-        );
-        for (const btn of toggleButtons) btn.click();
-        return;
-      }
-
-      // Alt + ArrowUp / ArrowDown: jump between section headers (Fijadas, Seguimiento, Notas libres)
-      if (e.altKey && (key === 'ArrowDown' || key === 'ArrowUp')) {
-        e.preventDefault();
-        const sections = items.filter((el) => el.dataset.notesNavSection === 'true');
-        if (sections.length === 0) return;
-        if (key === 'ArrowDown') {
-          const next = sections.find((s) => items.indexOf(s) > currentIdx) || sections[0];
-          focusItem(next);
-        } else {
-          const prevCandidates = sections.filter((s) => items.indexOf(s) < (currentIdx === -1 ? items.length : currentIdx));
-          const prev = prevCandidates[prevCandidates.length - 1] || sections[sections.length - 1];
-          focusItem(prev);
-        }
-        return;
-      }
-
-      if (key === 'ArrowDown' || (!e.altKey && !e.shiftKey && keyLower === 'j')) {
-        e.preventDefault();
-        const nextIdx = currentIdx < 0 ? 0 : Math.min(items.length - 1, currentIdx + 1);
-        focusItem(items[nextIdx]);
-        return;
-      }
-
-      if (key === 'ArrowUp' || (!e.altKey && !e.shiftKey && keyLower === 'k')) {
-        e.preventDefault();
-        const prevIdx = currentIdx < 0 ? 0 : Math.max(0, currentIdx - 1);
-        focusItem(items[prevIdx]);
-        return;
-      }
-
-      if (key === 'Home') {
-        e.preventDefault();
-        focusItem(items[0]);
-        return;
-      }
-
-      if (key === 'End') {
-        e.preventDefault();
-        focusItem(items[items.length - 1]);
-        return;
-      }
-
-      if (key === 'ArrowRight') {
-        e.preventDefault();
-        if (!current) {
-          focusItem(items[0]);
-          return;
-        }
-        if (current.getAttribute('aria-expanded') === 'false') {
-          current.click();
-          return;
-        }
-        const expandBtn = current.querySelector<HTMLButtonElement>(
-          'button[aria-label="Expandir"], button[data-collapsed="true"]'
-        );
-        if (expandBtn) {
-          expandBtn.click();
-          return;
-        }
-        if (currentIdx + 1 < items.length) {
-          focusItem(items[currentIdx + 1]);
-        }
-        return;
-      }
-
-      if (key === 'ArrowLeft') {
-        e.preventDefault();
-        if (!current) {
-          focusItem(items[0]);
-          return;
-        }
-        if (current.getAttribute('aria-expanded') === 'true') {
-          current.click();
-          return;
-        }
-        const collapseBtn = current.querySelector<HTMLButtonElement>(
-          'button[aria-label="Contraer"], button[data-collapsed="false"]'
-        );
-        if (collapseBtn) {
-          collapseBtn.click();
-          return;
-        }
-        // Otherwise jump up to the nearest preceding section header
-        const prevSections = items.filter(
-          (el, idx) => idx < currentIdx && el.dataset.notesNavSection === 'true'
-        );
-        if (prevSections.length > 0) {
-          focusItem(prevSections[prevSections.length - 1]);
-        } else if (currentIdx > 0) {
-          focusItem(items[currentIdx - 1]);
-        }
-        return;
-      }
-
-      if (key === ' ' && current) {
-        if (current.getAttribute('aria-expanded') !== null) {
-          e.preventDefault();
-          current.click();
-          return;
-        }
-        const chevronBtn = current.querySelector<HTMLButtonElement>(
-          'button[aria-label="Expandir"], button[aria-label="Contraer"], button[data-collapsed="true"], button[data-collapsed="false"]'
-        );
-        if (chevronBtn) {
-          e.preventDefault();
-          chevronBtn.click();
-          return;
-        }
-      }
-
-      if (key === 'Enter' && current) {
-        e.preventDefault();
-        current.click();
-        return;
-      }
-    };
-
-    window.addEventListener('keydown', handleGlobalSidebarNav);
-    return () => window.removeEventListener('keydown', handleGlobalSidebarNav);
-  }, []);
   const [collapsedHierarchyKeys, setCollapsedHierarchyKeys] = useState<Set<string>>(() => {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
@@ -1374,6 +1198,18 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
         tabIndex={0}
         data-occurrence-card="true"
         data-notes-nav-item="true"
+        data-notes-nav-kind={
+          doc.source === 'release'
+            ? 'release'
+            : doc.source === 'project'
+            ? 'project'
+            : doc.source === 'task' || doc.source === 'milestone'
+            ? 'item'
+            : 'note'
+        }
+        data-notes-nav-depth="0"
+        data-notes-nav-has-children={hasChildren ? 'true' : 'false'}
+        data-notes-nav-collapsed={hasChildren ? (isExpanded ? 'false' : 'true') : undefined}
         data-search-doc-id={doc.id}
         data-testid={`universal-search-result-${doc.id}`}
         draggable={canDragCard || undefined}
@@ -1461,6 +1297,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
         {hasChildren && onToggleExpand && (
           <button
             type="button"
+            data-collapsed={isExpanded ? 'false' : 'true'}
             onClick={(e) => {
               e.stopPropagation();
               onToggleExpand(e);
@@ -1553,11 +1390,16 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
       );
     }
 
+    const noteHasChildren = hasChildren || childrenExistSet.has(note.id);
     return (
       <div key={note.id} className="select-none">
         <div
           data-testid={`note-list-item-${note.id}`}
           data-notes-nav-item="true"
+          data-notes-nav-kind="note"
+          data-notes-nav-depth={String(1 + depth)}
+          data-notes-nav-has-children={noteHasChildren ? 'true' : 'false'}
+          data-notes-nav-collapsed={noteHasChildren ? (isExpanded ? 'false' : 'true') : undefined}
           tabIndex={0}
           draggable
           onDragStart={(e) => {
@@ -1653,13 +1495,14 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           <button
             type="button"
             aria-label={isExpanded ? 'Contraer subpáginas' : 'Expandir subpáginas'}
+            data-collapsed={isExpanded ? 'false' : 'true'}
             data-testid={`note-toggle-children-${note.id}`}
             onClick={(e) => {
               e.stopPropagation();
               toggleExpanded(note.id);
             }}
             className={`w-[18px] h-[18px] rounded-[4px] flex items-center justify-center shrink-0 hover:bg-black/[0.07] dark:hover:bg-white/[0.08] transition-opacity cursor-pointer ${
-              hasChildren || childrenExistSet.has(note.id)
+              noteHasChildren
                 ? 'opacity-75'
                 : 'opacity-0 group-hover:opacity-55'
             }`}
@@ -1671,8 +1514,14 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
             )}
           </button>
 
-          {/* Notion-style page icon + unified NOTA badge */}
-          {note.icon && note.icon !== '📄' ? renderPageIcon(note.icon) : SOURCE_META.note.icon}
+          {/* Notion-style page icon (fixed 16x16 slot for pixel-exact column alignment) + unified NOTA badge */}
+          {note.icon && note.icon !== '📄' ? (
+            renderPageIcon(note.icon)
+          ) : (
+            <span className="w-4 h-4 inline-flex items-center justify-center shrink-0">
+              {SOURCE_META.note.icon}
+            </span>
+          )}
           {!note.linkedEntity && (
             <span
               className={`px-1 py-0 rounded-[3px] text-[9px] font-mono font-bold border shrink-0 ${SOURCE_META.note.cls}`}
@@ -2227,6 +2076,106 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
       activeCategorySet.has('planning') &&
       !collapsiblePlanningSection
   );
+
+  type NotesNavRow = TableNavRow & { el: HTMLElement };
+
+  useTableKeyboardNavigation<NotesNavRow>({
+    enabled: !isSyncedWithTimeline && !isPlanningHierarchyActive,
+    rows: [],
+    selectedIndex: -1,
+    getRowsSnapshot: () => {
+      const root = notesSidebarRef.current;
+      if (!root) return { rows: [], selectedIndex: -1 };
+      const els = Array.from(
+        root.querySelectorAll<HTMLElement>('[data-notes-nav-item="true"]')
+      ).filter((el) => el.offsetParent !== null);
+      const rows: NotesNavRow[] = els.map((el) => {
+        const rawKind = el.dataset.notesNavKind;
+        const kind: TableNavRow['kind'] =
+          rawKind === 'section' ||
+          rawKind === 'release' ||
+          rawKind === 'project' ||
+          rawKind === 'item' ||
+          rawKind === 'note'
+            ? rawKind
+            : el.dataset.notesNavSection === 'true'
+            ? 'section'
+            : 'note';
+        const parsedDepth = el.dataset.notesNavDepth !== undefined
+          ? Number(el.dataset.notesNavDepth)
+          : kind === 'section'
+          ? 0
+          : 1;
+        const hasChildren =
+          el.dataset.notesNavHasChildren === 'true' ||
+          (el.dataset.notesNavHasChildren !== 'false' && el.getAttribute('aria-expanded') !== null);
+        const isCollapsed =
+          el.dataset.notesNavCollapsed === 'true' ||
+          el.getAttribute('aria-expanded') === 'false';
+        return {
+          kind,
+          depth: Number.isFinite(parsedDepth) ? parsedDepth : 0,
+          hasChildren,
+          isCollapsed,
+          el,
+        };
+      });
+      const activeEl = document.activeElement as HTMLElement | null;
+      const selectedIndex = activeEl ? els.findIndex((el) => el === activeEl || el.contains(activeEl)) : -1;
+      return { rows, selectedIndex };
+    },
+    onSelectIndex: (_idx, row) => {
+      row.el.focus({ preventScroll: true });
+      row.el.scrollIntoView({ block: 'nearest' });
+    },
+    onToggleCollapse: (row) => {
+      if (row.kind === 'section') {
+        row.el.click();
+        return;
+      }
+      if (row.kind === 'note') {
+        row.el.querySelector<HTMLButtonElement>('[data-testid^="note-toggle-children-"]')?.click();
+        return;
+      }
+      row.el
+        .querySelector<HTMLButtonElement>(
+          '[data-testid^="notes-hierarchy-release-toggle-"], [data-testid^="notes-hierarchy-project-toggle-"], button[aria-label*="Expandir"], button[aria-label*="Contraer"], button[data-collapsed]'
+        )
+        ?.click();
+    },
+    onExpandAll: () => {
+      setFavoritesExpanded(true);
+      if (isFiltering) {
+        setFilterSectionOverrides({ planning: true, freeNotes: true });
+        setFilterCollapsedHierarchyKeys(new Set());
+      } else {
+        setPagesExpanded(true);
+        setPlanningSectionExpanded(true);
+        setCollapsedHierarchyKeys(new Set());
+      }
+      setExpandedIds(new Set(childrenExistSet));
+    },
+    onCollapseAll: () => {
+      setFavoritesExpanded(false);
+      if (isFiltering) {
+        setFilterSectionOverrides({ planning: false, freeNotes: false });
+      } else {
+        setPagesExpanded(false);
+        setPlanningSectionExpanded(false);
+      }
+      setExpandedIds(new Set());
+      if (planHierarchy) {
+        const allKeys = new Set<string>();
+        for (const r of planHierarchy.releases) allKeys.add(`rel:${r.id}`);
+        for (const p of planHierarchy.projects) allKeys.add(`proj:${p.id}`);
+        if (isFiltering) setFilterCollapsedHierarchyKeys(allKeys);
+        else setCollapsedHierarchyKeys(allKeys);
+      }
+    },
+    onActivate: (row) => {
+      row.el.click();
+    },
+  });
 
   return (
     <div className="relative flex h-full shrink-0">
@@ -2926,93 +2875,6 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
           aria-label="Árbol de jerarquía de notas y planificación"
           data-testid="notes-hierarchy-scroll-container"
           data-synced-with-timeline={isSyncedWithTimeline ? 'true' : undefined}
-          onKeyDown={(e) => {
-            if (
-              e.key !== 'ArrowDown' &&
-              e.key !== 'ArrowUp' &&
-              e.key !== 'ArrowRight' &&
-              e.key !== 'ArrowLeft'
-            ) {
-              return;
-            }
-            const target = e.target as HTMLElement | null;
-            if (
-              target &&
-              (target.tagName === 'INPUT' ||
-                target.tagName === 'TEXTAREA' ||
-                target.tagName === 'SELECT' ||
-                target.isContentEditable)
-            ) {
-              return;
-            }
-            const container = e.currentTarget;
-            if (e.shiftKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
-              e.preventDefault();
-              const expandAll = e.key === 'ArrowRight';
-              setFavoritesExpanded(expandAll);
-              if (isFiltering) {
-                setFilterSectionOverrides({ planning: expandAll, freeNotes: expandAll });
-              } else {
-                setPagesExpanded(expandAll);
-                setPlanningSectionExpanded(expandAll);
-              }
-              return;
-            }
-            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-              const isExpand = e.key === 'ArrowRight';
-              const activeEl = document.activeElement as HTMLElement | null;
-              if (activeEl?.matches?.('button[aria-expanded]')) {
-                const expanded = activeEl.getAttribute('aria-expanded') === 'true';
-                if ((isExpand && !expanded) || (!isExpand && expanded)) {
-                  e.preventDefault();
-                  activeEl.click();
-                  return;
-                }
-              }
-            }
-            const rows = Array.from(
-              container.querySelectorAll<HTMLElement>(
-                '[data-hierarchy-nav-row="true"], [data-testid^="note-list-item-"]'
-              )
-            ).filter((el) => el.offsetParent !== null);
-            if (rows.length === 0) return;
-
-            const activeIdx = rows.findIndex(
-              (el) =>
-                el === document.activeElement ||
-                el.contains(document.activeElement) ||
-                el.getAttribute('data-hierarchy-active') === 'true'
-            );
-
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-              e.preventDefault();
-              const delta = e.key === 'ArrowDown' ? 1 : -1;
-              const nextIdx =
-                activeIdx === -1
-                  ? delta > 0
-                    ? 0
-                    : rows.length - 1
-                  : Math.max(0, Math.min(rows.length - 1, activeIdx + delta));
-              const nextRow = rows[nextIdx];
-              if (nextRow) {
-                nextRow.scrollIntoView({ block: 'nearest' });
-                nextRow.click();
-              }
-            } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-              const isExpand = e.key === 'ArrowRight';
-              const curRow = activeIdx >= 0 ? rows[activeIdx] : rows[0];
-              if (!curRow) return;
-              const toggleBtn = curRow.querySelector<HTMLButtonElement>(
-                isExpand
-                  ? 'button[aria-label*="Expandir"], button[title*="Expandir"], button[aria-expanded="false"]'
-                  : 'button[aria-label*="Contraer"], button[aria-label*="Colapsar"], button[title*="Colapsar"], button[aria-expanded="true"]'
-              );
-              if (toggleBtn) {
-                e.preventDefault();
-                toggleBtn.click();
-              }
-            }
-          }}
           style={
             isSyncedWithTimeline && syncedTopSpacerPx > 0
               ? { paddingTop: `${syncedTopSpacerPx}px` }
@@ -3077,6 +2939,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                     data-testid="notes-pinned-section-toggle"
                     data-notes-nav-item="true"
                     data-notes-nav-section="true"
+                    data-notes-nav-kind="section"
+                    data-notes-nav-depth="0"
+                    data-notes-nav-has-children="true"
                     aria-expanded={favoritesExpanded}
                     onClick={() => setFavoritesExpanded((v) => !v)}
                     title={favoritesExpanded ? 'Contraer notas fijadas' : 'Desplegar notas fijadas'}
@@ -3101,9 +2966,12 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                             key={`fav-${note.id}`}
                             data-testid={`note-fav-item-${note.id}`}
                             data-notes-nav-item="true"
+                            data-notes-nav-kind="note"
+                            data-notes-nav-depth="1"
+                            data-notes-nav-has-children="false"
                             tabIndex={0}
                             onClick={() => onSelectNote(note.id)}
-                            className={`group h-[30px] pl-2 pr-1 flex items-center gap-2 rounded-[6px] text-[13.5px] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/70 ${
+                            className={`group h-[30px] pl-[28px] pr-1 flex items-center gap-1 rounded-[6px] text-[13.5px] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/70 ${
                               isActive
                                 ? 'bg-black/[0.065] dark:bg-[#2C2C2B] text-[#191918] dark:text-[#F2F2EF] font-medium'
                                 : 'text-[#55544E] dark:text-[#A5A4A0] hover:bg-black/[0.04] dark:hover:bg-white/[0.055] hover:text-[#191918] dark:hover:text-[#ECECE9]'
@@ -3228,6 +3096,10 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                   : `notes-hierarchy-project-${proj.entityId}`
                               }
                               data-notes-nav-item="true"
+                              data-notes-nav-kind="project"
+                              data-notes-nav-depth="2"
+                              data-notes-nav-has-children={hasTasks ? 'true' : 'false'}
+                              data-notes-nav-collapsed={hasTasks ? (isCollapsed ? 'true' : 'false') : undefined}
                               tabIndex={0}
                               data-entity-color={projColor}
                               draggable={
@@ -3479,6 +3351,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                     key={task.note.id}
                                     data-testid={`note-list-item-${task.note.id}`}
                                     data-notes-nav-item="true"
+                                    data-notes-nav-kind="item"
+                                    data-notes-nav-depth="3"
+                                    data-notes-nav-has-children="false"
                                     tabIndex={0}
                                     data-hierarchy-nav-row="true"
                                     data-hierarchy-active={activeNote?.id === task.note.id ? 'true' : undefined}
@@ -3702,6 +3577,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                 data-testid="notes-planning-section-toggle"
                                 data-notes-nav-item="true"
                                 data-notes-nav-section="true"
+                                data-notes-nav-kind="section"
+                                data-notes-nav-depth="0"
+                                data-notes-nav-has-children="true"
                                 aria-expanded={isPlanningSectionOpen}
                                 onClick={() => {
                                   if (isFiltering) {
@@ -3858,6 +3736,10 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                           : `notes-hierarchy-release-${rel.entityId}`
                                       }
                                       data-notes-nav-item="true"
+                                      data-notes-nav-kind="release"
+                                      data-notes-nav-depth="1"
+                                      data-notes-nav-has-children={hasProjects ? 'true' : 'false'}
+                                      data-notes-nav-collapsed={hasProjects ? (isCollapsed ? 'true' : 'false') : undefined}
                                       tabIndex={0}
                                       onDragOver={(e) => {
                                         if (draggingHierarchyItem?.kind === 'project') {
@@ -4045,6 +3927,9 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                                 data-testid="notes-free-section-toggle"
                                 data-notes-nav-item="true"
                                 data-notes-nav-section="true"
+                                data-notes-nav-kind="section"
+                                data-notes-nav-depth="0"
+                                data-notes-nav-has-children="true"
                                 aria-expanded={isFreeNotesOpen}
                                 onClick={() => {
                                   if (isFiltering) {
@@ -4239,8 +4124,15 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
                   >
                     <button
                       type="button"
+                      data-testid="notes-private-section-toggle"
+                      data-notes-nav-item="true"
+                      data-notes-nav-section="true"
+                      data-notes-nav-kind="section"
+                      data-notes-nav-depth="0"
+                      data-notes-nav-has-children="true"
+                      aria-expanded={pagesExpanded || isFiltering}
                       onClick={() => setPagesExpanded((v) => !v)}
-                      className="flex-1 text-left text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78] hover:text-[#37352F] dark:hover:text-[#C8C8C3] cursor-pointer"
+                      className="flex-1 text-left text-[11px] font-medium text-[#8A8A84] dark:text-[#7D7C78] hover:text-[#37352F] dark:hover:text-[#C8C8C3] cursor-pointer rounded-[5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/70"
                     >
                       {isFiltering ? 'Resultados' : 'Privadas'}
                     </button>
