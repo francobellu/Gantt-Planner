@@ -10,10 +10,21 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.80.4',
+    date: '02 Ene 2027 · 00:02',
+    title: 'Unificar sistema de etiquetas estructuradas e inline',
+    isLatest: true,
+    features: [
+      'Nuevo motor tagEngine.ts que unifica etiquetas de sistema, chips estructurados y #hashtags inline en notas y descripciones',
+      'el filtro Etiqueta en GanttWorkspace y ProjectDetailView ahora detecta #hashtags inline',
+      'Ajustes → Etiquetas muestra badges Sistema/Estructurada/Inline y permite renombrar o eliminar en lote tanto chips como ocurrencias inline en notas',
+      'se añade test unitario/SSR para tagEngine y se hace resiliente el test de guía de hito al cambio de día',
+    ],
+  },
+  {
     version: '1.80.3',
     date: '01 Ene 2027 · 23:32',
     title: 'Mostrar solo notas libres en la página Notas',
-    isLatest: true,
     features: [
       'Oculto la sección Seguimiento y filtro búsqueda y editor en FreeNotesPage para notas libres (!linkedEntity)',
       'quito Abrir en Notas de la nota principal en ProjectDetailView',

@@ -28,6 +28,7 @@ import {
   resolveLinkedNoteForEntity,
 } from '../../utils/notesEngine';
 import { resolveElementUrl, resolveEntityTicketCode } from '../../utils/ganttEngine';
+import { getEffectiveNoteTags } from '../../utils/tagEngine';
 import { DeveloperMultiSelect } from '../DeveloperMultiSelect';
 import { NotionLiteEditor } from '../NotionLiteEditor';
 
@@ -260,13 +261,17 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
     return notes
       .filter((n) => {
         if (excludeIds.has(n.id)) return false;
-        return (n.tags || []).some((t) => matchKeys.has(normalizeTagKey(t)));
+        const effectiveTags = getEffectiveNoteTags(n);
+        return effectiveTags.some((t) => matchKeys.has(normalizeTagKey(t)));
       })
-      .map((note) => ({
-        note,
-        snippet: extractPlainTextFromNoteHtml(note.contentHtml).trim(),
-        matchedTags: (note.tags || []).filter((t) => matchKeys.has(normalizeTagKey(t))),
-      }));
+      .map((note) => {
+        const effectiveTags = getEffectiveNoteTags(note);
+        return {
+          note,
+          snippet: extractPlainTextFromNoteHtml(note.contentHtml).trim(),
+          matchedTags: effectiveTags.filter((t) => matchKeys.has(normalizeTagKey(t))),
+        };
+      });
   }, [activeMeta, resolvedProject, resolvedTask, resolvedRelease, mainNote, subtaskNotes, notes]);
 
   if (!selectedEntity || !activeMeta) {

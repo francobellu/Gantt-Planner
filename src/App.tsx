@@ -211,6 +211,7 @@ import {
   serializeBackupPayload,
 } from './utils/backupExportEngine';
 import { ReleasesModal } from './components/ReleasesModal';
+import { cleanTagLabel, normalizeTagKey, transformInlineTagInHtml } from './utils/tagEngine';
 import { SettingsCategory, SettingsModal } from './components/SettingsModal';
 import { ContextualHelpModal } from './components/ContextualHelpModal';
 import { ReleaseNotesModal } from './components/ReleaseNotesModal';
@@ -4239,8 +4240,8 @@ export function App({
 
   const handleRenameTagAcrossPlan = useCallback(
     (oldTag: string, newTag: string) => {
-      const oldKey = oldTag.trim().replace(/^#+/, '').toLowerCase();
-      const nextClean = newTag.trim().replace(/^#+/, '');
+      const oldKey = normalizeTagKey(oldTag);
+      const nextClean = cleanTagLabel(newTag);
       if (!oldKey || !nextClean) return;
       const remap = (tags?: string[]) => {
         if (!tags || tags.length === 0) return tags;
@@ -4248,7 +4249,7 @@ export function App({
         const seen = new Set<string>();
         let changed = false;
         for (const t of tags) {
-          const clean = t.trim().replace(/^#+/, '');
+          const clean = cleanTagLabel(t);
           const isMatch = clean.toLowerCase() === oldKey;
           const val = isMatch ? nextClean : clean;
           if (isMatch) changed = true;
@@ -4266,15 +4267,45 @@ export function App({
       });
       const nextProjects = effectiveProjects.map((p) => {
         const nextTags = remap(p.tags);
-        return nextTags === p.tags ? p : { ...p, tags: nextTags };
+        const descRes = p.description
+          ? transformInlineTagInHtml(p.description, oldTag, nextClean)
+          : { html: p.description || '', changed: false };
+        if (nextTags === p.tags && !descRes.changed) return p;
+        return {
+          ...p,
+          tags: nextTags,
+          description: descRes.changed ? descRes.html : p.description,
+        };
       });
       const nextItems = items.map((it) => {
         const nextTags = remap(it.tags);
-        return nextTags === it.tags ? it : { ...it, tags: nextTags };
+        const notesRes = it.notes
+          ? transformInlineTagInHtml(it.notes, oldTag, nextClean)
+          : { html: it.notes || '', changed: false };
+        if (nextTags === it.tags && !notesRes.changed) return it;
+        return {
+          ...it,
+          tags: nextTags,
+          notes: notesRes.changed ? notesRes.html : it.notes,
+        };
+      });
+      const updatedNotes = freeNotes.notes.flatMap((n) => {
+        const nextTags = remap(n.tags);
+        const htmlRes = transformInlineTagInHtml(n.contentHtml, oldTag, nextClean);
+        if (nextTags === n.tags && !htmlRes.changed) return [];
+        return [{
+          ...n,
+          tags: nextTags || [],
+          contentHtml: htmlRes.changed ? htmlRes.html : n.contentHtml,
+          updatedAt: new Date().toISOString(),
+        }];
       });
       setReleases(nextReleases);
       setProjects(nextProjects);
       setItems(nextItems);
+      if (updatedNotes.length > 0) {
+        freeNotes.bulkUpsertNotes(updatedNotes);
+      }
       recordPlanChange(
         'edit_project',
         'Etiquetas',
@@ -4284,20 +4315,22 @@ export function App({
         undefined,
         { releases: nextReleases, prevReleases: releases }
       );
-      showToast(`Etiqueta #${oldTag} renombrada a #${nextClean}`);
+      showToast(
+        updatedNotes.length > 0
+          ? `Etiqueta #${oldTag} renombrada a #${nextClean} (${updatedNotes.length} nota(s) actualizada(s))`
+          : `Etiqueta #${oldTag} renombrada a #${nextClean}`
+      );
     },
-    [releases, effectiveProjects, items]
+    [releases, effectiveProjects, items, freeNotes.notes, freeNotes.bulkUpsertNotes]
   );
 
   const handleDeleteTagAcrossPlan = useCallback(
     (tagToDelete: string) => {
-      const targetKey = tagToDelete.trim().replace(/^#+/, '').toLowerCase();
+      const targetKey = normalizeTagKey(tagToDelete);
       if (!targetKey) return;
       const strip = (tags?: string[]) => {
         if (!tags || tags.length === 0) return tags;
-        const filtered = tags.filter(
-          (t) => t.trim().replace(/^#+/, '').toLowerCase() !== targetKey
-        );
+        const filtered = tags.filter((t) => normalizeTagKey(t) !== targetKey);
         if (filtered.length === tags.length) return tags;
         return filtered.length > 0 ? filtered : undefined;
       };
@@ -4307,15 +4340,45 @@ export function App({
       });
       const nextProjects = effectiveProjects.map((p) => {
         const nextTags = strip(p.tags);
-        return nextTags === p.tags ? p : { ...p, tags: nextTags };
+        const descRes = p.description
+          ? transformInlineTagInHtml(p.description, tagToDelete, null)
+          : { html: p.description || '', changed: false };
+        if (nextTags === p.tags && !descRes.changed) return p;
+        return {
+          ...p,
+          tags: nextTags,
+          description: descRes.changed ? descRes.html : p.description,
+        };
       });
       const nextItems = items.map((it) => {
         const nextTags = strip(it.tags);
-        return nextTags === it.tags ? it : { ...it, tags: nextTags };
+        const notesRes = it.notes
+          ? transformInlineTagInHtml(it.notes, tagToDelete, null)
+          : { html: it.notes || '', changed: false };
+        if (nextTags === it.tags && !notesRes.changed) return it;
+        return {
+          ...it,
+          tags: nextTags,
+          notes: notesRes.changed ? notesRes.html : it.notes,
+        };
+      });
+      const updatedNotes = freeNotes.notes.flatMap((n) => {
+        const nextTags = strip(n.tags);
+        const htmlRes = transformInlineTagInHtml(n.contentHtml, tagToDelete, null);
+        if (nextTags === n.tags && !htmlRes.changed) return [];
+        return [{
+          ...n,
+          tags: nextTags || [],
+          contentHtml: htmlRes.changed ? htmlRes.html : n.contentHtml,
+          updatedAt: new Date().toISOString(),
+        }];
       });
       setReleases(nextReleases);
       setProjects(nextProjects);
       setItems(nextItems);
+      if (updatedNotes.length > 0) {
+        freeNotes.bulkUpsertNotes(updatedNotes);
+      }
       recordPlanChange(
         'edit_project',
         'Etiquetas',
@@ -4325,9 +4388,13 @@ export function App({
         undefined,
         { releases: nextReleases, prevReleases: releases }
       );
-      showToast(`Etiqueta #${tagToDelete} eliminada de todo el plan`);
+      showToast(
+        updatedNotes.length > 0
+          ? `Etiqueta #${tagToDelete} eliminada de todo el plan (${updatedNotes.length} nota(s) actualizada(s))`
+          : `Etiqueta #${tagToDelete} eliminada de todo el plan`
+      );
     },
-    [releases, effectiveProjects, items]
+    [releases, effectiveProjects, items, freeNotes.notes, freeNotes.bulkUpsertNotes]
   );
 
   const handleUpdateProject = (updatedProj: GanttProject) => {
@@ -6719,6 +6786,7 @@ export function App({
         releases={releases}
         projects={effectiveProjects}
         items={computedItems}
+        notes={freeNotes.notes}
         selectedProjectIds={selectedProjectIds}
         hiddenReleaseIds={hiddenReleaseIds}
         onToggleSelectProject={handleToggleSelectProject}

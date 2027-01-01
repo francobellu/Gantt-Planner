@@ -161,6 +161,7 @@ import {
 } from './TableRowContextMenu';
 import { useTableKeyboardNavigation, TableNavRow } from '../hooks/useTableKeyboardNavigation';
 import { collectAvailableTeams, evaluateTableHierarchyFilter } from '../utils/tableFilterEngine';
+import { collectUnifiedTagCatalog } from '../utils/tagEngine';
 import { getProjectAccent } from '../utils/themeTokens';
 import { WORKSPACE_SHELL_TOKENS } from '../utils/workspaceShellTokens';
 import {
@@ -944,10 +945,19 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     persistedState?.activeSavedFilterId ?? null
   );
   const availableTeams = useMemo(() => collectAvailableTeams(items), [items]);
-  const availableTags = useMemo(
-    () => collectAllTags(projects, items, releases),
-    [projects, items, releases]
-  );
+  const availableTags = useMemo(() => {
+    const notes = linkedNoteBridge?.notes || [];
+    if (notes.length === 0) {
+      return collectAllTags(projects, items, releases);
+    }
+    const catalog = collectUnifiedTagCatalog({
+      releases,
+      projects,
+      items,
+      notes,
+    });
+    return catalog.map((entry) => entry.tag);
+  }, [projects, items, releases, linkedNoteBridge?.notes]);
 
   const [localTablePlatformFilter, setTablePlatformFilter] = useState<'all' | ProjectPlatform>(
     persistedState?.tablePlatformFilter ?? 'all'

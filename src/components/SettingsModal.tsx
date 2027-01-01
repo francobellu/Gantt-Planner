@@ -61,8 +61,9 @@ import {
   WorkCalendarConfig,
 } from '../types/gantt';
 import { RELEASE_NOTES } from '../data/releaseNotes';
-import type { FreeNoteTemplate } from '../types/notes';
+import type { FreeNote, FreeNoteTemplate } from '../types/notes';
 import { FREE_NOTE_TEMPLATES } from '../utils/notesEngine';
+import { collectUnifiedTagCatalog } from '../utils/tagEngine';
 import { ReleasesModal } from './ReleasesModal';
 import { PlanHistoryPage } from './PlanHistoryPage';
 import { HelpPage } from './HelpPage';
@@ -130,6 +131,7 @@ interface SettingsModalProps {
   showQuickNoteTemplates?: boolean;
   onToggleShowQuickNoteTemplates?: () => void;
   // Tags management category
+  notes?: FreeNote[];
   onRenameTagAcrossPlan?: (oldTag: string, newTag: string) => void;
   onDeleteTagAcrossPlan?: (tag: string) => void;
   // Developers catalog category
@@ -195,6 +197,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChangeNoteTemplates,
   showQuickNoteTemplates = true,
   onToggleShowQuickNoteTemplates,
+  notes = [],
   onRenameTagAcrossPlan,
   onDeleteTagAcrossPlan,
   developers = [],
@@ -276,90 +279,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     email: '',
   });
 
-  const tagUsages = React.useMemo(() => {
-    const selectedProjSet = new Set(
-      selectedProjectIds && selectedProjectIds.length > 0
-        ? selectedProjectIds
-        : projects.map((p) => p.id)
-    );
-    const hiddenRelSet = new Set(hiddenReleaseIds || []);
-    const projNameById = new Map(projects.map((p) => [p.id, p.name]));
-
-    type TagUsageEntity = {
-      kind: 'release' | 'project' | 'task' | 'milestone';
-      id: string;
-      label: string;
-      isHidden: boolean;
-      isDefault: boolean;
-    };
-    const map = new Map<
-      string,
-      { tag: string; isDefault: boolean; entities: TagUsageEntity[] }
-    >();
-    const pushUsage = (rawTag: string, entity: TagUsageEntity, isDefaultTag = false) => {
-      const cleaned = String(rawTag || '').trim().replace(/^#+/, '');
-      if (!cleaned) return;
-      const key = cleaned.toLowerCase();
-      let entry = map.get(key);
-      if (!entry) {
-        entry = { tag: cleaned, isDefault: isDefaultTag, entities: [] };
-        map.set(key, entry);
-      } else if (isDefaultTag) {
-        entry.isDefault = true;
-      }
-      if (!entry.entities.some((e) => e.kind === entity.kind && e.id === entity.id)) {
-        entry.entities.push(entity);
-      }
-    };
-
-    for (const rel of releases) {
-      const isHidden = hiddenRelSet.has(rel.id);
-      pushUsage(
-        'release',
-        { kind: 'release', id: rel.id, label: `${rel.code}${rel.name ? ` · ${rel.name}` : ''}`, isHidden, isDefault: true },
-        true
-      );
-      for (const t of rel.tags || []) {
-        pushUsage(t, {
-          kind: 'release',
-          id: rel.id,
-          label: `${rel.code}${rel.name ? ` · ${rel.name}` : ''}`,
-          isHidden,
-          isDefault: false,
-        });
-      }
-    }
-    for (const proj of projects) {
-      const isHidden = !selectedProjSet.has(proj.id) || (proj.releaseId ? hiddenRelSet.has(proj.releaseId) : false);
-      pushUsage(
-        'proyecto',
-        { kind: 'project', id: proj.id, label: proj.name, isHidden, isDefault: true },
-        true
-      );
-      for (const t of proj.tags || []) {
-        pushUsage(t, { kind: 'project', id: proj.id, label: proj.name, isHidden, isDefault: false });
-      }
-    }
-    for (const it of items) {
-      const parentHidden = it.projectId ? !selectedProjSet.has(it.projectId) : false;
-      const relHidden = it.releaseId ? hiddenRelSet.has(it.releaseId) : false;
-      const isHidden = Boolean(it.hidden || parentHidden || relHidden);
-      const projLabel = it.projectId ? projNameById.get(it.projectId) : undefined;
-      const entityLabel = projLabel ? `${it.name} (${projLabel})` : it.name;
-      const kind: 'task' | 'milestone' = it.type === 'milestone' ? 'milestone' : 'task';
-      if (kind === 'task') {
-        pushUsage('tarea', { kind, id: it.id, label: entityLabel, isHidden, isDefault: true }, true);
-      }
-      for (const t of it.tags || []) {
-        pushUsage(t, { kind, id: it.id, label: entityLabel, isHidden, isDefault: false });
-      }
-    }
-
-    return Array.from(map.values()).sort((a, b) => {
-      if (a.isDefault !== b.isDefault) return a.isDefault ? 1 : -1;
-      return a.tag.localeCompare(b.tag, 'es');
-    });
-  }, [releases, projects, items, selectedProjectIds, hiddenReleaseIds]);
+  const tagUsages = React.useMemo(
+    () =>
+      collectUnifiedTagCatalog({
+        releases,
+        projects,
+        items,
+        notes,
+        selectedProjectIds,
+        hiddenReleaseIds,
+      }),
+    [releases, projects, items, notes, selectedProjectIds, hiddenReleaseIds]
+  );
 
   if (!isOpen) return null;
 
@@ -2242,10 +2173,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               ? tagUsages.filter(
                   (u) =>
                     u.tag.toLowerCase().includes(q) ||
-                    u.entities.some((e) => e.label.toLowerCase().includes(q))
+                    u.usages.some((e) => e.label.toLowerCase().includes(q))
                 )
               : tagUsages;
-            const customCount = tagUsages.filter((u) => !u.isDefault).length;
+            const systemCount = tagUsages.filter((u) => u.isSystem).length;
+            const customCount = tagUsages.length - systemCount;
 
             return (
               <div
@@ -2256,10 +2188,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <div>
                     <h3 className="text-sm font-bold text-[#0C0C09] dark:text-white flex items-center gap-2">
                       <Tag className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                      <span>Etiquetas del plan</span>
+                      <span>Etiquetas unificadas</span>
                     </h3>
                     <p className="text-[11px] text-[#6B6B66] dark:text-zinc-400 mt-0.5">
-                      {customCount} personalizada(s) · {tagUsages.length - customCount} por defecto (#release, #proyecto, #tarea). Incluye elementos ocultos.
+                      {customCount} personalizada(s) · {systemCount} de sistema (#release, #proyecto, #tarea). Incluye chips estructurados, #hashtags inline en notas/descripciones y elementos ocultos.
                     </p>
                   </div>
                   <div className="relative w-56">
@@ -2282,10 +2214,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 ) : (
                   <div className="space-y-2">
                     {filteredTags.map((entry) => {
-                      const key = entry.tag.toLowerCase();
+                      const key = entry.key;
                       const isExpanded = expandedTagKeys.has(key) || filteredTags.length <= 6;
                       const isRenaming = renamingTagKey === key;
-                      const hiddenCount = entry.entities.filter((e) => e.isHidden).length;
+                      const hiddenCount = entry.usages.filter((e) => e.isHidden).length;
+                      const hasStructured = entry.origins.includes('structured');
+                      const hasInline = entry.origins.includes('inline');
 
                       return (
                         <div
@@ -2294,7 +2228,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           className="rounded-[8px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8] dark:bg-zinc-900/50 overflow-hidden"
                         >
                           <div className="px-3 py-2 flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
+                            <div className="flex items-center gap-2 min-w-0 flex-wrap">
                               {isRenaming ? (
                                 <form
                                   onSubmit={(e) => {
@@ -2347,20 +2281,30 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                   >
                                     <span>#{entry.tag}</span>
                                   </button>
-                                  {entry.isDefault && (
+                                  {entry.isSystem && (
                                     <span className="px-1.5 py-0.5 rounded-[3px] bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 text-[10px] font-medium">
-                                      Por defecto
+                                      Sistema
+                                    </span>
+                                  )}
+                                  {hasStructured && (
+                                    <span className="px-1.5 py-0.5 rounded-[3px] bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[10px] font-medium">
+                                      Estructurada
+                                    </span>
+                                  )}
+                                  {hasInline && (
+                                    <span className="px-1.5 py-0.5 rounded-[3px] bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-[10px] font-medium">
+                                      Inline
                                     </span>
                                   )}
                                   <span className="text-[11px] text-[#6B6B66] dark:text-zinc-400">
-                                    {entry.entities.length} elemento(s)
+                                    {entry.usageCount} elemento(s)
                                     {hiddenCount > 0 ? ` · ${hiddenCount} oculto(s)` : ''}
                                   </span>
                                 </>
                               )}
                             </div>
 
-                            {!entry.isDefault && !isRenaming && (
+                            {!entry.isSystem && !isRenaming && (
                               <div className="flex items-center gap-1 shrink-0">
                                 {onRenameTagAcrossPlan && (
                                   <button
@@ -2392,7 +2336,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                           {isExpanded && (
                             <div className="px-3 pb-2.5 pt-1 border-t border-[#E2E2DC]/70 dark:border-zinc-800/70 flex flex-wrap gap-1.5">
-                              {entry.entities.slice(0, 40).map((ent) => (
+                              {entry.usages.slice(0, 40).map((ent) => (
                                 <span
                                   key={`${ent.kind}:${ent.id}`}
                                   className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] border text-[10.5px] ${
@@ -2408,9 +2352,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                       ? 'PROY'
                                       : ent.kind === 'milestone'
                                       ? 'HITO'
+                                      : ent.kind === 'note'
+                                      ? 'NOTA'
                                       : 'TAREA'}
                                   </span>
                                   <span className="truncate max-w-[220px]">{ent.label}</span>
+                                  {ent.origins.includes('inline') && (
+                                    <span
+                                      className="text-[8.5px] font-semibold uppercase px-1 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200"
+                                      title="Detectada como #hashtag en texto"
+                                    >
+                                      inline
+                                    </span>
+                                  )}
                                   {ent.isHidden && (
                                     <span className="text-[9px] font-semibold uppercase opacity-80">
                                       (oculto)
@@ -2418,9 +2372,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                   )}
                                 </span>
                               ))}
-                              {entry.entities.length > 40 && (
+                              {entry.usages.length > 40 && (
                                 <span className="text-[10.5px] text-[#6B6B66] dark:text-zinc-400 self-center">
-                                  +{entry.entities.length - 40} más
+                                  +{entry.usages.length - 40} más
                                 </span>
                               )}
                             </div>

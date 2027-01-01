@@ -15,6 +15,7 @@ import {
   normalizeTag,
 } from './ganttEngine';
 import { checkTaskReleaseCompliance } from './releaseEngine';
+import { getUnifiedEntityTags } from './tagEngine';
 import type { GanttSearchFieldsConfig, UnifiedRowTypeFilter } from '../components/SearchFilterBar';
 import type { FreeNote } from '../types/notes';
 import {
@@ -358,14 +359,33 @@ export function evaluateTableHierarchyFilter(
       if (!hasMatchingTeam) return false;
     }
     if (criteria.tag !== 'all') {
+      const linkedProjNote = resolveLinkedNoteForEntity(
+        linkedNotesMap,
+        'project',
+        pg.project.id,
+        pg.project.linkedNoteId
+      );
+      const projTags = getUnifiedEntityTags({
+        entityType: 'project',
+        structuredTags: pg.project.tags,
+        descriptionOrNotes: pg.project.description,
+        linkedNote: linkedProjNote,
+      });
       const tagList =
         criteria.typeFilter === 'PROYECTO'
           ? [
-              ...getEffectiveProjectTags(pg.project),
+              ...projTags,
               ...collectProjectRollupTags(pg.project, pg.items),
-              ...pg.items.flatMap((it) => getEffectiveItemTags(it)),
+              ...pg.items.flatMap((it) =>
+                getUnifiedEntityTags({
+                  entityType: 'task',
+                  structuredTags: it.tags,
+                  descriptionOrNotes: it.notes,
+                  linkedNote: resolveLinkedNoteForEntity(linkedNotesMap, 'task', it.id, it.linkedNoteId),
+                })
+              ),
             ]
-          : getEffectiveProjectTags(pg.project);
+          : projTags;
       if (!matchesTagFilter(tagList, criteria.tag)) return false;
     }
     if (
@@ -398,7 +418,18 @@ export function evaluateTableHierarchyFilter(
     }
     if (!matchesAlertFilter(it.alertLevel, criteria.alertLevel)) return false;
     if (!matchesTeamFilter(it.assignee, criteria.team)) return false;
-    if (!matchesTagFilter(getEffectiveItemTags(it), criteria.tag)) return false;
+    if (
+      !matchesTagFilter(
+        getUnifiedEntityTags({
+          entityType: 'task',
+          structuredTags: it.tags,
+          descriptionOrNotes: it.notes,
+          linkedNote: resolveLinkedNoteForEntity(linkedNotesMap, 'task', it.id, it.linkedNoteId),
+        }),
+        criteria.tag
+      )
+    )
+      return false;
     if (excludeQ) {
       if (matchesItemTextQuery(it, excludeQ, criteria.searchFields, enrichedItemById, linkedNotesMap)) return false;
       if (
