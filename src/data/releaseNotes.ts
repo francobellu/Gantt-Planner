@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.69',
+    date: '01 Ene 2027 · 21:49',
+    title: 'Navegación por teclado en panel izquierdo de Notas',
+    isLatest: true,
+    features: [
+      'Añado atajos equivalentes a Planificación (flechas/K/J, Home/End, Alt+↑/↓ entre secciones, ←/→/Espacio para colapsar o expandir, Shift+←/→ para todo y Enter) en NotionNotesSidebar cubriendo Fijadas, Seguimiento, Notas libres y todos los subelementos',
+    ],
+  },
+  {
     version: '1.79.68',
     date: '01 Ene 2027 · 21:45',
     title: 'Reordenar notas por arrastre con indicador de destino',
-    isLatest: true,
     features: [
       'Añado sortOrder persistente en FreeNote, reorderFreeNotesList en notesEngine, reorderNote con Undo en useFreeNotes, y drag-and-drop con línea azul de destino (antes/después/dentro) tanto en renderTreeRow como en renderOccurrenceCard de NotionNotesSidebar',
     ],
