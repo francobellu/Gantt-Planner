@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -255,21 +256,32 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
   });
 
   const panelContainerRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const [panelMaxHeight, setPanelMaxHeight] = useState<number | undefined>(undefined);
+  const [panelPos, setPanelPos] = useState<{ top: number; left: number; maxHeight: number } | null>(
+    null
+  );
 
   useEffect(() => {
     if (!panelOpen) return;
-    const updatePanelMaxHeight = () => {
+    const updatePanelPosition = () => {
       if (!panelContainerRef.current || typeof window === 'undefined') return;
       const rect = panelContainerRef.current.getBoundingClientRect();
-      const available = Math.floor(window.innerHeight - rect.bottom - 16);
-      setPanelMaxHeight(Math.max(240, available));
+      const panelWidth = Math.min(450, window.innerWidth - 24);
+      const left = Math.max(12, Math.min(rect.left, window.innerWidth - panelWidth - 12));
+      const top = Math.max(12, rect.bottom + 6);
+      const available = Math.floor(window.innerHeight - top - 16);
+      const maxHeight = Math.max(200, available);
+      setPanelMaxHeight(maxHeight);
+      setPanelPos({ top, left, maxHeight });
     };
-    updatePanelMaxHeight();
+    updatePanelPosition();
     const handleOutsideClick = (e: MouseEvent) => {
+      const target = e.target as Node;
       if (
         panelContainerRef.current &&
-        !panelContainerRef.current.contains(e.target as Node)
+        !panelContainerRef.current.contains(target) &&
+        (!panelRef.current || !panelRef.current.contains(target))
       ) {
         setPanelOpen(false);
         setShowSaveRow(false);
@@ -283,11 +295,13 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
     };
     document.addEventListener('mousedown', handleOutsideClick);
     document.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('resize', updatePanelMaxHeight);
+    window.addEventListener('resize', updatePanelPosition);
+    window.addEventListener('scroll', updatePanelPosition, true);
     return () => {
       document.removeEventListener('mousedown', handleOutsideClick);
       document.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('resize', updatePanelMaxHeight);
+      window.removeEventListener('resize', updatePanelPosition);
+      window.removeEventListener('scroll', updatePanelPosition, true);
     };
   }, [panelOpen]);
 
@@ -591,14 +605,32 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
           </select>
         )}
 
-        {/* Gmail-Style Unified Advanced Search & Filter Popover */}
-        <div
-          data-testid={`${testIdPrefix}-advanced-filters-panel`}
-          style={panelMaxHeight ? { maxHeight: `${panelMaxHeight}px` } : undefined}
-          className={`absolute left-0 top-full mt-1.5 z-50 w-[450px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-240px)] overflow-hidden rounded-[8px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-2xl text-[11px] font-sans normal-case ${
-            panelOpen ? 'flex flex-col' : 'hidden'
-          }`}
-        >
+        {/* Gmail-Style Unified Advanced Search & Filter Popover (portaled to body so sidebar overflow never clips it) */}
+        {(() => {
+          const isPortaled = panelOpen && typeof document !== 'undefined';
+          const advancedPanelNode = (
+            <div
+              ref={panelRef}
+              data-testid={`${testIdPrefix}-advanced-filters-panel`}
+              style={
+                isPortaled && panelPos
+                  ? {
+                      position: 'fixed',
+                      top: `${panelPos.top}px`,
+                      left: `${panelPos.left}px`,
+                      maxHeight: `${panelPos.maxHeight}px`,
+                      zIndex: 80,
+                    }
+                  : panelMaxHeight
+                  ? { maxHeight: `${panelMaxHeight}px` }
+                  : undefined
+              }
+              className={`${
+                isPortaled ? 'fixed z-[80]' : 'absolute left-0 top-full mt-1.5 z-50'
+              } w-[450px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-120px)] overflow-hidden rounded-[8px] border border-[#0C0C09] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-2xl text-[11px] font-sans normal-case ${
+                panelOpen ? 'flex flex-col' : 'hidden'
+              }`}
+            >
           {/* Panel Header (always visible) */}
           <div className="shrink-0 flex items-center justify-between px-4 py-2.5 border-b border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8] dark:bg-zinc-900">
             <span className="font-bold text-xs text-[#0C0C09] dark:text-zinc-100 flex items-center gap-1.5">
@@ -1209,7 +1241,10 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
             </div>
           </div>
           </div>
-        </div>
+            </div>
+          );
+          return isPortaled ? createPortal(advancedPanelNode, document.body) : advancedPanelNode;
+        })()}
       </div>
 
       {/* Optional external slot + Quick Saved Filter Pills (1-click apply + ✏️ full edit in Gmail panel) */}

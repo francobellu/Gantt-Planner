@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.79.63',
+    date: '01 Ene 2027 · 01:15',
+    title: 'Evitar recorte del panel Búsqueda avanzada y filtros',
+    isLatest: true,
+    features: [
+      'Renderizo el panel de búsqueda avanzada y filtros mediante createPortal en document.body con position fixed para que nunca se recorte por el overflow ni por la altura del panel lateral izquierdo',
+    ],
+  },
+  {
     version: '1.79.62',
     date: '01 Ene 2027 · 01:08',
     title: 'Mantener buscador fuera de la barra superior al colapsar',
-    isLatest: true,
     features: [
       'Elimino el salto del buscador a cronograma-toolbar al colapsar el panel izquierdo en Gantt y añado el divisor vertical junto al selector de vista para igualar el comportamiento de Notas',
     ],
