@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.83.3',
+    date: '02 Ene 2027 · 11:15',
+    title: 'Elimina botones redundantes Gantt y Tabla en Detalle de proyecto',
+    isLatest: true,
+    features: [
+      'Quita detail-goto-gantt-btn y detail-goto-table-btn de la cabecera de ProjectDetailView al existir ya los selectores de vista en la barra superior',
+      'Limpia los imports sin usar GanttChart y Table2',
+    ],
+  },
+  {
     version: '1.83.2',
     date: '02 Ene 2027 · 02:56',
     title: 'Soporte de etiquetas release numéricas (27.2 y 27/2) en buscador y autocompletado',
-    isLatest: true,
     features: [
       'Permite detectar códigos release numéricos con punto o barra (27.2, 27/2, 26.12.1) en extractTrailingTagToken, splitQueryHashtags y SearchFilterBar',
       'Trata . y / como equivalentes en filterTagSuggestionsForToken y matchesTagFilters para que 27.2 y #27.2 encuentren y sugieran #27/2 sin fricción',

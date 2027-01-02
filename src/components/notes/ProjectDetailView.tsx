@@ -8,10 +8,8 @@ import {
   ExternalLink,
   FileText,
   FolderKanban,
-  GanttChart,
   Plus,
   Rocket,
-  Table2,
   Tag,
   Users,
 } from 'lucide-react';
@@ -100,7 +98,6 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
   onEnsureLinkedNote,
   onClickMention,
   onSelectEntity,
-  onSwitchViewFormat,
   onOpenNoteInNotesPage,
   searchHighlightTerms = [],
   initialSearchMatchIdx = 0,
@@ -489,28 +486,6 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {onSwitchViewFormat && (
-              <>
-                <button
-                  type="button"
-                  data-testid="detail-goto-gantt-btn"
-                  onClick={() => onSwitchViewFormat('gantt')}
-                  className="px-2 py-1 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 inline-flex items-center gap-1 text-[10.5px] font-sans font-medium cursor-pointer"
-                >
-                  <GanttChart className="w-3 h-3" />
-                  <span>Gantt</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="detail-goto-table-btn"
-                  onClick={() => onSwitchViewFormat('table')}
-                  className="px-2 py-1 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 inline-flex items-center gap-1 text-[10.5px] font-sans font-medium cursor-pointer"
-                >
-                  <Table2 className="w-3 h-3" />
-                  <span>Tabla</span>
-                </button>
-              </>
-            )}
             {jiraUrl && (
               <a
                 href={jiraUrl}
