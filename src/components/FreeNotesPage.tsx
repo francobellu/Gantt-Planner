@@ -49,7 +49,11 @@ import {
   saveFreeNotesOrgMode,
 } from '../utils/notesEngine';
 import type { Developer } from '../types/gantt';
-import { formatDeveloperSystemTag, mergeTagsPreservingCase } from '../utils/tagEngine';
+import {
+  extractAutoDetectedTagsFromText,
+  formatDeveloperSystemTag,
+  mergeTagsPreservingCase,
+} from '../utils/tagEngine';
 import { NotionLiteEditor } from './NotionLiteEditor';
 import { NotionNotesSidebar } from './notes/NotionNotesSidebar';
 import { SubElementNotesSection } from './notes/LinkedNoteSeguimientoEditor';
@@ -684,12 +688,18 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
     if (!activeNote || !activePlainText) return [];
     const manualLower = new Set(activeNote.tags.map((t) => t.toLowerCase()));
     const seen = new Set<string>();
-    const out: string[] = [];
+    const out: Array<{ tag: string; kind: 'release' | 'qg' | 'date' | 'hashtag' }> = [];
+    for (const item of extractAutoDetectedTagsFromText(activePlainText)) {
+      const lower = item.tag.toLowerCase();
+      if (manualLower.has(lower) || seen.has(lower)) continue;
+      seen.add(lower);
+      out.push({ tag: item.tag, kind: item.kind });
+    }
     for (const m of detectHashtagsInText(activePlainText)) {
       const lower = m.tag.toLowerCase();
       if (manualLower.has(lower) || seen.has(lower)) continue;
       seen.add(lower);
-      out.push(m.tag);
+      out.push({ tag: m.tag, kind: 'hashtag' });
     }
     return out;
   }, [activeNote, activePlainText]);
@@ -1496,28 +1506,39 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                       </span>
                     );
                   })}
-                  {inlineBodyTags.map((tag) => {
+                  {inlineBodyTags.map(({ tag, kind }) => {
                     const isActiveTagFilter = searchQuery.trim().toLowerCase() === `#${tag.toLowerCase()}`;
+                    const prefix =
+                      kind === 'release' ? '🚀 ' : kind === 'qg' ? '◆ ' : kind === 'date' ? '📅 ' : '#';
+                    const idleCls =
+                      kind === 'release'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300/80 dark:border-emerald-700/80 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
+                        : kind === 'qg'
+                        ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300/80 dark:border-amber-700/80 text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/60'
+                        : kind === 'date'
+                        ? 'bg-sky-50 dark:bg-sky-950/50 border-sky-300/80 dark:border-sky-700/80 text-sky-800 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-900/60'
+                        : 'bg-violet-50 dark:bg-violet-950/50 border-violet-300/80 dark:border-violet-700/80 text-violet-800 dark:text-violet-200 hover:bg-violet-100 dark:hover:bg-violet-900/60';
                     return (
                       <button
-                        key={`inline-${tag}`}
+                        key={`inline-${kind}-${tag}`}
                         type="button"
                         data-testid="note-inline-tag-chip"
                         data-note-inline-tag={tag}
+                        data-note-inline-tag-kind={kind}
                         onClick={() => {
                           setSidebarCollapsed(false);
                           setSearchQuery((prev) =>
                             prev.trim().toLowerCase() === `#${tag.toLowerCase()}` ? '' : `#${tag}`
                           );
                         }}
-                        title={`Etiqueta detectada en el texto · Clic para filtrar notas por #${tag}`}
+                        title={`Etiqueta autodetectada (${kind}) en el texto · Clic para filtrar notas`}
                         className={`shrink-0 whitespace-nowrap inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[3px] border text-[10px] font-mono font-semibold cursor-pointer transition ${
                           isActiveTagFilter
-                            ? 'bg-violet-600 border-violet-600 text-white'
-                            : 'bg-violet-50 dark:bg-violet-950/50 border-violet-300/80 dark:border-violet-700/80 text-violet-800 dark:text-violet-200 hover:bg-violet-100 dark:hover:bg-violet-900/60'
+                            ? 'bg-indigo-600 border-indigo-600 text-white'
+                            : idleCls
                         }`}
                       >
-                        #{tag}
+                        {`${prefix}${tag}`}
                       </button>
                     );
                   })}

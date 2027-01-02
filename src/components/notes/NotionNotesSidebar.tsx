@@ -71,6 +71,7 @@ import {
   formatDeveloperSystemTag,
   getEffectiveNoteTags,
   matchesTagFilters,
+  extractAutoDetectedTagsFromHtml,
   extractInlineHashtagsFromHtml,
   type TagOrigin,
 } from '../../utils/tagEngine';
@@ -978,6 +979,13 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
         if (!key) continue;
         bump(t, 'structured');
         seenInNote.add(key);
+      }
+      for (const tok of extractAutoDetectedTagsFromHtml(n.contentHtml)) {
+        const key = tok.tag.toLowerCase();
+        if (!seenInNote.has(key)) {
+          bump(tok.tag, 'inline');
+          seenInNote.add(key);
+        }
       }
       for (const t of extractInlineHashtagsFromHtml(n.contentHtml)) {
         const key = t.toLowerCase();

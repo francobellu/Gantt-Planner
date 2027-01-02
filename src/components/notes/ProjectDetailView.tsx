@@ -28,7 +28,13 @@ import {
   resolveLinkedNoteForEntity,
 } from '../../utils/notesEngine';
 import { resolveElementUrl, resolveEntityTicketCode } from '../../utils/ganttEngine';
-import { getEffectiveNoteTags } from '../../utils/tagEngine';
+import {
+  type AutoDetectedTagItem,
+  extractAutoDetectedTagsFromHtml,
+  extractAutoDetectedTagsFromText,
+  getEffectiveNoteTags,
+  resolveProjectDeveloperTags,
+} from '../../utils/tagEngine';
 import type { SearchPositiveTerm } from '../../utils/universalSearchEngine';
 import { DeveloperMultiSelect } from '../DeveloperMultiSelect';
 import { NotionLiteEditor } from '../NotionLiteEditor';
@@ -260,6 +266,57 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
     });
     return list;
   }, [resolvedProject, projectTasks, noteLookup, mainNote]);
+
+  // Unified tags strip for the selected entity (system, developers, structured, and auto-detected inline chips)
+  const detailTags = useMemo(() => {
+    if (!activeMeta) return [];
+    const seen = new Set<string>();
+    const out: Array<{
+      tag: string;
+      origin: 'system' | 'structured' | 'inline';
+      autoKind?: AutoDetectedTagItem['kind'];
+    }> = [];
+    const push = (
+      raw: string,
+      origin: 'system' | 'structured' | 'inline',
+      autoKind?: AutoDetectedTagItem['kind']
+    ) => {
+      const clean = String(raw || '').trim().replace(/^#+/, '');
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ tag: clean, origin, autoKind });
+    };
+
+    if (activeMeta.entityType === 'release' && resolvedRelease) {
+      push('release', 'system');
+      for (const t of resolvedRelease.tags || []) push(t, 'structured');
+    } else if (activeMeta.entityType === 'project' && resolvedProject) {
+      push('proyecto', 'system');
+      for (const dt of resolveProjectDeveloperTags(resolvedProject.developerIds, developers)) {
+        push(dt, 'system');
+      }
+      for (const t of resolvedProject.tags || []) push(t, 'structured');
+      for (const tok of extractAutoDetectedTagsFromText(resolvedProject.description)) {
+        push(tok.tag, 'inline', tok.kind);
+      }
+    } else if (activeMeta.entityType === 'task' && resolvedTask) {
+      push('tarea', 'system');
+      for (const t of resolvedTask.tags || []) push(t, 'structured');
+      for (const tok of extractAutoDetectedTagsFromText(resolvedTask.notes)) {
+        push(tok.tag, 'inline', tok.kind);
+      }
+    }
+
+    if (mainNote) {
+      for (const t of mainNote.tags || []) push(t, 'structured');
+      for (const tok of extractAutoDetectedTagsFromHtml(mainNote.contentHtml)) {
+        push(tok.tag, 'inline', tok.kind);
+      }
+    }
+    return out;
+  }, [activeMeta, resolvedRelease, resolvedProject, resolvedTask, developers, mainNote]);
 
   // Free notes whose tags match this entity's code (HDEV-.../TEMP-XXXXXX) or any custom tag
   const taggedFreeNotes = useMemo(() => {
@@ -500,6 +557,56 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                 className="h-full bg-indigo-500 transition-all"
                 style={{ width: `${projectProgress}%` }}
               />
+            </div>
+          )}
+          {detailTags.length > 0 && (
+            <div
+              data-testid="project-detail-tags-section"
+              className="flex flex-wrap items-center gap-1.5 pt-1 text-[10.5px] font-mono"
+            >
+              <Tag className="w-3 h-3 text-[#8A8A84] shrink-0" />
+              {detailTags.map((item) => {
+                const isInline = item.origin === 'inline';
+                const prefix = isInline
+                  ? item.autoKind === 'release'
+                    ? '🚀 '
+                    : item.autoKind === 'qg'
+                    ? '◆ '
+                    : item.autoKind === 'date'
+                    ? '📅 '
+                    : '#'
+                  : '#';
+                const cls =
+                  item.origin === 'system'
+                    ? 'bg-teal-50 dark:bg-teal-950/50 border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300'
+                    : isInline
+                    ? item.autoKind === 'release'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300/80 dark:border-emerald-700/80 text-emerald-800 dark:text-emerald-200'
+                      : item.autoKind === 'qg'
+                      ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300/80 dark:border-amber-700/80 text-amber-800 dark:text-amber-200'
+                      : item.autoKind === 'date'
+                      ? 'bg-sky-50 dark:bg-sky-950/50 border-sky-300/80 dark:border-sky-700/80 text-sky-800 dark:text-sky-200'
+                      : 'bg-violet-50 dark:bg-violet-950/50 border-violet-300/80 dark:border-violet-700/80 text-violet-800 dark:text-violet-200'
+                    : 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300';
+                const title =
+                  item.origin === 'system'
+                    ? 'Etiqueta de sistema'
+                    : isInline
+                    ? `Etiqueta autodetectada (${item.autoKind || 'hashtag'}) en el texto`
+                    : 'Etiqueta estructurada';
+                return (
+                  <span
+                    key={`${item.origin}-${item.tag.toLowerCase()}`}
+                    data-detail-tag={item.tag}
+                    data-detail-tag-origin={item.origin}
+                    data-detail-tag-kind={item.autoKind || undefined}
+                    title={title}
+                    className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] border font-semibold ${cls}`}
+                  >
+                    {`${prefix}${item.tag}`}
+                  </span>
+                );
+              })}
             </div>
           )}
         </div>

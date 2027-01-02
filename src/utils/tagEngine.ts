@@ -5,8 +5,16 @@ import {
   extractPlainTextFromNoteHtml,
   resolveLinkedNoteForEntity,
 } from './notesEngine';
+import { type InlineRichToken, tokenizeRichInlineText } from './dateDetector';
 
 export type TagOrigin = 'system' | 'structured' | 'inline';
+export type AutoDetectedTagKind = InlineRichToken['kind'];
+
+export interface AutoDetectedTagItem {
+  tag: string;
+  kind: AutoDetectedTagKind;
+  rawText: string;
+}
 
 export interface TagCatalogUsage {
   kind: 'release' | 'project' | 'task' | 'milestone' | 'note';
@@ -22,6 +30,7 @@ export interface TagCatalogEntry {
   isSystem: boolean;
   isDeveloperTag?: boolean;
   developerId?: string;
+  autoKind?: AutoDetectedTagKind;
   origins: TagOrigin[];
   usageCount: number;
   usages: TagCatalogUsage[];
@@ -109,6 +118,38 @@ export function extractInlineHashtagsFromHtml(html?: string | null): string[] {
   return extractInlineHashtagsFromText(plain);
 }
 
+/**
+ * Extracts all auto-detected inline tokens (release, qg, date, hashtag) from plain text
+ * using the exact same tokenizer as the editor (`tokenizeRichInlineText`).
+ */
+export function extractAutoDetectedTagsFromText(text?: string | null): AutoDetectedTagItem[] {
+  if (!text) return [];
+  const seen = new Set<string>();
+  const out: AutoDetectedTagItem[] = [];
+  for (const tok of tokenizeRichInlineText(text)) {
+    const label =
+      tok.kind === 'date'
+        ? tok.match.isoDate
+        : tok.kind === 'hashtag'
+        ? tok.match.tag
+        : tok.match.canonicalCode;
+    const cleaned = cleanTagLabel(label);
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ tag: cleaned, kind: tok.kind, rawText: tok.match.rawText });
+  }
+  return out;
+}
+
+/** Extracts all auto-detected inline tokens (release, qg, date, hashtag) from note HTML. */
+export function extractAutoDetectedTagsFromHtml(html?: string | null): AutoDetectedTagItem[] {
+  if (!html) return [];
+  const plain = extractPlainTextFromNoteHtml(html);
+  return extractAutoDetectedTagsFromText(plain);
+}
+
 /** Deduplicates a list of tags case-insensitively while preserving the first-seen casing. */
 export function mergeTagsPreservingCase(
   ...lists: Array<readonly (string | undefined | null)[] | undefined>
@@ -128,15 +169,20 @@ export function mergeTagsPreservingCase(
   return Array.from(seen.values());
 }
 
-/** Returns all effective tags (structured + inline from body HTML) for a FreeNote. */
+/** Returns all effective tags (structured + auto-detected inline tokens from body HTML) for a FreeNote. */
 export function getEffectiveNoteTags(note?: FreeNote | null): string[] {
   if (!note) return [];
-  return mergeTagsPreservingCase(note.tags, extractInlineHashtagsFromHtml(note.contentHtml));
+  return mergeTagsPreservingCase(
+    note.tags,
+    extractAutoDetectedTagsFromHtml(note.contentHtml).map((t) => t.tag),
+    extractInlineHashtagsFromHtml(note.contentHtml)
+  );
 }
 
 /**
  * Returns unified effective tags for a Release / Project / Task:
- * system default tag + structured tags + linked note tags + inline #hashtags from note/description HTML.
+ * system default tag + developer system tags + structured tags + linked note tags +
+ * auto-detected inline tokens (release, qg, date, hashtag) from note/description HTML.
  */
 export function getUnifiedEntityTags(params: {
   entityType: 'release' | 'project' | 'task';
@@ -156,15 +202,19 @@ export function getUnifiedEntityTags(params: {
     params.entityType === 'project'
       ? resolveProjectDeveloperTags(params.developerIds, params.developers)
       : [];
+  const descAuto = extractAutoDetectedTagsFromText(params.descriptionOrNotes).map((t) => t.tag);
   const descInline = extractInlineHashtagsFromText(params.descriptionOrNotes);
   const noteStructured = params.linkedNote?.tags;
+  const noteAuto = extractAutoDetectedTagsFromHtml(params.linkedNote?.contentHtml).map((t) => t.tag);
   const noteInline = extractInlineHashtagsFromHtml(params.linkedNote?.contentHtml);
   return mergeTagsPreservingCase(
     [systemTag],
     devSystemTags,
     params.structuredTags,
+    descAuto,
     descInline,
     noteStructured,
+    noteAuto,
     noteInline
   );
 }
@@ -230,7 +280,8 @@ export function collectUnifiedTagCatalog(params: {
   const addEntry = (
     rawTag: string,
     origin: TagOrigin,
-    usage: Omit<TagCatalogUsage, 'origins'>
+    usage: Omit<TagCatalogUsage, 'origins'>,
+    autoKind?: AutoDetectedTagKind
   ) => {
     const label = cleanTagLabel(rawTag);
     if (!label) return;
@@ -241,6 +292,7 @@ export function collectUnifiedTagCatalog(params: {
         tag: label,
         key,
         isSystem: origin === 'system',
+        ...(autoKind ? { autoKind } : {}),
         origins: [origin],
         usageCount: 0,
         usages: [],
@@ -248,6 +300,7 @@ export function collectUnifiedTagCatalog(params: {
       catalog.set(key, entry);
     } else {
       if (origin === 'system') entry.isSystem = true;
+      if (autoKind && !entry.autoKind) entry.autoKind = autoKind;
       if (!entry.origins.includes(origin)) entry.origins.push(origin);
     }
     const existingUsage = entry.usages.find(
@@ -276,8 +329,11 @@ export function collectUnifiedTagCatalog(params: {
       for (const t of linked.tags || []) {
         addEntry(t, 'structured', { kind: 'release', id: rel.id, label, isHidden });
       }
+      for (const tok of extractAutoDetectedTagsFromHtml(linked.contentHtml)) {
+        addEntry(tok.tag, 'inline', { kind: 'release', id: rel.id, label, isHidden }, tok.kind);
+      }
       for (const t of extractInlineHashtagsFromHtml(linked.contentHtml)) {
-        addEntry(t, 'inline', { kind: 'release', id: rel.id, label, isHidden });
+        addEntry(t, 'inline', { kind: 'release', id: rel.id, label, isHidden }, 'hashtag');
       }
     }
   }
@@ -298,8 +354,11 @@ export function collectUnifiedTagCatalog(params: {
     for (const t of proj.tags || []) {
       addEntry(t, 'structured', { kind: 'project', id: proj.id, label: proj.name, isHidden });
     }
+    for (const tok of extractAutoDetectedTagsFromText(proj.description)) {
+      addEntry(tok.tag, 'inline', { kind: 'project', id: proj.id, label: proj.name, isHidden }, tok.kind);
+    }
     for (const t of extractInlineHashtagsFromText(proj.description)) {
-      addEntry(t, 'inline', { kind: 'project', id: proj.id, label: proj.name, isHidden });
+      addEntry(t, 'inline', { kind: 'project', id: proj.id, label: proj.name, isHidden }, 'hashtag');
     }
     const linked = resolveLinkedNoteForEntity(linkedMap, 'project', proj.id, proj.linkedNoteId);
     if (linked) {
@@ -307,8 +366,11 @@ export function collectUnifiedTagCatalog(params: {
       for (const t of linked.tags || []) {
         addEntry(t, 'structured', { kind: 'project', id: proj.id, label: proj.name, isHidden });
       }
+      for (const tok of extractAutoDetectedTagsFromHtml(linked.contentHtml)) {
+        addEntry(tok.tag, 'inline', { kind: 'project', id: proj.id, label: proj.name, isHidden }, tok.kind);
+      }
       for (const t of extractInlineHashtagsFromHtml(linked.contentHtml)) {
-        addEntry(t, 'inline', { kind: 'project', id: proj.id, label: proj.name, isHidden });
+        addEntry(t, 'inline', { kind: 'project', id: proj.id, label: proj.name, isHidden }, 'hashtag');
       }
     }
   }
@@ -322,8 +384,11 @@ export function collectUnifiedTagCatalog(params: {
     for (const t of it.tags || []) {
       addEntry(t, 'structured', { kind, id: it.id, label, isHidden });
     }
+    for (const tok of extractAutoDetectedTagsFromText(it.notes)) {
+      addEntry(tok.tag, 'inline', { kind, id: it.id, label, isHidden }, tok.kind);
+    }
     for (const t of extractInlineHashtagsFromText(it.notes)) {
-      addEntry(t, 'inline', { kind, id: it.id, label, isHidden });
+      addEntry(t, 'inline', { kind, id: it.id, label, isHidden }, 'hashtag');
     }
     const linked = resolveLinkedNoteForEntity(linkedMap, 'task', it.id, it.linkedNoteId);
     if (linked) {
@@ -331,8 +396,11 @@ export function collectUnifiedTagCatalog(params: {
       for (const t of linked.tags || []) {
         addEntry(t, 'structured', { kind, id: it.id, label, isHidden });
       }
+      for (const tok of extractAutoDetectedTagsFromHtml(linked.contentHtml)) {
+        addEntry(tok.tag, 'inline', { kind, id: it.id, label, isHidden }, tok.kind);
+      }
       for (const t of extractInlineHashtagsFromHtml(linked.contentHtml)) {
-        addEntry(t, 'inline', { kind, id: it.id, label, isHidden });
+        addEntry(t, 'inline', { kind, id: it.id, label, isHidden }, 'hashtag');
       }
     }
   }
@@ -343,8 +411,11 @@ export function collectUnifiedTagCatalog(params: {
     for (const t of note.tags || []) {
       addEntry(t, 'structured', { kind: 'note', id: note.id, label });
     }
+    for (const tok of extractAutoDetectedTagsFromHtml(note.contentHtml)) {
+      addEntry(tok.tag, 'inline', { kind: 'note', id: note.id, label }, tok.kind);
+    }
     for (const t of extractInlineHashtagsFromHtml(note.contentHtml)) {
-      addEntry(t, 'inline', { kind: 'note', id: note.id, label });
+      addEntry(t, 'inline', { kind: 'note', id: note.id, label }, 'hashtag');
     }
   }
 
@@ -424,7 +495,7 @@ export function splitQueryHashtags(rawQuery?: string | null): {
     const isStart = i === 0 || /[\s([{"'«,:;]/.test(prev);
     if (!inQuotes && isStart && ch === '#') {
       const rest = s.slice(i + 1);
-      const m = rest.match(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9_-]*)/);
+      const m = rest.match(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9_-]*(?:\.[A-Za-zÀ-ÿ0-9_-]+)*)/);
       if (m) {
         const label = m[1];
         const key = label.toLowerCase();

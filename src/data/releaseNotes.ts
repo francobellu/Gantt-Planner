@@ -10,10 +10,21 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.82.2',
+    date: '02 Ene 2027 · 02:19',
+    title: 'Tags autodetectados integrados en detalle de elemento y búsquedas',
+    isLatest: true,
+    features: [
+      'Extrae todos los chips autodetectados (release, qg, date, hashtag) en tagEngine.ts y los incluye en el catálogo unificado, getEffectiveNoteTags y getUnifiedEntityTags',
+      'Muestra la tira unificada de tags (sistema, desarrolladores, estructurados y autodetectados con color e icono por tipo) en ProjectDetailView (Planificación y Buscar)',
+      'Actualiza UniversalSearchPage, FreeNotesPage y NotionNotesSidebar para mostrar y autocompletar también releases, Quality Gates y fechas autodetectadas',
+      'Permite #códigos con punto (como #T_26.12.1) en splitQueryHashtags sin capturar puntuación final',
+    ],
+  },
+  {
     version: '1.82.1',
     date: '02 Ene 2027 · 02:15',
     title: 'Catálogo de desarrolladores incluido en exportación e importación JSON',
-    isLatest: true,
     features: [
       'Incluye el array developers de primera clase en el JSON del plan por defecto (backupExportEngine) y lo excluye de preferences para evitar duplicados',
       'Añade mergeImportedDevelopers y remapeo de project.developerIds en ganttEngine para fusionar por ID o nombre sin duplicados ni huérfanos',

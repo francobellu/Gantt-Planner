@@ -49,7 +49,7 @@ import {
 } from '../utils/notesEngine';
 import {
   collectUnifiedTagCatalog,
-  extractInlineHashtagsFromHtml,
+  extractAutoDetectedTagsFromHtml,
   extractQueryHashtagKeys,
   formatDeveloperSystemTag,
   getEffectiveNoteTags,
@@ -576,8 +576,8 @@ export const UniversalSearchPage: React.FC<UniversalSearchPageProps> = ({
   const activeFreeNoteInlineTags = useMemo(() => {
     if (!activeFreeNote) return [];
     const structuredKeys = new Set(activeFreeNote.tags.map((t) => t.toLowerCase()));
-    return extractInlineHashtagsFromHtml(activeFreeNote.contentHtml).filter(
-      (t) => !structuredKeys.has(t.toLowerCase())
+    return extractAutoDetectedTagsFromHtml(activeFreeNote.contentHtml).filter(
+      (t) => !structuredKeys.has(t.tag.toLowerCase())
     );
   }, [activeFreeNote]);
 
@@ -1274,15 +1274,33 @@ export const UniversalSearchPage: React.FC<UniversalSearchPageProps> = ({
                       </button>
                     </span>
                   ))}
-                  {activeFreeNoteInlineTags.map((tag) => (
-                    <span
-                      key={`inline-${tag}`}
-                      className="inline-flex items-center px-1.5 py-0.5 rounded-[4px] bg-violet-50 dark:bg-violet-950/50 border border-violet-300/80 dark:border-violet-700/80 text-violet-800 dark:text-violet-200 font-mono text-[10.5px] font-semibold"
-                      title="Etiqueta #inline detectada en el texto"
-                    >
-                      #{tag}
-                    </span>
-                  ))}
+                  {activeFreeNoteInlineTags.map((item) => {
+                    const prefix =
+                      item.kind === 'release'
+                        ? '🚀 '
+                        : item.kind === 'qg'
+                        ? '◆ '
+                        : item.kind === 'date'
+                        ? '📅 '
+                        : '#';
+                    const cls =
+                      item.kind === 'release'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300/80 dark:border-emerald-700/80 text-emerald-800 dark:text-emerald-200'
+                        : item.kind === 'qg'
+                        ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300/80 dark:border-amber-700/80 text-amber-800 dark:text-amber-200'
+                        : item.kind === 'date'
+                        ? 'bg-sky-50 dark:bg-sky-950/50 border-sky-300/80 dark:border-sky-700/80 text-sky-800 dark:text-sky-200'
+                        : 'bg-violet-50 dark:bg-violet-950/50 border-violet-300/80 dark:border-violet-700/80 text-violet-800 dark:text-violet-200';
+                    return (
+                      <span
+                        key={`inline-${item.kind}-${item.tag}`}
+                        className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] border font-mono text-[10.5px] font-semibold ${cls}`}
+                        title={`Etiqueta autodetectada (${item.kind}) en el texto`}
+                      >
+                        {`${prefix}${item.tag}`}
+                      </span>
+                    );
+                  })}
                   {addingTag ? (
                     <>
                       <input
