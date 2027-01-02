@@ -1684,8 +1684,11 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
           const isBareTag = !nav.triggerState.hasHash;
           if (event.key === 'Tab') {
             event.preventDefault();
-            const safeIdx = Math.min(Math.max(nav.triggerActiveIdx, 0), listLen - 1);
-            nav.applyTagItem(nav.filteredTagItems[safeIdx].tag);
+            if (event.shiftKey) {
+              setTriggerActiveIdx((idx) => (idx < 0 ? listLen - 1 : (idx - 1 + listLen) % listLen));
+            } else {
+              setTriggerActiveIdx((idx) => (idx < 0 ? 0 : (idx + 1) % listLen));
+            }
             return true;
           }
           if (event.key === 'Enter' && (!isBareTag || nav.triggerActiveIdx >= 0)) {
@@ -3140,7 +3143,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
             <div className="px-2 py-1 text-[10px] font-medium text-[#8A8A84] dark:text-zinc-400 flex items-center justify-between border-b border-[#EFEFEB] dark:border-zinc-800">
               <span>{triggerState.hasHash ? 'Etiquetas' : 'Etiqueta sugerida'}</span>
               <span className="font-mono text-[9px] opacity-80">
-                {triggerState.hasHash ? '↑↓ · Enter/Tab' : 'Tab · ↓+Enter · Esc'}
+                {triggerState.hasHash ? '↑↓ / Tab · Enter' : 'Tab / ↓ + Enter · Esc'}
               </span>
             </div>
             <div className="py-0.5">

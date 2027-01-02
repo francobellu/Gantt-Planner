@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.83.1',
+    date: '02 Ene 2027 · 02:53',
+    title: 'Navegación Tab y Shift+Tab en sugerencias de etiquetas',
+    isLatest: true,
+    features: [
+      'Cambia Tab y Shift+Tab en SearchFilterBar y NotionLiteEditor para recorrer hacia delante y hacia atrás los elementos del desplegable de etiquetas sin insertar prematuramente, confirmando con Enter',
+      'Actualiza las etiquetas de ayuda en los dos desplegables',
+    ],
+  },
+  {
     version: '1.83.0',
     date: '02 Ene 2027 · 02:50',
     title: 'Autodetección de etiquetas sin # en buscador y notas',
-    isLatest: true,
     features: [
       'Añade helpers compartidos extractTrailingTagToken y filterTagSuggestionsForToken en tagEngine (opción 1: ≥3 letras sin #, excluyendo #proyecto/#tarea/#release y operadores AND/OR/NOT',
       'con # siguen todas)',

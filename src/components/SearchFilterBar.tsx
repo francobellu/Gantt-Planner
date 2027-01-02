@@ -739,10 +739,17 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
               }
               if (e.key === 'Tab') {
                 e.preventDefault();
-                const chosen =
-                  filteredTagSuggestions[tagActiveIdx >= 0 ? tagActiveIdx : 0] ||
-                  filteredTagSuggestions[0];
-                if (chosen) applyTagChipSuggestion(chosen.tag);
+                if (e.shiftKey) {
+                  setTagActiveIdx((idx) =>
+                    idx < 0
+                      ? filteredTagSuggestions.length - 1
+                      : (idx - 1 + filteredTagSuggestions.length) % filteredTagSuggestions.length
+                  );
+                } else {
+                  setTagActiveIdx((idx) =>
+                    idx < 0 ? 0 : (idx + 1) % filteredTagSuggestions.length
+                  );
+                }
                 return;
               }
               if (e.key === 'Enter' && (tagHasHash || tagActiveIdx >= 0)) {
@@ -1556,7 +1563,7 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
             <div className="px-2.5 py-1 text-[10px] font-medium text-[#8A8A84] dark:text-zinc-400 flex items-center justify-between border-b border-[#EFEFEB] dark:border-zinc-800">
               <span>{tagHasHash ? 'Etiquetas' : 'Etiqueta sugerida'}</span>
               <span className="font-mono text-[9px] opacity-80">
-                {tagHasHash ? '↑↓ · Enter/Tab' : 'Tab · ↓+Enter · Esc'}
+                {tagHasHash ? '↑↓ / Tab · Enter' : 'Tab / ↓ + Enter · Esc'}
               </span>
             </div>
             <div className="max-h-56 overflow-y-auto py-0.5">
