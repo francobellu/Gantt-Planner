@@ -10,10 +10,21 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.82.1',
+    date: '02 Ene 2027 · 02:15',
+    title: 'Catálogo de desarrolladores incluido en exportación e importación JSON',
+    isLatest: true,
+    features: [
+      'Incluye el array developers de primera clase en el JSON del plan por defecto (backupExportEngine) y lo excluye de preferences para evitar duplicados',
+      'Añade mergeImportedDevelopers y remapeo de project.developerIds en ganttEngine para fusionar por ID o nombre sin duplicados ni huérfanos',
+      'Actualiza importPreviewEngine e ImportPreviewModal para mostrar categoría Desarrolladores, badge DEV, diff de desarrolladores por proyecto y compatibilidad con backups antiguos',
+      'Sincroniza developersStore en memoria al importar en modos Limpio y Fusionar',
+    ],
+  },
+  {
     version: '1.82.0',
     date: '02 Ene 2027 · 01:53',
     title: 'Nueva pantalla de Búsqueda Universal (Planificación y Notas)',
-    isLatest: true,
     features: [
       'Añade la pantalla dedicada Buscar en el selector superior (Planificación | Notas | Calendario | Buscar) activable con ⌘F / Ctrl+F, ⌘⇧F o la tecla B',
       'Panel izquierdo unificado con buscador avanzado, autocompletado de etiquetas # y dos secciones planas colapsables (Planificación sin jerarquía con badge y popover de ocurrencias + Notas libres)',

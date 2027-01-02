@@ -4517,7 +4517,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.82.0', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.82.1', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5332,7 +5332,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.82.0', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.82.1', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5506,7 +5506,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.82.0', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.82.1', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6030,8 +6030,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.82.0
-  assert.equal(pkg.version, '1.82.0', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.82.1
+  assert.equal(pkg.version, '1.82.1', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6121,7 +6121,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.82.0', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.82.1', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6185,7 +6185,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.82.0') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.82.0');
+    assert.ok(settingsHtml.includes('v1.82.1') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.82.1');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6321,14 +6321,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.82.0');
+    assert.strictEqual(mod.APP_VERSION, '1.82.1');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.82.0', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.82.1', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.82.0 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.82.1 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -8073,7 +8073,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.82.0', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.82.1', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8274,7 +8274,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.82.0', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.82.1', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8355,8 +8355,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.82.0 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.82.0 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.82.1 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.82.1 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8367,7 +8367,7 @@ test('Test 75: v1.82.0 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.82.0', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.82.1', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8429,9 +8429,9 @@ test('Test 75: v1.82.0 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.82.0', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.82.0', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.82.0 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.82.1', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.82.1', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.82.1 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8628,7 +8628,7 @@ test('Test 75: v1.82.0 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.82.0 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.82.1 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -24527,5 +24527,155 @@ test('UniversalSearchPage renders flat Planificación and Notas sections with un
     assert.ok(html.includes('En: Todos'), 'UniversalSearchPage searches across all fields by default');
   } finally {
     await fs.unlink(tmpPageFile).catch(() => {});
+  }
+});
+
+test('JSON backup export, import preview, and merge roundtrip preserve developers catalog and project developerIds', async () => {
+  const fs = await import('node:fs/promises');
+  const esbuild = await import('esbuild');
+  const React = (await import('react')).default;
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { pathToFileURL } = await import('node:url');
+
+  const tmpBundle = path.resolve(process.cwd(), '.tmp_developers_json_roundtrip.mjs');
+  try {
+    await esbuild.build({
+      stdin: {
+        contents: `
+          export { buildBackupPayload, DEFAULT_EXPORT_OPTIONS, serializeBackupPayload } from './src/utils/backupExportEngine.ts';
+          export { parseStagedImportFile, analyzeStagedImport } from './src/utils/importPreviewEngine.ts';
+          export { mergeImportedDevelopers, mergeImportedGanttData } from './src/utils/ganttEngine.ts';
+          export { ImportPreviewModal } from './src/components/ImportPreviewModal.tsx';
+        `,
+        resolveDir: process.cwd(),
+        loader: 'ts',
+      },
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      outfile: tmpBundle,
+      packages: 'external',
+      jsx: 'automatic',
+    });
+
+    const mod = await import(`${pathToFileURL(tmpBundle).href}?t=${Date.now()}`);
+
+    const exportedDevs = [
+      { id: 'dev-ext-1', name: 'Ana López', role: 'Tech Lead', team: 'Mobile', email: 'ana@demo.dev', color: 'indigo' },
+      { id: 'dev-ext-2', name: 'Carlos Ruiz', role: 'Backend', team: 'Core', color: 'emerald' },
+    ];
+    const exportedProjects = [
+      { id: 'proj-1', name: 'Mi Proyecto', color: 'indigo', developerIds: ['dev-ext-1', 'dev-ext-2'] },
+    ];
+    const exportedItems = [
+      {
+        id: 't-1',
+        projectId: 'proj-1',
+        name: 'API Auth',
+        type: 'task',
+        startDate: '2026-06-01',
+        endDate: '2026-06-05',
+        duration: 5,
+        progress: 0,
+        dependencies: [],
+      },
+    ];
+
+    // 1. Default JSON export (plan=true, preferences=false) must include developers + project.developerIds
+    const payload = mod.buildBackupPayload(
+      {
+        projectName: 'Plan Demo',
+        projects: exportedProjects,
+        items: exportedItems,
+        developers: exportedDevs,
+        releases: [],
+        freeNotes: [],
+        commits: [],
+        commitBaseline: { projects: [], items: [] },
+        planHistory: [],
+        historyIndex: -1,
+      },
+      mod.DEFAULT_EXPORT_OPTIONS
+    );
+
+    assert.equal(Array.isArray(payload.developers), true, 'Default backup JSON must include top-level developers array');
+    assert.equal(payload.developers.length, 2, 'Backup JSON preserves both developers');
+    assert.deepEqual(payload.projects[0].developerIds, ['dev-ext-1', 'dev-ext-2']);
+
+    // 2. Parse & analyze against workspace where Ana already exists under a DIFFERENT local id ('dev-local-ana')
+    const { json } = mod.serializeBackupPayload(payload, false);
+    const staged = mod.parseStagedImportFile({
+      rawText: json,
+      fileName: 'plan-demo-gantt.json',
+      mimeType: 'application/json',
+    });
+    assert.equal(staged.hasExplicitDevelopersField, true);
+    assert.equal(staged.incomingDevelopers.length, 2);
+
+    const currentDevs = [
+      { id: 'dev-local-ana', name: 'Ana López', role: 'iOS Dev', color: 'blue' },
+    ];
+    const currentProjects = [
+      { id: 'proj-local-1', name: 'Mi Proyecto', color: 'indigo', developerIds: ['dev-local-ana'] },
+    ];
+
+    const analysis = mod.analyzeStagedImport({
+      payload: staged,
+      currentReleases: [],
+      currentProjects,
+      currentItems: [],
+      currentDevelopers: currentDevs,
+      currentNotes: [],
+      currentCommitsCount: 0,
+      currentHistoryCount: 0,
+    });
+    assert.equal(analysis.counts.developers.incoming, 2);
+    assert.equal(analysis.counts.developers.added, 1, 'Carlos Ruiz is new');
+    assert.equal(analysis.counts.developers.preexisting, 1, 'Ana López matches by name');
+    assert.equal(analysis.counts.developers.modified, 1, 'Ana López role/team/email updated');
+
+    const modalHtml = renderToStaticMarkup(
+      React.createElement(mod.ImportPreviewModal, {
+        analysis,
+        onConfirm: () => {},
+        onCancel: () => {},
+      })
+    );
+    assert.ok(modalHtml.includes('Desarrolladores'), 'ImportPreviewModal renders Desarrolladores category row');
+    assert.ok(modalHtml.includes('DEV'), 'ImportPreviewModal renders DEV badge for developer diffs');
+
+    // 3. Merge developers + remap project.developerIds cleanly without duplicates or orphan IDs
+    const mergedDevs = mod.mergeImportedDevelopers(currentDevs, staged.incomingDevelopers);
+    assert.equal(mergedDevs.developers.length, 2, 'No duplicate Ana López created on merge');
+    assert.equal(mergedDevs.idMap.get('dev-ext-1'), 'dev-local-ana', 'Incoming Ana ID remaps to existing local ID');
+    const carlosId = mergedDevs.idMap.get('dev-ext-2');
+    assert.ok(carlosId, 'Carlos Ruiz gets a valid resolved ID');
+
+    const mergedGantt = mod.mergeImportedGanttData(currentProjects, [], staged.ganttResult, {
+      developerIdMap: mergedDevs.idMap,
+    });
+    assert.deepEqual(
+      mergedGantt.projects[0].developerIds,
+      ['dev-local-ana', carlosId],
+      'Merged project preserves existing developer and adds remapped incoming developer without orphans'
+    );
+
+    // 4. Backward compatibility: legacy backup storing developers under preferences.ganttflow_developers_v1
+    const legacyStaged = mod.parseStagedImportFile({
+      rawText: JSON.stringify({
+        backupVersion: 2,
+        projects: [],
+        items: [],
+        preferences: {
+          ganttflow_developers_v1: [{ id: 'dev-legacy', name: 'Lucía Martín', team: 'QA' }],
+        },
+      }),
+      fileName: 'legacy-backup.json',
+      mimeType: 'application/json',
+    });
+    assert.equal(legacyStaged.incomingDevelopers.length, 1);
+    assert.equal(legacyStaged.incomingDevelopers[0].name, 'Lucía Martín');
+  } finally {
+    await fs.unlink(tmpBundle).catch(() => {});
   }
 });

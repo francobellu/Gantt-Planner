@@ -113,6 +113,7 @@ import {
   isDemoScenario,
   isReleaseAssociatedTask,
   loadTicketTypeRules,
+  mergeImportedDevelopers,
   mergeImportedGanttData,
   saveTicketTypeRules,
   moveTaskItem,
@@ -5192,6 +5193,7 @@ export function App({
     projectName,
     projects: effectiveProjects,
     items,
+    developers: developersStore.developers,
     releases,
     freeNotes: freeNotes.notes,
     commits,
@@ -5337,6 +5339,7 @@ export function App({
           currentReleases: releases,
           currentProjects: effectiveProjects,
           currentItems: items,
+          currentDevelopers: developersStore.developers,
           currentNotes: freeNotes.notes,
           currentCommitsCount: commits.length,
           currentHistoryCount: history.length,
@@ -5361,10 +5364,27 @@ export function App({
     try {
       let importedNotesStats = { addedCount: 0, updatedCount: 0 };
       let replacedNotesCount = 0;
+      let importedDevelopersCount = 0;
+      let developerIdMap: Map<string, string> | undefined;
       let importedReleasesCount = 0;
       let importedCommitsCount = 0;
       let importedHistoryCount = 0;
       let importedPrefsCount = 0;
+
+      if (payload.hasExplicitDevelopersField || payload.incomingDevelopers.length > 0) {
+        if (mode === 'clean') {
+          developersStore.setDevelopers(payload.incomingDevelopers);
+          importedDevelopersCount = payload.incomingDevelopers.length;
+        } else if (payload.incomingDevelopers.length > 0) {
+          const mergedDevs = mergeImportedDevelopers(
+            developersStore.developers,
+            payload.incomingDevelopers
+          );
+          developersStore.setDevelopers(mergedDevs.developers);
+          developerIdMap = mergedDevs.idMap;
+          importedDevelopersCount = mergedDevs.addedCount + mergedDevs.updatedCount;
+        }
+      }
 
       if (payload.incomingNotesRaw) {
         if (mode === 'clean') {
@@ -5461,6 +5481,7 @@ export function App({
 
       if (!payload.ganttResult) {
         const parts: string[] = [];
+        if (importedDevelopersCount > 0) parts.push(`${importedDevelopersCount} desarrolladores`);
         if (importedReleasesCount > 0) parts.push(`${importedReleasesCount} releases`);
         if (mode === 'clean' && replacedNotesCount > 0) {
           parts.push(`${replacedNotesCount} notas (limpio)`);
@@ -5481,6 +5502,7 @@ export function App({
       }
 
       const extraParts: string[] = [];
+      if (importedDevelopersCount > 0) extraParts.push(`${importedDevelopersCount} dev`);
       if (importedReleasesCount > 0) extraParts.push(`${importedReleasesCount} releases`);
       if (mode === 'clean' && replacedNotesCount > 0) {
         extraParts.push(`${replacedNotesCount} notas`);
@@ -5523,7 +5545,9 @@ export function App({
           `Importación limpia completada (${clean.projects.length} proy, ${clean.items.length} tareas${extraSuffix})`
         );
       } else {
-        const merged = mergeImportedGanttData(effectiveProjects, items, payload.ganttResult);
+        const merged = mergeImportedGanttData(effectiveProjects, items, payload.ganttResult, {
+          developerIdMap,
+        });
         setProjects(merged.projects);
         setItems(merged.items);
         setSelectedProjectIds((prev) => {

@@ -1,15 +1,18 @@
-import type {
-  GanttImportResult,
-  GanttItem,
-  GanttProject,
-  PlanCommit,
-  PlanHistoryEntry,
-  Release,
+import {
+  DEVELOPERS_STORAGE_KEY,
+  type Developer,
+  type GanttImportResult,
+  type GanttItem,
+  type GanttProject,
+  type PlanCommit,
+  type PlanHistoryEntry,
+  type Release,
 } from '../types/gantt';
 import type { FreeNote } from '../types/notes';
 import {
   importGanttData,
   parseCSVToGanttData,
+  sanitizeDevelopersList,
   sanitizeGanttItem,
   sanitizeProject,
 } from './ganttEngine';
@@ -24,7 +27,7 @@ export interface ImportFieldDiff {
 }
 
 export interface ImportEntityDiff {
-  entityType: 'release' | 'project' | 'task' | 'milestone' | 'note';
+  entityType: 'release' | 'project' | 'task' | 'milestone' | 'note' | 'developer';
   id: string;
   name: string;
   parentName?: string;
@@ -32,7 +35,7 @@ export interface ImportEntityDiff {
 }
 
 export interface ImportNewEntitySummary {
-  entityType: 'release' | 'project' | 'task' | 'milestone' | 'note';
+  entityType: 'release' | 'project' | 'task' | 'milestone' | 'note' | 'developer';
   name: string;
   parentName?: string;
 }
@@ -49,6 +52,8 @@ export interface StagedImportPayload {
   fileName: string;
   format: 'json' | 'csv';
   ganttResult: GanttImportResult | null;
+  incomingDevelopers: Developer[];
+  hasExplicitDevelopersField: boolean;
   incomingReleases: Release[];
   incomingNotesRaw: unknown[] | null;
   incomingNotes: FreeNote[];
@@ -65,6 +70,7 @@ export interface ImportPreviewAnalysis {
     releases: ImportCategoryCounts;
     projects: ImportCategoryCounts;
     items: ImportCategoryCounts;
+    developers: ImportCategoryCounts;
     notes: ImportCategoryCounts;
     commits: { incoming: number; current: number };
     history: { incoming: number; current: number };
@@ -123,6 +129,8 @@ export function parseStagedImportFile(params: {
 
   let ganttResult: GanttImportResult | null = null;
   let format: 'json' | 'csv' = 'json';
+  let incomingDevelopers: Developer[] = [];
+  let hasExplicitDevelopersField = false;
   let incomingReleases: Release[] = [];
   let incomingNotesRaw: unknown[] | null = null;
   let incomingNotes: FreeNote[] = [];
@@ -140,6 +148,10 @@ export function parseStagedImportFile(params: {
           ? (parsed as Record<string, unknown>)
           : null;
 
+      if (parsedObj && Array.isArray(parsedObj.developers)) {
+        hasExplicitDevelopersField = true;
+        incomingDevelopers = sanitizeDevelopersList(parsedObj.developers);
+      }
       if (parsedObj && Array.isArray(parsedObj.freeNotes)) {
         incomingNotesRaw = parsedObj.freeNotes;
         incomingNotes = mergeImportedFreeNotes([], parsedObj.freeNotes).notes;
@@ -184,6 +196,10 @@ export function parseStagedImportFile(params: {
         !Array.isArray(parsedObj.preferences)
       ) {
         incomingPreferences = parsedObj.preferences as Record<string, unknown>;
+        // Backward compatibility: older backups with Preferences enabled stored developers under ganttflow_developers_v1
+        if (!hasExplicitDevelopersField && Array.isArray(incomingPreferences[DEVELOPERS_STORAGE_KEY])) {
+          incomingDevelopers = sanitizeDevelopersList(incomingPreferences[DEVELOPERS_STORAGE_KEY]);
+        }
       }
 
       const hasGanttData =
@@ -215,6 +231,8 @@ export function parseStagedImportFile(params: {
     fileName,
     format,
     ganttResult,
+    incomingDevelopers,
+    hasExplicitDevelopersField,
     incomingReleases,
     incomingNotesRaw,
     incomingNotes,
@@ -288,6 +306,7 @@ export function analyzeStagedImport(params: {
   currentReleases: readonly Release[];
   currentProjects: readonly GanttProject[];
   currentItems: readonly GanttItem[];
+  currentDevelopers?: readonly Developer[];
   currentNotes: readonly FreeNote[];
   currentCommitsCount: number;
   currentHistoryCount: number;
@@ -297,6 +316,7 @@ export function analyzeStagedImport(params: {
     currentReleases,
     currentProjects,
     currentItems,
+    currentDevelopers = [],
     currentNotes,
     currentCommitsCount,
     currentHistoryCount,
@@ -305,9 +325,58 @@ export function analyzeStagedImport(params: {
   const relCounts = emptyCounts();
   const projCounts = emptyCounts();
   const itemCounts = emptyCounts();
+  const devCounts = emptyCounts();
   const noteCounts = emptyCounts();
   const diffs: ImportEntityDiff[] = [];
   const newEntities: ImportNewEntitySummary[] = [];
+
+  // 0. Developers (matched by id or normalized name)
+  const curDevById = new Map(currentDevelopers.map((d) => [d.id, d]));
+  const curDevByName = new Map(
+    currentDevelopers.map((d) => [d.name.trim().toLowerCase(), d])
+  );
+  const incomingDevById = new Map(payload.incomingDevelopers.map((d) => [d.id, d]));
+  for (const dev of payload.incomingDevelopers) {
+    devCounts.incoming += 1;
+    const existing =
+      curDevById.get(dev.id) ?? curDevByName.get(dev.name.trim().toLowerCase());
+    if (!existing) {
+      devCounts.added += 1;
+      newEntities.push({
+        entityType: 'developer',
+        name: dev.name,
+        parentName: dev.team || dev.role || undefined,
+      });
+    } else {
+      devCounts.preexisting += 1;
+      const fields: ImportFieldDiff[] = [];
+      if ((existing.role || '') !== (dev.role || '') && dev.role) {
+        fields.push({ field: 'Rol', before: fmtVal(existing.role), after: fmtVal(dev.role) });
+      }
+      if ((existing.team || '') !== (dev.team || '') && dev.team) {
+        fields.push({ field: 'Equipo', before: fmtVal(existing.team), after: fmtVal(dev.team) });
+      }
+      if ((existing.email || '') !== (dev.email || '') && dev.email) {
+        fields.push({ field: 'Email', before: fmtVal(existing.email), after: fmtVal(dev.email) });
+      }
+      if (fields.length > 0) {
+        devCounts.modified += 1;
+        diffs.push({
+          entityType: 'developer',
+          id: existing.id,
+          name: existing.name,
+          fields,
+        });
+      } else {
+        devCounts.unchanged += 1;
+      }
+    }
+  }
+
+  const resolveDevNames = (ids?: readonly string[]): string[] =>
+    (ids || [])
+      .map((id) => curDevById.get(id)?.name || incomingDevById.get(id)?.name || id)
+      .filter(Boolean);
 
   // 1. Releases
   const curRelById = new Map(currentReleases.map((r) => [r.id, r]));
@@ -399,6 +468,15 @@ export function analyzeStagedImport(params: {
             field: 'Alerta',
             before: `N${existing.alertLevel ?? 0}`,
             after: `N${p.alertLevel ?? 0}`,
+          });
+        }
+        const prevDevNames = resolveDevNames(existing.developerIds).sort((a, b) => a.localeCompare(b, 'es'));
+        const nextDevNames = resolveDevNames(p.developerIds).sort((a, b) => a.localeCompare(b, 'es'));
+        if (nextDevNames.length > 0 && prevDevNames.join(', ') !== nextDevNames.join(', ')) {
+          fields.push({
+            field: 'Desarrolladores',
+            before: fmtVal(prevDevNames),
+            after: fmtVal(nextDevNames),
           });
         }
         if (fields.length > 0) {
@@ -575,19 +653,41 @@ export function analyzeStagedImport(params: {
   }
 
   const incoming =
-    relCounts.incoming + projCounts.incoming + itemCounts.incoming + noteCounts.incoming;
-  const added = relCounts.added + projCounts.added + itemCounts.added + noteCounts.added;
+    relCounts.incoming +
+    projCounts.incoming +
+    itemCounts.incoming +
+    devCounts.incoming +
+    noteCounts.incoming;
+  const added =
+    relCounts.added +
+    projCounts.added +
+    itemCounts.added +
+    devCounts.added +
+    noteCounts.added;
   const preexisting =
     relCounts.preexisting +
     projCounts.preexisting +
     itemCounts.preexisting +
+    devCounts.preexisting +
     noteCounts.preexisting;
   const modified =
-    relCounts.modified + projCounts.modified + itemCounts.modified + noteCounts.modified;
+    relCounts.modified +
+    projCounts.modified +
+    itemCounts.modified +
+    devCounts.modified +
+    noteCounts.modified;
   const unchanged =
-    relCounts.unchanged + projCounts.unchanged + itemCounts.unchanged + noteCounts.unchanged;
+    relCounts.unchanged +
+    projCounts.unchanged +
+    itemCounts.unchanged +
+    devCounts.unchanged +
+    noteCounts.unchanged;
   const currentTotal =
-    currentReleases.length + currentProjects.length + currentItems.length + currentNotes.length;
+    currentReleases.length +
+    currentProjects.length +
+    currentItems.length +
+    currentDevelopers.length +
+    currentNotes.length;
 
   return {
     payload,
@@ -595,6 +695,7 @@ export function analyzeStagedImport(params: {
       releases: relCounts,
       projects: projCounts,
       items: itemCounts,
+      developers: devCounts,
       notes: noteCounts,
       commits: { incoming: payload.incomingCommits.length, current: currentCommitsCount },
       history: { incoming: payload.incomingPlanHistory.length, current: currentHistoryCount },

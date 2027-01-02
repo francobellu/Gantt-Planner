@@ -14,6 +14,7 @@ import {
   ComputedReleaseGroup,
   DEFAULT_TICKET_TYPE_RULES,
   DependencyType,
+  Developer,
   FitToProjectResult,
   FocusEntity,
   GanttImportResult,
@@ -4919,11 +4920,136 @@ export interface MergeGanttWorkspaceResult {
  * Merges imported Gantt data (projects and tasks from JSON or CSV) into the
  * currently loaded projects and items without deleting existing data.
  */
+export const DEVELOPER_COLORS: TaskColor[] = [
+  'indigo',
+  'violet',
+  'emerald',
+  'blue',
+  'amber',
+  'rose',
+  'cyan',
+];
+
+export function sanitizeDeveloper(raw: unknown, fallbackIdx = 0): Developer | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const name = typeof obj.name === 'string' ? obj.name.trim() : '';
+  if (!name) return null;
+  const id =
+    typeof obj.id === 'string' && obj.id.trim()
+      ? obj.id.trim()
+      : `dev-${Date.now()}-${fallbackIdx}`;
+  const role = typeof obj.role === 'string' && obj.role.trim() ? obj.role.trim() : undefined;
+  const team = typeof obj.team === 'string' && obj.team.trim() ? obj.team.trim() : undefined;
+  const email = typeof obj.email === 'string' && obj.email.trim() ? obj.email.trim() : undefined;
+  const color =
+    typeof obj.color === 'string' && DEVELOPER_COLORS.includes(obj.color as TaskColor)
+      ? (obj.color as TaskColor)
+      : DEVELOPER_COLORS[fallbackIdx % DEVELOPER_COLORS.length];
+  return {
+    id,
+    name,
+    ...(role ? { role } : {}),
+    ...(team ? { team } : {}),
+    ...(email ? { email } : {}),
+    color,
+  };
+}
+
+export function sanitizeDevelopersList(raw: unknown): Developer[] {
+  if (!Array.isArray(raw)) return [];
+  const seenIds = new Set<string>();
+  const result: Developer[] = [];
+  raw.forEach((item, idx) => {
+    const dev = sanitizeDeveloper(item, idx);
+    if (dev && !seenIds.has(dev.id)) {
+      seenIds.add(dev.id);
+      result.push(dev);
+    }
+  });
+  return result;
+}
+
+export interface MergeDevelopersResult {
+  developers: Developer[];
+  idMap: Map<string, string>;
+  addedCount: number;
+  updatedCount: number;
+}
+
+/**
+ * Merges incoming developers into the current catalog by ID or case-insensitive name,
+ * returning an idMap so project.developerIds can be remapped cleanly without duplicates or orphans.
+ */
+export function mergeImportedDevelopers(
+  currentDevelopers: readonly Developer[],
+  incomingDevelopers: readonly Developer[]
+): MergeDevelopersResult {
+  const merged = sanitizeDevelopersList([...currentDevelopers]);
+  const incoming = sanitizeDevelopersList([...incomingDevelopers]);
+  const idMap = new Map<string, string>();
+  let addedCount = 0;
+  let updatedCount = 0;
+
+  for (const dev of incoming) {
+    const normName = dev.name.trim().toLowerCase();
+    const byIdIdx = merged.findIndex((d) => d.id === dev.id);
+    const byNameIdx =
+      byIdIdx !== -1
+        ? byIdIdx
+        : merged.findIndex((d) => d.name.trim().toLowerCase() === normName);
+
+    if (byNameIdx !== -1) {
+      const existing = merged[byNameIdx];
+      const nextDev: Developer = {
+        ...existing,
+        name: dev.name || existing.name,
+        role: dev.role ?? existing.role,
+        team: dev.team ?? existing.team,
+        email: dev.email ?? existing.email,
+        color: dev.color ?? existing.color,
+      };
+      const changed =
+        nextDev.name !== existing.name ||
+        nextDev.role !== existing.role ||
+        nextDev.team !== existing.team ||
+        nextDev.email !== existing.email ||
+        nextDev.color !== existing.color;
+      merged[byNameIdx] = nextDev;
+      idMap.set(dev.id, existing.id);
+      if (changed) updatedCount += 1;
+      continue;
+    }
+
+    let finalId = dev.id;
+    if (merged.some((d) => d.id === finalId)) {
+      finalId = `dev-merged-${Date.now()}-${merged.length + 1}`;
+    }
+    merged.push({ ...dev, id: finalId });
+    idMap.set(dev.id, finalId);
+    addedCount += 1;
+  }
+
+  return { developers: merged, idMap, addedCount, updatedCount };
+}
+
 export function mergeImportedGanttData(
   currentProjects: GanttProject[],
   currentItems: GanttItem[],
-  importResult: GanttImportResult | { projects: GanttProject[]; items: GanttItem[] }
+  importResult: GanttImportResult | { projects: GanttProject[]; items: GanttItem[] },
+  options?: { developerIdMap?: Map<string, string> }
 ): MergeGanttWorkspaceResult {
+  const remapDeveloperIds = (ids?: string[]): string[] | undefined => {
+    if (!ids || ids.length === 0) return undefined;
+    const mapped = Array.from(
+      new Set(
+        ids
+          .map((id) => options?.developerIdMap?.get(id) ?? id)
+          .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+      )
+    );
+    return mapped.length > 0 ? mapped : undefined;
+  };
   const sourceScenarios: Array<{ projects: GanttProject[]; items: GanttItem[] }> =
     'primaryScenario' in importResult
       ? importResult.allScenarios && importResult.allScenarios.length > 0
@@ -4962,9 +5088,14 @@ export function mergeImportedGanttData(
       );
       if (byNameIdx !== -1) {
         const existing = mergedProjects[byNameIdx];
+        const incomingDevIds = remapDeveloperIds(cleanProj.developerIds);
+        const mergedDevIds = incomingDevIds
+          ? Array.from(new Set([...(existing.developerIds || []), ...incomingDevIds]))
+          : existing.developerIds;
         mergedProjects[byNameIdx] = {
           ...existing,
           color: rawProj.color ? cleanProj.color : existing.color,
+          ...(mergedDevIds && mergedDevIds.length > 0 ? { developerIds: mergedDevIds } : {}),
         };
         projectIdMap.set(rawProj.id || cleanProj.id, existing.id);
         projectIdMap.set(cleanProj.id, existing.id);
@@ -4980,9 +5111,11 @@ export function mergeImportedGanttData(
       if (mergedProjects.some((p) => p.id === finalProjId)) {
         finalProjId = `proj-merged-${Date.now()}-${mergedProjects.length + 1}`;
       }
+      const remappedNewDevIds = remapDeveloperIds(cleanProj.developerIds);
       const finalProject: GanttProject = {
         ...cleanProj,
         id: finalProjId,
+        ...(remappedNewDevIds ? { developerIds: remappedNewDevIds } : {}),
         createdAt: cleanProj.createdAt || importTimestamp,
         isDemo: isDemoProject({ ...cleanProj, id: finalProjId }),
       };

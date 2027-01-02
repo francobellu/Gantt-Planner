@@ -48,6 +48,10 @@ const ENTITY_BADGE_MAP: Record<
     label: 'NOTA',
     cls: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700',
   },
+  developer: {
+    label: 'DEV',
+    cls: 'bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800',
+  },
 };
 
 export const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
@@ -75,6 +79,7 @@ export const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
   const categoryRows = [
     { key: 'projects', label: 'Proyectos', data: counts.projects },
     { key: 'items', label: 'Tareas / Hitos', data: counts.items },
+    { key: 'developers', label: 'Desarrolladores', data: counts.developers },
     { key: 'notes', label: 'Notas', data: counts.notes },
     { key: 'releases', label: 'Releases', data: counts.releases },
   ].filter((row) => row.data.incoming > 0);

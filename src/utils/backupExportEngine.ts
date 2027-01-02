@@ -1,4 +1,13 @@
-import { APP_VERSION, GanttItem, GanttProject, PlanCommit, PlanHistoryEntry, Release } from '../types/gantt';
+import {
+  APP_VERSION,
+  DEVELOPERS_STORAGE_KEY,
+  Developer,
+  GanttItem,
+  GanttProject,
+  PlanCommit,
+  PlanHistoryEntry,
+  Release,
+} from '../types/gantt';
 import type { FreeNote } from '../types/notes';
 import {
   ExportModuleId,
@@ -29,7 +38,7 @@ export const EXPORT_MODULE_META: ExportModuleMeta[] = [
   {
     id: 'plan',
     label: 'Plan Gantt actual',
-    description: 'Proyectos, tareas, fechas y dependencias',
+    description: 'Proyectos, tareas, desarrolladores, fechas y dependencias',
   },
   {
     id: 'releases',
@@ -91,6 +100,7 @@ const NON_PREFERENCE_STORAGE_KEYS = new Set<string>([
   'ganttflow_pro_history_index_v1',
   IDB_KEY_COMMITS,
   IDB_KEY_COMMIT_BASELINE,
+  DEVELOPERS_STORAGE_KEY,
 ]);
 
 export function sanitizeExportBackupOptions(raw: unknown): ExportBackupOptions {
@@ -267,6 +277,7 @@ export interface BackupDataSources {
   projectName: string;
   projects: GanttProject[];
   items: GanttItem[];
+  developers?: Developer[];
   releases: Release[];
   freeNotes: FreeNote[];
   commits: PlanCommit[];
@@ -286,6 +297,7 @@ export interface BackupExportPayload {
   projectName: string;
   projects?: GanttProject[];
   items?: GanttItem[];
+  developers?: Developer[];
   releases?: Release[];
   freeNotes?: FreeNote[];
   commits?: PlanCommit[];
@@ -318,6 +330,9 @@ export function buildBackupPayload(
   if (cleanOptions.modules.plan) {
     payload.projects = sources.projects;
     payload.items = sources.items;
+    if (sources.developers !== undefined) {
+      payload.developers = sources.developers;
+    }
   }
   if (cleanOptions.modules.releases) {
     payload.releases = sources.releases;
@@ -361,6 +376,7 @@ export function computeExportModuleSizes(
         projectName: sources.projectName,
         projects: sources.projects,
         items: sources.items,
+        ...(sources.developers !== undefined ? { developers: sources.developers } : {}),
       })
     ),
     releases: utf8ByteLength(JSON.stringify(sources.releases)),
