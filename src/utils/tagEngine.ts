@@ -203,10 +203,9 @@ export function getUnifiedEntityTags(params: {
       : params.entityType === 'project'
       ? 'proyecto'
       : 'tarea';
-  const releaseSystemTags =
-    (params.entityType === 'project' || params.entityType === 'task') && params.releaseCode
-      ? [cleanTagLabel(params.releaseCode)].filter(Boolean)
-      : [];
+  const releaseSystemTags = params.releaseCode
+    ? [cleanTagLabel(params.releaseCode)].filter(Boolean)
+    : [];
   const devSystemTags =
     params.entityType === 'project'
       ? resolveProjectDeveloperTags(params.developerIds, params.developers)
@@ -333,6 +332,9 @@ export function collectUnifiedTagCatalog(params: {
     const isHidden = hiddenRelSet.has(rel.id);
     const label = `${rel.code}${rel.name ? ` · ${rel.name}` : ''}`;
     addEntry('release', 'system', { kind: 'release', id: rel.id, label, isHidden });
+    if (!isHidden && rel.code) {
+      addEntry(rel.code, 'system', { kind: 'release', id: rel.id, label, isHidden }, 'release');
+    }
     for (const t of rel.tags || []) {
       addEntry(t, 'structured', { kind: 'release', id: rel.id, label, isHidden });
     }

@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.84.11',
+    date: '02 Ene 2027 · 12:57',
+    title: 'Asigna automáticamente el tag de sistema 🚀 <release.code> a cada Release',
+    isLatest: true,
+    features: [
+      'Incluye el código de la propia release como etiqueta de sistema automática con icono 🚀 en tagEngine.ts, tableFilterEngine.ts y ProjectDetailView.tsx (omitiendo releases ocultas)',
+    ],
+  },
+  {
     version: '1.84.10',
     date: '02 Ene 2027 · 12:44',
     title: 'Selector de Plataforma solo con iconos en barra de Propiedades',
-    isLatest: true,
     features: [
       'Muestra únicamente los iconos de plataforma (Apple iOS/Android) y chevron en los botones de Propiedades de proyectos y tareas, conservando tooltip y etiquetas dentro del popover',
     ],

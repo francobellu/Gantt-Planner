@@ -692,6 +692,7 @@ export function evaluateTableHierarchyFilter(
               entityType: 'release',
               structuredTags: rel.tags,
               linkedNote: linked,
+              releaseCode: rel.code,
             });
             if (!matchesTagFilters(relTags, effectiveTags, tagMatchMode)) continue;
           }

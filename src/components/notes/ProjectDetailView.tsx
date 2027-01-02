@@ -430,6 +430,9 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
 
     if (activeMeta.entityType === 'release' && resolvedRelease) {
       push('release', 'system');
+      if (resolvedRelease.code) {
+        push(resolvedRelease.code, 'system', 'release');
+      }
       for (const t of resolvedRelease.tags || []) push(t, 'structured');
     } else if (activeMeta.entityType === 'project' && resolvedProject) {
       push('proyecto', 'system');
