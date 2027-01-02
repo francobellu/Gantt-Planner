@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.83.2',
+    date: '02 Ene 2027 · 02:56',
+    title: 'Soporte de etiquetas release numéricas (27.2 y 27/2) en buscador y autocompletado',
+    isLatest: true,
+    features: [
+      'Permite detectar códigos release numéricos con punto o barra (27.2, 27/2, 26.12.1) en extractTrailingTagToken, splitQueryHashtags y SearchFilterBar',
+      'Trata . y / como equivalentes en filterTagSuggestionsForToken y matchesTagFilters para que 27.2 y #27.2 encuentren y sugieran #27/2 sin fricción',
+      'Añade aserciones de equivalencia en ganttEngine.test.mjs',
+    ],
+  },
+  {
     version: '1.83.1',
     date: '02 Ene 2027 · 02:53',
     title: 'Navegación Tab y Shift+Tab en sugerencias de etiquetas',
-    isLatest: true,
     features: [
       'Cambia Tab y Shift+Tab en SearchFilterBar y NotionLiteEditor para recorrer hacia delante y hacia atrás los elementos del desplegable de etiquetas sin insertar prematuramente, confirmando con Enter',
       'Actualiza las etiquetas de ayuda en los dos desplegables',

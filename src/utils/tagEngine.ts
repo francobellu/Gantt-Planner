@@ -495,7 +495,9 @@ export function splitQueryHashtags(rawQuery?: string | null): {
     const isStart = i === 0 || /[\s([{"'«,:;]/.test(prev);
     if (!inQuotes && isStart && ch === '#') {
       const rest = s.slice(i + 1);
-      const m = rest.match(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9_-]*(?:\.[A-Za-zÀ-ÿ0-9_-]+)*)/);
+      const m = rest.match(
+        /^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9_-]*(?:[./][A-Za-zÀ-ÿ0-9_-]+)*|\d+(?:[./]\d+)+)/
+      );
       if (m) {
         const label = m[1];
         const key = label.toLowerCase();
@@ -562,10 +564,13 @@ export function matchesTagFilters(
     .filter((t) => t && t !== 'all');
   if (required.length === 0) return true;
   const entitySet = new Set((entityTags || []).map((t) => normalizeTagKey(t)).filter(Boolean));
+  const entityVariantSet = new Set(Array.from(entitySet, (t) => normalizeTagMatchVariant(t)));
+  const matchesOne = (req: string) =>
+    entitySet.has(req) || entityVariantSet.has(normalizeTagMatchVariant(req));
   if (mode === 'or') {
-    return required.some((req) => entitySet.has(req));
+    return required.some(matchesOne);
   }
-  return required.every((req) => entitySet.has(req));
+  return required.every(matchesOne);
 }
 
 /** Generic system tags excluded from bare-word (no-#) auto-detection so normal prose stays clean. */
@@ -585,6 +590,7 @@ export interface TrailingTagToken {
  * Extracts the trailing tag token immediately before the caret:
  * - `#...` (0+ chars, always triggers)
  * - bare word (`>= minBareWordLength` chars, defaults to 3)
+ * - dotted or slash-separated numeric release codes (e.g. `27.2`, `27/2`, `26.12.1`)
  * Returns null after whitespace/punctuation or for boolean operators (AND/OR/NOT).
  */
 export function extractTrailingTagToken(
@@ -592,7 +598,7 @@ export function extractTrailingTagToken(
   minBareWordLength = 3
 ): TrailingTagToken | null {
   if (!textBefore) return null;
-  const hashMatch = textBefore.match(/(?:^|[\s([{"'«,:;])#([A-Za-zÀ-ÿ0-9_-]*)$/);
+  const hashMatch = textBefore.match(/(?:^|[\s([{"'«,:;])#([A-Za-zÀ-ÿ0-9_./-]*)$/);
   if (hashMatch) {
     const query = hashMatch[1] || '';
     return {
@@ -601,7 +607,9 @@ export function extractTrailingTagToken(
       rawLength: query.length + 1,
     };
   }
-  const bareMatch = textBefore.match(/(?:^|[\s([{"'«,:;])([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9_-]*)$/);
+  const bareMatch = textBefore.match(
+    /(?:^|[\s([{"'«,:;])([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9_./-]*|\d+(?:[./]\d+)+)$/
+  );
   if (bareMatch) {
     const query = bareMatch[1] || '';
     if (query.length < minBareWordLength) return null;
@@ -623,10 +631,16 @@ export interface TagSuggestionLike {
   usageCount?: number;
 }
 
+function normalizeTagMatchVariant(raw: string): string {
+  // Treat `.` and `/` equivalently for release-code matching (`27.2` <-> `27/2`).
+  return raw.toLowerCase().replace(/\./g, '/');
+}
+
 /**
  * Filters & ranks tag suggestions for a trailing token (Option 1):
  * - With `#`: matches all tags (including generic system tags).
  * - Without `#`: requires >= 3 chars and skips generic system tags (#proyecto, #tarea, #release).
+ * - Release codes written with `.` or `/` match each other (`27.2` <-> `27/2`).
  */
 export function filterTagSuggestionsForToken<T extends TagSuggestionLike>(
   suggestions: readonly T[],
@@ -636,17 +650,28 @@ export function filterTagSuggestionsForToken<T extends TagSuggestionLike>(
 ): T[] {
   if (!token) return [];
   const partial = token.query.toLowerCase();
+  const partialVariant = normalizeTagMatchVariant(partial);
   const list = suggestions.filter((item) => {
     const lower = item.tag.trim().replace(/^#+/, '').toLowerCase();
     if (!lower) return false;
     if (excludeKeys?.has(lower)) return false;
     if (!token.hasHash && GENERIC_SYSTEM_TAG_KEYS.has(lower)) return false;
     if (!partial) return true;
-    return lower.includes(partial);
+    return lower.includes(partial) || normalizeTagMatchVariant(lower).includes(partialVariant);
   });
   list.sort((a, b) => {
-    const aStarts = partial && a.tag.toLowerCase().startsWith(partial) ? 1 : 0;
-    const bStarts = partial && b.tag.toLowerCase().startsWith(partial) ? 1 : 0;
+    const aLow = a.tag.toLowerCase();
+    const bLow = b.tag.toLowerCase();
+    const aStarts =
+      partial &&
+      (aLow.startsWith(partial) || normalizeTagMatchVariant(aLow).startsWith(partialVariant))
+        ? 1
+        : 0;
+    const bStarts =
+      partial &&
+      (bLow.startsWith(partial) || normalizeTagMatchVariant(bLow).startsWith(partialVariant))
+        ? 1
+        : 0;
     if (aStarts !== bStarts) return bStarts - aStarts;
     const aCount = a.usageCount ?? 0;
     const bCount = b.usageCount ?? 0;

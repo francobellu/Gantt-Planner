@@ -389,8 +389,8 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
     const clean = tag.trim().replace(/^#+/, '');
     if (!clean) return;
     const tokenRe = activeTagToken?.hasHash
-      ? /(^|[\s([{"'«,:;])#[A-Za-zÀ-ÿ0-9_-]*$/
-      : /(^|[\s([{"'«,:;])[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9_-]*$/;
+      ? /(^|[\s([{"'«,:;])#[A-Za-zÀ-ÿ0-9_./-]*$/
+      : /(^|[\s([{"'«,:;])(?:[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9_./-]*|\d+(?:[./]\d+)+)$/;
     // If the user is writing a boolean expression (e.g. `#a OR #b`), complete the hashtag in-place
     // instead of ripping half the boolean expression out into a separate chip.
     const hasBooleanExpr = /\b(OR|AND|NOT)\b|[()]/i.test(searchQuery);
