@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.83.8',
+    date: '02 Ene 2027 · 11:37',
+    title: 'Renombra selector de cabecera de Release a Fuerte | Suave',
+    isLatest: true,
+    features: [
+      'Renombra las etiquetas Plan | Compacto a Fuerte | Suave en el menú Vista de GanttWorkspace.tsx y aclara su tooltip como contraste de cabecera de Release',
+    ],
+  },
+  {
     version: '1.83.7',
     date: '02 Ene 2027 · 11:36',
     title: 'Elimina referencias de Plan/Compacto en Notas y actualiza tooltips',
-    isLatest: true,
     features: [
       'Elimina el selector sin uso Plan/Compacto y props hierarchyStyle/onChangeHierarchyStyle de FreeNotesPage.tsx y su paso desde App.tsx',
       'Actualiza los tooltips en GanttWorkspace.tsx quitando la referencia a Notas',

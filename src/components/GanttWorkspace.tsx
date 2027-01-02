@@ -7925,7 +7925,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             </div>
           </div>
 
-          {/* Hierarchy Style (Plan / Compacto — estilo de cabecera de Release) & Size (S / M / L) controls */}
+          {/* Release header contrast (Fuerte / Suave) & Row size (S / M / L) controls */}
           {!embeddedInNotes && (
           <div
             data-testid="gantt-hierarchy-display-controls"
@@ -7935,7 +7935,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           >
             <div
               className="inline-flex items-center rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-800 p-0.5 text-[10px] font-mono"
-              title="Estilo visual de la cabecera de Release"
+              title="Contraste de la cabecera de Release (Fuerte: oscura · Suave: clara)"
             >
               <button
                 type="button"
@@ -7947,7 +7947,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                     : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
                 }`}
               >
-                Plan
+                Fuerte
               </button>
               <button
                 type="button"
@@ -7959,7 +7959,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                     : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
                 }`}
               >
-                Compacto
+                Suave
               </button>
             </div>
             <div
