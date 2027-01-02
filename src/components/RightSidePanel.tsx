@@ -154,6 +154,8 @@ interface RightSidePanelProps {
   linkedNoteBridge?: LinkedNoteBridge;
   /** Hides the duplicated Seguimiento editor in the Inspector when Detalle (ProjectDetailView) is already open */
   hideDuplicateSeguimientoEditor?: boolean;
+  /** Hides the Detalles tab completely when Detalle (ProjectDetailView) is active, keeping Cambios, Commits & Warnings */
+  hideDetailsTab?: boolean;
   developers?: Developer[];
   onCreateDeveloper?: (input: { name: string; role?: string; team?: string; email?: string }) => Developer | null;
 }
@@ -237,6 +239,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
   onRestoreHistorySnapshot,
   linkedNoteBridge,
   hideDuplicateSeguimientoEditor = false,
+  hideDetailsTab = false,
   developers = [],
   onCreateDeveloper,
 }) => {
@@ -267,8 +270,17 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
   };
   const warningsPanelRef = useRef<HTMLDivElement | null>(null);
 
+  const effectiveTab: RightSidebarTab =
+    hideDetailsTab && activeTab === 'details' ? 'changes' : activeTab;
+
   useEffect(() => {
-    if (activeTab !== 'warnings' || !focusedWarningTarget || typeof window === 'undefined') return;
+    if (hideDetailsTab && activeTab === 'details') {
+      onChangeTab('changes');
+    }
+  }, [hideDetailsTab, activeTab, onChangeTab]);
+
+  useEffect(() => {
+    if (effectiveTab !== 'warnings' || !focusedWarningTarget || typeof window === 'undefined') return;
     if (focusedWarningTarget.subTab !== effectiveWarningsSubTab) return;
     const raf = window.requestAnimationFrame(() => {
       const container = warningsPanelRef.current;
@@ -719,6 +731,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
       {/* Top Switcher Tabs: Detalles | Cambios (Del elemento / Commits) | Conflictos */}
       <div className="px-2.5 py-2 border-b border-[#E2E2DC] dark:border-zinc-800 flex items-center justify-between gap-2 bg-[#FAFAF8] dark:bg-zinc-950 shrink-0">
         <div className="flex items-center gap-1 flex-1 min-w-0">
+          {!hideDetailsTab && (
           <button
             type="button"
             data-testid="sidebar-tab-details"
@@ -726,13 +739,14 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
             aria-label="Detalles"
             onClick={() => onChangeTab('details')}
             className={`flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-[4px] text-xs font-semibold transition cursor-pointer ${
-              activeTab === 'details'
+              effectiveTab === 'details'
                 ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
                 : 'text-[#6B6B66] dark:text-zinc-400 hover:bg-black/5 dark:hover:bg-white/10'
             }`}
           >
             <Info className="w-4 h-4 shrink-0" />
           </button>
+          )}
 
           <button
             type="button"
@@ -740,12 +754,12 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
             title="Cambios"
             aria-label="Cambios"
             onClick={() => {
-              if (activeTab !== 'changes' && activeTab !== 'commits') {
+              if (effectiveTab !== 'changes' && effectiveTab !== 'commits') {
                 onChangeTab('changes');
               }
             }}
             className={`flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-[4px] text-xs font-semibold transition cursor-pointer ${
-              activeTab === 'changes' || activeTab === 'commits'
+              effectiveTab === 'changes' || effectiveTab === 'commits'
                 ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
                 : 'text-[#6B6B66] dark:text-zinc-400 hover:bg-black/5 dark:hover:bg-white/10'
             }`}
@@ -817,7 +831,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
       </div>
 
       {/* Sub-tabs inside Cambios: Del elemento | Commits */}
-      {(activeTab === 'changes' || activeTab === 'commits') && (
+      {(effectiveTab === 'changes' || effectiveTab === 'commits') && (
         <div
           data-testid="sidebar-changes-subtabs"
           className="px-2.5 py-1.5 border-b border-[#E2E2DC] dark:border-zinc-800 bg-[#F4F4F1]/80 dark:bg-zinc-900/60 flex items-center gap-1 shrink-0"
@@ -827,7 +841,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
             data-testid="sidebar-changes-subtab-element"
             onClick={() => onChangeTab('changes')}
             className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-1 rounded-[3px] text-[11px] font-semibold transition cursor-pointer ${
-              activeTab === 'changes'
+              effectiveTab === 'changes'
                 ? 'bg-white dark:bg-zinc-800 text-[#0C0C09] dark:text-white border border-[#E2E2DC] dark:border-zinc-700 shadow-xs'
                 : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-200'
             }`}
@@ -846,7 +860,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
             data-testid="sidebar-tab-commits"
             onClick={() => onChangeTab('commits')}
             className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-1 rounded-[3px] text-[11px] font-semibold transition cursor-pointer ${
-              activeTab === 'commits'
+              effectiveTab === 'commits'
                 ? 'bg-white dark:bg-zinc-800 text-[#0C0C09] dark:text-white border border-[#E2E2DC] dark:border-zinc-700 shadow-xs'
                 : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-200'
             }`}
@@ -863,7 +877,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
       )}
 
       {/* Sub-tabs inside Warnings: Conflictos de dependencias | Potenciales duplicados */}
-      {activeTab === 'warnings' && (
+      {effectiveTab === 'warnings' && (
         <div
           data-testid="sidebar-warnings-subtabs"
           className="px-2.5 py-1.5 border-b border-[#E2E2DC] dark:border-zinc-800 bg-[#F4F4F1]/80 dark:bg-zinc-900/60 flex items-center gap-1 shrink-0"
@@ -916,7 +930,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
       )}
 
       {/* Body */}
-      {activeTab === 'warnings' ? (
+      {effectiveTab === 'warnings' ? (
         <div
           ref={warningsPanelRef}
           data-testid="warnings-panel"
@@ -1189,7 +1203,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
             </div>
           )}
         </div>
-      ) : activeTab === 'changes' ? (
+      ) : effectiveTab === 'changes' ? (
         <div
           data-testid="sidebar-changes-content"
           className="flex-1 overflow-y-auto p-3.5 text-xs flex flex-col gap-3"
@@ -1433,7 +1447,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
             </div>
           ) : null}
         </div>
-      ) : activeTab === 'commits' ? (
+      ) : effectiveTab === 'commits' ? (
         <div className="flex-1 min-h-0 flex flex-col">
           <CommitHistorySidebar
             embedded

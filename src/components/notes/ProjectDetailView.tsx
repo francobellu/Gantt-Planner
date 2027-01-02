@@ -8,12 +8,26 @@ import {
   ExternalLink,
   FileText,
   FolderKanban,
+  Lock,
   Plus,
   Rocket,
+  SlidersHorizontal,
   Tag,
+  Trash2,
+  Unlock,
   Users,
 } from 'lucide-react';
-import type { ComputedGanttItem, Developer, GanttProject, Release } from '../../types/gantt';
+import {
+  PROJECT_COLORS,
+  type ComputedGanttItem,
+  type Developer,
+  type GanttProject,
+  type ProjectAlertLevel,
+  type ProjectPlatform,
+  type Release,
+  type TaskType,
+} from '../../types/gantt';
+import { TagInput } from '../TagInput';
 import type {
   FreeNote,
   FreeNoteLinkedEntityType,
@@ -68,6 +82,9 @@ export interface ProjectDetailViewProps {
   onSelectEntity?: (target: { type: FreeNoteLinkedEntityType; id: string; name: string }) => void;
   onSwitchViewFormat?: (format: 'gantt' | 'table') => void;
   onOpenNoteInNotesPage?: (noteId: string) => void;
+  onDeleteProject?: (projectId: string) => void;
+  onToggleProjectLock?: (proj: GanttProject) => void;
+  onDeleteTask?: (taskId: string) => void;
   /** Active search terms from Planificación to highlight and jump via F3 / ⌘G inside Detalle */
   searchHighlightTerms?: readonly SearchPositiveTerm[];
   initialSearchMatchIdx?: number;
@@ -79,6 +96,64 @@ function normalizeTagKey(raw: string): string {
     .trim()
     .replace(/^#+/, '')
     .toLowerCase();
+}
+
+export const DETAIL_SECTIONS_STORAGE_KEY = 'ganttflow_detail_sections_v1';
+
+export type DetailSectionKey =
+  | 'properties'
+  | 'developers'
+  | 'subtasks'
+  | 'mainNote'
+  | 'subtaskNotes'
+  | 'taggedNotes';
+
+export const DEFAULT_DETAIL_SECTIONS_EXPANDED: Record<DetailSectionKey, boolean> = {
+  properties: false,
+  developers: true,
+  subtasks: true,
+  mainNote: true,
+  subtaskNotes: false,
+  taggedNotes: false,
+};
+
+function loadDetailSectionsState(): Record<DetailSectionKey, boolean> {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { ...DEFAULT_DETAIL_SECTIONS_EXPANDED };
+  }
+  try {
+    const raw = window.localStorage.getItem(DETAIL_SECTIONS_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_DETAIL_SECTIONS_EXPANDED };
+    const parsed = JSON.parse(raw) as Partial<Record<DetailSectionKey, unknown>>;
+    return {
+      properties:
+        typeof parsed.properties === 'boolean'
+          ? parsed.properties
+          : DEFAULT_DETAIL_SECTIONS_EXPANDED.properties,
+      developers:
+        typeof parsed.developers === 'boolean'
+          ? parsed.developers
+          : DEFAULT_DETAIL_SECTIONS_EXPANDED.developers,
+      subtasks:
+        typeof parsed.subtasks === 'boolean'
+          ? parsed.subtasks
+          : DEFAULT_DETAIL_SECTIONS_EXPANDED.subtasks,
+      mainNote:
+        typeof parsed.mainNote === 'boolean'
+          ? parsed.mainNote
+          : DEFAULT_DETAIL_SECTIONS_EXPANDED.mainNote,
+      subtaskNotes:
+        typeof parsed.subtaskNotes === 'boolean'
+          ? parsed.subtaskNotes
+          : DEFAULT_DETAIL_SECTIONS_EXPANDED.subtaskNotes,
+      taggedNotes:
+        typeof parsed.taggedNotes === 'boolean'
+          ? parsed.taggedNotes
+          : DEFAULT_DETAIL_SECTIONS_EXPANDED.taggedNotes,
+    };
+  } catch {
+    return { ...DEFAULT_DETAIL_SECTIONS_EXPANDED };
+  }
 }
 
 export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
@@ -99,6 +174,9 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
   onClickMention,
   onSelectEntity,
   onOpenNoteInNotesPage,
+  onDeleteProject,
+  onToggleProjectLock,
+  onDeleteTask,
   searchHighlightTerms = [],
   initialSearchMatchIdx = 0,
   searchScrollSeq = 0,
@@ -115,7 +193,23 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
       }),
     [releases, projects, items, notes, developers]
   );
-  const [subtaskNotesExpanded, setSubtaskNotesExpanded] = useState<boolean>(false);
+  const allCatalogTagNames = useMemo(() => tagCatalog.map((e) => e.tag), [tagCatalog]);
+  const [sectionsExpanded, setSectionsExpanded] = useState<Record<DetailSectionKey, boolean>>(() =>
+    loadDetailSectionsState()
+  );
+  const toggleSection = (key: DetailSectionKey) => {
+    setSectionsExpanded((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      if (typeof window !== 'undefined' && window.localStorage) {
+        try {
+          window.localStorage.setItem(DETAIL_SECTIONS_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // ignore storage quota errors
+        }
+      }
+      return next;
+    });
+  };
   const [activeMatchIdx, setActiveMatchIdx] = useState<number>(initialSearchMatchIdx);
   const [localScrollSeq, setLocalScrollSeq] = useState<number>(searchScrollSeq);
   const [renderedMatchCount, setRenderedMatchCount] = useState<number>(0);
@@ -598,25 +692,485 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
           )}
         </div>
 
-        {/* PROJECT: Desarrolladores asignados */}
+        {/* COLLAPSIBLE PROPERTIES (migrated from Inspector Detalles tab) */}
+        {(resolvedProject || resolvedTask || resolvedRelease) && (
+          <section data-testid="project-detail-properties-section" className="space-y-2">
+            <button
+              type="button"
+              data-testid="project-detail-properties-toggle"
+              aria-expanded={sectionsExpanded.properties}
+              onClick={() => toggleSection('properties')}
+              className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-[6px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8] dark:bg-zinc-900/60 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800/70 transition cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[#6B6B66] dark:text-zinc-300">
+                <ChevronRight
+                  className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
+                    sectionsExpanded.properties ? 'rotate-90' : ''
+                  }`}
+                />
+                <SlidersHorizontal className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                <span>Propiedades</span>
+              </span>
+              {resolvedProject?.locked && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold text-amber-700 dark:text-amber-300">
+                  <Lock className="w-3 h-3" /> Bloqueado
+                </span>
+              )}
+            </button>
+
+            {sectionsExpanded.properties && resolvedProject && (
+              <div
+                data-testid="project-detail-properties-body"
+                className="rounded-[8px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8]/60 dark:bg-zinc-900/40 p-3.5 space-y-3 text-xs"
+              >
+                <div>
+                  <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
+                    Nombre del proyecto
+                  </label>
+                  <input
+                    type="text"
+                    data-testid="detail-project-name-input"
+                    value={resolvedProject.name}
+                    onChange={(e) => onUpdateProject({ ...resolvedProject, name: e.target.value })}
+                    className="w-full px-2.5 py-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-semibold outline-none focus:border-indigo-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
+                    Color
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {PROJECT_COLORS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => onUpdateProject({ ...resolvedProject, color: opt.value })}
+                        className={`w-5 h-5 rounded-full ${opt.bg} cursor-pointer transition ${
+                          resolvedProject.color === opt.value
+                            ? 'ring-2 ring-offset-2 ring-[#0C0C09] dark:ring-white dark:ring-offset-zinc-900 scale-110'
+                            : 'hover:scale-105 opacity-85 hover:opacity-100'
+                        }`}
+                        title={opt.value}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
+                      Plataforma
+                    </label>
+                    <select
+                      data-testid="detail-project-platform-select"
+                      value={resolvedProject.platform || ''}
+                      onChange={(e) =>
+                        onUpdateProject({
+                          ...resolvedProject,
+                          platform: (e.target.value || undefined) as ProjectPlatform | undefined,
+                        })
+                      }
+                      className="w-full px-2 py-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs cursor-pointer"
+                    >
+                      <option value="">Sin definir</option>
+                      <option value="iOS">iOS</option>
+                      <option value="Android">Android</option>
+                      <option value="iOS/Android">iOS/Android</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
+                      Release
+                    </label>
+                    <select
+                      data-testid="detail-project-release-select"
+                      value={resolvedProject.releaseId || ''}
+                      onChange={(e) =>
+                        onUpdateProject({
+                          ...resolvedProject,
+                          releaseId: e.target.value || undefined,
+                        })
+                      }
+                      className="w-full px-2 py-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs cursor-pointer"
+                    >
+                      <option value="">Sin release</option>
+                      {releases.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.code}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
+                      Nivel alerta
+                    </label>
+                    <select
+                      data-testid="detail-project-alert-select"
+                      value={resolvedProject.alertLevel ?? 0}
+                      onChange={(e) =>
+                        onUpdateProject({
+                          ...resolvedProject,
+                          alertLevel: Number(e.target.value) as ProjectAlertLevel,
+                        })
+                      }
+                      className="w-full px-2 py-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs cursor-pointer"
+                    >
+                      <option value={0}>0 — Normal</option>
+                      <option value={1}>1 — Baja</option>
+                      <option value={2}>2 — Media</option>
+                      <option value={3}>3 — Alta</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    data-testid="detail-project-updated-toggle"
+                    onClick={() =>
+                      onUpdateProject({
+                        ...resolvedProject,
+                        updated: !resolvedProject.updated,
+                      })
+                    }
+                    className={`px-2.5 py-1 rounded-[5px] border text-[11px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition ${
+                      resolvedProject.updated
+                        ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                        : 'border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#6B6B66] dark:text-zinc-300 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>{resolvedProject.updated ? 'Actualizado: Sí' : 'Actualizado: No'}</span>
+                  </button>
+
+                  <div className="flex items-center gap-1.5">
+                    {onToggleProjectLock && (
+                      <button
+                        type="button"
+                        data-testid="detail-project-lock-btn"
+                        onClick={() => onToggleProjectLock(resolvedProject)}
+                        className="px-2.5 py-1 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        {resolvedProject.locked ? (
+                          <>
+                            <Unlock className="w-3 h-3" />
+                            <span>Desbloquear</span>
+                          </>
+                        ) : (
+                          <>
+                            <Lock className="w-3 h-3" />
+                            <span>Bloquear</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                    {onDeleteProject && (
+                      <button
+                        type="button"
+                        data-testid="detail-project-delete-btn"
+                        onClick={() => onDeleteProject(resolvedProject.id)}
+                        className="px-2.5 py-1 rounded-[5px] border border-rose-200 dark:border-rose-800/80 bg-rose-50/70 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Eliminar proyecto</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
+                    Etiquetas manuales
+                  </label>
+                  <TagInput
+                    tags={resolvedProject.tags || []}
+                    allTags={allCatalogTagNames}
+                    excludedTags={[
+                      'proyecto',
+                      ...resolveProjectDeveloperTags(resolvedProject.developerIds, developers),
+                    ]}
+                    onChange={(nextTags) =>
+                      onUpdateProject({
+                        ...resolvedProject,
+                        tags: nextTags.length > 0 ? nextTags : undefined,
+                      })
+                    }
+                    placeholder="#urgente, #requerimiento..."
+                    testIdPrefix={`detail-project-tags-${resolvedProject.id}`}
+                  />
+                </div>
+              </div>
+            )}
+
+            {sectionsExpanded.properties && resolvedTask && (
+              <div
+                data-testid="project-detail-properties-body"
+                className="rounded-[8px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8]/60 dark:bg-zinc-900/40 p-3.5 space-y-3 text-xs"
+              >
+                <div>
+                  <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
+                    Nombre
+                  </label>
+                  <input
+                    type="text"
+                    data-testid="detail-task-name-input"
+                    value={resolvedTask.name}
+                    onChange={(e) =>
+                      onUpdateItems(
+                        items.map((it) =>
+                          it.id === resolvedTask.id ? { ...it, name: e.target.value } : it
+                        )
+                      )
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-semibold outline-none focus:border-indigo-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
+                    Color
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {PROJECT_COLORS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() =>
+                          onUpdateItems(
+                            items.map((it) =>
+                              it.id === resolvedTask.id ? { ...it, color: opt.value } : it
+                            )
+                          )
+                        }
+                        className={`w-5 h-5 rounded-full ${opt.bg} cursor-pointer transition ${
+                          resolvedTask.color === opt.value
+                            ? 'ring-2 ring-offset-2 ring-[#0C0C09] dark:ring-white dark:ring-offset-zinc-900 scale-110'
+                            : 'hover:scale-105 opacity-85 hover:opacity-100'
+                        }`}
+                        title={opt.value}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
+                      Tipo
+                    </label>
+                    <select
+                      value={resolvedTask.type}
+                      onChange={(e) =>
+                        onUpdateItems(
+                          items.map((it) =>
+                            it.id === resolvedTask.id
+                              ? { ...it, type: e.target.value as TaskType }
+                              : it
+                          )
+                        )
+                      }
+                      className="w-full px-2 py-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs cursor-pointer"
+                    >
+                      <option value="task">Tarea</option>
+                      <option value="milestone">Hito</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
+                      Plataforma
+                    </label>
+                    <select
+                      value={resolvedTask.platform || ''}
+                      onChange={(e) =>
+                        onUpdateItems(
+                          items.map((it) =>
+                            it.id === resolvedTask.id
+                              ? {
+                                  ...it,
+                                  platform: (e.target.value || undefined) as
+                                    | ProjectPlatform
+                                    | undefined,
+                                }
+                              : it
+                          )
+                        )
+                      }
+                      className="w-full px-2 py-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs cursor-pointer"
+                    >
+                      <option value="">Sin definir</option>
+                      <option value="iOS">iOS</option>
+                      <option value="Android">Android</option>
+                      <option value="iOS/Android">iOS/Android</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
+                      Nivel alerta
+                    </label>
+                    <select
+                      value={resolvedTask.alertLevel ?? 0}
+                      onChange={(e) =>
+                        onUpdateItems(
+                          items.map((it) =>
+                            it.id === resolvedTask.id
+                              ? { ...it, alertLevel: Number(e.target.value) as ProjectAlertLevel }
+                              : it
+                          )
+                        )
+                      }
+                      className="w-full px-2 py-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs cursor-pointer"
+                    >
+                      <option value={0}>0 — Normal</option>
+                      <option value={1}>1 — Baja</option>
+                      <option value={2}>2 — Media</option>
+                      <option value={3}>3 — Alta</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
+                      Inicio
+                    </label>
+                    <input
+                      type="date"
+                      value={resolvedTask.startDate}
+                      onChange={(e) =>
+                        onUpdateItems(
+                          items.map((it) =>
+                            it.id === resolvedTask.id ? { ...it, startDate: e.target.value } : it
+                          )
+                        )
+                      }
+                      className="w-full px-2 py-1 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
+                      Fin
+                    </label>
+                    <input
+                      type="date"
+                      value={resolvedTask.endDate}
+                      onChange={(e) =>
+                        onUpdateItems(
+                          items.map((it) =>
+                            it.id === resolvedTask.id ? { ...it, endDate: e.target.value } : it
+                          )
+                        )
+                      }
+                      className="w-full px-2 py-1 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
+                      Progreso (%)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={resolvedTask.progress || 0}
+                      onChange={(e) => {
+                        const val = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                        onUpdateItems(
+                          items.map((it) =>
+                            it.id === resolvedTask.id ? { ...it, progress: val } : it
+                          )
+                        );
+                      }}
+                      className="w-full px-2 py-1 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
+                    Etiquetas manuales
+                  </label>
+                  <TagInput
+                    tags={resolvedTask.tags || []}
+                    allTags={allCatalogTagNames}
+                    excludedTags={resolvedTask.type !== 'milestone' ? ['tarea'] : []}
+                    onChange={(nextTags) =>
+                      onUpdateItems(
+                        items.map((it) =>
+                          it.id === resolvedTask.id
+                            ? { ...it, tags: nextTags.length > 0 ? nextTags : undefined }
+                            : it
+                        )
+                      )
+                    }
+                    placeholder="#urgente, #requerimiento..."
+                    testIdPrefix={`detail-task-tags-${resolvedTask.id}`}
+                  />
+                </div>
+
+                {onDeleteTask && (
+                  <div className="flex justify-end pt-1">
+                    <button
+                      type="button"
+                      data-testid="detail-task-delete-btn"
+                      onClick={() => onDeleteTask(resolvedTask.id)}
+                      className="px-2.5 py-1 rounded-[5px] border border-rose-200 dark:border-rose-800/80 bg-rose-50/70 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Eliminar</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {sectionsExpanded.properties && resolvedRelease && !resolvedProject && !resolvedTask && (
+              <div
+                data-testid="project-detail-properties-body"
+                className="rounded-[8px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8]/60 dark:bg-zinc-900/40 p-3.5 space-y-2 text-xs font-mono text-[#6B6B66] dark:text-zinc-300"
+              >
+                <div>{`Código: ${resolvedRelease.code}`}</div>
+                {resolvedRelease.name && <div>{`Nombre: ${resolvedRelease.name}`}</div>}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* PROJECT: Desarrolladores asignados (collapsible) */}
         {resolvedProject && (
           <section data-testid="project-detail-developers-section" className="space-y-2">
-            <h3 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#6B6B66] dark:text-zinc-400 flex items-center gap-1.5">
-              <Users className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+            <button
+              type="button"
+              data-testid="project-detail-developers-toggle"
+              aria-expanded={sectionsExpanded.developers}
+              onClick={() => toggleSection('developers')}
+              className="w-full flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-200 cursor-pointer"
+            >
+              <ChevronRight
+                className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
+                  sectionsExpanded.developers ? 'rotate-90' : ''
+                }`}
+              />
+              <Users className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
               <span>{`Desarrolladores (${(resolvedProject.developerIds || []).length})`}</span>
-            </h3>
-            <DeveloperMultiSelect
-              developers={developers}
-              selectedIds={resolvedProject.developerIds || []}
-              onChangeSelectedIds={(nextIds) =>
-                onUpdateProject({
-                  ...resolvedProject,
-                  developerIds: nextIds.length > 0 ? nextIds : undefined,
-                })
-              }
-              onCreateDeveloper={onCreateDeveloper}
-              testIdPrefix="detail-dev-select"
-            />
+            </button>
+            {sectionsExpanded.developers && (
+              <DeveloperMultiSelect
+                developers={developers}
+                selectedIds={resolvedProject.developerIds || []}
+                onChangeSelectedIds={(nextIds) =>
+                  onUpdateProject({
+                    ...resolvedProject,
+                    developerIds: nextIds.length > 0 ? nextIds : undefined,
+                  })
+                }
+                onCreateDeveloper={onCreateDeveloper}
+                testIdPrefix="detail-dev-select"
+              />
+            )}
           </section>
         )}
 
@@ -638,13 +1192,24 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
           </section>
         )}
 
-        {/* PROJECT: Subtareas e hitos */}
+        {/* PROJECT: Subtareas e hitos (collapsible) */}
         {resolvedProject && (
           <section data-testid="project-detail-subtasks-section" className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#6B6B66] dark:text-zinc-400">
-                {`Subtareas e hitos (${projectTasks.length})`}
-              </h3>
+              <button
+                type="button"
+                data-testid="project-detail-subtasks-toggle"
+                aria-expanded={sectionsExpanded.subtasks}
+                onClick={() => toggleSection('subtasks')}
+                className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-200 cursor-pointer"
+              >
+                <ChevronRight
+                  className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
+                    sectionsExpanded.subtasks ? 'rotate-90' : ''
+                  }`}
+                />
+                <span>{`Subtareas e hitos (${projectTasks.length})`}</span>
+              </button>
               {onCreateTaskInProject && (
                 <button
                   type="button"
@@ -658,7 +1223,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
               )}
             </div>
 
-            {projectTasks.length === 0 ? (
+            {sectionsExpanded.subtasks && (projectTasks.length === 0 ? (
               <div className="p-4 rounded-[8px] border border-dashed border-[#E2E2DC] dark:border-zinc-800 text-xs text-[#6B6B66] dark:text-zinc-400">
                 Este proyecto aún no tiene subtareas ni hitos.
               </div>
@@ -749,7 +1314,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                   );
                 })}
               </div>
-            )}
+            ))}
           </section>
         )}
 
@@ -802,13 +1367,26 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
             <span>Notas asociadas</span>
           </h3>
 
-          {/* 1. Primary linked note (inline editable) */}
+          {/* 1. Primary linked note (inline editable, collapsible) */}
           <div className="rounded-[10px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8]/60 dark:bg-zinc-900/40 p-3.5">
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-[10.5px] font-mono font-semibold text-indigo-700 dark:text-indigo-300 uppercase">
-                Nota principal de seguimiento
+            <button
+              type="button"
+              data-testid="project-detail-main-note-toggle"
+              aria-expanded={sectionsExpanded.mainNote}
+              onClick={() => toggleSection('mainNote')}
+              className="w-full flex items-center justify-between gap-2 cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5 text-[10.5px] font-mono font-semibold text-indigo-700 dark:text-indigo-300 uppercase">
+                <ChevronRight
+                  className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
+                    sectionsExpanded.mainNote ? 'rotate-90' : ''
+                  }`}
+                />
+                <span>Nota principal de seguimiento</span>
               </span>
-            </div>
+            </button>
+            {sectionsExpanded.mainNote && (
+            <div className="mt-2">
             {mainNote ? (
               <NotionLiteEditor
                 key={mainNote.id}
@@ -840,6 +1418,8 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                 Crear nota principal
               </button>
             )}
+            </div>
+            )}
           </div>
 
           {/* 2. Subtask notes (for Project view) — collapsible single column sorted by endDate ascending */}
@@ -848,14 +1428,14 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
               <button
                 type="button"
                 data-testid="project-detail-subtask-notes-toggle"
-                aria-expanded={subtaskNotesExpanded}
-                onClick={() => setSubtaskNotesExpanded((prev) => !prev)}
+                aria-expanded={sectionsExpanded.subtaskNotes}
+                onClick={() => toggleSection('subtaskNotes')}
                 className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-[6px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8] dark:bg-zinc-900/60 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800/70 transition cursor-pointer"
               >
                 <span className="inline-flex items-center gap-1.5 text-[10.5px] font-mono font-semibold uppercase text-[#6B6B66] dark:text-zinc-300">
                   <ChevronRight
                     className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
-                      subtaskNotesExpanded ? 'rotate-90' : ''
+                      sectionsExpanded.subtaskNotes ? 'rotate-90' : ''
                     }`}
                   />
                   <span>{`Notas de subtareas (${subtaskNotes.length})`}</span>
@@ -864,7 +1444,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                   Por fecha de fin ↑
                 </span>
               </button>
-              {subtaskNotesExpanded && (
+              {sectionsExpanded.subtaskNotes && (
                 <div className="flex flex-col gap-2">
                   {subtaskNotes.map(({ task, note, snippet, code }) => (
                     <button
@@ -899,13 +1479,24 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
             </div>
           )}
 
-          {/* 3. Free notes matching project/entity code or tags */}
+          {/* 3. Free notes matching project/entity code or tags (collapsible) */}
           <div data-testid="project-detail-tagged-notes" className="space-y-2">
-            <div className="text-[10.5px] font-mono font-semibold uppercase text-[#6B6B66] dark:text-zinc-400 flex items-center gap-1">
-              <Tag className="w-3 h-3" />
+            <button
+              type="button"
+              data-testid="project-detail-tagged-notes-toggle"
+              aria-expanded={sectionsExpanded.taggedNotes}
+              onClick={() => toggleSection('taggedNotes')}
+              className="w-full flex items-center gap-1.5 px-2 py-1.5 rounded-[6px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8] dark:bg-zinc-900/60 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800/70 transition text-[10.5px] font-mono font-semibold uppercase text-[#6B6B66] dark:text-zinc-300 cursor-pointer"
+            >
+              <ChevronRight
+                className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
+                  sectionsExpanded.taggedNotes ? 'rotate-90' : ''
+                }`}
+              />
+              <Tag className="w-3 h-3 shrink-0" />
               <span>{`Notas libres por etiqueta (${taggedFreeNotes.length})`}</span>
-            </div>
-            {taggedFreeNotes.length === 0 ? (
+            </button>
+            {sectionsExpanded.taggedNotes && (taggedFreeNotes.length === 0 ? (
               <div className="p-3 rounded-[8px] border border-dashed border-[#E2E2DC] dark:border-zinc-800 text-[11px] text-[#6B6B66] dark:text-zinc-400">
                 {activeMeta.code
                   ? `No hay notas libres con el tag #${activeMeta.code}. Añade ese tag a cualquier nota en Notas para vincularla aquí.`
@@ -942,7 +1533,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                   </button>
                 ))}
               </div>
-            )}
+            ))}
           </div>
         </section>
       </div>

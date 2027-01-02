@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.84.0',
+    date: '02 Ene 2027 · 12:02',
+    title: 'Vista Detalle unificada con secciones colapsables y persistentes',
+    isLatest: true,
+    features: [
+      'Migra los controles de formulario del Inspector (nombre, color, plataforma, release, alerta, actualizado, fechas/progreso, etiquetas manuales, bloquear y eliminar) a la sección colapsable Propiedades en ProjectDetailView',
+      'Hace colapsables todas las secciones de Detalle (Propiedades, Desarrolladores, Subtareas e hitos, Nota principal, Notas de subtareas y Notas libres por etiqueta) recordando su estado en localStorage (ganttflow_detail_sections_v1)',
+      'Oculta la pestaña Detalles del Panel lateral derecho cuando la vista activa es Detalle, conservando Cambios, Commits y Warnings (salta a Cambios por defecto)',
+    ],
+  },
+  {
     version: '1.83.10',
     date: '02 Ene 2027 · 11:51',
     title: 'Evita duplicar el editor Seguimiento en el Inspector cuando Detalle está abierto',
-    isLatest: true,
     features: [
       'Añade prop hideDuplicateSeguimientoEditor a RightSidePanel.tsx para ocultar el editor de Seguimiento (en proyectos y tareas) cuando la vista activa es Detalle (ProjectDetailView), manteniéndolo intacto en Gantt y Tabla',
     ],

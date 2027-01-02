@@ -5800,6 +5800,18 @@ export function App({
             handleSelectNoteForTab(noteId);
             navigateToView('notes');
           }}
+          onDeleteProject={handleDeleteProject}
+          onToggleProjectLock={(proj) => {
+            if (proj.locked) {
+              setAppLockedAlert({
+                project: proj,
+                attemptedAction: 'desbloquear proyecto desde Detalle',
+              });
+            } else {
+              handleUpdateProject({ ...proj, locked: true });
+            }
+          }}
+          onDeleteTask={handleDeleteItem}
         />
       )}
       {...overrides}
@@ -6617,6 +6629,7 @@ export function App({
             onDeleteProject={handleDeleteProject}
             linkedNoteBridge={linkedNoteBridge}
             hideDuplicateSeguimientoEditor={currentView === 'gantt' && viewFormat === 'notes'}
+            hideDetailsTab={currentView === 'gantt' && viewFormat === 'notes'}
             onToggleProjectLock={(proj) => {
               if (proj.locked) {
                 setAppLockedAlert({
