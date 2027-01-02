@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.84.5',
+    date: '02 Ene 2027 · 12:28',
+    title: 'Corrige contador de Desarrolladores y muestra chips al colapsar',
+    isLatest: true,
+    features: [
+      'Filtra IDs huérfanos o duplicados en el contador de Desarrolladores de la vista Detalle para coincidir con el selector',
+      'Muestra los chips de desarrolladores asignados inline en la cabecera cuando la sección está colapsada',
+    ],
+  },
+  {
     version: '1.84.4',
     date: '02 Ene 2027 · 12:25',
     title: 'Compacta barra de Propiedades en Detalle con título editable y selector de color',
-    isLatest: true,
     features: [
       'Convierte el título principal de proyectos y tareas en edición inline estilo Notion y elimina los campos de nombre redundantes dentro de Propiedades',
       'Sustituye los 13 círculos sueltos de color por un selector de color en popover compacto',

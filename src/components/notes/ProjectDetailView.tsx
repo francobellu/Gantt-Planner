@@ -51,6 +51,7 @@ import {
 } from '../../utils/tagEngine';
 import type { SearchPositiveTerm } from '../../utils/universalSearchEngine';
 import { DeveloperMultiSelect } from '../DeveloperMultiSelect';
+import { getDeveloperInitials } from '../../hooks/useDevelopers';
 import { NotionLiteEditor } from '../NotionLiteEditor';
 import { SearchHighlightText } from '../PlanSearchMatchOverlay';
 import { SearchContextBanner } from './SearchContextBanner';
@@ -1300,39 +1301,70 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
         )}
 
         {/* PROJECT: Desarrolladores asignados (collapsible) */}
-        {resolvedProject && (
-          <section data-testid="project-detail-developers-section" className="space-y-2">
-            <button
-              type="button"
-              data-testid="project-detail-developers-toggle"
-              aria-expanded={sectionsExpanded.developers}
-              onClick={() => toggleSection('developers')}
-              className="w-full flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-200 cursor-pointer"
-            >
-              <ChevronRight
-                className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
-                  sectionsExpanded.developers ? 'rotate-90' : ''
-                }`}
-              />
-              <Users className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
-              <span>{`Desarrolladores (${(resolvedProject.developerIds || []).length})`}</span>
-            </button>
-            {sectionsExpanded.developers && (
-              <DeveloperMultiSelect
-                developers={developers}
-                selectedIds={resolvedProject.developerIds || []}
-                onChangeSelectedIds={(nextIds) =>
-                  onUpdateProject({
-                    ...resolvedProject,
-                    developerIds: nextIds.length > 0 ? nextIds : undefined,
-                  })
-                }
-                onCreateDeveloper={onCreateDeveloper}
-                testIdPrefix="detail-dev-select"
-              />
-            )}
-          </section>
-        )}
+        {resolvedProject && (() => {
+          const validProjectDevs: Developer[] = [];
+          const seenDevIds = new Set<string>();
+          for (const id of resolvedProject.developerIds || []) {
+            if (seenDevIds.has(id)) continue;
+            const found = developers.find((d) => d.id === id);
+            if (found) {
+              seenDevIds.add(id);
+              validProjectDevs.push(found);
+            }
+          }
+          const validProjectDevIds = validProjectDevs.map((d) => d.id);
+          return (
+            <section data-testid="project-detail-developers-section" className="space-y-2">
+              <button
+                type="button"
+                data-testid="project-detail-developers-toggle"
+                aria-expanded={sectionsExpanded.developers}
+                onClick={() => toggleSection('developers')}
+                className="w-full flex flex-wrap items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-200 cursor-pointer"
+              >
+                <ChevronRight
+                  className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
+                    sectionsExpanded.developers ? 'rotate-90' : ''
+                  }`}
+                />
+                <Users className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                <span>{`Desarrolladores (${validProjectDevs.length})`}</span>
+                {!sectionsExpanded.developers && validProjectDevs.length > 0 && (
+                  <span
+                    data-testid="project-detail-developers-collapsed-chips"
+                    className="inline-flex flex-wrap items-center gap-1 ml-1 normal-case tracking-normal font-sans font-medium"
+                  >
+                    {validProjectDevs.map((dev) => (
+                      <span
+                        key={dev.id}
+                        className="inline-flex items-center gap-1 rounded-full border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200 pl-0.5 pr-2 py-0.5 text-[10.5px]"
+                      >
+                        <span className="w-4 h-4 rounded-full bg-indigo-600 text-white text-[8.5px] font-bold inline-flex items-center justify-center shrink-0">
+                          {getDeveloperInitials(dev.name)}
+                        </span>
+                        <span className="leading-none">{dev.name}</span>
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </button>
+              {sectionsExpanded.developers && (
+                <DeveloperMultiSelect
+                  developers={developers}
+                  selectedIds={validProjectDevIds}
+                  onChangeSelectedIds={(nextIds) =>
+                    onUpdateProject({
+                      ...resolvedProject,
+                      developerIds: nextIds.length > 0 ? nextIds : undefined,
+                    })
+                  }
+                  onCreateDeveloper={onCreateDeveloper}
+                  testIdPrefix="detail-dev-select"
+                />
+              )}
+            </section>
+          );
+        })()}
 
         {/* TASK: Parent project developers (read-only context) */}
         {resolvedTask && taskParentProject && (taskParentProject.developerIds || []).length > 0 && (
