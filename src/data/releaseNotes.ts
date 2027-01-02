@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.84.10',
+    date: '02 Ene 2027 · 12:44',
+    title: 'Selector de Plataforma solo con iconos en barra de Propiedades',
+    isLatest: true,
+    features: [
+      'Muestra únicamente los iconos de plataforma (Apple iOS/Android) y chevron en los botones de Propiedades de proyectos y tareas, conservando tooltip y etiquetas dentro del popover',
+    ],
+  },
+  {
     version: '1.84.9',
     date: '02 Ene 2027 · 12:41',
     title: 'Normaliza tags autodetectados y guardados de release a T_AA.M.1',
-    isLatest: true,
     features: [
       'Convierte expresiones cortas de release (27.2, 27/2, 27/03, etc.) al formato canónico T_27.2.1 en detectReleasesInText (dateDetector.ts)',
       'Migra automáticamente tags guardados en proyectos, tareas, releases y notas al cargar/sanitizar (ganttEngine.ts, notesEngine.ts, tagEngine.ts)',

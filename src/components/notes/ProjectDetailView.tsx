@@ -1061,16 +1061,15 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                     <button
                       type="button"
                       data-testid="detail-project-platform-select"
-                      aria-label="Plataforma"
-                      title="Plataforma"
+                      aria-label={`Plataforma: ${activePlatformOpt.label}`}
+                      title={`Plataforma: ${activePlatformOpt.label}`}
                       aria-expanded={openPropPopover === 'platform'}
                       onClick={() =>
                         setOpenPropPopover((prev) => (prev === 'platform' ? null : 'platform'))
                       }
-                      className="h-7 px-2 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 inline-flex items-center gap-1.5 text-[11px] cursor-pointer transition"
+                      className="h-7 px-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 inline-flex items-center gap-1 text-[11px] cursor-pointer transition"
                     >
-                      {activePlatformOpt.icons}
-                      <span>{activePlatformOpt.label}</span>
+                      {activePlatformOpt.icons || <span className="text-[#8E8E89]">—</span>}
                       <ChevronDown className="w-3 h-3 text-[#6B6B66] dark:text-zinc-400 shrink-0" />
                     </button>
                     {openPropPopover === 'platform' && (
@@ -1408,16 +1407,15 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                     <button
                       type="button"
                       data-testid="detail-task-platform-select"
-                      aria-label="Plataforma"
-                      title="Plataforma"
+                      aria-label={`Plataforma: ${activeTaskPlatformOpt.label}`}
+                      title={`Plataforma: ${activeTaskPlatformOpt.label}`}
                       aria-expanded={openPropPopover === 'platform'}
                       onClick={() =>
                         setOpenPropPopover((prev) => (prev === 'platform' ? null : 'platform'))
                       }
-                      className="h-7 px-2 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 inline-flex items-center gap-1.5 text-[11px] cursor-pointer transition"
+                      className="h-7 px-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 inline-flex items-center gap-1 text-[11px] cursor-pointer transition"
                     >
-                      {activeTaskPlatformOpt.icons}
-                      <span>{activeTaskPlatformOpt.label}</span>
+                      {activeTaskPlatformOpt.icons || <span className="text-[#8E8E89]">—</span>}
                       <ChevronDown className="w-3 h-3 text-[#6B6B66] dark:text-zinc-400 shrink-0" />
                     </button>
                     {openPropPopover === 'platform' && (
