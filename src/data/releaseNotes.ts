@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.84.12',
+    date: '02 Ene 2027 · 12:59',
+    title: 'Define y filtra por las 3 categorías de etiquetas en Ajustes',
+    isLatest: true,
+    features: [
+      'Añade la definición clara de las 3 categorías (Sistema, Estructurada e Inline) y un selector de filtros con contadores en Ajustes → Etiquetas (SettingsModal.tsx)',
+    ],
+  },
+  {
     version: '1.84.11',
     date: '02 Ene 2027 · 12:57',
     title: 'Asigna automáticamente el tag de sistema 🚀 <release.code> a cada Release',
-    isLatest: true,
     features: [
       'Incluye el código de la propia release como etiqueta de sistema automática con icono 🚀 en tagEngine.ts, tableFilterEngine.ts y ProjectDetailView.tsx (omitiendo releases ocultas)',
     ],

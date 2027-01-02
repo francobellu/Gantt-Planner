@@ -209,6 +209,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [categorySearch, setCategorySearch] = useState('');
   const [projectSearch, setProjectSearch] = useState('');
   const [tagSearch, setTagSearch] = useState('');
+  const [tagCategoryFilter, setTagCategoryFilter] = useState<
+    'all' | 'system' | 'structured' | 'inline'
+  >('all');
   const [renamingTagKey, setRenamingTagKey] = useState<string | null>(null);
   const [renameTagDraft, setRenameTagDraft] = useState('');
   const [expandedTagKeys, setExpandedTagKeys] = useState<Set<string>>(() => new Set());
@@ -2179,47 +2182,152 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {activeCategory === 'tags' && (() => {
             const q = tagSearch.trim().replace(/^#+/, '').toLowerCase();
+            const systemCount = tagUsages.filter((u) => u.isSystem || u.origins.includes('system')).length;
+            const structuredCount = tagUsages.filter((u) => u.origins.includes('structured')).length;
+            const inlineCount = tagUsages.filter((u) => u.origins.includes('inline')).length;
+            const categoryCounts: Record<'all' | 'system' | 'structured' | 'inline', number> = {
+              all: tagUsages.length,
+              system: systemCount,
+              structured: structuredCount,
+              inline: inlineCount,
+            };
+            const filteredByCat =
+              tagCategoryFilter === 'all'
+                ? tagUsages
+                : tagCategoryFilter === 'system'
+                ? tagUsages.filter((u) => u.isSystem || u.origins.includes('system'))
+                : tagUsages.filter((u) => u.origins.includes(tagCategoryFilter));
             const filteredTags = q
-              ? tagUsages.filter(
+              ? filteredByCat.filter(
                   (u) =>
                     u.tag.toLowerCase().includes(q) ||
                     u.usages.some((e) => e.label.toLowerCase().includes(q))
                 )
-              : tagUsages;
-            const systemCount = tagUsages.filter((u) => u.isSystem).length;
-            const customCount = tagUsages.length - systemCount;
+              : filteredByCat;
+
+            const categoryTabs: Array<{
+              key: 'all' | 'system' | 'structured' | 'inline';
+              label: string;
+              title: string;
+              dot?: string;
+              activeCls: string;
+            }> = [
+              {
+                key: 'all',
+                label: 'Todas',
+                title: 'Mostrar todas las etiquetas del catálogo',
+                activeCls:
+                  'bg-[#0C0C09] text-white border-[#0C0C09] dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100',
+              },
+              {
+                key: 'system',
+                label: 'Sistema',
+                title:
+                  'Automáticas: #proyecto, #tarea, #release, desarrolladores y códigos de release (T_AA.M.1)',
+                dot: 'bg-teal-500',
+                activeCls:
+                  'bg-teal-600 text-white border-teal-600 dark:bg-teal-500 dark:text-zinc-950 dark:border-teal-500',
+              },
+              {
+                key: 'structured',
+                label: 'Estructurada',
+                title:
+                  'Manuales: guardadas en el campo tags[] de releases, proyectos, tareas o notas (renombrables y eliminables)',
+                dot: 'bg-indigo-500',
+                activeCls:
+                  'bg-indigo-600 text-white border-indigo-600 dark:bg-indigo-500 dark:text-white dark:border-indigo-500',
+              },
+              {
+                key: 'inline',
+                label: 'Inline',
+                title:
+                  'Autodetectadas en el texto libre de descripciones y notas (#hashtag, releases, QG y fechas)',
+                dot: 'bg-amber-500',
+                activeCls:
+                  'bg-amber-500 text-white border-amber-500 dark:bg-amber-400 dark:text-zinc-950 dark:border-amber-400',
+              },
+            ];
 
             return (
               <div
                 data-testid="settings-panel-tags"
                 className="flex-1 overflow-y-auto p-5 space-y-4 select-text"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E2E2DC] dark:border-zinc-800">
-                  <div>
-                    <h3 className="text-sm font-bold text-[#0C0C09] dark:text-white flex items-center gap-2">
-                      <Tag className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                      <span>Etiquetas unificadas</span>
-                    </h3>
-                    <p className="text-[11px] text-[#6B6B66] dark:text-zinc-400 mt-0.5">
-                      {customCount} personalizada(s) · {systemCount} de sistema (#release, #proyecto, #tarea y desarrolladores). Incluye chips estructurados, #hashtags inline en notas/descripciones y elementos ocultos.
-                    </p>
+                <div className="space-y-3 pb-3 border-b border-[#E2E2DC] dark:border-zinc-800">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-[#0C0C09] dark:text-white flex items-center gap-2">
+                        <Tag className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                        <span>Etiquetas unificadas</span>
+                      </h3>
+                      <p className="text-[11px] text-[#6B6B66] dark:text-zinc-400 mt-0.5">
+                        <strong className="text-teal-700 dark:text-teal-300">Sistema</strong> (automáticas: tipo, dev y release) ·{' '}
+                        <strong className="text-indigo-700 dark:text-indigo-300">Estructurada</strong> (manuales en <code>tags[]</code>) ·{' '}
+                        <strong className="text-amber-700 dark:text-amber-300">Inline</strong> (detectadas en texto de notas y descripciones).
+                      </p>
+                    </div>
+                    <div className="relative w-56">
+                      <Search className="w-3.5 h-3.5 text-[#6B6B66] dark:text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        data-testid="settings-tags-search-input"
+                        value={tagSearch}
+                        onChange={(e) => setTagSearch(e.target.value)}
+                        placeholder="Buscar etiqueta o elemento..."
+                        className="w-full pl-8 pr-2.5 py-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none focus:border-teal-500"
+                      />
+                    </div>
                   </div>
-                  <div className="relative w-56">
-                    <Search className="w-3.5 h-3.5 text-[#6B6B66] dark:text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="text"
-                      data-testid="settings-tags-search-input"
-                      value={tagSearch}
-                      onChange={(e) => setTagSearch(e.target.value)}
-                      placeholder="Buscar etiqueta o elemento..."
-                      className="w-full pl-8 pr-2.5 py-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none focus:border-teal-500"
-                    />
+
+                  {/* Category filter pills */}
+                  <div
+                    data-testid="settings-tags-category-filter"
+                    className="flex flex-wrap items-center gap-1.5"
+                  >
+                    {categoryTabs.map((tab) => {
+                      const isActive = tagCategoryFilter === tab.key;
+                      return (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          data-testid={`settings-tags-cat-${tab.key}`}
+                          title={tab.title}
+                          aria-pressed={isActive}
+                          onClick={() => setTagCategoryFilter(tab.key)}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-medium cursor-pointer transition ${
+                            isActive
+                              ? tab.activeCls
+                              : 'bg-white dark:bg-zinc-900 text-[#0C0C09] dark:text-zinc-200 border-[#E2E2DC] dark:border-zinc-700 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
+                          }`}
+                        >
+                          {tab.dot && (
+                            <span
+                              className={`w-2 h-2 rounded-full shrink-0 ${
+                                isActive ? 'bg-current opacity-85' : tab.dot
+                              }`}
+                            />
+                          )}
+                          <span>{tab.label}</span>
+                          <span
+                            className={`text-[10px] font-mono px-1 rounded ${
+                              isActive
+                                ? 'bg-white/20 text-current'
+                                : 'bg-[#F4F4F1] dark:bg-zinc-800 text-[#6B6B66] dark:text-zinc-400'
+                            }`}
+                          >
+                            {categoryCounts[tab.key]}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
                 {filteredTags.length === 0 ? (
                   <div className="py-10 text-center text-xs text-[#6B6B66] dark:text-zinc-400 border border-dashed border-[#E2E2DC] dark:border-zinc-800 rounded-[8px]">
-                    No se encontraron etiquetas que coincidan con «{tagSearch}».
+                    {tagSearch.trim()
+                      ? `No se encontraron etiquetas que coincidan con «${tagSearch}».`
+                      : 'No hay etiquetas en esta categoría.'}
                   </div>
                 ) : (
                   <div className="space-y-2">
