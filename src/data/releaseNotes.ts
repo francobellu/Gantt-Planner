@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.84.1',
+    date: '02 Ene 2027 · 12:11',
+    title: 'Selector superior de páginas con estilo underline tabs',
+    isLatest: true,
+    features: [
+      'Cambia header-page-selector (Planificación, Notas, Calendario y Buscar) en App.tsx a pestañas planas con línea inferior activa (border-b-2) para aligerar la barra superior',
+    ],
+  },
+  {
     version: '1.84.0',
     date: '02 Ene 2027 · 12:02',
     title: 'Vista Detalle unificada con secciones colapsables y persistentes',
-    isLatest: true,
     features: [
       'Migra los controles de formulario del Inspector (nombre, color, plataforma, release, alerta, actualizado, fechas/progreso, etiquetas manuales, bloquear y eliminar) a la sección colapsable Propiedades en ProjectDetailView',
       'Hace colapsables todas las secciones de Detalle (Propiedades, Desarrolladores, Subtareas e hitos, Nota principal, Notas de subtareas y Notas libres por etiqueta) recordando su estado en localStorage (ganttflow_detail_sections_v1)',

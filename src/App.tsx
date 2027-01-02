@@ -5868,12 +5868,12 @@ export function App({
             </button>
           </div>
 
-          {/* Selector exclusivo de página: Planificación | Notas | Calendario */}
+          {/* Selector exclusivo de página: Underline tabs (Planificación | Notas | Calendario | Buscar) */}
           <div
             data-testid="header-page-selector"
             role="group"
             aria-label="Selector de página"
-            className="inline-flex items-center p-0.5 rounded-[5px] border border-[#0C0C09]/25 dark:border-zinc-700 bg-white dark:bg-zinc-900 shrink-0"
+            className="inline-flex items-stretch gap-1 h-12 shrink-0"
           >
             <button
               type="button"
@@ -5883,16 +5883,18 @@ export function App({
                 setUniversalSearchActive(false);
                 navigateToView('gantt');
               }}
-              className={`h-7 flex items-center gap-1.5 px-2.5 rounded-[4px] text-xs font-semibold transition cursor-pointer shrink-0 ${
+              className={`h-full flex items-center gap-1.5 px-2.5 border-b-2 text-xs transition cursor-pointer shrink-0 ${
                 currentView === 'gantt'
-                  ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
-                  : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800/70'
+                  ? 'border-[#0C0C09] dark:border-zinc-100 text-[#0C0C09] dark:text-zinc-100 font-semibold'
+                  : 'border-transparent text-[#6B6B66] dark:text-zinc-400 font-medium hover:text-[#0C0C09] dark:hover:text-zinc-100 hover:border-[#D1D1CB] dark:hover:border-zinc-600'
               }`}
               title="Ir a Planificación (P)"
             >
               <GanttChart
                 className={`w-3.5 h-3.5 shrink-0 ${
-                  currentView === 'gantt' ? 'text-current' : 'text-emerald-600 dark:text-emerald-400'
+                  currentView === 'gantt'
+                    ? 'text-[#0C0C09] dark:text-zinc-100'
+                    : 'text-emerald-600 dark:text-emerald-400'
                 }`}
               />
               <span>Planificación</span>
@@ -5906,16 +5908,16 @@ export function App({
                 setUniversalSearchActive(false);
                 navigateToView('notes');
               }}
-              className={`h-7 flex items-center gap-1.5 px-2.5 rounded-[4px] text-xs font-semibold transition cursor-pointer shrink-0 ${
+              className={`h-full flex items-center gap-1.5 px-2.5 border-b-2 text-xs transition cursor-pointer shrink-0 ${
                 currentView === 'notes'
-                  ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
-                  : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800/70'
+                  ? 'border-[#0C0C09] dark:border-zinc-100 text-[#0C0C09] dark:text-zinc-100 font-semibold'
+                  : 'border-transparent text-[#6B6B66] dark:text-zinc-400 font-medium hover:text-[#0C0C09] dark:hover:text-zinc-100 hover:border-[#D1D1CB] dark:hover:border-zinc-600'
               }`}
               title="Abrir Notas y Búsqueda Universal (N · Cmd/Ctrl+Shift+F)"
             >
               <FileText
                 className={`w-3.5 h-3.5 shrink-0 ${
-                  currentView === 'notes' ? 'text-current' : 'text-indigo-500'
+                  currentView === 'notes' ? 'text-[#0C0C09] dark:text-zinc-100' : 'text-indigo-500'
                 }`}
               />
               <span>Notas</span>
@@ -5929,16 +5931,16 @@ export function App({
                 setUniversalSearchActive(false);
                 setCurrentView('calendar');
               }}
-              className={`h-7 flex items-center gap-1.5 px-2.5 rounded-[4px] text-xs font-semibold transition cursor-pointer shrink-0 ${
+              className={`h-full flex items-center gap-1.5 px-2.5 border-b-2 text-xs transition cursor-pointer shrink-0 ${
                 currentView === 'calendar'
-                  ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
-                  : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800/70'
+                  ? 'border-[#0C0C09] dark:border-zinc-100 text-[#0C0C09] dark:text-zinc-100 font-semibold'
+                  : 'border-transparent text-[#6B6B66] dark:text-zinc-400 font-medium hover:text-[#0C0C09] dark:hover:text-zinc-100 hover:border-[#D1D1CB] dark:hover:border-zinc-600'
               }`}
               title="Abrir Calendario de fechas y QGs (C)"
             >
               <Calendar
                 className={`w-3.5 h-3.5 shrink-0 ${
-                  currentView === 'calendar' ? 'text-current' : 'text-sky-500'
+                  currentView === 'calendar' ? 'text-[#0C0C09] dark:text-zinc-100' : 'text-sky-500'
                 }`}
               />
               <span>Calendario</span>
@@ -5946,7 +5948,7 @@ export function App({
                 <span
                   className={`px-1.5 py-0 rounded-full font-mono text-[10px] font-bold ${
                     currentView === 'calendar'
-                      ? 'bg-white/20 text-white dark:bg-black/15 dark:text-[#0C0C09]'
+                      ? 'bg-[#0C0C09]/10 text-[#0C0C09] dark:bg-white/15 dark:text-zinc-100'
                       : 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
                   }`}
                 >
@@ -5960,16 +5962,16 @@ export function App({
               data-testid="header-search-btn"
               aria-pressed={currentView === 'search'}
               onClick={() => openUniversalSearch()}
-              className={`h-7 flex items-center gap-1.5 px-2.5 rounded-[4px] text-xs font-semibold transition cursor-pointer shrink-0 ${
+              className={`h-full flex items-center gap-1.5 px-2.5 border-b-2 text-xs transition cursor-pointer shrink-0 ${
                 currentView === 'search'
-                  ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
-                  : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800/70'
+                  ? 'border-[#0C0C09] dark:border-zinc-100 text-[#0C0C09] dark:text-zinc-100 font-semibold'
+                  : 'border-transparent text-[#6B6B66] dark:text-zinc-400 font-medium hover:text-[#0C0C09] dark:hover:text-zinc-100 hover:border-[#D1D1CB] dark:hover:border-zinc-600'
               }`}
               title="Abrir Búsqueda Universal en Planificación y Notas (⌘F / B)"
             >
               <Search
                 className={`w-3.5 h-3.5 shrink-0 ${
-                  currentView === 'search' ? 'text-current' : 'text-amber-500'
+                  currentView === 'search' ? 'text-[#0C0C09] dark:text-zinc-100' : 'text-amber-500'
                 }`}
               />
               <span>Buscar</span>
