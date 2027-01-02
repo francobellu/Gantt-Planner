@@ -6958,6 +6958,21 @@ export function App({
         onToggleShowQuickNoteTemplates={handleToggleShowQuickNoteTemplates}
         onRenameTagAcrossPlan={handleRenameTagAcrossPlan}
         onDeleteTagAcrossPlan={handleDeleteTagAcrossPlan}
+        onOpenTagUsage={(usage) => {
+          setShowSettingsModal(false);
+          if (usage.kind === 'note') {
+            freeNotes.setActiveNoteId(usage.id);
+            setCurrentView('notes');
+            return;
+          }
+          setCurrentView('gantt');
+          setViewFormat('notes');
+          setSelectedEntity({
+            type: usage.kind === 'milestone' ? 'task' : usage.kind,
+            id: usage.id,
+            name: usage.label,
+          });
+        }}
       />
 
       {/* Release Notes Modal (Changelog de versiones) */}

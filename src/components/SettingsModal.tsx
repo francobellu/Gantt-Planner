@@ -134,6 +134,11 @@ interface SettingsModalProps {
   notes?: FreeNote[];
   onRenameTagAcrossPlan?: (oldTag: string, newTag: string) => void;
   onDeleteTagAcrossPlan?: (tag: string) => void;
+  onOpenTagUsage?: (usage: {
+    kind: 'release' | 'project' | 'task' | 'milestone' | 'note';
+    id: string;
+    label: string;
+  }) => void;
   // Developers catalog category
   developers?: Developer[];
   onCreateDeveloper?: (input: { name: string; role?: string; team?: string; email?: string }) => Developer | null;
@@ -200,6 +205,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   notes = [],
   onRenameTagAcrossPlan,
   onDeleteTagAcrossPlan,
+  onOpenTagUsage,
   developers = [],
   onCreateDeveloper,
   onUpdateDeveloper,
@@ -2463,42 +2469,65 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                           {isExpanded && (
                             <div className="px-3 pb-2.5 pt-1 border-t border-[#E2E2DC]/70 dark:border-zinc-800/70 flex flex-wrap gap-1.5">
-                              {entry.usages.slice(0, 40).map((ent) => (
-                                <span
-                                  key={`${ent.kind}:${ent.id}`}
-                                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] border text-[10.5px] ${
-                                    ent.isHidden
-                                      ? 'border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200'
-                                      : 'border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[#0C0C09] dark:text-zinc-200'
-                                  }`}
-                                >
-                                  <span className="font-mono text-[9px] font-bold opacity-70 uppercase">
-                                    {ent.kind === 'release'
-                                      ? 'REL'
-                                      : ent.kind === 'project'
-                                      ? 'PROY'
-                                      : ent.kind === 'milestone'
-                                      ? 'HITO'
-                                      : ent.kind === 'note'
-                                      ? 'NOTA'
-                                      : 'TAREA'}
-                                  </span>
-                                  <span className="truncate max-w-[220px]">{ent.label}</span>
-                                  {ent.origins.includes('inline') && (
-                                    <span
-                                      className="text-[8.5px] font-semibold uppercase px-1 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200"
-                                      title="Detectada como #hashtag en texto"
+                              {entry.usages.slice(0, 40).map((ent) => {
+                                const badgeCls = `inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] border text-[10.5px] transition ${
+                                  ent.isHidden
+                                    ? 'border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200'
+                                    : 'border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[#0C0C09] dark:text-zinc-200'
+                                } ${
+                                  onOpenTagUsage
+                                    ? 'cursor-pointer hover:border-teal-400 dark:hover:border-teal-500 hover:bg-teal-50/60 dark:hover:bg-teal-950/40'
+                                    : ''
+                                }`;
+                                const inner = (
+                                  <>
+                                    <span className="font-mono text-[9px] font-bold opacity-70 uppercase">
+                                      {ent.kind === 'release'
+                                        ? 'REL'
+                                        : ent.kind === 'project'
+                                        ? 'PROY'
+                                        : ent.kind === 'milestone'
+                                        ? 'HITO'
+                                        : ent.kind === 'note'
+                                        ? 'NOTA'
+                                        : 'TAREA'}
+                                    </span>
+                                    <span className="truncate max-w-[220px]">{ent.label}</span>
+                                    {ent.origins.includes('inline') && (
+                                      <span
+                                        className="text-[8.5px] font-semibold uppercase px-1 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200"
+                                        title="Detectada como #hashtag en texto"
+                                      >
+                                        inline
+                                      </span>
+                                    )}
+                                    {ent.isHidden && (
+                                      <span className="text-[9px] font-semibold uppercase opacity-80">
+                                        (oculto)
+                                      </span>
+                                    )}
+                                  </>
+                                );
+                                if (onOpenTagUsage) {
+                                  return (
+                                    <button
+                                      key={`${ent.kind}:${ent.id}`}
+                                      type="button"
+                                      data-testid={`settings-tag-usage-${ent.kind}-${ent.id}`}
+                                      title={`Abrir vista detalle de «${ent.label}»`}
+                                      onClick={() => onOpenTagUsage(ent)}
+                                      className={badgeCls}
                                     >
-                                      inline
-                                    </span>
-                                  )}
-                                  {ent.isHidden && (
-                                    <span className="text-[9px] font-semibold uppercase opacity-80">
-                                      (oculto)
-                                    </span>
-                                  )}
-                                </span>
-                              ))}
+                                      {inner}
+                                    </button>
+                                  );
+                                }
+                                return (
+                                  <span key={`${ent.kind}:${ent.id}`} className={badgeCls}>
+                                    {inner}
+                                  </span>
+                                );
+                              })}
                               {entry.usages.length > 40 && (
                                 <span className="text-[10.5px] text-[#6B6B66] dark:text-zinc-400 self-center">
                                   +{entry.usages.length - 40} más

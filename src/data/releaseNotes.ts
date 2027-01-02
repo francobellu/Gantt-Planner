@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.84.13',
+    date: '02 Ene 2027 · 13:03',
+    title: 'Convierte elementos de Ajustes → Etiquetas en enlaces a su vista detalle',
+    isLatest: true,
+    features: [
+      'Añade onOpenTagUsage en SettingsModal.tsx y App.tsx para que cada chip REL, PROY, TAREA, HITO o NOTA cierre Ajustes y abra directamente su vista detalle en Planificación → Detalle o Notas',
+    ],
+  },
+  {
     version: '1.84.12',
     date: '02 Ene 2027 · 12:59',
     title: 'Define y filtra por las 3 categorías de etiquetas en Ajustes',
-    isLatest: true,
     features: [
       'Añade la definición clara de las 3 categorías (Sistema, Estructurada e Inline) y un selector de filtros con contadores en Ajustes → Etiquetas (SettingsModal.tsx)',
     ],
