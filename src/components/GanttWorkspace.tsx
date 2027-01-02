@@ -7925,7 +7925,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             </div>
           </div>
 
-          {/* Synchronized Hierarchy Style (Plan / Compacto) & Size (S / M / L) controls — visible in BOTH Planificación (Tabla) and Cronograma (Gantt) */}
+          {/* Hierarchy Style (Plan / Compacto — estilo de cabecera de Release) & Size (S / M / L) controls */}
           {!embeddedInNotes && (
           <div
             data-testid="gantt-hierarchy-display-controls"
@@ -7935,7 +7935,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
           >
             <div
               className="inline-flex items-center rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-800 p-0.5 text-[10px] font-mono"
-              title="Estilo visual de la jerarquía (sincronizado con Notas)"
+              title="Estilo visual de la cabecera de Release"
             >
               <button
                 type="button"
@@ -7964,7 +7964,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             </div>
             <div
               className="inline-flex items-center rounded-[4px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-800 p-0.5 text-[10px] font-mono"
-              title="Tamaño de filas (sincronizado con Notas)"
+              title="Tamaño de filas"
             >
               {(['sm', 'md', 'lg'] as const).map((sz) => (
                 <button

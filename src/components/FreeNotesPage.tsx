@@ -26,7 +26,6 @@ import type {
   FreeNotesHierarchyDisplay,
   FreeNotesHierarchyData,
   FreeNotesHierarchySize,
-  FreeNotesHierarchyStyle,
   FreeNotesOrganizationMode,
   FreeNotesViewStateSnapshot,
   FreeNoteTemplate,
@@ -109,8 +108,6 @@ export interface FreeNotesPageProps {
   planHierarchy?: FreeNotesHierarchyData;
   hierarchyActions?: FreeNotesHierarchyActions;
   hierarchyDisplay?: FreeNotesHierarchyDisplay;
-  hierarchyStyle?: FreeNotesHierarchyStyle;
-  onChangeHierarchyStyle?: (style: FreeNotesHierarchyStyle) => void;
   hierarchySize?: FreeNotesHierarchySize;
   onChangeHierarchySize?: (size: FreeNotesHierarchySize) => void;
   noteTemplates?: FreeNoteTemplate[];
@@ -164,8 +161,6 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   planHierarchy,
   hierarchyActions,
   hierarchyDisplay,
-  hierarchyStyle,
-  onChangeHierarchyStyle,
   hierarchySize,
   onChangeHierarchySize,
   noteTemplates = FREE_NOTE_TEMPLATES,
@@ -1222,43 +1217,12 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
             )}
           </div>
 
-          {/* Fixed Right-Edge Display Controls (Plan/Compacto · S/M/L) + Cronograma | Nota toggle */}
+          {/* Fixed Right-Edge Display Controls (S/M/L) + Cronograma | Nota toggle */}
           <div className="flex items-center gap-1.5 shrink-0">
             {!isUnifiedPlanningWorkspace &&
               organizationMode === 'hierarchy' &&
               Boolean(planHierarchy) &&
-              onChangeHierarchyStyle &&
               onChangeHierarchySize && (
-                <>
-                  <div
-                    className="inline-flex items-center rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white/80 dark:bg-zinc-900 p-0.5 text-[10px] font-mono shrink-0"
-                    title="Estilo visual de la jerarquía"
-                  >
-                    <button
-                      type="button"
-                      data-testid="notes-hierarchy-style-plan"
-                      onClick={() => onChangeHierarchyStyle('plan')}
-                      className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
-                        (hierarchyStyle ?? 'plan') === 'plan'
-                          ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
-                          : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
-                      }`}
-                    >
-                      Plan
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="notes-hierarchy-style-compact"
-                      onClick={() => onChangeHierarchyStyle('compact')}
-                      className={`px-1.5 py-0.5 rounded-[3px] transition cursor-pointer ${
-                        hierarchyStyle === 'compact'
-                          ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09] font-bold'
-                          : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100'
-                      }`}
-                    >
-                      Compacto
-                    </button>
-                  </div>
                   <div
                     className="inline-flex items-center rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white/80 dark:bg-zinc-900 p-0.5 text-[10px] font-mono shrink-0"
                     title="Tamaño de los elementos en la jerarquía"
@@ -1279,7 +1243,6 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                       </button>
                     ))}
                   </div>
-                </>
               )}
             {(renderGanttTimeline || renderFullGanttWorkspace) && (
               <div
@@ -1403,8 +1366,6 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
           planHierarchy={freeNotesOnly ? undefined : planHierarchy}
           hierarchyActions={hierarchyActions}
           hierarchyDisplay={hierarchyDisplay}
-          hierarchyStyle={hierarchyStyle}
-          onChangeHierarchyStyle={onChangeHierarchyStyle}
           hierarchySize={hierarchySize}
           onChangeHierarchySize={onChangeHierarchySize}
           noteTemplates={noteTemplates}

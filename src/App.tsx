@@ -6364,8 +6364,6 @@ export function App({
             planHierarchy={notesPlanHierarchy}
             hierarchyActions={notesHierarchyActions}
             hierarchyDisplay={notesHierarchyDisplay}
-            hierarchyStyle={hierarchyStyle}
-            onChangeHierarchyStyle={setHierarchyStyle}
             hierarchySize={hierarchySize}
             onChangeHierarchySize={setHierarchySize}
             noteTemplates={noteTemplates}

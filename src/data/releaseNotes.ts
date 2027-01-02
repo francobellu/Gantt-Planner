@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.83.7',
+    date: '02 Ene 2027 · 11:36',
+    title: 'Elimina referencias de Plan/Compacto en Notas y actualiza tooltips',
+    isLatest: true,
+    features: [
+      'Elimina el selector sin uso Plan/Compacto y props hierarchyStyle/onChangeHierarchyStyle de FreeNotesPage.tsx y su paso desde App.tsx',
+      'Actualiza los tooltips en GanttWorkspace.tsx quitando la referencia a Notas',
+    ],
+  },
+  {
     version: '1.83.6',
     date: '02 Ene 2027 · 11:30',
     title: 'Mover botón Vista al header del panel izquierdo de Planificación',
-    isLatest: true,
     features: [
       'Traslada toolbar-tools-trigger-btn a planificacion-toolbar-left junto a + Nuevo Proyecto y ancla su popover a left-0 para dejar limpio el encabezado de Detalle (ProjectDetailView)',
       'Mantiene la posición derecha cuando embeddedInNotes está activo',
