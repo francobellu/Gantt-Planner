@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.83.9',
+    date: '02 Ene 2027 · 11:47',
+    title: 'Etiquetas autodetectadas e inline sincronizadas en el Inspector',
+    isLatest: true,
+    features: [
+      'Añade extracción y chips de etiquetas derivadas (nota de Seguimiento + descripción/notas) en RightSidePanel.tsx para proyectos y tareas, logrando paridad exacta con ProjectDetailView',
+    ],
+  },
+  {
     version: '1.83.8',
     date: '02 Ene 2027 · 11:37',
     title: 'Renombra selector de cabecera de Release a Fuerte | Suave',
-    isLatest: true,
     features: [
       'Renombra las etiquetas Plan | Compacto a Fuerte | Suave en el menú Vista de GanttWorkspace.tsx y aclara su tooltip como contraste de cabecera de Release',
     ],

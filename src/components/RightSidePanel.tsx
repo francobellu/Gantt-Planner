@@ -62,6 +62,9 @@ import {
 } from '../utils/ganttEngine';
 import { getReleaseDateSpan } from '../utils/releaseEngine';
 import {
+  type AutoDetectedTagItem,
+  extractAutoDetectedTagsFromHtml,
+  extractAutoDetectedTagsFromText,
   formatDeveloperSystemTag,
   mergeTagsPreservingCase,
   resolveProjectDeveloperTags,
@@ -1670,8 +1673,50 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                 )}
 
                 {/* Tags / Etiquetas */}
+                {(() => {
+                  const taskLinkedNote = linkedNoteBridge
+                    ? resolveLinkedNoteForEntity(
+                        linkedNoteBridge.notesMap,
+                        'task',
+                        selectedTask.id,
+                        selectedTask.linkedNoteId
+                      )
+                    : undefined;
+                  const seenDerived = new Set<string>(
+                    [
+                      ...(selectedTask.type !== 'milestone' ? ['tarea'] : []),
+                      ...(selectedTask.tags || []),
+                    ].map((t) => t.trim().replace(/^#+/, '').toLowerCase())
+                  );
+                  const taskDerivedTags: Array<{
+                    tag: string;
+                    origin: 'structured' | 'inline';
+                    autoKind?: AutoDetectedTagItem['kind'];
+                  }> = [];
+                  const pushDerived = (
+                    raw: string,
+                    origin: 'structured' | 'inline',
+                    autoKind?: AutoDetectedTagItem['kind']
+                  ) => {
+                    const clean = String(raw || '').trim().replace(/^#+/, '');
+                    if (!clean) return;
+                    const key = clean.toLowerCase();
+                    if (seenDerived.has(key)) return;
+                    seenDerived.add(key);
+                    taskDerivedTags.push({ tag: clean, origin, autoKind });
+                  };
+                  for (const tok of extractAutoDetectedTagsFromText(selectedTask.notes)) {
+                    pushDerived(tok.tag, 'inline', tok.kind);
+                  }
+                  if (taskLinkedNote) {
+                    for (const t of taskLinkedNote.tags || []) pushDerived(t, 'structured');
+                    for (const tok of extractAutoDetectedTagsFromHtml(taskLinkedNote.contentHtml)) {
+                      pushDerived(tok.tag, 'inline', tok.kind);
+                    }
+                  }
+                  return (
                 <div data-testid={`sidebar-task-tags-box-${selectedTask.id}`}>
-                  <div className="flex items-center justify-between gap-2 mb-1">
+                  <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
                     <label className="flex items-center gap-1 text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400">
                       <Tag className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
                       <span>Etiquetas</span>
@@ -1699,7 +1744,51 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                     placeholder="#urgente, #requerimiento..."
                     testIdPrefix={`sidebar-task-tags-${selectedTask.id}`}
                   />
+                  {taskDerivedTags.length > 0 && (
+                    <div
+                      data-testid={`sidebar-task-derived-tags-${selectedTask.id}`}
+                      className="flex flex-wrap items-center gap-1 mt-1.5 font-mono text-[10px]"
+                    >
+                      {taskDerivedTags.map((item) => {
+                        const isInline = item.origin === 'inline';
+                        const prefix =
+                          isInline && item.autoKind === 'release'
+                            ? '🚀 '
+                            : isInline && item.autoKind === 'qg'
+                            ? '🚩 '
+                            : isInline && item.autoKind === 'date'
+                            ? '📅 '
+                            : '#';
+                        const cls = isInline
+                          ? item.autoKind === 'release'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300/80 dark:border-emerald-700/80 text-emerald-800 dark:text-emerald-200'
+                            : item.autoKind === 'qg'
+                            ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300/80 dark:border-amber-700/80 text-amber-800 dark:text-amber-200'
+                            : item.autoKind === 'date'
+                            ? 'bg-sky-50 dark:bg-sky-950/50 border-sky-300/80 dark:border-sky-700/80 text-sky-800 dark:text-sky-200'
+                            : 'bg-violet-50 dark:bg-violet-950/50 border-violet-300/80 dark:border-violet-700/80 text-violet-800 dark:text-violet-200'
+                          : 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300';
+                        return (
+                          <span
+                            key={`${item.origin}-${item.tag.toLowerCase()}`}
+                            data-sidebar-derived-tag={item.tag}
+                            data-sidebar-derived-origin={item.origin}
+                            title={
+                              isInline
+                                ? `Etiqueta autodetectada (${item.autoKind || 'hashtag'}) en la nota de Seguimiento`
+                                : 'Etiqueta de la nota de Seguimiento'
+                            }
+                            className={`inline-flex items-center px-1.5 py-0.5 rounded-[3px] border font-semibold ${cls}`}
+                          >
+                            {`${prefix}${item.tag}`}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
+                  );
+                })()}
 
                 {/* Type & Project */}
                 <div className="grid grid-cols-2 gap-2">
@@ -2543,6 +2632,45 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                     selectedProject.developerIds,
                     developers
                   );
+                  const projectLinkedNote = linkedNoteBridge
+                    ? resolveLinkedNoteForEntity(
+                        linkedNoteBridge.notesMap,
+                        'project',
+                        selectedProject.id,
+                        selectedProject.linkedNoteId
+                      )
+                    : undefined;
+                  const seenProjDerived = new Set<string>(
+                    ['proyecto', ...projectDevSystemTags, ...(selectedProject.tags || [])].map((t) =>
+                      t.trim().replace(/^#+/, '').toLowerCase()
+                    )
+                  );
+                  const projectDerivedTags: Array<{
+                    tag: string;
+                    origin: 'structured' | 'inline';
+                    autoKind?: AutoDetectedTagItem['kind'];
+                  }> = [];
+                  const pushProjDerived = (
+                    raw: string,
+                    origin: 'structured' | 'inline',
+                    autoKind?: AutoDetectedTagItem['kind']
+                  ) => {
+                    const clean = String(raw || '').trim().replace(/^#+/, '');
+                    if (!clean) return;
+                    const key = clean.toLowerCase();
+                    if (seenProjDerived.has(key)) return;
+                    seenProjDerived.add(key);
+                    projectDerivedTags.push({ tag: clean, origin, autoKind });
+                  };
+                  for (const tok of extractAutoDetectedTagsFromText(selectedProject.description)) {
+                    pushProjDerived(tok.tag, 'inline', tok.kind);
+                  }
+                  if (projectLinkedNote) {
+                    for (const t of projectLinkedNote.tags || []) pushProjDerived(t, 'structured');
+                    for (const tok of extractAutoDetectedTagsFromHtml(projectLinkedNote.contentHtml)) {
+                      pushProjDerived(tok.tag, 'inline', tok.kind);
+                    }
+                  }
                   return (
                 <div data-testid={`sidebar-project-tags-box-${selectedProject.id}`}>
                   <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
@@ -2583,6 +2711,48 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                     placeholder="#urgente, #requerimiento..."
                     testIdPrefix={`sidebar-project-tags-${selectedProject.id}`}
                   />
+                  {projectDerivedTags.length > 0 && (
+                    <div
+                      data-testid={`sidebar-project-derived-tags-${selectedProject.id}`}
+                      className="flex flex-wrap items-center gap-1 mt-1.5 font-mono text-[10px]"
+                    >
+                      {projectDerivedTags.map((item) => {
+                        const isInline = item.origin === 'inline';
+                        const prefix =
+                          isInline && item.autoKind === 'release'
+                            ? '🚀 '
+                            : isInline && item.autoKind === 'qg'
+                            ? '🚩 '
+                            : isInline && item.autoKind === 'date'
+                            ? '📅 '
+                            : '#';
+                        const cls = isInline
+                          ? item.autoKind === 'release'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300/80 dark:border-emerald-700/80 text-emerald-800 dark:text-emerald-200'
+                            : item.autoKind === 'qg'
+                            ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300/80 dark:border-amber-700/80 text-amber-800 dark:text-amber-200'
+                            : item.autoKind === 'date'
+                            ? 'bg-sky-50 dark:bg-sky-950/50 border-sky-300/80 dark:border-sky-700/80 text-sky-800 dark:text-sky-200'
+                            : 'bg-violet-50 dark:bg-violet-950/50 border-violet-300/80 dark:border-violet-700/80 text-violet-800 dark:text-violet-200'
+                          : 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300';
+                        return (
+                          <span
+                            key={`${item.origin}-${item.tag.toLowerCase()}`}
+                            data-sidebar-derived-tag={item.tag}
+                            data-sidebar-derived-origin={item.origin}
+                            title={
+                              isInline
+                                ? `Etiqueta autodetectada (${item.autoKind || 'hashtag'}) en la nota de Seguimiento`
+                                : 'Etiqueta de la nota de Seguimiento'
+                            }
+                            className={`inline-flex items-center px-1.5 py-0.5 rounded-[3px] border font-semibold ${cls}`}
+                          >
+                            {`${prefix}${item.tag}`}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
                   );
                 })()}
