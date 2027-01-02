@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Circle,
   Diamond,
@@ -196,6 +197,10 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
   const allCatalogTagNames = useMemo(() => tagCatalog.map((e) => e.tag), [tagCatalog]);
   const [addingTag, setAddingTag] = useState(false);
   const [tagDraft, setTagDraft] = useState('');
+  const [colorMenuOpen, setColorMenuOpen] = useState(false);
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState('');
+  const colorPopoverRef = useRef<HTMLDivElement | null>(null);
   const [sectionsExpanded, setSectionsExpanded] = useState<Record<DetailSectionKey, boolean>>(() =>
     loadDetailSectionsState()
   );
@@ -248,7 +253,31 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
 
   useEffect(() => {
     setHoveredSubtaskPopup(null);
+    setColorMenuOpen(false);
+    setEditingTitle(false);
   }, [selectedEntity?.id, selectedEntity?.type]);
+
+  useEffect(() => {
+    if (!colorMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (colorPopoverRef.current && !colorPopoverRef.current.contains(e.target as Node)) {
+        setColorMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setColorMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc, true);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc, true);
+    };
+  }, [colorMenuOpen]);
 
   const resolvedProject = useMemo(() => {
     if (!selectedEntity || selectedEntity.type !== 'project') return undefined;
@@ -598,12 +627,61 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
 
         {/* Title & Summary Badges */}
         <div className="space-y-2 pb-4 border-b border-[#EAEAE5] dark:border-zinc-800">
-          <h2
-            data-testid="project-detail-title"
-            className="font-display text-2xl font-bold tracking-tight text-[#0C0C09] dark:text-zinc-50"
-          >
-            <SearchHighlightText text={activeMeta.title} terms={searchHighlightTerms} />
-          </h2>
+          {editingTitle && (resolvedProject || resolvedTask) ? (
+            <input
+              type="text"
+              autoFocus
+              data-testid="project-detail-title-input"
+              value={titleDraft}
+              onChange={(e) => setTitleDraft(e.target.value)}
+              onBlur={() => {
+                const next = titleDraft.trim();
+                if (next && next !== activeMeta.title) {
+                  if (resolvedProject) {
+                    onUpdateProject({ ...resolvedProject, name: next });
+                  } else if (resolvedTask) {
+                    onUpdateItems(
+                      items.map((it) => (it.id === resolvedTask.id ? { ...it, name: next } : it))
+                    );
+                  }
+                }
+                setEditingTitle(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  (e.target as HTMLInputElement).blur();
+                } else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.nativeEvent.stopImmediatePropagation();
+                  setTitleDraft(activeMeta.title);
+                  setEditingTitle(false);
+                }
+              }}
+              className="w-full font-display text-2xl font-bold tracking-tight text-[#0C0C09] dark:text-zinc-50 bg-transparent border-0 border-b border-indigo-400 dark:border-indigo-500 outline-none px-0 py-0"
+            />
+          ) : (
+            <h2
+              data-testid="project-detail-title"
+              title={resolvedProject || resolvedTask ? 'Clic para editar el nombre' : undefined}
+              onClick={
+                resolvedProject || resolvedTask
+                  ? () => {
+                      setTitleDraft(activeMeta.title);
+                      setEditingTitle(true);
+                    }
+                  : undefined
+              }
+              className={`font-display text-2xl font-bold tracking-tight text-[#0C0C09] dark:text-zinc-50 ${
+                resolvedProject || resolvedTask
+                  ? 'cursor-text rounded-[4px] px-1 -mx-1 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800/60 transition-colors'
+                  : ''
+              }`}
+            >
+              <SearchHighlightText text={activeMeta.title} terms={searchHighlightTerms} />
+            </h2>
+          )}
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
             {activeMeta.code && (
               <span
@@ -847,153 +925,159 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
               )}
             </button>
 
-            {sectionsExpanded.properties && resolvedProject && (
-              <div
-                data-testid="project-detail-properties-body"
-                className="rounded-[8px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8]/60 dark:bg-zinc-900/40 p-3.5 space-y-3 text-xs"
-              >
-                <div>
-                  <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
-                    Nombre del proyecto
-                  </label>
-                  <input
-                    type="text"
-                    data-testid="detail-project-name-input"
-                    value={resolvedProject.name}
-                    onChange={(e) => onUpdateProject({ ...resolvedProject, name: e.target.value })}
-                    className="w-full px-2.5 py-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-semibold outline-none focus:border-indigo-400"
-                  />
-                </div>
+            {sectionsExpanded.properties && resolvedProject && (() => {
+              const activeColorObj =
+                PROJECT_COLORS.find((opt) => opt.value === resolvedProject.color) ||
+                PROJECT_COLORS[0];
+              return (
+                <div
+                  data-testid="project-detail-properties-body"
+                  className="rounded-[8px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8]/60 dark:bg-zinc-900/40 p-2.5 flex flex-wrap items-center gap-1.5 text-xs"
+                >
+                  {/* Color swatch popover */}
+                  <div ref={colorPopoverRef} className="relative">
+                    <button
+                      type="button"
+                      data-testid="detail-color-picker-btn"
+                      title={`Color: ${resolvedProject.color || activeColorObj.value}`}
+                      aria-label="Cambiar color del proyecto"
+                      aria-expanded={colorMenuOpen}
+                      onClick={() => setColorMenuOpen((v) => !v)}
+                      className="h-7 px-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 inline-flex items-center gap-1 cursor-pointer transition"
+                    >
+                      <span className={`w-3.5 h-3.5 rounded-full ${activeColorObj.bg}`} />
+                      <ChevronDown className="w-3 h-3 text-[#6B6B66] dark:text-zinc-400" />
+                    </button>
+                    {colorMenuOpen && (
+                      <div
+                        data-testid="detail-color-picker-popover"
+                        className="absolute left-0 top-full mt-1.5 z-50 p-2 rounded-[8px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg grid grid-cols-5 gap-1.5 w-[144px]"
+                      >
+                        {PROJECT_COLORS.map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => {
+                              onUpdateProject({ ...resolvedProject, color: opt.value });
+                              setColorMenuOpen(false);
+                            }}
+                            className={`w-5 h-5 rounded-full ${opt.bg} cursor-pointer transition ${
+                              resolvedProject.color === opt.value
+                                ? 'ring-2 ring-offset-1 ring-[#0C0C09] dark:ring-white dark:ring-offset-zinc-900 scale-110'
+                                : 'hover:scale-110 opacity-85 hover:opacity-100'
+                            }`}
+                            title={opt.value}
+                            aria-label={`Color ${opt.value}`}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
 
-                <div>
-                  <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
-                    Color
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {PROJECT_COLORS.map((opt) => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => onUpdateProject({ ...resolvedProject, color: opt.value })}
-                        className={`w-5 h-5 rounded-full ${opt.bg} cursor-pointer transition ${
-                          resolvedProject.color === opt.value
-                            ? 'ring-2 ring-offset-2 ring-[#0C0C09] dark:ring-white dark:ring-offset-zinc-900 scale-110'
-                            : 'hover:scale-105 opacity-85 hover:opacity-100'
-                        }`}
-                        title={opt.value}
-                      />
+                  {/* Plataforma */}
+                  <select
+                    data-testid="detail-project-platform-select"
+                    aria-label="Plataforma"
+                    title="Plataforma"
+                    value={resolvedProject.platform || ''}
+                    onChange={(e) =>
+                      onUpdateProject({
+                        ...resolvedProject,
+                        platform: (e.target.value || undefined) as ProjectPlatform | undefined,
+                      })
+                    }
+                    className="h-7 px-2 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[11px] cursor-pointer outline-none focus:border-indigo-400"
+                  >
+                    <option value="">Sin plat.</option>
+                    <option value="iOS">iOS</option>
+                    <option value="Android">Android</option>
+                    <option value="iOS/Android">iOS/Android</option>
+                  </select>
+
+                  {/* Release */}
+                  <select
+                    data-testid="detail-project-release-select"
+                    aria-label="Release"
+                    title="Release"
+                    value={resolvedProject.releaseId || ''}
+                    onChange={(e) =>
+                      onUpdateProject({
+                        ...resolvedProject,
+                        releaseId: e.target.value || undefined,
+                      })
+                    }
+                    className="h-7 px-2 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[11px] font-mono cursor-pointer outline-none focus:border-indigo-400 max-w-[130px]"
+                  >
+                    <option value="">Sin release</option>
+                    {releases.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.code}
+                      </option>
                     ))}
-                  </div>
-                </div>
+                  </select>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  <div>
-                    <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
-                      Plataforma
-                    </label>
-                    <select
-                      data-testid="detail-project-platform-select"
-                      value={resolvedProject.platform || ''}
-                      onChange={(e) =>
-                        onUpdateProject({
-                          ...resolvedProject,
-                          platform: (e.target.value || undefined) as ProjectPlatform | undefined,
-                        })
-                      }
-                      className="w-full px-2 py-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs cursor-pointer"
-                    >
-                      <option value="">Sin definir</option>
-                      <option value="iOS">iOS</option>
-                      <option value="Android">Android</option>
-                      <option value="iOS/Android">iOS/Android</option>
-                    </select>
-                  </div>
+                  {/* Nivel alerta */}
+                  <select
+                    data-testid="detail-project-alert-select"
+                    aria-label="Nivel de alerta"
+                    title="Nivel de alerta"
+                    value={resolvedProject.alertLevel ?? 0}
+                    onChange={(e) =>
+                      onUpdateProject({
+                        ...resolvedProject,
+                        alertLevel: Number(e.target.value) as ProjectAlertLevel,
+                      })
+                    }
+                    className="h-7 px-2 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[11px] cursor-pointer outline-none focus:border-indigo-400"
+                  >
+                    <option value={0}>0 · Normal</option>
+                    <option value={1}>1 · Baja</option>
+                    <option value={2}>2 · Media</option>
+                    <option value={3}>3 · Alta</option>
+                  </select>
 
-                  <div>
-                    <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
-                      Release
-                    </label>
-                    <select
-                      data-testid="detail-project-release-select"
-                      value={resolvedProject.releaseId || ''}
-                      onChange={(e) =>
-                        onUpdateProject({
-                          ...resolvedProject,
-                          releaseId: e.target.value || undefined,
-                        })
-                      }
-                      className="w-full px-2 py-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs cursor-pointer"
-                    >
-                      <option value="">Sin release</option>
-                      {releases.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.code}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
-                      Nivel alerta
-                    </label>
-                    <select
-                      data-testid="detail-project-alert-select"
-                      value={resolvedProject.alertLevel ?? 0}
-                      onChange={(e) =>
-                        onUpdateProject({
-                          ...resolvedProject,
-                          alertLevel: Number(e.target.value) as ProjectAlertLevel,
-                        })
-                      }
-                      className="w-full px-2 py-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs cursor-pointer"
-                    >
-                      <option value={0}>0 — Normal</option>
-                      <option value={1}>1 — Baja</option>
-                      <option value={2}>2 — Media</option>
-                      <option value={3}>3 — Alta</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {/* Actualizado */}
                   <button
                     type="button"
                     data-testid="detail-project-updated-toggle"
+                    title={resolvedProject.updated ? 'Actualizado: Sí' : 'Actualizado: No'}
                     onClick={() =>
                       onUpdateProject({
                         ...resolvedProject,
                         updated: !resolvedProject.updated,
                       })
                     }
-                    className={`px-2.5 py-1 rounded-[5px] border text-[11px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition ${
+                    className={`h-7 px-2 rounded-[5px] border text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition ${
                       resolvedProject.updated
                         ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
                         : 'border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#6B6B66] dark:text-zinc-300 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
                     }`}
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>{resolvedProject.updated ? 'Actualizado: Sí' : 'Actualizado: No'}</span>
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>{resolvedProject.updated ? 'Actualizado' : 'Sin act.'}</span>
                   </button>
 
-                  <div className="flex items-center gap-1.5">
+                  {/* Actions right */}
+                  <div className="ml-auto flex items-center gap-1">
                     {onToggleProjectLock && (
                       <button
                         type="button"
                         data-testid="detail-project-lock-btn"
+                        title={resolvedProject.locked ? 'Desbloquear proyecto' : 'Bloquear proyecto'}
+                        aria-label={
+                          resolvedProject.locked ? 'Desbloquear proyecto' : 'Bloquear proyecto'
+                        }
                         onClick={() => onToggleProjectLock(resolvedProject)}
-                        className="px-2.5 py-1 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                        className={`h-7 w-7 rounded-[5px] border inline-flex items-center justify-center cursor-pointer transition ${
+                          resolvedProject.locked
+                            ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+                            : 'border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#6B6B66] dark:text-zinc-300 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
+                        }`}
                       >
                         {resolvedProject.locked ? (
-                          <>
-                            <Unlock className="w-3 h-3" />
-                            <span>Desbloquear</span>
-                          </>
+                          <Unlock className="w-3.5 h-3.5" />
                         ) : (
-                          <>
-                            <Lock className="w-3 h-3" />
-                            <span>Bloquear</span>
-                          </>
+                          <Lock className="w-3.5 h-3.5" />
                         )}
                       </button>
                     )}
@@ -1001,187 +1085,178 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                       <button
                         type="button"
                         data-testid="detail-project-delete-btn"
+                        title="Eliminar proyecto"
+                        aria-label="Eliminar proyecto"
                         onClick={() => onDeleteProject(resolvedProject.id)}
-                        className="px-2.5 py-1 rounded-[5px] border border-rose-200 dark:border-rose-800/80 bg-rose-50/70 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                        className="h-7 w-7 rounded-[5px] border border-rose-200 dark:border-rose-800/80 bg-rose-50/70 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 inline-flex items-center justify-center cursor-pointer transition"
                       >
-                        <Trash2 className="w-3 h-3" />
-                        <span>Eliminar proyecto</span>
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     )}
                   </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
-            {sectionsExpanded.properties && resolvedTask && (
-              <div
-                data-testid="project-detail-properties-body"
-                className="rounded-[8px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8]/60 dark:bg-zinc-900/40 p-3.5 space-y-3 text-xs"
-              >
-                <div>
-                  <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
-                    Nombre
-                  </label>
-                  <input
-                    type="text"
-                    data-testid="detail-task-name-input"
-                    value={resolvedTask.name}
+            {sectionsExpanded.properties && resolvedTask && (() => {
+              const activeTaskColorObj =
+                PROJECT_COLORS.find((opt) => opt.value === resolvedTask.color) ||
+                PROJECT_COLORS[0];
+              return (
+                <div
+                  data-testid="project-detail-properties-body"
+                  className="rounded-[8px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8]/60 dark:bg-zinc-900/40 p-2.5 flex flex-wrap items-center gap-1.5 text-xs"
+                >
+                  {/* Color swatch popover */}
+                  <div ref={colorPopoverRef} className="relative">
+                    <button
+                      type="button"
+                      data-testid="detail-color-picker-btn"
+                      title={`Color: ${resolvedTask.color || activeTaskColorObj.value}`}
+                      aria-label="Cambiar color de la tarea"
+                      aria-expanded={colorMenuOpen}
+                      onClick={() => setColorMenuOpen((v) => !v)}
+                      className="h-7 px-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 inline-flex items-center gap-1 cursor-pointer transition"
+                    >
+                      <span className={`w-3.5 h-3.5 rounded-full ${activeTaskColorObj.bg}`} />
+                      <ChevronDown className="w-3 h-3 text-[#6B6B66] dark:text-zinc-400" />
+                    </button>
+                    {colorMenuOpen && (
+                      <div
+                        data-testid="detail-color-picker-popover"
+                        className="absolute left-0 top-full mt-1.5 z-50 p-2 rounded-[8px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg grid grid-cols-5 gap-1.5 w-[144px]"
+                      >
+                        {PROJECT_COLORS.map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => {
+                              onUpdateItems(
+                                items.map((it) =>
+                                  it.id === resolvedTask.id ? { ...it, color: opt.value } : it
+                                )
+                              );
+                              setColorMenuOpen(false);
+                            }}
+                            className={`w-5 h-5 rounded-full ${opt.bg} cursor-pointer transition ${
+                              resolvedTask.color === opt.value
+                                ? 'ring-2 ring-offset-1 ring-[#0C0C09] dark:ring-white dark:ring-offset-zinc-900 scale-110'
+                                : 'hover:scale-110 opacity-85 hover:opacity-100'
+                            }`}
+                            title={opt.value}
+                            aria-label={`Color ${opt.value}`}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Tipo */}
+                  <select
+                    aria-label="Tipo"
+                    title="Tipo"
+                    value={resolvedTask.type}
                     onChange={(e) =>
                       onUpdateItems(
                         items.map((it) =>
-                          it.id === resolvedTask.id ? { ...it, name: e.target.value } : it
+                          it.id === resolvedTask.id
+                            ? { ...it, type: e.target.value as TaskType }
+                            : it
                         )
                       )
                     }
-                    className="w-full px-2.5 py-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-semibold outline-none focus:border-indigo-400"
+                    className="h-7 px-2 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[11px] cursor-pointer outline-none focus:border-indigo-400"
+                  >
+                    <option value="task">Tarea</option>
+                    <option value="milestone">Hito</option>
+                  </select>
+
+                  {/* Plataforma */}
+                  <select
+                    aria-label="Plataforma"
+                    title="Plataforma"
+                    value={resolvedTask.platform || ''}
+                    onChange={(e) =>
+                      onUpdateItems(
+                        items.map((it) =>
+                          it.id === resolvedTask.id
+                            ? {
+                                ...it,
+                                platform: (e.target.value || undefined) as
+                                  | ProjectPlatform
+                                  | undefined,
+                              }
+                            : it
+                        )
+                      )
+                    }
+                    className="h-7 px-2 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[11px] cursor-pointer outline-none focus:border-indigo-400"
+                  >
+                    <option value="">Sin plat.</option>
+                    <option value="iOS">iOS</option>
+                    <option value="Android">Android</option>
+                    <option value="iOS/Android">iOS/Android</option>
+                  </select>
+
+                  {/* Nivel alerta */}
+                  <select
+                    aria-label="Nivel de alerta"
+                    title="Nivel de alerta"
+                    value={resolvedTask.alertLevel ?? 0}
+                    onChange={(e) =>
+                      onUpdateItems(
+                        items.map((it) =>
+                          it.id === resolvedTask.id
+                            ? { ...it, alertLevel: Number(e.target.value) as ProjectAlertLevel }
+                            : it
+                        )
+                      )
+                    }
+                    className="h-7 px-2 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[11px] cursor-pointer outline-none focus:border-indigo-400"
+                  >
+                    <option value={0}>0 · Normal</option>
+                    <option value={1}>1 · Baja</option>
+                    <option value={2}>2 · Media</option>
+                    <option value={3}>3 · Alta</option>
+                  </select>
+
+                  {/* Fechas & Progreso */}
+                  <input
+                    type="date"
+                    aria-label="Fecha de inicio"
+                    title="Inicio"
+                    value={resolvedTask.startDate}
+                    onChange={(e) =>
+                      onUpdateItems(
+                        items.map((it) =>
+                          it.id === resolvedTask.id ? { ...it, startDate: e.target.value } : it
+                        )
+                      )
+                    }
+                    className="h-7 px-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[11px] font-mono outline-none focus:border-indigo-400"
                   />
-                </div>
-
-                <div>
-                  <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
-                    Color
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {PROJECT_COLORS.map((opt) => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() =>
-                          onUpdateItems(
-                            items.map((it) =>
-                              it.id === resolvedTask.id ? { ...it, color: opt.value } : it
-                            )
-                          )
-                        }
-                        className={`w-5 h-5 rounded-full ${opt.bg} cursor-pointer transition ${
-                          resolvedTask.color === opt.value
-                            ? 'ring-2 ring-offset-2 ring-[#0C0C09] dark:ring-white dark:ring-offset-zinc-900 scale-110'
-                            : 'hover:scale-105 opacity-85 hover:opacity-100'
-                        }`}
-                        title={opt.value}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  <div>
-                    <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
-                      Tipo
-                    </label>
-                    <select
-                      value={resolvedTask.type}
-                      onChange={(e) =>
-                        onUpdateItems(
-                          items.map((it) =>
-                            it.id === resolvedTask.id
-                              ? { ...it, type: e.target.value as TaskType }
-                              : it
-                          )
+                  <span className="text-[10px] text-[#8E8E89]">→</span>
+                  <input
+                    type="date"
+                    aria-label="Fecha de fin"
+                    title="Fin"
+                    value={resolvedTask.endDate}
+                    onChange={(e) =>
+                      onUpdateItems(
+                        items.map((it) =>
+                          it.id === resolvedTask.id ? { ...it, endDate: e.target.value } : it
                         )
-                      }
-                      className="w-full px-2 py-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs cursor-pointer"
-                    >
-                      <option value="task">Tarea</option>
-                      <option value="milestone">Hito</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
-                      Plataforma
-                    </label>
-                    <select
-                      value={resolvedTask.platform || ''}
-                      onChange={(e) =>
-                        onUpdateItems(
-                          items.map((it) =>
-                            it.id === resolvedTask.id
-                              ? {
-                                  ...it,
-                                  platform: (e.target.value || undefined) as
-                                    | ProjectPlatform
-                                    | undefined,
-                                }
-                              : it
-                          )
-                        )
-                      }
-                      className="w-full px-2 py-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs cursor-pointer"
-                    >
-                      <option value="">Sin definir</option>
-                      <option value="iOS">iOS</option>
-                      <option value="Android">Android</option>
-                      <option value="iOS/Android">iOS/Android</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
-                      Nivel alerta
-                    </label>
-                    <select
-                      value={resolvedTask.alertLevel ?? 0}
-                      onChange={(e) =>
-                        onUpdateItems(
-                          items.map((it) =>
-                            it.id === resolvedTask.id
-                              ? { ...it, alertLevel: Number(e.target.value) as ProjectAlertLevel }
-                              : it
-                          )
-                        )
-                      }
-                      className="w-full px-2 py-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs cursor-pointer"
-                    >
-                      <option value={0}>0 — Normal</option>
-                      <option value={1}>1 — Baja</option>
-                      <option value={2}>2 — Media</option>
-                      <option value={3}>3 — Alta</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  <div>
-                    <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
-                      Inicio
-                    </label>
-                    <input
-                      type="date"
-                      value={resolvedTask.startDate}
-                      onChange={(e) =>
-                        onUpdateItems(
-                          items.map((it) =>
-                            it.id === resolvedTask.id ? { ...it, startDate: e.target.value } : it
-                          )
-                        )
-                      }
-                      className="w-full px-2 py-1 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
-                      Fin
-                    </label>
-                    <input
-                      type="date"
-                      value={resolvedTask.endDate}
-                      onChange={(e) =>
-                        onUpdateItems(
-                          items.map((it) =>
-                            it.id === resolvedTask.id ? { ...it, endDate: e.target.value } : it
-                          )
-                        )
-                      }
-                      className="w-full px-2 py-1 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
-                      Progreso (%)
-                    </label>
+                      )
+                    }
+                    className="h-7 px-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[11px] font-mono outline-none focus:border-indigo-400"
+                  />
+                  <div className="inline-flex items-center h-7 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-1.5">
                     <input
                       type="number"
                       min={0}
                       max={100}
+                      aria-label="Progreso"
+                      title="Progreso (%)"
                       value={resolvedTask.progress || 0}
                       onChange={(e) => {
                         const val = Math.max(0, Math.min(100, Number(e.target.value) || 0));
@@ -1191,26 +1266,26 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                           )
                         );
                       }}
-                      className="w-full px-2 py-1 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-mono"
+                      className="w-9 bg-transparent text-[11px] font-mono text-right outline-none"
                     />
+                    <span className="text-[10px] font-mono text-[#8E8E89] ml-0.5">%</span>
                   </div>
-                </div>
 
-                {onDeleteTask && (
-                  <div className="flex justify-end pt-1">
+                  {onDeleteTask && (
                     <button
                       type="button"
                       data-testid="detail-task-delete-btn"
+                      title="Eliminar"
+                      aria-label="Eliminar"
                       onClick={() => onDeleteTask(resolvedTask.id)}
-                      className="px-2.5 py-1 rounded-[5px] border border-rose-200 dark:border-rose-800/80 bg-rose-50/70 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                      className="ml-auto h-7 w-7 rounded-[5px] border border-rose-200 dark:border-rose-800/80 bg-rose-50/70 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 inline-flex items-center justify-center cursor-pointer transition"
                     >
-                      <Trash2 className="w-3 h-3" />
-                      <span>Eliminar</span>
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
-                  </div>
-                )}
-              </div>
-            )}
+                  )}
+                </div>
+              );
+            })()}
 
             {sectionsExpanded.properties && resolvedRelease && !resolvedProject && !resolvedTask && (
               <div

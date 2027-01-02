@@ -10,10 +10,21 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.84.4',
+    date: '02 Ene 2027 · 12:25',
+    title: 'Compacta barra de Propiedades en Detalle con título editable y selector de color',
+    isLatest: true,
+    features: [
+      'Convierte el título principal de proyectos y tareas en edición inline estilo Notion y elimina los campos de nombre redundantes dentro de Propiedades',
+      'Sustituye los 13 círculos sueltos de color por un selector de color en popover compacto',
+      'Agrupa plataforma, release, alerta, estado actualizado y acciones (bloquear/eliminar) en una única barra horizontal densa',
+      'Evita que pulsar Escape al cancelar la edición del título o cerrar el popover de color deseleccione el elemento',
+    ],
+  },
+  {
     version: '1.84.3',
     date: '02 Ene 2027 · 12:20',
     title: 'Agrupa etiquetas manuales junto a los chips superiores en Detalle',
-    isLatest: true,
     features: [
       'Mueve la creación y eliminación de etiquetas manuales (+ tag inline con datalist y × en cada chip manual) a la barra superior de etiquetas en ProjectDetailView.tsx y elimina el bloque duplicado dentro de Propiedades',
     ],
