@@ -838,10 +838,10 @@ export function extractTicketCode(name?: string): string | undefined {
   return `${match[1]}-${match[2]}`;
 }
 
-export const TEMP_TICKET_CODE_REGEX = /^TEMP-[A-Z0-9]{6}$/i;
-const TEMP_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const TEMP_TICKET_CODE_REGEX = /^TEMP-\d{6}$/i;
+const LEGACY_TEMP_TICKET_CODE_REGEX = /^TEMP-[A-Z0-9]{6}$/i;
 
-/** Returns true if code matches the temporary ticket format TEMP-XXXXXX. */
+/** Returns true if code matches the numeric temporary ticket format TEMP-###### (6 digits). */
 export function isTempTicketCode(code?: string | null): boolean {
   if (!code) return false;
   return TEMP_TICKET_CODE_REGEX.test(String(code).trim());
@@ -857,7 +857,7 @@ export function extractDefinitiveTicketCode(name?: string | null): string | unde
 }
 
 /**
- * Generates a unique temporary ticket code of the form TEMP-XXXXXX (6 chars, avoiding ambiguous O/0/I/1).
+ * Generates a unique numeric temporary ticket code of the form TEMP-###### (6 digits, 0-9 only).
  */
 export function generateTempTicketCode(existingCodes?: Iterable<string>): string {
   const used = new Set<string>();
@@ -866,20 +866,23 @@ export function generateTempTicketCode(existingCodes?: Iterable<string>): string
       if (c) used.add(String(c).trim().toUpperCase());
     }
   }
-  for (let attempt = 0; attempt < 200; attempt++) {
+  for (let attempt = 0; attempt < 500; attempt++) {
     let suffix = '';
     for (let i = 0; i < 6; i++) {
-      const idx = Math.floor(Math.random() * TEMP_CODE_ALPHABET.length);
-      suffix += TEMP_CODE_ALPHABET[idx];
+      suffix += String(Math.floor(Math.random() * 10));
     }
     const candidate = `TEMP-${suffix}`;
     if (!used.has(candidate)) {
       return candidate;
     }
   }
-  // Extremely unlikely fallback using timestamp base36
-  const fallback = Date.now().toString(36).toUpperCase().slice(-6).padStart(6, 'X');
-  return `TEMP-${fallback}`;
+  // Extremely unlikely fallback using numeric timestamp digits
+  let numeric = Number(String(Date.now()).slice(-6));
+  for (let i = 0; i < 1000; i++) {
+    const candidate = `TEMP-${String((numeric + i) % 1000000).padStart(6, '0')}`;
+    if (!used.has(candidate)) return candidate;
+  }
+  return `TEMP-${String(numeric).padStart(6, '0')}`;
 }
 
 /** Collects all existing TEMP-XXXXXX codes currently assigned across projects and items. */
@@ -949,7 +952,15 @@ export function syncEntityTempCode<T extends { name: string; tempCode?: string }
   }
   const generated = generateTempTicketCode(existingCodes);
   existingCodes?.add(generated);
-  return { entity: { ...entity, tempCode: generated }, changed: true };
+  const oldLegacyTemp =
+    entity.tempCode && LEGACY_TEMP_TICKET_CODE_REGEX.test(String(entity.tempCode).trim())
+      ? String(entity.tempCode).trim().toUpperCase()
+      : undefined;
+  return {
+    entity: { ...entity, tempCode: generated },
+    ...(oldLegacyTemp ? { replacedTempCode: oldLegacyTemp, newDefinitiveCode: generated } : {}),
+    changed: true,
+  };
 }
 
 export interface TempCodeReplacement {

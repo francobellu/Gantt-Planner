@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.83.5',
+    date: '02 Ene 2027 · 11:27',
+    title: 'Códigos temporales solo numéricos (TEMP-######) y migración automática',
+    isLatest: true,
+    features: [
+      'Cambia TEMP_TICKET_CODE_REGEX y generateTempTicketCode en ganttEngine.ts para usar exclusivamente 6 dígitos (0-9, sin letras)',
+      'Migra automáticamente los códigos temporales antiguos con letras (como TEMP-HPVBTZ) a códigos numéricos únicos registrando el reemplazo',
+      'Actualiza el test unitario en tests/ganttEngine.test.mjs',
+    ],
+  },
+  {
     version: '1.83.4',
     date: '02 Ene 2027 · 11:24',
     title: 'Notas libres por etiqueta a ancho completo en Detalle de proyecto',
-    isLatest: true,
     features: [
       'Cambia el contenedor de detail-tagged-note en ProjectDetailView de grid de 2 columnas a columna única (space-y-2) con tarjetas w-full igual que el resto de notas',
     ],
