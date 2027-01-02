@@ -152,6 +152,8 @@ interface RightSidePanelProps {
   currentHistoryIndex?: number;
   onRestoreHistorySnapshot?: (entry: PlanHistoryEntry, index: number) => void;
   linkedNoteBridge?: LinkedNoteBridge;
+  /** Hides the duplicated Seguimiento editor in the Inspector when Detalle (ProjectDetailView) is already open */
+  hideDuplicateSeguimientoEditor?: boolean;
   developers?: Developer[];
   onCreateDeveloper?: (input: { name: string; role?: string; team?: string; email?: string }) => Developer | null;
 }
@@ -234,6 +236,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
   currentHistoryIndex,
   onRestoreHistorySnapshot,
   linkedNoteBridge,
+  hideDuplicateSeguimientoEditor = false,
   developers = [],
   onCreateDeveloper,
 }) => {
@@ -2311,7 +2314,8 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                   </div>
                 </div>
 
-                {/* Status Comments / Seguimiento */}
+                {/* Status Comments / Seguimiento (hidden when Detalle already displays it full-width) */}
+                {!hideDuplicateSeguimientoEditor && (
                 <div
                   data-testid={`sidebar-task-comments-${selectedTask.id}`}
                   className="pt-2 border-t border-[#E2E2DC] dark:border-zinc-800 space-y-1.5"
@@ -2369,6 +2373,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                     />
                   )}
                 </div>
+                )}
 
                 <label className="flex items-center gap-1.5 text-[11px] text-[#6B6B66] dark:text-zinc-400 cursor-pointer">
                   <input
@@ -2949,7 +2954,8 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                   </div>
                 </div>
 
-                {/* Project Status Comments / Seguimiento */}
+                {/* Project Status Comments / Seguimiento (hidden when Detalle already displays it full-width) */}
+                {!hideDuplicateSeguimientoEditor && (
                 <div
                   data-testid={`sidebar-project-comments-${selectedProject.id}`}
                   className="pt-2 border-t border-[#E2E2DC] dark:border-zinc-800 space-y-1.5"
@@ -3012,6 +3018,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                     />
                   )}
                 </div>
+                )}
 
                 {/* Project Tasks & Milestones List */}
                 <div

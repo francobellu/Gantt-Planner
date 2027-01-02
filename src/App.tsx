@@ -6616,6 +6616,7 @@ export function App({
             onUpdateRelease={handleUpdateRelease}
             onDeleteProject={handleDeleteProject}
             linkedNoteBridge={linkedNoteBridge}
+            hideDuplicateSeguimientoEditor={currentView === 'gantt' && viewFormat === 'notes'}
             onToggleProjectLock={(proj) => {
               if (proj.locked) {
                 setAppLockedAlert({

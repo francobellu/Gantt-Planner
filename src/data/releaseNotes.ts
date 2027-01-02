@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.83.10',
+    date: '02 Ene 2027 · 11:51',
+    title: 'Evita duplicar el editor Seguimiento en el Inspector cuando Detalle está abierto',
+    isLatest: true,
+    features: [
+      'Añade prop hideDuplicateSeguimientoEditor a RightSidePanel.tsx para ocultar el editor de Seguimiento (en proyectos y tareas) cuando la vista activa es Detalle (ProjectDetailView), manteniéndolo intacto en Gantt y Tabla',
+    ],
+  },
+  {
     version: '1.83.9',
     date: '02 Ene 2027 · 11:47',
     title: 'Etiquetas autodetectadas e inline sincronizadas en el Inspector',
-    isLatest: true,
     features: [
       'Añade extracción y chips de etiquetas derivadas (nota de Seguimiento + descripción/notas) en RightSidePanel.tsx para proyectos y tareas, logrando paridad exacta con ProjectDetailView',
     ],
