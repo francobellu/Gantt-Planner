@@ -4517,7 +4517,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.82.2', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.83.0', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5332,7 +5332,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.82.2', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.83.0', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5506,7 +5506,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.82.2', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.83.0', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6030,8 +6030,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.82.2
-  assert.equal(pkg.version, '1.82.2', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.83.0
+  assert.equal(pkg.version, '1.83.0', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6121,7 +6121,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.82.2', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.83.0', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6185,7 +6185,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.82.2') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.82.2');
+    assert.ok(settingsHtml.includes('v1.83.0') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.83.0');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6321,14 +6321,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.82.2');
+    assert.strictEqual(mod.APP_VERSION, '1.83.0');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.82.2', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.83.0', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.82.2 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.83.0 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -8073,7 +8073,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.82.2', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.83.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8274,7 +8274,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.82.2', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.83.0', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8355,8 +8355,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.82.2 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.82.2 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.83.0 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.83.0 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8367,7 +8367,7 @@ test('Test 75: v1.82.2 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.82.2', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.83.0', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8429,9 +8429,9 @@ test('Test 75: v1.82.2 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.82.2', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.82.2', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.82.2 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.83.0', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.83.0', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.83.0 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8628,7 +8628,7 @@ test('Test 75: v1.82.2 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.82.2 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.83.0 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -24675,6 +24675,72 @@ test('JSON backup export, import preview, and merge roundtrip preserve developer
     });
     assert.equal(legacyStaged.incomingDevelopers.length, 1);
     assert.equal(legacyStaged.incomingDevelopers[0].name, 'Lucía Martín');
+  } finally {
+    await fs.unlink(tmpBundle).catch(() => {});
+  }
+});
+
+test('tagEngine Option 1 bare-word auto-detection skips <3 chars, boolean ops, and generic system tags while # unlocks all', async () => {
+  const fs = await import('node:fs/promises');
+  const esbuild = await import('esbuild');
+  const { pathToFileURL } = await import('node:url');
+
+  const tmpBundle = path.resolve(process.cwd(), '.tmp_tag_bare_word_test.mjs');
+  try {
+    await esbuild.build({
+      entryPoints: [path.resolve(process.cwd(), 'src/utils/tagEngine.ts')],
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      outfile: tmpBundle,
+      packages: 'external',
+    });
+    const mod = await import(`${pathToFileURL(tmpBundle).href}?t=${Date.now()}`);
+
+    const catalog = [
+      { tag: 'proyecto', isSystem: true, usageCount: 20 },
+      { tag: 'tarea', isSystem: true, usageCount: 15 },
+      { tag: 'release', isSystem: true, usageCount: 5 },
+      { tag: 'german', isSystem: true, isDeveloperTag: true, usageCount: 3 },
+      { tag: 'pagos', origins: ['structured'], usageCount: 4 },
+      { tag: 'testTagX', origins: ['inline'], usageCount: 2 },
+    ];
+
+    // 1. Bare word < 3 chars returns null
+    assert.equal(mod.extractTrailingTagToken('pa', 3), null);
+    assert.equal(mod.extractTrailingTagToken('revisar pa', 3), null);
+
+    // 2. Trailing space cancels auto-detection (plain word)
+    assert.equal(mod.extractTrailingTagToken('pagos ', 3), null);
+
+    // 3. Boolean operators never trigger bare-word auto-detection
+    assert.equal(mod.extractTrailingTagToken('AND', 3), null);
+    assert.equal(mod.extractTrailingTagToken('test NOT', 3), null);
+
+    // 4. Bare word >= 3 chars skips generic system tags (#proyecto, #tarea, #release)
+    const proBare = mod.extractTrailingTagToken('pro', 3);
+    assert.deepEqual(proBare, { hasHash: false, query: 'pro', rawLength: 3 });
+    assert.deepEqual(mod.filterTagSuggestionsForToken(catalog, proBare), []);
+
+    // 5. With `#`, generic system tags are included immediately (even with 0 chars)
+    const proHash = mod.extractTrailingTagToken('#pro', 3);
+    assert.deepEqual(proHash, { hasHash: true, query: 'pro', rawLength: 4 });
+    assert.deepEqual(
+      mod.filterTagSuggestionsForToken(catalog, proHash).map((t) => t.tag),
+      ['proyecto']
+    );
+
+    // 6. Bare word >= 3 chars suggests custom tags AND developer system tags
+    const pagBare = mod.extractTrailingTagToken('revisar pag', 3);
+    assert.deepEqual(
+      mod.filterTagSuggestionsForToken(catalog, pagBare).map((t) => t.tag),
+      ['pagos']
+    );
+    const gerBare = mod.extractTrailingTagToken('ger', 3);
+    assert.deepEqual(
+      mod.filterTagSuggestionsForToken(catalog, gerBare).map((t) => t.tag),
+      ['german']
+    );
   } finally {
     await fs.unlink(tmpBundle).catch(() => {});
   }

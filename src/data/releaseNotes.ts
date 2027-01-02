@@ -10,10 +10,21 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.83.0',
+    date: '02 Ene 2027 · 02:50',
+    title: 'Autodetección de etiquetas sin # en buscador y notas',
+    isLatest: true,
+    features: [
+      'Añade helpers compartidos extractTrailingTagToken y filterTagSuggestionsForToken en tagEngine (opción 1: ≥3 letras sin #, excluyendo #proyecto/#tarea/#release y operadores AND/OR/NOT',
+      'con # siguen todas)',
+      'Integra autodetección sin # en SearchFilterBar (Planificación, Notas y Buscar) aceptando con Tab, clic o ↓+Enter, mientras Enter directo, Espacio o Esc conservan el texto normal y se resetea al borrar',
+      'Integra el mismo desplegable en NotionLiteEditor (Notas libres, Seguimiento y ProjectDetailView) insertando #etiqueta al aceptar',
+    ],
+  },
+  {
     version: '1.82.2',
     date: '02 Ene 2027 · 02:19',
     title: 'Tags autodetectados integrados en detalle de elemento y búsquedas',
-    isLatest: true,
     features: [
       'Extrae todos los chips autodetectados (release, qg, date, hashtag) en tagEngine.ts y los incluye en el catálogo unificado, getEffectiveNoteTags y getUnifiedEntityTags',
       'Muestra la tira unificada de tags (sistema, desarrolladores, estructurados y autodetectados con color e icono por tipo) en ProjectDetailView (Planificación y Buscar)',

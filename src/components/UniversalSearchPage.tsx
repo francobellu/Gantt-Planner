@@ -1366,6 +1366,7 @@ export const UniversalSearchPage: React.FC<UniversalSearchPageProps> = ({
                   activeSearchMatchIdx={noteActiveMatchIdx}
                   searchScrollSeq={noteScrollSeq}
                   onSearchMatchCountChange={setNoteRenderedMatchCount}
+                  tagSuggestions={availableTagCatalog}
                 />
               </div>
             </div>

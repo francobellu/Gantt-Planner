@@ -567,3 +567,91 @@ export function matchesTagFilters(
   }
   return required.every((req) => entitySet.has(req));
 }
+
+/** Generic system tags excluded from bare-word (no-#) auto-detection so normal prose stays clean. */
+export const GENERIC_SYSTEM_TAG_KEYS = new Set<string>(['proyecto', 'tarea', 'release']);
+
+/** Boolean search operators excluded from bare-word auto-detection. */
+const BOOLEAN_OPERATOR_KEYS = new Set<string>(['and', 'or', 'not']);
+
+export interface TrailingTagToken {
+  hasHash: boolean;
+  query: string;
+  /** Length of the matched token including leading `#` when present */
+  rawLength: number;
+}
+
+/**
+ * Extracts the trailing tag token immediately before the caret:
+ * - `#...` (0+ chars, always triggers)
+ * - bare word (`>= minBareWordLength` chars, defaults to 3)
+ * Returns null after whitespace/punctuation or for boolean operators (AND/OR/NOT).
+ */
+export function extractTrailingTagToken(
+  textBefore: string,
+  minBareWordLength = 3
+): TrailingTagToken | null {
+  if (!textBefore) return null;
+  const hashMatch = textBefore.match(/(?:^|[\s([{"'«,:;])#([A-Za-zÀ-ÿ0-9_-]*)$/);
+  if (hashMatch) {
+    const query = hashMatch[1] || '';
+    return {
+      hasHash: true,
+      query,
+      rawLength: query.length + 1,
+    };
+  }
+  const bareMatch = textBefore.match(/(?:^|[\s([{"'«,:;])([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9_-]*)$/);
+  if (bareMatch) {
+    const query = bareMatch[1] || '';
+    if (query.length < minBareWordLength) return null;
+    if (BOOLEAN_OPERATOR_KEYS.has(query.toLowerCase())) return null;
+    return {
+      hasHash: false,
+      query,
+      rawLength: query.length,
+    };
+  }
+  return null;
+}
+
+export interface TagSuggestionLike {
+  tag: string;
+  isSystem?: boolean;
+  isDeveloperTag?: boolean;
+  origins?: TagOrigin[];
+  usageCount?: number;
+}
+
+/**
+ * Filters & ranks tag suggestions for a trailing token (Option 1):
+ * - With `#`: matches all tags (including generic system tags).
+ * - Without `#`: requires >= 3 chars and skips generic system tags (#proyecto, #tarea, #release).
+ */
+export function filterTagSuggestionsForToken<T extends TagSuggestionLike>(
+  suggestions: readonly T[],
+  token: TrailingTagToken | null,
+  excludeKeys?: ReadonlySet<string>,
+  limit = 8
+): T[] {
+  if (!token) return [];
+  const partial = token.query.toLowerCase();
+  const list = suggestions.filter((item) => {
+    const lower = item.tag.trim().replace(/^#+/, '').toLowerCase();
+    if (!lower) return false;
+    if (excludeKeys?.has(lower)) return false;
+    if (!token.hasHash && GENERIC_SYSTEM_TAG_KEYS.has(lower)) return false;
+    if (!partial) return true;
+    return lower.includes(partial);
+  });
+  list.sort((a, b) => {
+    const aStarts = partial && a.tag.toLowerCase().startsWith(partial) ? 1 : 0;
+    const bStarts = partial && b.tag.toLowerCase().startsWith(partial) ? 1 : 0;
+    if (aStarts !== bStarts) return bStarts - aStarts;
+    const aCount = a.usageCount ?? 0;
+    const bCount = b.usageCount ?? 0;
+    if (bCount !== aCount) return bCount - aCount;
+    return a.tag.localeCompare(b.tag, 'es');
+  });
+  return list.slice(0, limit);
+}

@@ -20,7 +20,11 @@ import { AndroidIcon, AppleIosIcon } from './PlatformIcons';
 import { SAVED_FILTERS_STORAGE_KEY, useSavedFilters } from '../hooks/useSavedFilters';
 import { BooleanSearchInput } from './BooleanSearchInput';
 import type { ParsedBooleanQuery } from '../utils/universalSearchEngine';
-import type { TagOrigin } from '../utils/tagEngine';
+import {
+  type TagOrigin,
+  extractTrailingTagToken,
+  filterTagSuggestionsForToken,
+} from '../utils/tagEngine';
 
 export interface SearchTagSuggestion {
   tag: string;
@@ -307,10 +311,15 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
     return tags.map((t) => ({ tag: t }));
   }, [tagSuggestions, tags]);
 
-  const activeHashtagMatch = useMemo(() => {
+  const activeTagToken = useMemo(() => {
     if (tagMenuDismissedQuery === searchQuery) return null;
-    const match = searchQuery.match(/(?:^|\s)#([A-Za-zÀ-ÿ0-9_-]*)$/);
-    return match ? match[1] : null;
+    return extractTrailingTagToken(searchQuery, 3);
+  }, [searchQuery, tagMenuDismissedQuery]);
+
+  useEffect(() => {
+    if (tagMenuDismissedQuery !== null && searchQuery !== tagMenuDismissedQuery) {
+      setTagMenuDismissedQuery(null);
+    }
   }, [searchQuery, tagMenuDismissedQuery]);
 
   const selectedTagSet = useMemo(
@@ -324,32 +333,19 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
     [selectedTags, selectedTag]
   );
 
-  const filteredTagSuggestions = useMemo(() => {
-    if (activeHashtagMatch === null) return [];
-    const partial = activeHashtagMatch.toLowerCase();
-    const list = normalizedTagSuggestions.filter((item) => {
-      const lower = item.tag.toLowerCase();
-      if (selectedTagSet.has(lower)) return false;
-      if (!partial) return true;
-      return lower.includes(partial);
-    });
-    list.sort((a, b) => {
-      const aStarts = partial && a.tag.toLowerCase().startsWith(partial) ? 1 : 0;
-      const bStarts = partial && b.tag.toLowerCase().startsWith(partial) ? 1 : 0;
-      if (aStarts !== bStarts) return bStarts - aStarts;
-      const aCount = a.usageCount ?? 0;
-      const bCount = b.usageCount ?? 0;
-      if (bCount !== aCount) return bCount - aCount;
-      return a.tag.localeCompare(b.tag, 'es');
-    });
-    return list.slice(0, 8);
-  }, [activeHashtagMatch, normalizedTagSuggestions, selectedTagSet]);
+  const filteredTagSuggestions = useMemo(
+    () => filterTagSuggestionsForToken(normalizedTagSuggestions, activeTagToken, selectedTagSet, 8),
+    [normalizedTagSuggestions, activeTagToken, selectedTagSet]
+  );
 
   const tagMenuOpen = filteredTagSuggestions.length > 0;
+  const tagHasHash = Boolean(activeTagToken?.hasHash);
 
   useEffect(() => {
-    setTagActiveIdx(0);
-  }, [activeHashtagMatch, filteredTagSuggestions.length]);
+    // With `#`, pre-select first item so Enter accepts immediately;
+    // without `#`, keep -1 so plain Enter runs normal search unless user hits Tab or ArrowDown.
+    setTagActiveIdx(tagHasHash ? 0 : -1);
+  }, [activeTagToken?.query, tagHasHash, filteredTagSuggestions.length]);
 
   useEffect(() => {
     if (!tagMenuOpen) {
@@ -392,18 +388,21 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
   const applyTagChipSuggestion = (tag: string) => {
     const clean = tag.trim().replace(/^#+/, '');
     if (!clean) return;
+    const tokenRe = activeTagToken?.hasHash
+      ? /(^|[\s([{"'«,:;])#[A-Za-zÀ-ÿ0-9_-]*$/
+      : /(^|[\s([{"'«,:;])[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9_-]*$/;
     // If the user is writing a boolean expression (e.g. `#a OR #b`), complete the hashtag in-place
     // instead of ripping half the boolean expression out into a separate chip.
     const hasBooleanExpr = /\b(OR|AND|NOT)\b|[()]/i.test(searchQuery);
     if (hasBooleanExpr) {
-      const next = searchQuery.replace(/(^|\s)#[A-Za-zÀ-ÿ0-9_-]*$/, `$1#${clean}`);
+      const next = searchQuery.replace(tokenRe, `$1#${clean}`);
       onChangeSearchQuery(next);
       setTagMenuDismissedQuery(next);
       inputRef?.current?.focus();
       return;
     }
     const strippedQuery = searchQuery
-      .replace(/(^|\s)#[A-Za-zÀ-ÿ0-9_-]*$/, '$1')
+      .replace(tokenRe, '$1')
       .replace(/\s{2,}/g, ' ')
       .trim();
     if (onChangeSelectedTags) {
@@ -416,7 +415,7 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
       onChangeSelectedTag(clean);
       onChangeSearchQuery(strippedQuery);
     } else {
-      const next = searchQuery.replace(/(^|\s)#[A-Za-zÀ-ÿ0-9_-]*$/, `$1#${clean} `);
+      const next = searchQuery.replace(tokenRe, `$1#${clean} `);
       onChangeSearchQuery(next);
     }
     setTagMenuDismissedQuery(null);
@@ -724,17 +723,33 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
             if (tagMenuOpen) {
               if (e.key === 'ArrowDown') {
                 e.preventDefault();
-                setTagActiveIdx((idx) => (idx + 1) % filteredTagSuggestions.length);
+                setTagActiveIdx((idx) =>
+                  idx < 0 ? 0 : (idx + 1) % filteredTagSuggestions.length
+                );
                 return;
               }
               if (e.key === 'ArrowUp') {
                 e.preventDefault();
-                setTagActiveIdx((idx) => (idx - 1 + filteredTagSuggestions.length) % filteredTagSuggestions.length);
+                setTagActiveIdx((idx) =>
+                  idx < 0
+                    ? filteredTagSuggestions.length - 1
+                    : (idx - 1 + filteredTagSuggestions.length) % filteredTagSuggestions.length
+                );
                 return;
               }
-              if (e.key === 'Tab' || e.key === 'Enter') {
+              if (e.key === 'Tab') {
                 e.preventDefault();
-                const chosen = filteredTagSuggestions[tagActiveIdx] || filteredTagSuggestions[0];
+                const chosen =
+                  filteredTagSuggestions[tagActiveIdx >= 0 ? tagActiveIdx : 0] ||
+                  filteredTagSuggestions[0];
+                if (chosen) applyTagChipSuggestion(chosen.tag);
+                return;
+              }
+              if (e.key === 'Enter' && (tagHasHash || tagActiveIdx >= 0)) {
+                e.preventDefault();
+                const chosen =
+                  filteredTagSuggestions[tagActiveIdx >= 0 ? tagActiveIdx : 0] ||
+                  filteredTagSuggestions[0];
                 if (chosen) applyTagChipSuggestion(chosen.tag);
                 return;
               }
@@ -742,6 +757,9 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
                 e.preventDefault();
                 setTagMenuDismissedQuery(searchQuery);
                 return;
+              }
+              if (e.key === ' ') {
+                setTagMenuDismissedQuery(searchQuery);
               }
             }
             if (e.key === 'Enter') setPanelOpen(false);
@@ -1536,8 +1554,10 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
             onMouseDown={(e) => e.preventDefault()}
           >
             <div className="px-2.5 py-1 text-[10px] font-medium text-[#8A8A84] dark:text-zinc-400 flex items-center justify-between border-b border-[#EFEFEB] dark:border-zinc-800">
-              <span>Etiquetas</span>
-              <span className="font-mono text-[9px] opacity-80">↑↓ · Enter/Tab</span>
+              <span>{tagHasHash ? 'Etiquetas' : 'Etiqueta sugerida'}</span>
+              <span className="font-mono text-[9px] opacity-80">
+                {tagHasHash ? '↑↓ · Enter/Tab' : 'Tab · ↓+Enter · Esc'}
+              </span>
             </div>
             <div className="max-h-56 overflow-y-auto py-0.5">
               {filteredTagSuggestions.map((item, idx) => {

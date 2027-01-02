@@ -1982,6 +1982,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                 activeSearchMatchIdx={activeMatchIdx}
                 searchScrollSeq={searchScrollSeq}
                 onSearchMatchCountChange={setRenderedMatchCount}
+                tagSuggestions={tagsList.map((tag) => ({ tag }))}
                 compactHeight={Boolean(activeNote.linkedEntity && planHierarchy)}
               />
 

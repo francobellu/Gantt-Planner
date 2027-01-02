@@ -30,6 +30,7 @@ import {
 import { resolveElementUrl, resolveEntityTicketCode } from '../../utils/ganttEngine';
 import {
   type AutoDetectedTagItem,
+  collectUnifiedTagCatalog,
   extractAutoDetectedTagsFromHtml,
   extractAutoDetectedTagsFromText,
   getEffectiveNoteTags,
@@ -106,6 +107,17 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
   searchScrollSeq = 0,
 }) => {
   const noteLookup = useMemo(() => buildLinkedNoteLookupMap(notes), [notes]);
+  const tagCatalog = useMemo(
+    () =>
+      collectUnifiedTagCatalog({
+        releases,
+        projects,
+        items,
+        notes,
+        developers,
+      }),
+    [releases, projects, items, notes, developers]
+  );
   const [subtaskNotesExpanded, setSubtaskNotesExpanded] = useState<boolean>(false);
   const [activeMatchIdx, setActiveMatchIdx] = useState<number>(initialSearchMatchIdx);
   const [localScrollSeq, setLocalScrollSeq] = useState<number>(searchScrollSeq);
@@ -834,6 +846,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                 activeSearchMatchIdx={activeMatchIdx}
                 searchScrollSeq={localScrollSeq}
                 onSearchMatchCountChange={setRenderedMatchCount}
+                tagSuggestions={tagCatalog}
                 compactHeight
               />
             ) : (

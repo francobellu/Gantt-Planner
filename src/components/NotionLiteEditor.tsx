@@ -59,6 +59,11 @@ import {
 import type { SearchPositiveTerm } from '../utils/universalSearchEngine';
 import { normalizePastedClipboardHtml, noteHtmlToTeamsFriendlyHtml } from '../utils/notesEngine';
 import {
+  type TagSuggestionLike,
+  extractTrailingTagToken,
+  filterTagSuggestionsForToken,
+} from '../utils/tagEngine';
+import {
   BLOCK_CONVERT_OPTIONS,
   NotionColorPickerPanel,
   NotionColorSwatch,
@@ -86,11 +91,14 @@ export interface NotionLiteEditorProps {
   activeSearchMatchIdx?: number;
   searchScrollSeq?: number;
   onSearchMatchCountChange?: (count: number) => void;
+  /** Optional unified tag catalog for # and bare-word (≥3 chars, no generic system tags) autocomplete */
+  tagSuggestions?: TagSuggestionLike[];
 }
 
 interface InlineTriggerState {
-  kind: 'slash' | 'mention';
+  kind: 'slash' | 'mention' | 'tag';
   query: string;
+  hasHash?: boolean;
   from: number;
   to: number;
   top: number;
@@ -1081,6 +1089,7 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
   activeSearchMatchIdx = 0,
   searchScrollSeq = 0,
   onSearchMatchCountChange,
+  tagSuggestions = [],
 }) => {
   const canvasRef = useRef<HTMLDivElement>(null);
   const lastEmittedHtmlRef = useRef<string>(contentHtml);
@@ -1358,6 +1367,22 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     return list.slice(0, 14);
   }, [triggerState, mentionCandidates]);
 
+  const dismissedTagKeyRef = useRef<string | null>(null);
+
+  const filteredTagItems = useMemo(() => {
+    if (!triggerState || triggerState.kind !== 'tag' || tagSuggestions.length === 0) return [];
+    return filterTagSuggestionsForToken(
+      tagSuggestions,
+      {
+        hasHash: Boolean(triggerState.hasHash),
+        query: triggerState.query,
+        rawLength: triggerState.to - triggerState.from,
+      },
+      undefined,
+      8
+    );
+  }, [triggerState, tagSuggestions]);
+
   const pastePlainNextRef = useRef<number>(0);
 
   const keyboardNavRef = useRef<{
@@ -1365,16 +1390,20 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     triggerActiveIdx: number;
     filteredSlashItems: SlashCommandItem[];
     filteredMentionItems: FreeNoteMentionCandidate[];
+    filteredTagItems: TagSuggestionLike[];
     applySlashItem: (item: SlashCommandItem) => void;
     applyMentionItem: (candidate: FreeNoteMentionCandidate) => void;
+    applyTagItem: (tag: string) => void;
     dismissTrigger: () => void;
   }>({
     triggerState: null,
     triggerActiveIdx: 0,
     filteredSlashItems: [],
     filteredMentionItems: [],
+    filteredTagItems: [],
     applySlashItem: () => {},
     applyMentionItem: () => {},
+    applyTagItem: () => {},
     dismissTrigger: () => {},
   });
 
@@ -1439,37 +1468,84 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
       : null;
 
     const activeMatch = slashMatch || mentionMatch;
-    if (!activeMatch) {
-      setTriggerState(null);
+    if (activeMatch) {
+      dismissedTagKeyRef.current = null;
+      const marker = activeMatch[1];
+      const query = activeMatch[2] || '';
+      const triggerFrom = from - query.length - 1;
+      try {
+        const coords = ed.view.coordsAtPos(from);
+        const canvasRect = canvas.getBoundingClientRect();
+        const top = coords.bottom - canvasRect.top + 6;
+        const left = Math.max(16, Math.min(coords.left - canvasRect.left, Math.max(16, canvasRect.width - 300)));
+        setTriggerState((prev) => {
+          const nextKind: 'slash' | 'mention' = marker === '/' ? 'slash' : 'mention';
+          if (!prev || prev.kind !== nextKind || prev.query !== query) {
+            setTriggerActiveIdx(0);
+          }
+          return {
+            kind: nextKind,
+            query,
+            from: triggerFrom,
+            to: from,
+            top,
+            left,
+          };
+        });
+      } catch {
+        setTriggerState(null);
+      }
       return;
     }
 
-    const marker = activeMatch[1];
-    const query = activeMatch[2] || '';
-    const triggerFrom = from - query.length - 1;
-    try {
-      const coords = ed.view.coordsAtPos(from);
-      const canvasRect = canvas.getBoundingClientRect();
-      const top = coords.bottom - canvasRect.top + 6;
-      const left = Math.max(16, Math.min(coords.left - canvasRect.left, Math.max(16, canvasRect.width - 300)));
-      setTriggerState((prev) => {
-        const nextKind: 'slash' | 'mention' = marker === '/' ? 'slash' : 'mention';
-        if (!prev || prev.kind !== nextKind || prev.query !== query) {
-          setTriggerActiveIdx(0);
+    // Tag auto-detection (Option 1): `#...` always triggers; bare word >= 3 chars triggers without generic system tags.
+    if (tagSuggestions.length > 0) {
+      const tagToken = extractTrailingTagToken(textBefore, 3);
+      if (tagToken) {
+        const tokenKey = `${from - tagToken.rawLength}:${tagToken.hasHash ? '#' : ''}${tagToken.query}`;
+        if (dismissedTagKeyRef.current !== tokenKey) {
+          const preview = filterTagSuggestionsForToken(tagSuggestions, tagToken, undefined, 1);
+          if (preview.length > 0) {
+            const triggerFrom = from - tagToken.rawLength;
+            try {
+              const coords = ed.view.coordsAtPos(from);
+              const canvasRect = canvas.getBoundingClientRect();
+              const top = coords.bottom - canvasRect.top + 6;
+              const left = Math.max(16, Math.min(coords.left - canvasRect.left, Math.max(16, canvasRect.width - 300)));
+              setTriggerState((prev) => {
+                if (
+                  !prev ||
+                  prev.kind !== 'tag' ||
+                  prev.query !== tagToken.query ||
+                  Boolean(prev.hasHash) !== tagToken.hasHash
+                ) {
+                  // With `#`, pre-select 0 so Enter accepts; without `#`, start at -1 so plain Enter inserts newline.
+                  setTriggerActiveIdx(tagToken.hasHash ? 0 : -1);
+                }
+                return {
+                  kind: 'tag',
+                  query: tagToken.query,
+                  hasHash: tagToken.hasHash,
+                  from: triggerFrom,
+                  to: from,
+                  top,
+                  left,
+                };
+              });
+              return;
+            } catch {
+              setTriggerState(null);
+              return;
+            }
+          }
         }
-        return {
-          kind: nextKind,
-          query,
-          from: triggerFrom,
-          to: from,
-          top,
-          left,
-        };
-      });
-    } catch {
-      setTriggerState(null);
+      } else {
+        dismissedTagKeyRef.current = null;
+      }
     }
-  }, []);
+
+    setTriggerState(null);
+  }, [tagSuggestions]);
 
   const CustomListItem = useMemo(
     () => ListItem.extend({ content: '(paragraph|heading) block*' }),
@@ -1579,28 +1655,50 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
         const listLen =
           nav.triggerState.kind === 'slash'
             ? nav.filteredSlashItems.length
-            : nav.filteredMentionItems.length;
+            : nav.triggerState.kind === 'mention'
+            ? nav.filteredMentionItems.length
+            : nav.filteredTagItems.length;
 
         if (event.key === 'Escape') {
           event.preventDefault();
           nav.dismissTrigger();
           return true;
         }
+        if (nav.triggerState.kind === 'tag' && event.key === ' ') {
+          nav.dismissTrigger();
+          return false;
+        }
         if (listLen === 0) return false;
 
         if (event.key === 'ArrowDown') {
           event.preventDefault();
-          setTriggerActiveIdx((idx) => (idx + 1) % listLen);
+          setTriggerActiveIdx((idx) => (idx < 0 ? 0 : (idx + 1) % listLen));
           return true;
         }
         if (event.key === 'ArrowUp') {
           event.preventDefault();
-          setTriggerActiveIdx((idx) => (idx - 1 + listLen) % listLen);
+          setTriggerActiveIdx((idx) => (idx < 0 ? listLen - 1 : (idx - 1 + listLen) % listLen));
           return true;
+        }
+        if (nav.triggerState.kind === 'tag') {
+          const isBareTag = !nav.triggerState.hasHash;
+          if (event.key === 'Tab') {
+            event.preventDefault();
+            const safeIdx = Math.min(Math.max(nav.triggerActiveIdx, 0), listLen - 1);
+            nav.applyTagItem(nav.filteredTagItems[safeIdx].tag);
+            return true;
+          }
+          if (event.key === 'Enter' && (!isBareTag || nav.triggerActiveIdx >= 0)) {
+            event.preventDefault();
+            const safeIdx = Math.min(Math.max(nav.triggerActiveIdx, 0), listLen - 1);
+            nav.applyTagItem(nav.filteredTagItems[safeIdx].tag);
+            return true;
+          }
+          return false;
         }
         if (event.key === 'Enter' || event.key === 'Tab') {
           event.preventDefault();
-          const safeIdx = Math.min(nav.triggerActiveIdx, listLen - 1);
+          const safeIdx = Math.min(Math.max(nav.triggerActiveIdx, 0), listLen - 1);
           if (nav.triggerState.kind === 'slash') {
             nav.applySlashItem(nav.filteredSlashItems[safeIdx]);
           } else {
@@ -1838,14 +1936,34 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
     [editor, triggerState]
   );
 
+  const applyTagItem = useCallback(
+    (tag: string) => {
+      if (!editor || !triggerState) return;
+      const clean = tag.trim().replace(/^#+/, '');
+      if (!clean) return;
+      const range = { from: triggerState.from, to: triggerState.to };
+      dismissedTagKeyRef.current = null;
+      setTriggerState(null);
+      editor.chain().focus().deleteRange(range).insertContent(`#${clean} `).run();
+    },
+    [editor, triggerState]
+  );
+
   keyboardNavRef.current = {
     triggerState,
     triggerActiveIdx,
     filteredSlashItems,
     filteredMentionItems,
+    filteredTagItems,
     applySlashItem,
     applyMentionItem,
-    dismissTrigger: () => setTriggerState(null),
+    applyTagItem,
+    dismissTrigger: () => {
+      if (triggerState?.kind === 'tag') {
+        dismissedTagKeyRef.current = `${triggerState.from}:${triggerState.hasHash ? '#' : ''}${triggerState.query}`;
+      }
+      setTriggerState(null);
+    },
   };
 
   const syncActiveTableCoords = useCallback((ed: Editor | null) => {
@@ -3009,6 +3127,74 @@ export const NotionLiteEditor: React.FC<NotionLiteEditorProps> = ({
                 );
               })
             )}
+          </div>
+        )}
+
+        {/* # / bare-word Tag Suggestion Popover */}
+        {triggerState?.kind === 'tag' && filteredTagItems.length > 0 && (
+          <div
+            data-testid="notes-tag-menu"
+            style={{ top: triggerState.top, left: triggerState.left }}
+            className="absolute z-40 w-72 max-h-60 overflow-y-auto p-1 rounded-[6px] border border-[#DFDFDA] dark:border-zinc-700 bg-white dark:bg-[#252524] shadow-xl text-xs"
+          >
+            <div className="px-2 py-1 text-[10px] font-medium text-[#8A8A84] dark:text-zinc-400 flex items-center justify-between border-b border-[#EFEFEB] dark:border-zinc-800">
+              <span>{triggerState.hasHash ? 'Etiquetas' : 'Etiqueta sugerida'}</span>
+              <span className="font-mono text-[9px] opacity-80">
+                {triggerState.hasHash ? '↑↓ · Enter/Tab' : 'Tab · ↓+Enter · Esc'}
+              </span>
+            </div>
+            <div className="py-0.5">
+              {filteredTagItems.map((item, idx) => {
+                const isActive = idx === triggerActiveIdx;
+                const originBadge = item.isSystem
+                  ? {
+                      label: item.isDeveloperTag ? 'Sistema · Dev' : 'Sistema',
+                      cls: item.isDeveloperTag
+                        ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800'
+                        : 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800',
+                    }
+                  : item.origins?.includes('inline') && !item.origins?.includes('structured')
+                  ? {
+                      label: 'Inline',
+                      cls: 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+                    }
+                  : item.origins?.includes('structured')
+                  ? {
+                      label: 'Estructurada',
+                      cls: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800',
+                    }
+                  : null;
+                return (
+                  <button
+                    key={item.tag.toLowerCase()}
+                    type="button"
+                    data-testid={`notes-tag-option-${item.tag}`}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onMouseEnter={() => setTriggerActiveIdx(idx)}
+                    onClick={() => applyTagItem(item.tag)}
+                    className={`w-full px-2 py-1.5 rounded-[4px] flex items-center justify-between gap-2 text-left cursor-pointer transition-colors ${
+                      isActive
+                        ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-100'
+                        : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    <span className="font-mono font-semibold text-[11px] truncate">#{item.tag}</span>
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      {originBadge && (
+                        <span className={`px-1 py-0 rounded border text-[9px] font-medium ${originBadge.cls}`}>
+                          {originBadge.label}
+                        </span>
+                      )}
+                      {typeof item.usageCount === 'number' && (
+                        <span className="text-[10px] font-mono text-[#8A8A84] dark:text-zinc-400">
+                          {item.usageCount}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 
