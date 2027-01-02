@@ -7,6 +7,7 @@ import {
   startOfDay,
 } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { normalizeReleaseTagToCanonical } from './dateDetector';
 import {
   AntiDuplicateConfig,
   ComputedGanttItem,
@@ -1249,11 +1250,12 @@ export function formatStatusCommentForExport(
 }
 
 export function normalizeTag(raw: string): string {
-  return String(raw || '')
+  const cleaned = String(raw || '')
     .trim()
     .replace(/^#+/, '')
     .replace(/\s+/g, ' ')
     .trim();
+  return normalizeReleaseTagToCanonical(cleaned) || cleaned;
 }
 
 export function sanitizeTags(raw: unknown): string[] | undefined {

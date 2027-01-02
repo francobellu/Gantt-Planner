@@ -5,7 +5,11 @@ import {
   extractPlainTextFromNoteHtml,
   resolveLinkedNoteForEntity,
 } from './notesEngine';
-import { type InlineRichToken, tokenizeRichInlineText } from './dateDetector';
+import {
+  type InlineRichToken,
+  normalizeReleaseTagToCanonical,
+  tokenizeRichInlineText,
+} from './dateDetector';
 
 export type TagOrigin = 'system' | 'structured' | 'inline';
 export type AutoDetectedTagKind = InlineRichToken['kind'];
@@ -291,7 +295,8 @@ export function collectUnifiedTagCatalog(params: {
     usage: Omit<TagCatalogUsage, 'origins'>,
     autoKind?: AutoDetectedTagKind
   ) => {
-    const label = cleanTagLabel(rawTag);
+    const cleaned = cleanTagLabel(rawTag);
+    const label = normalizeReleaseTagToCanonical(cleaned) || cleaned;
     if (!label) return;
     const key = label.toLowerCase();
     let entry = catalog.get(key);
@@ -658,7 +663,9 @@ export interface TagSuggestionLike {
 }
 
 function normalizeTagMatchVariant(raw: string): string {
-  // Treat `.` and `/` equivalently for release-code matching (`27.2` <-> `27/2`).
+  // Normalize release shorthand (`27.2`, `27/2`, `T_27.2`) and canonical (`T_27.2.1`) to one key.
+  const canonicalRel = normalizeReleaseTagToCanonical(raw);
+  if (canonicalRel) return canonicalRel.toLowerCase();
   return raw.toLowerCase().replace(/\./g, '/');
 }
 

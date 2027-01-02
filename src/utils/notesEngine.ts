@@ -1,5 +1,6 @@
 import type { ComputedGanttItem, GanttItem, GanttProject, Release, StatusComment } from '../types/gantt';
 import { extractTicketCode, getUnifiedStatusNote, resolveEntityTicketCode } from './ganttEngine';
+import { normalizeReleaseTagToCanonical } from './dateDetector';
 import type {
   FreeNote,
   FreeNoteLinkedEntity,
@@ -119,7 +120,13 @@ export function sanitizeFreeNoteTemplates(raw: unknown): FreeNoteTemplate[] {
     const folder = typeof obj.folder === 'string' && obj.folder.trim() ? obj.folder.trim() : 'General';
     const title = typeof obj.title === 'string' && obj.title.trim() ? obj.title.trim() : name;
     const tags = Array.isArray(obj.tags)
-      ? obj.tags.filter((t): t is string => typeof t === 'string' && t.trim().length > 0).map((t) => t.trim())
+      ? Array.from(
+          new Set(
+            obj.tags
+              .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+              .map((t) => normalizeReleaseTagToCanonical(t) || t.trim())
+          )
+        )
       : [];
     const contentHtml =
       typeof obj.contentHtml === 'string' && obj.contentHtml.trim()
@@ -271,7 +278,7 @@ export function sanitizeFreeNote(raw: unknown): FreeNote | null {
         new Set(
           obj.tags
             .filter((t): t is string => typeof t === 'string')
-            .map((t) => t.trim())
+            .map((t) => normalizeReleaseTagToCanonical(t) || t.trim())
             .filter(Boolean)
         )
       ).slice(0, 12)

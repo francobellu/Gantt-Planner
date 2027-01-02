@@ -10,10 +10,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.84.9',
+    date: '02 Ene 2027 · 12:41',
+    title: 'Normaliza tags autodetectados y guardados de release a T_AA.M.1',
+    isLatest: true,
+    features: [
+      'Convierte expresiones cortas de release (27.2, 27/2, 27/03, etc.) al formato canónico T_27.2.1 en detectReleasesInText (dateDetector.ts)',
+      'Migra automáticamente tags guardados en proyectos, tareas, releases y notas al cargar/sanitizar (ganttEngine.ts, notesEngine.ts, tagEngine.ts)',
+      'Mantiene la búsqueda compatible entre 27.2, 27/2, T_27.2 y T_27.2.1',
+    ],
+  },
+  {
     version: '1.84.8',
     date: '02 Ene 2027 · 12:35',
     title: 'Asigna automáticamente el tag de la release a proyectos y tareas',
-    isLatest: true,
     features: [
       'Incluye el código de la release asignada (o heredada del proyecto padre) como etiqueta de sistema automática con icono 🚀 en tagEngine.ts, tableFilterEngine.ts y ProjectDetailView.tsx',
       'Mantiene la agrupación por tipología junto a los demás tags de release',

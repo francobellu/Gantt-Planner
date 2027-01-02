@@ -283,8 +283,48 @@ export function detectDatesInText(
 }
 
 /**
+ * Formats a release tuple into the canonical catalog code `T_<yy>.<month>.<patch>`
+ * (e.g. `(27, 2, 1)` -> `'T_27.2.1'`, `(26, 12, 1)` -> `'T_26.12.1'`).
+ */
+export function formatCanonicalReleaseTag(yy: number, month: number, patch = 1): string {
+  return `T_${yy}.${month}.${patch}`;
+}
+
+/**
+ * Converts release shorthand tags (`27.2`, `27/2`, `27/02`, `27/2/`, `T_27.2`, `t_27.2.1`)
+ * into canonical catalog format `T_27.2.1`. Returns `null` for non-release strings.
+ */
+export function normalizeReleaseTagToCanonical(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const cleaned = raw.trim().replace(/^#+/, '').trim();
+  if (!cleaned) return null;
+
+  const explicit = cleaned.match(/^T_(\d{2})\.(\d{1,2})(?:\.(\d{1,2}))?$/i);
+  if (explicit) {
+    const yy = Number(explicit[1]);
+    const month = Number(explicit[2]);
+    if (month < 1 || month > 12) return null;
+    const patch = explicit[3] ? Number(explicit[3]) : 1;
+    return formatCanonicalReleaseTag(yy, month, patch);
+  }
+
+  const short = cleaned.match(/^(2[4-9]|3[0-9])([/.])(0?[1-9]|1[0-2])(\/)?$/);
+  if (short) {
+    const sep = short[2];
+    const trailingSlash = short[4];
+    if (sep === '.' && trailingSlash) return null;
+    const yy = Number(short[1]);
+    const month = Number(short[3]);
+    return formatCanonicalReleaseTag(yy, month, 1);
+  }
+
+  return null;
+}
+
+/**
  * Detects Release shorthand expressions like `27/3`, `27/03`, `27/3/`, `26/12`, `27.3`,
  * or catalog codes like `T_27.3.1` (year yy in 24..39, month 1..12, no 3rd year component).
+ * Normalizes `canonicalCode` to `T_<yy>.<month>.<patch>` (default patch `1`).
  */
 export function detectReleasesInText(text: string): DetectedReleaseMatch[] {
   if (!text || typeof text !== 'string') return [];
@@ -297,9 +337,10 @@ export function detectReleasesInText(text: string): DetectedReleaseMatch[] {
     const yy = Number(m[1]);
     const month = Number(m[2]);
     if (month < 1 || month > 12) continue;
+    const patch = m[3] ? Number(m[3]) : 1;
     matches.push({
       rawText: m[0],
-      canonicalCode: m[0].toUpperCase(),
+      canonicalCode: formatCanonicalReleaseTag(yy, month, patch),
       year: resolveTwoDigitYear(yy),
       month,
       startIndex: m.index,
@@ -319,7 +360,7 @@ export function detectReleasesInText(text: string): DetectedReleaseMatch[] {
     if (sep === '.' && trailingSlash) continue;
     matches.push({
       rawText: m[0],
-      canonicalCode: `${yy}/${month}`,
+      canonicalCode: formatCanonicalReleaseTag(yy, month, 1),
       year: resolveTwoDigitYear(yy),
       month,
       startIndex: m.index,
