@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.84.3',
+    date: '02 Ene 2027 · 12:20',
+    title: 'Agrupa etiquetas manuales junto a los chips superiores en Detalle',
+    isLatest: true,
+    features: [
+      'Mueve la creación y eliminación de etiquetas manuales (+ tag inline con datalist y × en cada chip manual) a la barra superior de etiquetas en ProjectDetailView.tsx y elimina el bloque duplicado dentro de Propiedades',
+    ],
+  },
+  {
     version: '1.84.2',
     date: '02 Ene 2027 · 12:13',
     title: 'Oculta pestaña Conflictos/Warnings en Panel derecho durante vista Detalle',
-    isLatest: true,
     features: [
       'Añade prop hideWarningsTab a RightSidePanel.tsx y la activa desde App.tsx cuando la vista es Detalle, dejando solo Cambios y Commits en el panel derecho (con fallback automático a Cambios)',
     ],

@@ -16,6 +16,7 @@ import {
   Trash2,
   Unlock,
   Users,
+  X,
 } from 'lucide-react';
 import {
   PROJECT_COLORS,
@@ -27,7 +28,6 @@ import {
   type Release,
   type TaskType,
 } from '../../types/gantt';
-import { TagInput } from '../TagInput';
 import type {
   FreeNote,
   FreeNoteLinkedEntityType,
@@ -194,6 +194,8 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
     [releases, projects, items, notes, developers]
   );
   const allCatalogTagNames = useMemo(() => tagCatalog.map((e) => e.tag), [tagCatalog]);
+  const [addingTag, setAddingTag] = useState(false);
+  const [tagDraft, setTagDraft] = useState('');
   const [sectionsExpanded, setSectionsExpanded] = useState<Record<DetailSectionKey, boolean>>(() =>
     loadDetailSectionsState()
   );
@@ -640,7 +642,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
               />
             </div>
           )}
-          {detailTags.length > 0 && (
+          {(detailTags.length > 0 || resolvedProject || resolvedTask) && (
             <div
               data-testid="project-detail-tags-section"
               className="flex flex-wrap items-center gap-1.5 pt-1 text-[10.5px] font-mono"
@@ -674,20 +676,147 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                     ? 'Etiqueta de sistema'
                     : isInline
                     ? `Etiqueta autodetectada (${item.autoKind || 'hashtag'}) en el texto`
-                    : 'Etiqueta estructurada';
+                    : 'Etiqueta manual';
+                const lowerKey = item.tag.toLowerCase();
+                const isManualOnProject = Boolean(
+                  item.origin === 'structured' &&
+                    resolvedProject &&
+                    (resolvedProject.tags || []).some((t) => normalizeTagKey(t) === lowerKey)
+                );
+                const isManualOnTask = Boolean(
+                  item.origin === 'structured' &&
+                    resolvedTask &&
+                    (resolvedTask.tags || []).some((t) => normalizeTagKey(t) === lowerKey)
+                );
+                const canRemoveManual = isManualOnProject || isManualOnTask;
                 return (
                   <span
-                    key={`${item.origin}-${item.tag.toLowerCase()}`}
+                    key={`${item.origin}-${lowerKey}`}
                     data-detail-tag={item.tag}
                     data-detail-tag-origin={item.origin}
                     data-detail-tag-kind={item.autoKind || undefined}
                     title={title}
-                    className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] border font-semibold ${cls}`}
+                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] border font-semibold ${cls}`}
                   >
-                    {`${prefix}${item.tag}`}
+                    <span>{`${prefix}${item.tag}`}</span>
+                    {canRemoveManual && (
+                      <button
+                        type="button"
+                        data-testid={`detail-tag-remove-${item.tag}`}
+                        aria-label={`Quitar etiqueta ${item.tag}`}
+                        onClick={() => {
+                          if (isManualOnProject && resolvedProject) {
+                            const nextTags = (resolvedProject.tags || []).filter(
+                              (t) => normalizeTagKey(t) !== lowerKey
+                            );
+                            onUpdateProject({
+                              ...resolvedProject,
+                              tags: nextTags.length > 0 ? nextTags : undefined,
+                            });
+                          } else if (isManualOnTask && resolvedTask) {
+                            const nextTags = (resolvedTask.tags || []).filter(
+                              (t) => normalizeTagKey(t) !== lowerKey
+                            );
+                            onUpdateItems(
+                              items.map((it) =>
+                                it.id === resolvedTask.id
+                                  ? { ...it, tags: nextTags.length > 0 ? nextTags : undefined }
+                                  : it
+                              )
+                            );
+                          }
+                        }}
+                        className="opacity-70 hover:opacity-100 hover:text-rose-600 cursor-pointer"
+                      >
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    )}
                   </span>
                 );
               })}
+
+              {(resolvedProject || resolvedTask) &&
+                (addingTag ? (
+                  <>
+                    <input
+                      type="text"
+                      list="detail-entity-tags-datalist"
+                      data-testid="detail-tag-add-input"
+                      value={tagDraft}
+                      onChange={(e) => setTagDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          const clean = tagDraft.trim().replace(/^#+/, '');
+                          if (clean) {
+                            const key = normalizeTagKey(clean);
+                            if (resolvedProject) {
+                              const prev = resolvedProject.tags || [];
+                              if (!prev.some((t) => normalizeTagKey(t) === key)) {
+                                onUpdateProject({ ...resolvedProject, tags: [...prev, clean] });
+                              }
+                            } else if (resolvedTask) {
+                              const prev = resolvedTask.tags || [];
+                              if (!prev.some((t) => normalizeTagKey(t) === key)) {
+                                onUpdateItems(
+                                  items.map((it) =>
+                                    it.id === resolvedTask.id ? { ...it, tags: [...prev, clean] } : it
+                                  )
+                                );
+                              }
+                            }
+                          }
+                          setTagDraft('');
+                          setAddingTag(false);
+                        } else if (e.key === 'Escape') {
+                          setTagDraft('');
+                          setAddingTag(false);
+                        }
+                      }}
+                      onBlur={() => {
+                        const clean = tagDraft.trim().replace(/^#+/, '');
+                        if (clean) {
+                          const key = normalizeTagKey(clean);
+                          if (resolvedProject) {
+                            const prev = resolvedProject.tags || [];
+                            if (!prev.some((t) => normalizeTagKey(t) === key)) {
+                              onUpdateProject({ ...resolvedProject, tags: [...prev, clean] });
+                            }
+                          } else if (resolvedTask) {
+                            const prev = resolvedTask.tags || [];
+                            if (!prev.some((t) => normalizeTagKey(t) === key)) {
+                              onUpdateItems(
+                                items.map((it) =>
+                                  it.id === resolvedTask.id ? { ...it, tags: [...prev, clean] } : it
+                                )
+                              );
+                            }
+                          }
+                        }
+                        setTagDraft('');
+                        setAddingTag(false);
+                      }}
+                      placeholder="etiqueta"
+                      autoFocus
+                      className="w-24 px-1.5 py-0.5 text-[10px] font-mono rounded-[4px] border border-indigo-400 bg-white dark:bg-zinc-900 focus:outline-none"
+                    />
+                    <datalist id="detail-entity-tags-datalist">
+                      {allCatalogTagNames.map((t) => (
+                        <option key={t} value={t} />
+                      ))}
+                    </datalist>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="detail-tag-add-btn"
+                    onClick={() => setAddingTag(true)}
+                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[4px] text-[10px] text-[#8A8A84] hover:text-[#0C0C09] dark:hover:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 cursor-pointer"
+                  >
+                    <Plus className="w-2.5 h-2.5 shrink-0" />
+                    <span>tag</span>
+                  </button>
+                ))}
             </div>
           )}
         </div>
@@ -881,28 +1010,6 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                     )}
                   </div>
                 </div>
-
-                <div>
-                  <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
-                    Etiquetas manuales
-                  </label>
-                  <TagInput
-                    tags={resolvedProject.tags || []}
-                    allTags={allCatalogTagNames}
-                    excludedTags={[
-                      'proyecto',
-                      ...resolveProjectDeveloperTags(resolvedProject.developerIds, developers),
-                    ]}
-                    onChange={(nextTags) =>
-                      onUpdateProject({
-                        ...resolvedProject,
-                        tags: nextTags.length > 0 ? nextTags : undefined,
-                      })
-                    }
-                    placeholder="#urgente, #requerimiento..."
-                    testIdPrefix={`detail-project-tags-${resolvedProject.id}`}
-                  />
-                </div>
               </div>
             )}
 
@@ -1087,28 +1194,6 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                       className="w-full px-2 py-1 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-mono"
                     />
                   </div>
-                </div>
-
-                <div>
-                  <label className="block text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400 mb-1">
-                    Etiquetas manuales
-                  </label>
-                  <TagInput
-                    tags={resolvedTask.tags || []}
-                    allTags={allCatalogTagNames}
-                    excludedTags={resolvedTask.type !== 'milestone' ? ['tarea'] : []}
-                    onChange={(nextTags) =>
-                      onUpdateItems(
-                        items.map((it) =>
-                          it.id === resolvedTask.id
-                            ? { ...it, tags: nextTags.length > 0 ? nextTags : undefined }
-                            : it
-                        )
-                      )
-                    }
-                    placeholder="#urgente, #requerimiento..."
-                    testIdPrefix={`detail-task-tags-${resolvedTask.id}`}
-                  />
                 </div>
 
                 {onDeleteTask && (
