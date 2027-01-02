@@ -2225,7 +2225,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <div className="space-y-2">
                     {filteredTags.map((entry) => {
                       const key = entry.key;
-                      const isExpanded = expandedTagKeys.has(key) || filteredTags.length <= 6;
+                      const isExpanded = expandedTagKeys.has(key) || filteredTags.length <= 8;
                       const isRenaming = renamingTagKey === key;
                       const hiddenCount = entry.usages.filter((e) => e.isHidden).length;
                       const hasStructured = entry.origins.includes('structured');

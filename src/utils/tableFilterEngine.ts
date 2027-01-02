@@ -401,20 +401,23 @@ export function evaluateTableHierarchyFilter(
         linkedNote: linkedProjNote,
         developerIds: pg.project.developerIds,
         developers,
+        releaseCode: pg.project.releaseId ? releaseById.get(pg.project.releaseId)?.code : undefined,
       });
       const tagList =
         criteria.typeFilter === 'PROYECTO'
           ? [
               ...projTags,
               ...collectProjectRollupTags(pg.project, pg.items),
-              ...pg.items.flatMap((it) =>
-                getUnifiedEntityTags({
+              ...pg.items.flatMap((it) => {
+                const itRelId = it.releaseId || pg.project.releaseId;
+                return getUnifiedEntityTags({
                   entityType: 'task',
                   structuredTags: it.tags,
                   descriptionOrNotes: it.notes,
                   linkedNote: resolveLinkedNoteForEntity(linkedNotesMap, 'task', it.id, it.linkedNoteId),
-                })
-              ),
+                  releaseCode: itRelId ? releaseById.get(itRelId)?.code : undefined,
+                });
+              }),
             ]
           : projTags;
       if (!matchesTagFilters(tagList, effectiveTags, tagMatchMode)) return false;
@@ -456,6 +459,9 @@ export function evaluateTableHierarchyFilter(
           structuredTags: it.tags,
           descriptionOrNotes: it.notes,
           linkedNote: resolveLinkedNoteForEntity(linkedNotesMap, 'task', it.id, it.linkedNoteId),
+          releaseCode: (it.releaseId || pg?.project.releaseId)
+            ? releaseById.get((it.releaseId || pg?.project.releaseId)!)?.code
+            : undefined,
         }),
         effectiveTags,
         tagMatchMode
@@ -571,6 +577,9 @@ export function evaluateTableHierarchyFilter(
                 structuredTags: it.tags,
                 descriptionOrNotes: it.notes,
                 linkedNote: resolveLinkedNoteForEntity(linkedNotesMap, 'task', it.id, it.linkedNoteId),
+                releaseCode: (it.releaseId || pg.project.releaseId)
+                  ? releaseById.get((it.releaseId || pg.project.releaseId)!)?.code
+                  : undefined,
               }),
               effectiveTags,
               tagMatchMode

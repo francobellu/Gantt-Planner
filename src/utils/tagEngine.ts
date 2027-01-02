@@ -191,6 +191,7 @@ export function getUnifiedEntityTags(params: {
   linkedNote?: FreeNote | null;
   developerIds?: readonly string[];
   developers?: readonly Developer[];
+  releaseCode?: string | null;
 }): string[] {
   const systemTag =
     params.entityType === 'release'
@@ -198,6 +199,10 @@ export function getUnifiedEntityTags(params: {
       : params.entityType === 'project'
       ? 'proyecto'
       : 'tarea';
+  const releaseSystemTags =
+    (params.entityType === 'project' || params.entityType === 'task') && params.releaseCode
+      ? [cleanTagLabel(params.releaseCode)].filter(Boolean)
+      : [];
   const devSystemTags =
     params.entityType === 'project'
       ? resolveProjectDeveloperTags(params.developerIds, params.developers)
@@ -209,6 +214,7 @@ export function getUnifiedEntityTags(params: {
   const noteInline = extractInlineHashtagsFromHtml(params.linkedNote?.contentHtml);
   return mergeTagsPreservingCase(
     [systemTag],
+    releaseSystemTags,
     devSystemTags,
     params.structuredTags,
     descAuto,
@@ -242,6 +248,8 @@ export function collectUnifiedTagCatalog(params: {
   );
   const hiddenRelSet = new Set(hiddenReleaseIds || []);
   const projNameById = new Map(projects.map((p) => [p.id, p.name]));
+  const projReleaseIdById = new Map(projects.map((p) => [p.id, p.releaseId]));
+  const relCodeById = new Map(releases.map((r) => [r.id, r.code]));
   const consumedNoteIds = new Set<string>();
 
   const catalog = new Map<string, TagCatalogEntry>();
@@ -342,6 +350,18 @@ export function collectUnifiedTagCatalog(params: {
     const isHidden =
       !selectedProjSet.has(proj.id) || (proj.releaseId ? hiddenRelSet.has(proj.releaseId) : false);
     addEntry('proyecto', 'system', { kind: 'project', id: proj.id, label: proj.name, isHidden });
+    const projRelCode =
+      proj.releaseId && !hiddenRelSet.has(proj.releaseId)
+        ? relCodeById.get(proj.releaseId)
+        : undefined;
+    if (projRelCode) {
+      addEntry(
+        projRelCode,
+        'system',
+        { kind: 'project', id: proj.id, label: proj.name, isHidden },
+        'release'
+      );
+    }
     for (const devId of proj.developerIds || []) {
       const dev = devById.get(devId);
       if (!dev) continue;
@@ -381,6 +401,12 @@ export function collectUnifiedTagCatalog(params: {
     const label = projName ? `${projName} › ${it.name}` : it.name;
     const kind = it.type === 'milestone' ? 'milestone' : 'task';
     addEntry('tarea', 'system', { kind, id: it.id, label, isHidden });
+    const itemRelId = it.releaseId || (it.projectId ? projReleaseIdById.get(it.projectId) : undefined);
+    const itemRelCode =
+      itemRelId && !hiddenRelSet.has(itemRelId) ? relCodeById.get(itemRelId) : undefined;
+    if (itemRelCode) {
+      addEntry(itemRelCode, 'system', { kind, id: it.id, label, isHidden }, 'release');
+    }
     for (const t of it.tags || []) {
       addEntry(t, 'structured', { kind, id: it.id, label, isHidden });
     }

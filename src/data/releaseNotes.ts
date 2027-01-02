@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.84.8',
+    date: '02 Ene 2027 · 12:35',
+    title: 'Asigna automáticamente el tag de la release a proyectos y tareas',
+    isLatest: true,
+    features: [
+      'Incluye el código de la release asignada (o heredada del proyecto padre) como etiqueta de sistema automática con icono 🚀 en tagEngine.ts, tableFilterEngine.ts y ProjectDetailView.tsx',
+      'Mantiene la agrupación por tipología junto a los demás tags de release',
+    ],
+  },
+  {
     version: '1.84.7',
     date: '02 Ene 2027 · 12:32',
     title: 'Ordena las etiquetas de Detalle por tipología',
-    isLatest: true,
     features: [
       'Agrupa y ordena los chips en project-detail-tags-section por tipología (tipo de entidad, desarrolladores, manuales/estructuradas, hashtags inline, releases, Quality Gates y fechas) con orden alfabético numérico dentro de cada grupo',
     ],

@@ -1010,8 +1010,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       items,
       notes,
       developers,
+      hiddenReleaseIds,
     });
-  }, [projects, items, releases, linkedNoteBridge?.notes, developers]);
+  }, [projects, items, releases, linkedNoteBridge?.notes, developers, hiddenReleaseIds]);
   const availableTags = useMemo(
     () => availableTagCatalog.map((entry) => entry.tag),
     [availableTagCatalog]

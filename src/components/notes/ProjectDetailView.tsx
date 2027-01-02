@@ -433,6 +433,9 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
       for (const t of resolvedRelease.tags || []) push(t, 'structured');
     } else if (activeMeta.entityType === 'project' && resolvedProject) {
       push('proyecto', 'system');
+      if (resolvedRelease?.code) {
+        push(resolvedRelease.code, 'system', 'release');
+      }
       for (const dt of resolveProjectDeveloperTags(resolvedProject.developerIds, developers)) {
         push(dt, 'system');
       }
@@ -442,6 +445,9 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
       }
     } else if (activeMeta.entityType === 'task' && resolvedTask) {
       push('tarea', 'system');
+      if (taskParentRelease?.code) {
+        push(taskParentRelease.code, 'system', 'release');
+      }
       for (const t of resolvedTask.tags || []) push(t, 'structured');
       for (const tok of extractAutoDetectedTagsFromText(resolvedTask.notes)) {
         push(tok.tag, 'inline', tok.kind);
@@ -456,15 +462,15 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
     }
 
     const typeRank = (item: (typeof out)[number]): number => {
+      if (item.autoKind === 'release') return 4;
+      if (item.autoKind === 'qg') return 5;
+      if (item.autoKind === 'date') return 6;
       if (item.origin === 'system') {
         const lower = item.tag.toLowerCase();
         if (lower === 'proyecto' || lower === 'tarea' || lower === 'release') return 0;
         return 1;
       }
       if (item.origin === 'structured') return 2;
-      if (item.autoKind === 'release') return 4;
-      if (item.autoKind === 'qg') return 5;
-      if (item.autoKind === 'date') return 6;
       return 3; // inline hashtag
     };
 
@@ -474,7 +480,15 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
       if (ra !== rb) return ra - rb;
       return a.tag.localeCompare(b.tag, 'es', { numeric: true, sensitivity: 'base' });
     });
-  }, [activeMeta, resolvedRelease, resolvedProject, resolvedTask, developers, mainNote]);
+  }, [
+    activeMeta,
+    resolvedRelease,
+    resolvedProject,
+    resolvedTask,
+    taskParentRelease,
+    developers,
+    mainNote,
+  ]);
 
   // Free notes whose tags match this entity's code (HDEV-.../TEMP-XXXXXX) or any custom tag
   const taggedFreeNotes = useMemo(() => {
@@ -752,30 +766,32 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
               <Tag className="w-3 h-3 text-[#8A8A84] shrink-0" />
               {detailTags.map((item) => {
                 const isInline = item.origin === 'inline';
-                const prefix = isInline
-                  ? item.autoKind === 'release'
-                    ? '🚀 '
-                    : item.autoKind === 'qg'
+                const isReleaseTag = item.autoKind === 'release';
+                const prefix = isReleaseTag
+                  ? '🚀 '
+                  : isInline
+                  ? item.autoKind === 'qg'
                     ? '◆ '
                     : item.autoKind === 'date'
                     ? '📅 '
                     : '#'
                   : '#';
-                const cls =
-                  item.origin === 'system'
-                    ? 'bg-teal-50 dark:bg-teal-950/50 border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300'
-                    : isInline
-                    ? item.autoKind === 'release'
-                      ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300/80 dark:border-emerald-700/80 text-emerald-800 dark:text-emerald-200'
-                      : item.autoKind === 'qg'
-                      ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300/80 dark:border-amber-700/80 text-amber-800 dark:text-amber-200'
-                      : item.autoKind === 'date'
-                      ? 'bg-sky-50 dark:bg-sky-950/50 border-sky-300/80 dark:border-sky-700/80 text-sky-800 dark:text-sky-200'
-                      : 'bg-violet-50 dark:bg-violet-950/50 border-violet-300/80 dark:border-violet-700/80 text-violet-800 dark:text-violet-200'
-                    : 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300';
+                const cls = isReleaseTag
+                  ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300/80 dark:border-emerald-700/80 text-emerald-800 dark:text-emerald-200'
+                  : item.origin === 'system'
+                  ? 'bg-teal-50 dark:bg-teal-950/50 border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300'
+                  : isInline
+                  ? item.autoKind === 'qg'
+                    ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300/80 dark:border-amber-700/80 text-amber-800 dark:text-amber-200'
+                    : item.autoKind === 'date'
+                    ? 'bg-sky-50 dark:bg-sky-950/50 border-sky-300/80 dark:border-sky-700/80 text-sky-800 dark:text-sky-200'
+                    : 'bg-violet-50 dark:bg-violet-950/50 border-violet-300/80 dark:border-violet-700/80 text-violet-800 dark:text-violet-200'
+                  : 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300';
                 const title =
                   item.origin === 'system'
-                    ? 'Etiqueta de sistema'
+                    ? isReleaseTag
+                      ? 'Release asignada (etiqueta automática)'
+                      : 'Etiqueta de sistema'
                     : isInline
                     ? `Etiqueta autodetectada (${item.autoKind || 'hashtag'}) en el texto`
                     : 'Etiqueta manual';
