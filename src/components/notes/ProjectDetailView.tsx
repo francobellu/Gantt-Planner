@@ -912,14 +912,14 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                   : 'No hay notas libres etiquetadas con este elemento.'}
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="space-y-2">
                 {taggedFreeNotes.map(({ note, snippet, matchedTags }) => (
                   <button
                     key={note.id}
                     type="button"
                     data-testid={`detail-tagged-note-${note.id}`}
                     onClick={() => onOpenNoteInNotesPage?.(note.id)}
-                    className="p-2.5 rounded-[8px] border border-[#E2E2DC] dark:border-zinc-800 bg-white dark:bg-zinc-900/60 hover:border-indigo-300 dark:hover:border-indigo-700 text-left cursor-pointer transition space-y-1"
+                    className="w-full p-2.5 rounded-[8px] border border-[#E2E2DC] dark:border-zinc-800 bg-white dark:bg-zinc-900/60 hover:border-indigo-300 dark:hover:border-indigo-700 text-left cursor-pointer transition space-y-1"
                   >
                     <div className="flex items-center justify-between gap-2 min-w-0">
                       <span className="text-xs font-semibold truncate">

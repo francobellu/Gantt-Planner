@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.83.4',
+    date: '02 Ene 2027 · 11:24',
+    title: 'Notas libres por etiqueta a ancho completo en Detalle de proyecto',
+    isLatest: true,
+    features: [
+      'Cambia el contenedor de detail-tagged-note en ProjectDetailView de grid de 2 columnas a columna única (space-y-2) con tarjetas w-full igual que el resto de notas',
+    ],
+  },
+  {
     version: '1.83.3',
     date: '02 Ene 2027 · 11:15',
     title: 'Elimina botones redundantes Gantt y Tabla en Detalle de proyecto',
-    isLatest: true,
     features: [
       'Quita detail-goto-gantt-btn y detail-goto-table-btn de la cabecera de ProjectDetailView al existir ya los selectores de vista en la barra superior',
       'Limpia los imports sin usar GanttChart y Table2',
