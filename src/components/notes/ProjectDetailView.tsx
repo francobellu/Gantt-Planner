@@ -29,8 +29,11 @@ import {
 } from '../../utils/notesEngine';
 import { resolveElementUrl, resolveEntityTicketCode } from '../../utils/ganttEngine';
 import { getEffectiveNoteTags } from '../../utils/tagEngine';
+import type { SearchPositiveTerm } from '../../utils/universalSearchEngine';
 import { DeveloperMultiSelect } from '../DeveloperMultiSelect';
 import { NotionLiteEditor } from '../NotionLiteEditor';
+import { SearchHighlightText } from '../PlanSearchMatchOverlay';
+import { SearchContextBanner } from './SearchContextBanner';
 
 export interface ProjectDetailViewProps {
   selectedEntity: { type: FreeNoteLinkedEntityType; id: string; name?: string } | null;
@@ -60,6 +63,10 @@ export interface ProjectDetailViewProps {
   onSelectEntity?: (target: { type: FreeNoteLinkedEntityType; id: string; name: string }) => void;
   onSwitchViewFormat?: (format: 'gantt' | 'table') => void;
   onOpenNoteInNotesPage?: (noteId: string) => void;
+  /** Active search terms from Planificación to highlight and jump via F3 / ⌘G inside Detalle */
+  searchHighlightTerms?: readonly SearchPositiveTerm[];
+  initialSearchMatchIdx?: number;
+  searchScrollSeq?: number;
 }
 
 function normalizeTagKey(raw: string): string {
@@ -88,9 +95,37 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
   onSelectEntity,
   onSwitchViewFormat,
   onOpenNoteInNotesPage,
+  searchHighlightTerms = [],
+  initialSearchMatchIdx = 0,
+  searchScrollSeq = 0,
 }) => {
   const noteLookup = useMemo(() => buildLinkedNoteLookupMap(notes), [notes]);
   const [subtaskNotesExpanded, setSubtaskNotesExpanded] = useState<boolean>(false);
+  const [activeMatchIdx, setActiveMatchIdx] = useState<number>(initialSearchMatchIdx);
+  const [localScrollSeq, setLocalScrollSeq] = useState<number>(searchScrollSeq);
+  const [renderedMatchCount, setRenderedMatchCount] = useState<number>(0);
+
+  useEffect(() => {
+    setActiveMatchIdx(initialSearchMatchIdx);
+    if (searchScrollSeq > 0) {
+      setLocalScrollSeq((n) => n + 1);
+    }
+  }, [initialSearchMatchIdx, searchScrollSeq, selectedEntity?.id]);
+
+  useEffect(() => {
+    if (searchHighlightTerms.length === 0 || renderedMatchCount <= 0) return;
+    const handleKey = (e: KeyboardEvent) => {
+      const isF3 = e.key === 'F3';
+      const isCmdG = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'g';
+      if (!isF3 && !isCmdG) return;
+      e.preventDefault();
+      const delta = e.shiftKey ? -1 : 1;
+      setActiveMatchIdx((prev) => (prev + delta + renderedMatchCount) % renderedMatchCount);
+      setLocalScrollSeq((n) => n + 1);
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [searchHighlightTerms.length, renderedMatchCount]);
   const [hoveredSubtaskPopup, setHoveredSubtaskPopup] = useState<{
     task: ComputedGanttItem;
     code?: string;
@@ -315,8 +350,21 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
       data-testid="project-detail-view"
       data-entity-type={activeMeta.entityType}
       data-entity-id={activeMeta.entityId}
-      className="flex-1 min-h-0 overflow-y-auto bg-white dark:bg-[#141413] text-[#0C0C09] dark:text-zinc-100"
+      className="flex-1 min-h-0 flex flex-col overflow-hidden bg-white dark:bg-[#141413] text-[#0C0C09] dark:text-zinc-100"
     >
+      {searchHighlightTerms.length > 0 && (
+        <SearchContextBanner
+          result={null}
+          positiveTerms={searchHighlightTerms}
+          activeMatchIdx={activeMatchIdx}
+          matchCount={renderedMatchCount}
+          onChangeActiveMatchIdx={(nextIdx) => {
+            setActiveMatchIdx(nextIdx);
+            setLocalScrollSeq((n) => n + 1);
+          }}
+        />
+      )}
+      <div className="flex-1 min-h-0 overflow-y-auto">
       <div className="max-w-4xl mx-auto px-5 sm:px-7 py-5 space-y-6">
         {/* Breadcrumb + quick view switch actions */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#6B6B66] dark:text-zinc-400">
@@ -414,7 +462,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
             data-testid="project-detail-title"
             className="font-display text-2xl font-bold tracking-tight text-[#0C0C09] dark:text-zinc-50"
           >
-            {activeMeta.title}
+            <SearchHighlightText text={activeMeta.title} terms={searchHighlightTerms} />
           </h2>
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
             {activeMeta.code && (
@@ -422,7 +470,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                 data-testid="project-detail-code-badge"
                 className="px-1.5 py-0.5 rounded bg-[#F4F4F1] dark:bg-zinc-800 border border-[#E2E2DC] dark:border-zinc-700 font-bold text-[#0C0C09] dark:text-zinc-100"
               >
-                {activeMeta.code}
+                <SearchHighlightText text={activeMeta.code} terms={searchHighlightTerms} />
               </span>
             )}
             {resolvedProject?.platform && (
@@ -675,6 +723,10 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                 mentionCandidates={mentionCandidates}
                 liveEntityIds={liveEntityIds}
                 onClickMention={onClickMention}
+                searchHighlightTerms={searchHighlightTerms}
+                activeSearchMatchIdx={activeMatchIdx}
+                searchScrollSeq={localScrollSeq}
+                onSearchMatchCountChange={setRenderedMatchCount}
                 compactHeight
               />
             ) : (
@@ -798,6 +850,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
             )}
           </div>
         </section>
+      </div>
       </div>
 
       {/* Hover popup showing the linked notes of a subtask / milestone */}

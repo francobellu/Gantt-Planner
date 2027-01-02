@@ -163,6 +163,15 @@ import {
 import { useTableKeyboardNavigation, TableNavRow } from '../hooks/useTableKeyboardNavigation';
 import { collectAvailableTeams, evaluateTableHierarchyFilter } from '../utils/tableFilterEngine';
 import { collectUnifiedTagCatalog } from '../utils/tagEngine';
+import {
+  buildPlanHighlightTerms,
+  collectEntitySearchMatches,
+} from '../utils/planSearchHighlights';
+import {
+  findTextMatchesForTerms,
+  type SearchPositiveTerm,
+} from '../utils/universalSearchEngine';
+import { RowSearchMatchBadge, SearchHighlightText } from './PlanSearchMatchOverlay';
 import { getProjectAccent } from '../utils/themeTokens';
 import { WORKSPACE_SHELL_TOKENS } from '../utils/workspaceShellTokens';
 import {
@@ -355,7 +364,12 @@ interface GanttWorkspaceProps {
   /** Renders the right-hand linked Note editor pane when viewFormat === 'notes' in the unified workspace */
   renderSelectedEntityNotesPane?: (
     selected: { type: 'release' | 'project' | 'task'; id: string; name: string } | null,
-    searchQuery: string
+    searchQuery: string,
+    searchContext?: {
+      highlightTerms: readonly SearchPositiveTerm[];
+      initialMatchIdx: number;
+      scrollSeq: number;
+    }
   ) => React.ReactNode;
   initialVisibleMilestoneKeys?: string[];
   initialVisibleColumns?: {
@@ -946,6 +960,44 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   );
   const [tableSelectedTags, setTableSelectedTags] = useState<string[]>([]);
   const [tableTagMatchMode, setTableTagMatchMode] = useState<'and' | 'or'>('and');
+  const [detailSearchFocus, setDetailSearchFocus] = useState<{
+    entityId: string;
+    matchIndex: number;
+    seq: number;
+  } | null>(null);
+  const planHighlightTerms = useMemo(
+    () => buildPlanHighlightTerms(tableSearchQuery, tableSelectedTags, tableTagFilter),
+    [tableSearchQuery, tableSelectedTags, tableTagFilter]
+  );
+  const jumpToEntitySearchOccurrence = useCallback(
+    (
+      target: { type: 'release' | 'project' | 'task'; id: string; name: string },
+      matchIndex: number
+    ) => {
+      if (target.type === 'release') {
+        setSelectedItemId(null);
+        setSelectedDiagramProjectId(null);
+        setSelectedDiagramReleaseId(target.id);
+      } else if (target.type === 'project') {
+        setSelectedItemId(null);
+        setSelectedDiagramReleaseId(null);
+        setSelectedDiagramProjectId(target.id);
+      } else {
+        setSelectedDepLink(null);
+        setSelectedDiagramProjectId(null);
+        setSelectedDiagramReleaseId(null);
+        setSelectedItemId(target.id);
+      }
+      onSelectEntity?.(target);
+      setDetailSearchFocus((prev) => ({
+        entityId: target.id,
+        matchIndex,
+        seq: (prev?.seq ?? 0) + 1,
+      }));
+      onChangeViewFormat?.('notes');
+    },
+    [onSelectEntity, onChangeViewFormat]
+  );
   const [activeSavedFilterId, setActiveSavedFilterId] = useState<string | null>(
     persistedState?.activeSavedFilterId ?? null
   );
@@ -8647,11 +8699,45 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                               {(() => {
                                 const isCurrentRelFocused =
                                   Boolean(isFocusMode && focusEntity?.type === 'release' && focusEntity?.id === rGroup.release.id);
+                                const relSearchSummary =
+                                  planHighlightTerms.length > 0
+                                    ? collectEntitySearchMatches({
+                                        entityType: 'release',
+                                        release: rGroup.release,
+                                        linkedNotesMap: linkedNoteBridge?.notesMap,
+                                        highlightTerms: planHighlightTerms,
+                                        searchFields,
+                                      })
+                                    : null;
                                 return (
                                   <ReleaseRowHeader
                                     releaseId={rGroup.release.id}
                                     releaseCode={rGroup.release.code}
                                     releaseName={rGroup.release.name}
+                                    highlightTerms={planHighlightTerms}
+                                    searchMatchSlot={
+                                      relSearchSummary && relSearchSummary.totalCount > 0 ? (
+                                        <RowSearchMatchBadge
+                                          testId={`plan-search-match-rel-${rGroup.release.id}`}
+                                          entityLabel={rGroup.release.name || rGroup.release.code}
+                                          summary={relSearchSummary}
+                                          terms={planHighlightTerms}
+                                          visibleColKeys={unifiedActiveColSet}
+                                          isSeguimientoHidden={viewFormat !== 'table' || !hasCommentsCol}
+                                          invertOnDark={true}
+                                          onJumpToOccurrence={(matchIdx) =>
+                                            jumpToEntitySearchOccurrence(
+                                              {
+                                                type: 'release',
+                                                id: rGroup.release.id,
+                                                name: rGroup.release.name || rGroup.release.code,
+                                              },
+                                              matchIdx
+                                            )
+                                          }
+                                        />
+                                      ) : undefined
+                                    }
                                     isCollapsed={isCollapsed}
                                     onToggleCollapse={() => handleToggleReleaseCollapse(rGroup.release.id)}
                                     toggleTestId={`toggle-collapse-release-${rGroup.release.id}`}
@@ -8715,6 +8801,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 autoCascade,
                                 onOpenCommentsDrawer: setCommentsDrawerTarget,
                                 linkedNotesMap: linkedNoteBridge?.notesMap,
+                                searchHighlightTerms: planHighlightTerms,
                                 release: rGroup.release,
                                 startDate: rGroup.startDate,
                                 endDate: rGroup.endDate,
@@ -8957,6 +9044,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 badgeBgClass: projTheme.badge,
                                 progress: group.progress,
                                 testId: `project-id-badge-${group.project.id}`,
+                                highlightTerms: planHighlightTerms,
                                 title:
                                   group.project.id === EXTERNAL_MILESTONES_GROUP_ID
                                     ? 'Hitos externos independientes de proyectos y releases'
@@ -9049,34 +9137,63 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                         e.currentTarget.blur();
                                       }
                                     };
-                                    const commonClass = `col-start-1 row-start-1 w-full min-w-[24px] bg-transparent font-bold text-[#0C0C09] dark:text-white focus:bg-white dark:focus:bg-zinc-800 px-1.5 py-0.5 rounded-[2px] outline-none focus:ring-1 focus:ring-indigo-500 transition-all ${
+                                    const isProjNameHighlighted =
+                                      focusedProjectInputId !== group.project.id &&
+                                      planHighlightTerms.length > 0 &&
+                                      findTextMatchesForTerms(displayProjectName, planHighlightTerms).length > 0;
+                                    const commonClass = `col-start-1 row-start-1 w-full min-w-[24px] bg-transparent font-bold ${
+                                      isProjNameHighlighted
+                                        ? 'text-transparent caret-[#0C0C09] dark:caret-white'
+                                        : 'text-[#0C0C09] dark:text-white'
+                                    } focus:bg-white dark:focus:bg-zinc-800 focus:text-[#0C0C09] dark:focus:text-white px-1.5 py-0.5 rounded-[2px] outline-none focus:ring-1 focus:ring-indigo-500 transition-all ${
                                       draggingRowId ? 'pointer-events-none' : ''
                                     }`;
-                                    return isTableWrapProjectName ? (
-                                      <textarea
-                                        rows={1}
-                                        value={displayProjectName}
-                                        style={{ resize: 'none' }}
-                                        onFocus={handleProjFocus}
-                                        onKeyDown={handleProjKeyDown}
-                                        onChange={(e) => handleProjChange(e.target.value)}
-                                        onBlur={(e) => handleProjBlur(e.target.value)}
-                                        className={`${commonClass} h-full overflow-hidden whitespace-pre-wrap break-words leading-snug`}
-                                        title="Haz clic para renombrar este proyecto"
-                                        data-project-name-input={group.project.id}
-                                      />
-                                    ) : (
-                                      <input
-                                        type="text"
-                                        value={displayProjectName}
-                                        onFocus={handleProjFocus}
-                                        onKeyDown={handleProjKeyDown}
-                                        onChange={(e) => handleProjChange(e.target.value)}
-                                        onBlur={(e) => handleProjBlur(e.target.value)}
-                                        className={commonClass}
-                                        title="Haz clic para renombrar este proyecto"
-                                        data-project-name-input={group.project.id}
-                                      />
+                                    return (
+                                      <>
+                                        {isProjNameHighlighted && (
+                                          <span
+                                            aria-hidden="true"
+                                            className={`pointer-events-none col-start-1 row-start-1 font-bold text-xs text-[#0C0C09] dark:text-white px-1.5 py-0.5 ${
+                                              isTableWrapProjectName
+                                                ? 'whitespace-pre-wrap break-words leading-snug'
+                                                : isProjectNameExpanded
+                                                ? 'whitespace-pre'
+                                                : 'truncate'
+                                            }`}
+                                          >
+                                            <SearchHighlightText
+                                              text={displayProjectName}
+                                              terms={planHighlightTerms}
+                                            />
+                                          </span>
+                                        )}
+                                        {isTableWrapProjectName ? (
+                                          <textarea
+                                            rows={1}
+                                            value={displayProjectName}
+                                            style={{ resize: 'none' }}
+                                            onFocus={handleProjFocus}
+                                            onKeyDown={handleProjKeyDown}
+                                            onChange={(e) => handleProjChange(e.target.value)}
+                                            onBlur={(e) => handleProjBlur(e.target.value)}
+                                            className={`${commonClass} h-full overflow-hidden whitespace-pre-wrap break-words leading-snug`}
+                                            title="Haz clic para renombrar este proyecto"
+                                            data-project-name-input={group.project.id}
+                                          />
+                                        ) : (
+                                          <input
+                                            type="text"
+                                            value={displayProjectName}
+                                            onFocus={handleProjFocus}
+                                            onKeyDown={handleProjKeyDown}
+                                            onChange={(e) => handleProjChange(e.target.value)}
+                                            onBlur={(e) => handleProjBlur(e.target.value)}
+                                            className={commonClass}
+                                            title="Haz clic para renombrar este proyecto"
+                                            data-project-name-input={group.project.id}
+                                          />
+                                        )}
+                                      </>
                                     );
                                   })()}
                                 </div>
@@ -9107,17 +9224,55 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                   tasksCount={group.tasksCount}
                                   milestonesCount={group.milestonesCount}
                                   groupBadgeBgClass={projTheme.groupBadgeBg}
-                                  extraBeforeCount={
-                                    isProjectMergeTarget ? (
-                                      <span
-                                        data-testid={`project-merge-target-badge-${group.project.id}`}
-                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500 text-white text-[10px] font-bold shrink-0 shadow-xs"
-                                      >
-                                        <GitMerge className="w-3 h-3" />
-                                        <span>Fusionar aquí</span>
-                                      </span>
-                                    ) : undefined
-                                  }
+                                  extraBeforeCount={(() => {
+                                    const projSearchSummary =
+                                      planHighlightTerms.length > 0
+                                        ? collectEntitySearchMatches({
+                                            entityType: 'project',
+                                            project: group.project,
+                                            displayId: `P${group.projectIndex}`,
+                                            linkedNotesMap: linkedNoteBridge?.notesMap,
+                                            developers,
+                                            highlightTerms: planHighlightTerms,
+                                            searchFields,
+                                          })
+                                        : null;
+                                    const hasMatch = Boolean(projSearchSummary && projSearchSummary.totalCount > 0);
+                                    if (!isProjectMergeTarget && !hasMatch) return undefined;
+                                    return (
+                                      <>
+                                        {hasMatch && projSearchSummary && (
+                                          <RowSearchMatchBadge
+                                            testId={`plan-search-match-proj-${group.project.id}`}
+                                            entityLabel={group.project.name}
+                                            summary={projSearchSummary}
+                                            terms={planHighlightTerms}
+                                            visibleColKeys={unifiedActiveColSet}
+                                            isSeguimientoHidden={viewFormat !== 'table' || !hasCommentsCol}
+                                            onJumpToOccurrence={(matchIdx) =>
+                                              jumpToEntitySearchOccurrence(
+                                                {
+                                                  type: 'project',
+                                                  id: group.project.id,
+                                                  name: group.project.name,
+                                                },
+                                                matchIdx
+                                              )
+                                            }
+                                          />
+                                        )}
+                                        {isProjectMergeTarget && (
+                                          <span
+                                            data-testid={`project-merge-target-badge-${group.project.id}`}
+                                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500 text-white text-[10px] font-bold shrink-0 shadow-xs"
+                                          >
+                                            <GitMerge className="w-3 h-3" />
+                                            <span>Fusionar aquí</span>
+                                          </span>
+                                        )}
+                                      </>
+                                    );
+                                  })()}
                                   extraAfterCount={
                                     <>
                                       {(projectDuplicateAlertsMap.get(group.project.id)?.length ?? 0) > 0 && (
@@ -9209,6 +9364,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 onOpenCommentsDrawer: setCommentsDrawerTarget,
                                 linkedNotesMap: linkedNoteBridge?.notesMap,
                                 ticketTypeRules,
+                                searchHighlightTerms: planHighlightTerms,
                                 project: group.project,
                                 projectIndex: group.projectIndex,
                                 projectItems: itemsByProjectId.get(group.project.id) || group.items,
@@ -9692,6 +9848,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                   isExternal: Boolean(item.isExternal),
                                   externalTestId: `milestone-external-badge-${item.id}`,
                                   testId: `task-id-badge-${item.id}`,
+                                  highlightTerms: planHighlightTerms,
                                   title: `${taskBadgeLabel !== taskDisplayId ? `${taskBadgeLabel} · ` : ''}ID ${taskDisplayId} · WBS ${item.wbsCode || item.wbs}${item.type === 'task' ? ` · Progreso ${item.progress || 0}%` : ' · Hito'}`,
                                 }}
                                 nameSlot={
@@ -9809,34 +9966,63 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                           e.currentTarget.blur();
                                         }
                                       };
-                                      const commonClass = `col-start-1 row-start-1 w-full min-w-[24px] bg-transparent text-xs font-medium text-[#0C0C09] dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-800 px-1.5 py-0.5 rounded-[2px] outline-none focus:ring-1 focus:ring-[#0C0C09] ${
+                                      const isTaskNameHighlighted =
+                                        focusedTaskInputId !== item.id &&
+                                        planHighlightTerms.length > 0 &&
+                                        findTextMatchesForTerms(displayTaskName, planHighlightTerms).length > 0;
+                                      const commonClass = `col-start-1 row-start-1 w-full min-w-[24px] bg-transparent text-xs font-medium ${
+                                        isTaskNameHighlighted
+                                          ? 'text-transparent caret-[#0C0C09] dark:caret-zinc-100'
+                                          : 'text-[#0C0C09] dark:text-zinc-100'
+                                      } focus:bg-white dark:focus:bg-zinc-800 focus:text-[#0C0C09] dark:focus:text-zinc-100 px-1.5 py-0.5 rounded-[2px] outline-none focus:ring-1 focus:ring-[#0C0C09] ${
                                         draggingRowId ? 'pointer-events-none' : ''
                                       }`;
-                                      return isTableWrapTaskName ? (
-                                        <textarea
-                                          rows={1}
-                                          value={displayTaskName}
-                                          style={{ resize: 'none' }}
-                                          onFocus={handleTaskFocus}
-                                          onKeyDown={handleTaskKeyDown}
-                                          onChange={(e) => handleTaskChange(e.target.value)}
-                                          onBlur={(e) => handleTaskBlur(e.target.value)}
-                                          className={`${commonClass} h-full overflow-hidden whitespace-pre-wrap break-words leading-snug`}
-                                          title={`${item.name} (${group.project.name})`}
-                                          data-task-name-input={item.id}
-                                        />
-                                      ) : (
-                                        <input
-                                          type="text"
-                                          value={displayTaskName}
-                                          onFocus={handleTaskFocus}
-                                          onKeyDown={handleTaskKeyDown}
-                                          onChange={(e) => handleTaskChange(e.target.value)}
-                                          onBlur={(e) => handleTaskBlur(e.target.value)}
-                                          className={commonClass}
-                                          title={`${item.name} (${group.project.name})`}
-                                          data-task-name-input={item.id}
-                                        />
+                                      return (
+                                        <>
+                                          {isTaskNameHighlighted && (
+                                            <span
+                                              aria-hidden="true"
+                                              className={`pointer-events-none col-start-1 row-start-1 text-xs font-medium text-[#0C0C09] dark:text-zinc-100 px-1.5 py-0.5 ${
+                                                isTableWrapTaskName
+                                                  ? 'whitespace-pre-wrap break-words leading-snug'
+                                                  : isTaskNameExpanded
+                                                  ? 'whitespace-pre'
+                                                  : 'truncate'
+                                              }`}
+                                            >
+                                              <SearchHighlightText
+                                                text={displayTaskName}
+                                                terms={planHighlightTerms}
+                                              />
+                                            </span>
+                                          )}
+                                          {isTableWrapTaskName ? (
+                                            <textarea
+                                              rows={1}
+                                              value={displayTaskName}
+                                              style={{ resize: 'none' }}
+                                              onFocus={handleTaskFocus}
+                                              onKeyDown={handleTaskKeyDown}
+                                              onChange={(e) => handleTaskChange(e.target.value)}
+                                              onBlur={(e) => handleTaskBlur(e.target.value)}
+                                              className={`${commonClass} h-full overflow-hidden whitespace-pre-wrap break-words leading-snug`}
+                                              title={`${item.name} (${group.project.name})`}
+                                              data-task-name-input={item.id}
+                                            />
+                                          ) : (
+                                            <input
+                                              type="text"
+                                              value={displayTaskName}
+                                              onFocus={handleTaskFocus}
+                                              onKeyDown={handleTaskKeyDown}
+                                              onChange={(e) => handleTaskChange(e.target.value)}
+                                              onBlur={(e) => handleTaskBlur(e.target.value)}
+                                              className={commonClass}
+                                              title={`${item.name} (${group.project.name})`}
+                                              data-task-name-input={item.id}
+                                            />
+                                          )}
+                                        </>
                                       );
                                     })()}
                                   </div>
@@ -9909,35 +10095,77 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                     assignee={item.assignee}
                                     assigneeColorKey={itemEffectiveColor}
                                     showAssigneeBadge={viewFormat !== 'table' && !hasTeamCol}
-                                    extraTrailing={
-                                      renderSelectedEntityNotesPane &&
-                                      onChangeViewFormat &&
-                                      viewFormat !== 'notes' ? (
-                                        <button
-                                          type="button"
-                                          draggable={false}
-                                          data-testid={`task-quick-note-btn-${item.id}`}
-                                          onMouseDown={(e) => e.stopPropagation()}
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setSelectedDepLink(null);
-                                            setSelectedDiagramProjectId(null);
-                                            setSelectedDiagramReleaseId(null);
-                                            setSelectedItemId(item.id);
-                                            onSelectEntity?.({
-                                              type: 'task',
-                                              id: item.id,
-                                              name: item.name,
-                                            });
-                                            onChangeViewFormat('notes');
-                                          }}
-                                          title="Abrir nota asociada a este elemento"
-                                          className="opacity-0 group-hover:opacity-100 p-1 rounded-[3px] text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-500/10 transition cursor-pointer shrink-0"
-                                        >
-                                          <FileText className="w-3 h-3" />
-                                        </button>
-                                      ) : undefined
-                                    }
+                                    extraTrailing={(() => {
+                                      const taskSearchSummary =
+                                        planHighlightTerms.length > 0
+                                          ? collectEntitySearchMatches({
+                                              entityType: 'task',
+                                              item,
+                                              displayId: taskDisplayId,
+                                              linkedNotesMap: linkedNoteBridge?.notesMap,
+                                              highlightTerms: planHighlightTerms,
+                                              searchFields,
+                                            })
+                                          : null;
+                                      const hasTaskMatch = Boolean(
+                                        taskSearchSummary && taskSearchSummary.totalCount > 0
+                                      );
+                                      const showNoteBtn = Boolean(
+                                        renderSelectedEntityNotesPane &&
+                                          onChangeViewFormat &&
+                                          viewFormat !== 'notes'
+                                      );
+                                      if (!hasTaskMatch && !showNoteBtn) return undefined;
+                                      return (
+                                        <>
+                                          {hasTaskMatch && taskSearchSummary && (
+                                            <RowSearchMatchBadge
+                                              testId={`plan-search-match-item-${item.id}`}
+                                              entityLabel={item.name}
+                                              summary={taskSearchSummary}
+                                              terms={planHighlightTerms}
+                                              visibleColKeys={unifiedActiveColSet}
+                                              isSeguimientoHidden={viewFormat !== 'table' || !hasCommentsCol}
+                                              onJumpToOccurrence={(matchIdx) =>
+                                                jumpToEntitySearchOccurrence(
+                                                  {
+                                                    type: 'task',
+                                                    id: item.id,
+                                                    name: item.name,
+                                                  },
+                                                  matchIdx
+                                                )
+                                              }
+                                            />
+                                          )}
+                                          {showNoteBtn && (
+                                            <button
+                                              type="button"
+                                              draggable={false}
+                                              data-testid={`task-quick-note-btn-${item.id}`}
+                                              onMouseDown={(e) => e.stopPropagation()}
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                setSelectedDepLink(null);
+                                                setSelectedDiagramProjectId(null);
+                                                setSelectedDiagramReleaseId(null);
+                                                setSelectedItemId(item.id);
+                                                onSelectEntity?.({
+                                                  type: 'task',
+                                                  id: item.id,
+                                                  name: item.name,
+                                                });
+                                                onChangeViewFormat!('notes');
+                                              }}
+                                              title="Abrir nota asociada a este elemento"
+                                              className="opacity-0 group-hover:opacity-100 p-1 rounded-[3px] text-[#6B6B66] dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-500/10 transition cursor-pointer shrink-0"
+                                            >
+                                              <FileText className="w-3 h-3" />
+                                            </button>
+                                          )}
+                                        </>
+                                      );
+                                    })()}
                                   />
                                 }
                               />
@@ -9960,6 +10188,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                                 onOpenCommentsDrawer: setCommentsDrawerTarget,
                                 linkedNotesMap: linkedNoteBridge?.notesMap,
                                 ticketTypeRules,
+                                searchHighlightTerms: planHighlightTerms,
                                 item,
                                 project: group.project,
                                 projectIndex: group.projectIndex,
@@ -11764,8 +11993,16 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                     name: selectedEntity.name || '',
                   };
                 }
+                const focusForTarget =
+                  resolvedTarget && detailSearchFocus?.entityId === resolvedTarget.id
+                    ? detailSearchFocus
+                    : null;
                 return renderSelectedEntityNotesPane
-                  ? renderSelectedEntityNotesPane(resolvedTarget, tableSearchQuery)
+                  ? renderSelectedEntityNotesPane(resolvedTarget, tableSearchQuery, {
+                      highlightTerms: planHighlightTerms,
+                      initialMatchIdx: focusForTarget?.matchIndex ?? 0,
+                      scrollSeq: focusForTarget?.seq ?? 0,
+                    })
                   : null;
               })()}
             </div>

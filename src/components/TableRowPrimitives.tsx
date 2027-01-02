@@ -15,7 +15,9 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { ProjectAlertLevel, TaskColor } from '../types/gantt';
+import type { SearchPositiveTerm } from '../utils/universalSearchEngine';
 import { ALERT_LEVEL_CONFIG, TEAM_BADGE_STYLES } from '../utils/themeTokens';
+import { SearchHighlightText } from './PlanSearchMatchOverlay';
 
 const TASK_ICON_TEXT_COLORS: Record<TaskColor, string> = {
   indigo: 'text-indigo-600 dark:text-indigo-400',
@@ -294,6 +296,7 @@ export interface EntityIdBadgeProps {
   dataTaskColor?: string;
   title?: string;
   onClick?: (e: React.MouseEvent) => void;
+  highlightTerms?: readonly SearchPositiveTerm[];
 }
 
 /**
@@ -311,6 +314,7 @@ export const EntityIdBadge: React.FC<EntityIdBadgeProps> = ({
   dataTaskColor,
   title,
   onClick,
+  highlightTerms,
 }) => {
   const isTaskVariant = variant === 'task';
   const taskIconColorCls = resolveTaskIconTextClass(dataTaskColor, badgeBgClass);
@@ -333,7 +337,19 @@ export const EntityIdBadge: React.FC<EntityIdBadgeProps> = ({
           aria-hidden="true"
         />
       )}
-      {label}
+      {highlightTerms && highlightTerms.length > 0 ? (
+        <SearchHighlightText
+          text={label}
+          terms={highlightTerms}
+          markClassName={
+            isTaskVariant
+              ? 'bg-amber-200/95 dark:bg-amber-500/45 text-inherit rounded-[2px] px-0.5 font-bold'
+              : 'bg-amber-300 text-[#0C0C09] rounded-[2px] px-0.5 font-bold'
+          }
+        />
+      ) : (
+        label
+      )}
     </>
   );
 
@@ -506,6 +522,8 @@ export interface ReleaseRowHeaderProps {
   onToggleFocusRelease?: () => void;
   focusTestId?: string;
   allowWrapName?: boolean;
+  highlightTerms?: readonly SearchPositiveTerm[];
+  searchMatchSlot?: React.ReactNode;
   style?: React.CSSProperties;
   className?: string;
 }
@@ -513,7 +531,7 @@ export interface ReleaseRowHeaderProps {
 /**
  * Unified Release header bar rendered identically in Cronograma (GanttWorkspace)
  * and Planificación (ReportsView):
- * [Chevron] [Code] [Truncated Name] [Violations] [Proj Count] [+N Proyectos] [Hover Hide/Focus]
+ * [Chevron] [Code] [Truncated Name] [SearchMatch] [Violations] [Proj Count] [+N Proyectos] [Hover Hide/Focus]
  */
 export const ReleaseRowHeader: React.FC<ReleaseRowHeaderProps> = ({
   releaseId,
@@ -543,6 +561,8 @@ export const ReleaseRowHeader: React.FC<ReleaseRowHeaderProps> = ({
   onToggleFocusRelease,
   focusTestId,
   allowWrapName = false,
+  highlightTerms,
+  searchMatchSlot,
   style,
   className = '',
 }) => {
@@ -566,7 +586,11 @@ export const ReleaseRowHeader: React.FC<ReleaseRowHeaderProps> = ({
         className="inline-flex items-center gap-1 font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-white/20 dark:bg-black/10 shrink-0"
       >
         <Rocket className="w-3 h-3 text-emerald-400 dark:text-emerald-600 shrink-0" aria-hidden="true" />
-        {releaseCode}
+        <SearchHighlightText
+          text={releaseCode}
+          terms={highlightTerms}
+          markClassName="bg-amber-300 text-[#0C0C09] rounded-[2px] px-0.5 font-bold"
+        />
       </span>
       {showName ? (
         <span
@@ -576,11 +600,17 @@ export const ReleaseRowHeader: React.FC<ReleaseRowHeaderProps> = ({
           }`}
           title={releaseName}
         >
-          {releaseName}
+          <SearchHighlightText
+            text={releaseName || ''}
+            terms={highlightTerms}
+            markClassName="bg-amber-300 text-[#0C0C09] rounded-[2px] px-0.5 font-bold"
+          />
         </span>
       ) : (
         <span className="flex-1 min-w-0" />
       )}
+
+      {searchMatchSlot}
 
       <ReleaseHeaderBadges
         violationsCount={violationsCount}

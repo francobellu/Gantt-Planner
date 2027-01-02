@@ -10,10 +10,21 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.81.0',
+    date: '02 Ene 2027 · 01:23',
+    title: 'Resaltado híbrido de ocurrencias de búsqueda en Planificación y salto a Detalle',
+    isLatest: true,
+    features: [
+      'Nuevo motor planSearchHighlights.ts y componentes SearchHighlightText y RowSearchMatchBadge (PlanSearchMatchOverlay.tsx) que resaltan términos de texto libre y #tags inline en amarillo dentro de celdas visibles (Nombre, Código, Equipo y Seguimiento centrado en el match con contador 1/N)',
+      'muestra chip híbrido de contexto (Seg.: término ×N) cuando la coincidencia está en una columna oculta en Dividida/Gantt y badge compacto en Vista Tabla',
+      'popover portaleado con todos los fragmentos resaltados y salto en 1 clic a Detalle con barra F3 / ⌘G (SearchContextBanner) y resaltado en NotionLiteEditor',
+      'añade test unitario/SSR',
+    ],
+  },
+  {
     version: '1.80.9',
     date: '02 Ene 2027 · 01:01',
     title: 'Cada desarrollador funciona como etiqueta de sistema (#Nombre_Apellido)',
-    isLatest: true,
     features: [
       'Añade formatDeveloperSystemTag y resolveProjectDeveloperTags en tagEngine.ts para registrar cada desarrollador del catálogo como etiqueta de sistema de solo lectura (isSystem y isDeveloperTag)',
       'integra el filtrado exacto por desarrollador en tableFilterEngine.ts y GanttWorkspace',

@@ -5730,7 +5730,7 @@ export function App({
       onChangeHierarchyStyle={setHierarchyStyle}
       hierarchySize={hierarchySize}
       onChangeHierarchySize={setHierarchySize}
-      renderSelectedEntityNotesPane={(target) => (
+      renderSelectedEntityNotesPane={(target, _searchQuery, searchContext) => (
         <ProjectDetailView
           selectedEntity={target}
           releases={releases}
@@ -5740,6 +5740,9 @@ export function App({
           developers={developersStore.developers}
           mentionCandidates={noteMentionCandidates}
           liveEntityIds={liveEntityIds}
+          searchHighlightTerms={searchContext?.highlightTerms}
+          initialSearchMatchIdx={searchContext?.initialMatchIdx}
+          searchScrollSeq={searchContext?.scrollSeq}
           onUpdateProject={handleUpdateProject}
           onUpdateItems={handleUpdateItems}
           onCreateDeveloper={developersStore.createDeveloper}

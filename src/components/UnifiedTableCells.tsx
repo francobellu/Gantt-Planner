@@ -43,6 +43,12 @@ import {
   resolveLinkedNoteForEntity,
 } from '../utils/notesEngine';
 import { NoteHtmlPreview } from './notes/LinkedNoteSeguimientoEditor';
+import {
+  findTextMatchesForTerms,
+  type SearchPositiveTerm,
+} from '../utils/universalSearchEngine';
+import { buildCenteredSnippetAroundRange } from '../utils/planSearchHighlights';
+import { SearchHighlightText } from './PlanSearchMatchOverlay';
 
 const TICKET_TYPE_COLOR_CLASSES: Record<string, string> = {
   indigo: 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300',
@@ -354,6 +360,7 @@ export const StatusCommentsInlineCell: React.FC<{
   openTestId?: string;
   countTestId?: string;
   rollupOriginTestId?: string;
+  searchHighlightTerms?: readonly SearchPositiveTerm[];
   onOpen: () => void;
 }> = ({
   latest,
@@ -365,6 +372,7 @@ export const StatusCommentsInlineCell: React.FC<{
   openTestId,
   countTestId,
   rollupOriginTestId,
+  searchHighlightTerms,
   onOpen,
 }) => {
   const [copiedCell, setCopiedCell] = useState(false);
@@ -462,16 +470,70 @@ export const StatusCommentsInlineCell: React.FC<{
             {`↳ ${latest.sourceCode}${latest.sourceName ? ` · ${latest.sourceName}` : ''}`}
           </div>
         )}
-        {noteHtml ? (
-          <NoteHtmlPreview
-            html={noteHtml}
-            compact={compact}
-            releaseId={releaseId}
-            invertOnDark={invertOnDark}
-          />
-        ) : latest ? (
-          <FormattedStatusText text={latest.text} compact={compact} releaseId={releaseId} />
-        ) : null}
+        {(() => {
+          const searchPlain = latest?.text || '';
+          const matchRanges =
+            searchHighlightTerms && searchHighlightTerms.length > 0 && searchPlain
+              ? findTextMatchesForTerms(searchPlain, searchHighlightTerms)
+              : [];
+          if (matchRanges.length > 0) {
+            const first = matchRanges[0];
+            const snippet = buildCenteredSnippetAroundRange(
+              searchPlain,
+              first.start,
+              first.end,
+              compact ? 48 : 85
+            );
+            return (
+              <div
+                data-testid={openTestId ? `${openTestId}-search-snippet` : undefined}
+                className={`text-[11.5px] leading-snug ${
+                  compact ? 'truncate' : 'line-clamp-2 break-words'
+                } ${
+                  invertOnDark
+                    ? 'text-white/95 dark:text-zinc-900'
+                    : 'text-[#191918] dark:text-zinc-200'
+                }`}
+              >
+                <SearchHighlightText
+                  text={snippet}
+                  terms={searchHighlightTerms}
+                  markClassName={
+                    invertOnDark
+                      ? 'bg-amber-300 text-[#0C0C09] rounded-[2px] px-0.5 font-bold'
+                      : 'bg-amber-200/95 dark:bg-amber-500/40 text-inherit rounded-[2px] px-0.5 font-semibold ring-1 ring-amber-400/60'
+                  }
+                />
+                {matchRanges.length > 1 && (
+                  <span
+                    className={`ml-1.5 inline-flex items-center px-1 py-0 rounded-full font-mono text-[9px] font-bold align-middle ${
+                      invertOnDark
+                        ? 'bg-amber-300 text-[#0C0C09]'
+                        : 'bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700'
+                    }`}
+                    title={`${matchRanges.length} coincidencias en esta nota de seguimiento`}
+                  >
+                    1/{matchRanges.length}
+                  </span>
+                )}
+              </div>
+            );
+          }
+          if (noteHtml) {
+            return (
+              <NoteHtmlPreview
+                html={noteHtml}
+                compact={compact}
+                releaseId={releaseId}
+                invertOnDark={invertOnDark}
+              />
+            );
+          }
+          if (latest) {
+            return <FormattedStatusText text={latest.text} compact={compact} releaseId={releaseId} />;
+          }
+          return null;
+        })()}
         {!compact && latest && (
           <div
             className={`flex items-center gap-1.5 flex-wrap font-mono text-[9.5px] select-none ${
@@ -558,6 +620,7 @@ interface SharedCellContext {
   onOpenCommentsDrawer: (target: EntityCommentsDrawerTarget) => void;
   linkedNotesMap?: Map<string, FreeNote>;
   ticketTypeRules?: readonly TicketTypeRule[];
+  searchHighlightTerms?: readonly SearchPositiveTerm[];
 }
 
 export function renderUnifiedReleaseCell(
@@ -580,7 +643,11 @@ export function renderUnifiedReleaseCell(
         style={{ width }}
         className={`${baseCls} font-mono text-[10.5px] font-bold truncate`}
       >
-        {release.code}
+        <SearchHighlightText
+          text={release.code}
+          terms={ctx.searchHighlightTerms}
+          markClassName="bg-amber-300 text-[#0C0C09] rounded-[2px] px-0.5 font-bold"
+        />
       </div>
     );
   }
@@ -683,6 +750,7 @@ export function renderUnifiedReleaseCell(
           releaseId={release.id}
           openTestId={`unified-open-comments-rel-${release.id}`}
           countTestId={`unified-comments-count-rel-${release.id}`}
+          searchHighlightTerms={ctx.searchHighlightTerms}
           onOpen={() =>
             ctx.onOpenCommentsDrawer({
               entityType: 'release',
@@ -752,7 +820,7 @@ export function renderUnifiedProjectCell(
           style={{ width }}
           className={`shrink-0 px-2 flex items-center justify-center font-mono text-[10.5px] font-bold text-[#0C0C09] dark:text-zinc-200 ${borderCls}`}
         >
-          {projectDisplayCode}
+          <SearchHighlightText text={projectDisplayCode} terms={ctx.searchHighlightTerms} />
         </div>
       );
 
@@ -791,7 +859,7 @@ export function renderUnifiedProjectCell(
           className={`shrink-0 px-2.5 flex ${alignCls} text-xs font-bold text-[#0C0C09] dark:text-zinc-100 ${borderCls} min-w-0`}
         >
           <span className={isFixedRowHeight ? 'truncate' : 'whitespace-normal break-words'}>
-            {project.name}
+            <SearchHighlightText text={project.name} terms={ctx.searchHighlightTerms} />
           </span>
         </div>
       );
@@ -826,7 +894,11 @@ export function renderUnifiedProjectCell(
           title={uniqueTeams.join(', ') || '—'}
         >
           <span className={isFixedRowHeight ? 'truncate' : 'whitespace-normal break-words'}>
-            {uniqueTeams.length > 0 ? uniqueTeams.join(', ') : '—'}
+            {uniqueTeams.length > 0 ? (
+              <SearchHighlightText text={uniqueTeams.join(', ')} terms={ctx.searchHighlightTerms} />
+            ) : (
+              '—'
+            )}
           </span>
         </div>
       );
@@ -1130,6 +1202,7 @@ export function renderUnifiedProjectCell(
             openTestId={`unified-open-comments-proj-${project.id}`}
             countTestId={`unified-comments-count-proj-${project.id}`}
             rollupOriginTestId={`unified-rollup-origin-proj-${project.id}`}
+            searchHighlightTerms={ctx.searchHighlightTerms}
             onOpen={() =>
               onOpenCommentsDrawer({
                 entityType: 'project',
@@ -1198,7 +1271,7 @@ export function renderUnifiedItemCell(
           style={{ width }}
           className={`shrink-0 px-2 flex items-center justify-center font-mono text-[10.5px] font-bold text-[#0C0C09] dark:text-zinc-200 ${borderCls}`}
         >
-          {itemDisplayCode}
+          <SearchHighlightText text={itemDisplayCode} terms={ctx.searchHighlightTerms} />
         </div>
       );
 
@@ -1237,7 +1310,7 @@ export function renderUnifiedItemCell(
           className={`shrink-0 px-2.5 flex ${alignCls} text-[11.5px] text-[#6B6B66] dark:text-zinc-400 ${borderCls} min-w-0`}
         >
           <span className={isFixedRowHeight ? 'truncate' : 'whitespace-normal break-words'}>
-            {project.name}
+            <SearchHighlightText text={project.name} terms={ctx.searchHighlightTerms} />
           </span>
         </div>
       );
@@ -1721,6 +1794,7 @@ export function renderUnifiedItemCell(
             releaseId={effRelId}
             openTestId={`unified-open-comments-item-${item.id}`}
             countTestId={`unified-comments-count-item-${item.id}`}
+            searchHighlightTerms={ctx.searchHighlightTerms}
             onOpen={() =>
               onOpenCommentsDrawer({
                 entityType: 'item',
