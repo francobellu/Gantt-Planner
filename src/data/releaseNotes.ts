@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.84.14',
+    date: '02 Ene 2027 · 13:42',
+    title: 'Incluye notas, elementos de Planificación y páginas de Ayuda en el historial de navegación',
+    isLatest: true,
+    features: [
+      'Registra y restaura selectedEntity (releases, proyectos, tareas e hitos), noteId por pestaña (activeNoteIdByTabId) y páginas/overlays de ayuda (ayuda contextual y Ajustes → Ayuda) en el historial Atrás/Adelante con tooltips descriptivos y límite de 100 entradas',
+      'Añade onCategoryChange en SettingsModal.tsx para sincronizar la categoría Ayuda con App.tsx',
+    ],
+  },
+  {
     version: '1.84.13',
     date: '02 Ene 2027 · 13:03',
     title: 'Convierte elementos de Ajustes → Etiquetas en enlaces a su vista detalle',
-    isLatest: true,
     features: [
       'Añade onOpenTagUsage en SettingsModal.tsx y App.tsx para que cada chip REL, PROY, TAREA, HITO o NOTA cierre Ajustes y abra directamente su vista detalle en Planificación → Detalle o Notas',
     ],

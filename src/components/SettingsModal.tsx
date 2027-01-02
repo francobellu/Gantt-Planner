@@ -74,6 +74,7 @@ interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialCategory?: SettingsCategory;
+  onCategoryChange?: (category: SettingsCategory) => void;
   // General settings
   truncateCharLimit: number;
   onChangeTruncateCharLimit: (limit: number) => void;
@@ -150,6 +151,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
   onClose,
   initialCategory = 'general',
+  onCategoryChange,
   truncateCharLimit,
   onChangeTruncateCharLimit,
   showRowSeparators = false,
@@ -473,7 +475,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   key={cat.id}
                   type="button"
                   data-testid={`settings-category-${cat.id}`}
-                  onClick={() => setActiveCategory(cat.id)}
+                  onClick={() => {
+                    setActiveCategory(cat.id);
+                    onCategoryChange?.(cat.id);
+                  }}
                   title={categoryHints[cat.id]}
                   className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] text-left transition cursor-pointer ${
                     isActive
@@ -514,6 +519,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               data-testid="settings-version-badge"
               onClick={() => {
                 setActiveCategory('changelog');
+                onCategoryChange?.('changelog');
                 if (onOpenReleaseNotes) {
                   // Also allow legacy callback if explicitly inspected
                 }

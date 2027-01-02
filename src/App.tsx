@@ -2581,13 +2581,20 @@ export function App({
     [developersStore]
   );
 
-  // In-session Back / Forward navigation history across views, tabs, and notes
+  // In-session Back / Forward navigation history across views, tabs, notes, planning elements, and help pages
   type NavHistoryEntry = {
     tabId: string;
     view: 'gantt' | 'history' | 'help' | 'notes' | 'calendar' | 'search';
     viewFormat: UnifiedViewFormat;
     noteId: string | null;
+    selectedEntity: { type: 'release' | 'project' | 'task'; id: string; name?: string } | null;
+    helpOverlay: 'none' | 'contextual' | 'settings_help';
   };
+  const currentHelpOverlay: NavHistoryEntry['helpOverlay'] = showContextualHelp
+    ? 'contextual'
+    : showSettingsModal && settingsCategory === 'help'
+    ? 'settings_help'
+    : 'none';
   const [navHistoryState, setNavHistoryState] = useState<{
     entries: NavHistoryEntry[];
     index: number;
@@ -2597,12 +2604,18 @@ export function App({
         tabId: workspaceTabs.activeTabId,
         view: currentView,
         viewFormat: workspaceTabs.activeTab.viewFormat,
-        noteId: freeNotes.activeNoteId ?? null,
+        noteId: currentView === 'notes' ? (freeNotes.activeNoteId ?? null) : null,
+        selectedEntity:
+          currentView === 'gantt' && selectedEntity
+            ? { type: selectedEntity.type, id: selectedEntity.id, name: selectedEntity.name }
+            : null,
+        helpOverlay: currentHelpOverlay,
       },
     ],
     index: 0,
   }));
   const isApplyingNavHistoryRef = useRef(false);
+  const applyNoteForTabRef = useRef<(tabId: string, noteId: string | null) => void>(() => {});
 
   useEffect(() => {
     if (isApplyingNavHistoryRef.current) {
@@ -2614,21 +2627,31 @@ export function App({
       view: currentView,
       viewFormat: workspaceTabs.activeTab.viewFormat,
       noteId: currentView === 'notes' ? (freeNotes.activeNoteId ?? null) : null,
+      selectedEntity:
+        currentView === 'gantt' && selectedEntity
+          ? { type: selectedEntity.type, id: selectedEntity.id, name: selectedEntity.name }
+          : null,
+      helpOverlay: currentHelpOverlay,
     };
     setNavHistoryState((prev) => {
       const cur = prev.entries[prev.index];
+      const sameEntity =
+        (cur?.selectedEntity?.type ?? null) === (nextEntry.selectedEntity?.type ?? null) &&
+        (cur?.selectedEntity?.id ?? null) === (nextEntry.selectedEntity?.id ?? null);
       if (
         cur &&
         cur.tabId === nextEntry.tabId &&
         cur.view === nextEntry.view &&
         cur.viewFormat === nextEntry.viewFormat &&
-        (nextEntry.view !== 'notes' || cur.noteId === nextEntry.noteId)
+        (nextEntry.view !== 'notes' || cur.noteId === nextEntry.noteId) &&
+        (nextEntry.view !== 'gantt' || sameEntity) &&
+        cur.helpOverlay === nextEntry.helpOverlay
       ) {
         return prev;
       }
       const trimmed = prev.entries.slice(0, prev.index + 1);
       trimmed.push(nextEntry);
-      const capped = trimmed.length > 50 ? trimmed.slice(trimmed.length - 50) : trimmed;
+      const capped = trimmed.length > 100 ? trimmed.slice(trimmed.length - 100) : trimmed;
       return { entries: capped, index: capped.length - 1 };
     });
   }, [
@@ -2636,6 +2659,8 @@ export function App({
     currentView,
     workspaceTabs.activeTab.viewFormat,
     freeNotes.activeNoteId,
+    selectedEntity,
+    currentHelpOverlay,
   ]);
 
   const applyNavHistoryEntry = useCallback(
@@ -2654,14 +2679,57 @@ export function App({
       }
       setCurrentView(entry.view);
       if (entry.view === 'notes' && entry.noteId) {
+        applyNoteForTabRef.current(effectiveTabId, entry.noteId);
         freeNotes.setActiveNoteId(entry.noteId);
       }
+      if (entry.view === 'gantt') {
+        setSelectedEntity(entry.selectedEntity);
+      }
+      if (entry.helpOverlay === 'contextual') {
+        setShowContextualHelp(true);
+        setShowSettingsModal(false);
+      } else if (entry.helpOverlay === 'settings_help') {
+        setShowContextualHelp(false);
+        setSettingsCategory('help');
+        setShowSettingsModal(true);
+      } else {
+        setShowContextualHelp(false);
+        if (showSettingsModal && settingsCategory === 'help') {
+          setShowSettingsModal(false);
+        }
+      }
     },
-    [workspaceTabs, freeNotes]
+    [workspaceTabs, freeNotes, showSettingsModal, settingsCategory]
   );
 
   const canNavBack = navHistoryState.index > 0;
   const canNavForward = navHistoryState.index < navHistoryState.entries.length - 1;
+
+  const describeNavHistoryEntry = useCallback(
+    (entry: NavHistoryEntry | undefined): string => {
+      if (!entry) return '';
+      if (entry.helpOverlay === 'contextual') return 'Ayuda rápida y atajos';
+      if (entry.helpOverlay === 'settings_help' || entry.view === 'help') return 'Ayuda';
+      if (entry.view === 'notes') {
+        const note = entry.noteId ? freeNotes.notes.find((n) => n.id === entry.noteId) : null;
+        return note?.title?.trim() || 'Notas';
+      }
+      if (entry.view === 'calendar') return 'Calendario';
+      if (entry.view === 'search') return 'Buscar';
+      if (entry.view === 'history') return 'Historial';
+      if (entry.selectedEntity) {
+        return entry.selectedEntity.name || entry.selectedEntity.id;
+      }
+      return 'Planificación';
+    },
+    [freeNotes.notes]
+  );
+  const navBackTooltip = canNavBack
+    ? `Atrás: ${describeNavHistoryEntry(navHistoryState.entries[navHistoryState.index - 1])} (⌘[ · ⌥←)`
+    : 'Atrás en el historial de navegación (⌘[ · ⌥←)';
+  const navForwardTooltip = canNavForward
+    ? `Adelante: ${describeNavHistoryEntry(navHistoryState.entries[navHistoryState.index + 1])} (⌘] · ⌥→)`
+    : 'Adelante en el historial de navegación (⌘] · ⌥→)';
 
   const handleNavBack = useCallback(() => {
     if (navHistoryState.index <= 0) return;
@@ -2882,6 +2950,9 @@ export function App({
     const tabId = workspaceTabs.activeTab.id;
     setActiveNoteIdByTabId((prev) => (prev[tabId] === noteId ? prev : { ...prev, [tabId]: noteId }));
     freeNotes.setActiveNoteId(noteId);
+  };
+  applyNoteForTabRef.current = (tabId: string, noteId: string | null) => {
+    setActiveNoteIdByTabId((prev) => (prev[tabId] === noteId ? prev : { ...prev, [tabId]: noteId }));
   };
 
   const [hierarchyStyle, setHierarchyStyle] = useState<FreeNotesHierarchyStyle>(() => {
@@ -5841,7 +5912,7 @@ export function App({
               data-testid="header-nav-back-btn"
               disabled={!canNavBack}
               onClick={handleNavBack}
-              title="Atrás en el historial de navegación (⌘[ · ⌥←)"
+              title={navBackTooltip}
               aria-label="Atrás"
               className={`w-7 h-7 rounded-[4px] border flex items-center justify-center transition ${
                 canNavBack
@@ -5856,7 +5927,7 @@ export function App({
               data-testid="header-nav-forward-btn"
               disabled={!canNavForward}
               onClick={handleNavForward}
-              title="Adelante en el historial de navegación (⌘] · ⌥→)"
+              title={navForwardTooltip}
               aria-label="Adelante"
               className={`w-7 h-7 rounded-[4px] border flex items-center justify-center transition ${
                 canNavForward
@@ -6898,6 +6969,7 @@ export function App({
         isOpen={showSettingsModal}
         onClose={() => setShowSettingsModal(false)}
         initialCategory={settingsCategory}
+        onCategoryChange={setSettingsCategory}
         truncateCharLimit={truncateCharLimit}
         onChangeTruncateCharLimit={setTruncateCharLimit}
         showRowSeparators={showRowSeparators}
