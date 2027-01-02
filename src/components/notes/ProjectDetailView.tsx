@@ -454,7 +454,26 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
         push(tok.tag, 'inline', tok.kind);
       }
     }
-    return out;
+
+    const typeRank = (item: (typeof out)[number]): number => {
+      if (item.origin === 'system') {
+        const lower = item.tag.toLowerCase();
+        if (lower === 'proyecto' || lower === 'tarea' || lower === 'release') return 0;
+        return 1;
+      }
+      if (item.origin === 'structured') return 2;
+      if (item.autoKind === 'release') return 4;
+      if (item.autoKind === 'qg') return 5;
+      if (item.autoKind === 'date') return 6;
+      return 3; // inline hashtag
+    };
+
+    return out.sort((a, b) => {
+      const ra = typeRank(a);
+      const rb = typeRank(b);
+      if (ra !== rb) return ra - rb;
+      return a.tag.localeCompare(b.tag, 'es', { numeric: true, sensitivity: 'base' });
+    });
   }, [activeMeta, resolvedRelease, resolvedProject, resolvedTask, developers, mainNote]);
 
   // Free notes whose tags match this entity's code (HDEV-.../TEMP-XXXXXX) or any custom tag

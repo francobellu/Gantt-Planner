@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.84.7',
+    date: '02 Ene 2027 · 12:32',
+    title: 'Ordena las etiquetas de Detalle por tipología',
+    isLatest: true,
+    features: [
+      'Agrupa y ordena los chips en project-detail-tags-section por tipología (tipo de entidad, desarrolladores, manuales/estructuradas, hashtags inline, releases, Quality Gates y fechas) con orden alfabético numérico dentro de cada grupo',
+    ],
+  },
+  {
     version: '1.84.6',
     date: '02 Ene 2027 · 12:31',
     title: 'Usa iconos existentes en selectores de Propiedades (Plataforma, Release y Alerta)',
-    isLatest: true,
     features: [
       'Reemplaza los selects nativos de Plataforma, Release y Nivel de alerta en Detalle por desplegables compactos con AppleIosIcon/AndroidIcon, icono 🚀 de tags de release y badges de ALERT_LEVEL_CONFIG',
       'Unifica el estado de popovers de Propiedades con cierre por Escape en fase capture sin deseleccionar el elemento',
