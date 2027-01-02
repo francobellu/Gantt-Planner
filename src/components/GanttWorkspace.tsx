@@ -7493,18 +7493,21 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
             : `${WORKSPACE_SHELL_TOKENS.rightHeaderBg} ${WORKSPACE_SHELL_TOKENS.headerBorderBottom} py-1 px-3 gap-2`
         }`}
       >
-        {/* Left Side: Ping-Pong Layout Switcher + Title (split aligned with left panel when in split/notes mode) */}
-        {!embeddedInNotes ? (
+        {/* Left Side: Ping-Pong Layout Switcher + Title + Vista tools (split aligned with left panel when in split/notes mode) */}
         <div
           className={`flex items-center min-w-0 ${
-            showTable && viewFormat !== 'table' ? 'flex-1 items-stretch' : 'gap-2 flex-1 flex-nowrap'
+            !embeddedInNotes && showTable && viewFormat !== 'table'
+              ? 'flex-1 items-stretch'
+              : 'gap-2 flex-1 flex-nowrap'
           }`}
         >
           <div
             data-testid="planificacion-toolbar-left"
-            style={showTable && viewFormat !== 'table' ? { width: splitWidth } : undefined}
+            style={!embeddedInNotes && showTable && viewFormat !== 'table' ? { width: splitWidth } : undefined}
             className={`flex items-center gap-1.5 shrink-0 ${
-              showTable && viewFormat !== 'table'
+              embeddedInNotes
+                ? 'flex-1 justify-between'
+                : showTable && viewFormat !== 'table'
                 ? `px-3 py-1 ${WORKSPACE_SHELL_TOKENS.splitDividerRight} ${WORKSPACE_SHELL_TOKENS.leftSidebarBg} ${
                     showSearchInsideLeftPanel ? '' : WORKSPACE_SHELL_TOKENS.headerBorderBottom
                   } ${
@@ -7513,6 +7516,8 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                 : `pr-2 mr-1 ${WORKSPACE_SHELL_TOKENS.splitDividerRight}`
             }`}
           >
+            {!embeddedInNotes ? (
+            <>
             <div className="relative group inline-flex items-center shrink-0">
               <button
                 type="button"
@@ -7630,41 +7635,22 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                 <FolderPlus className="w-[16px] h-[16px]" />
               </button>
             )}
-          </div>
-
-          <div
-            data-testid="planificacion-toolbar-right"
-            className={`flex items-center gap-2 min-w-0 flex-1 flex-nowrap ${
-              showTable && viewFormat !== 'table'
-                ? `px-3 py-1 ${WORKSPACE_SHELL_TOKENS.rightHeaderBg} ${WORKSPACE_SHELL_TOKENS.headerBorderBottom}`
-                : ''
-            }`}
-          >
-          {/* The Search & Filter Bar always lives inside the left WBS panel (or full-width right above Gantt when left panel is collapsed) */}
-          </div>
-        </div>
-        ) : (
-          <div className="flex items-center gap-2 min-w-0 text-[11px] font-mono text-[#6B6B66] dark:text-zinc-400">
-            <span className="font-semibold text-[#0C0C09] dark:text-zinc-100">Cronograma Gantt</span>
-            {tableSearchQuery.trim() && (
-              <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 truncate max-w-[180px]">
-                «{tableSearchQuery.trim()}»
-              </span>
+            </>
+            ) : (
+              <div className="flex items-center gap-2 min-w-0 text-[11px] font-mono text-[#6B6B66] dark:text-zinc-400">
+                <span className="font-semibold text-[#0C0C09] dark:text-zinc-100">Cronograma Gantt</span>
+                {tableSearchQuery.trim() && (
+                  <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 truncate max-w-[180px]">
+                    «{tableSearchQuery.trim()}»
+                  </span>
+                )}
+              </div>
             )}
-          </div>
-        )}
 
-        {/* Right Side: Single compact trigger button that expands all toolbar controls on hover/click */}
-        <div
-          className={`flex items-center gap-1.5 shrink-0 ${
-            !embeddedInNotes && showTable && viewFormat !== 'table'
-              ? `pr-3 py-1 ${WORKSPACE_SHELL_TOKENS.rightHeaderBg} ${WORKSPACE_SHELL_TOKENS.headerBorderBottom}`
-              : ''
-          }`}
-        >
+          {/* Vista Tools Trigger: anchored in the left Planificación header (next to + Nuevo Proyecto) so it clearly controls global view options, not the right-hand element detail */}
           <div
             ref={toolsPopoverRef}
-            className="relative"
+            className={`relative shrink-0 ${!onOpenNewProjectWizard && !embeddedInNotes ? 'ml-auto' : ''}`}
             onMouseEnter={openToolsPopover}
             onMouseLeave={scheduleCloseToolsPopover}
           >
@@ -7681,16 +7667,18 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
                   return next;
                 });
               }}
-              className={`relative h-7 px-2 inline-flex items-center gap-1.5 rounded-[6px] border text-[11px] font-medium transition cursor-pointer shrink-0 ${
+              className={`relative h-7 ${
+                embeddedInNotes ? 'px-2' : 'w-7'
+              } inline-flex items-center justify-center gap-1.5 rounded-[6px] border text-[11px] font-medium transition cursor-pointer shrink-0 ${
                 toolsPopoverPinned || toolsPopoverHovered || showColumnsMenu || showMilestonesMenu
                   ? 'border-indigo-400 bg-indigo-50 text-indigo-700 dark:border-indigo-500/70 dark:bg-indigo-950/60 dark:text-indigo-200'
                   : 'border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#6B6B66] dark:text-zinc-300 hover:text-[#0C0C09] dark:hover:text-white hover:border-[#0C0C09]/40'
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden sm:inline">Vista</span>
+              {embeddedInNotes && <span className="hidden sm:inline">Vista</span>}
               {(showCriticalPath || showWeekendShading || showMetricsDrawer) && (
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
+                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-indigo-500 ring-1 ring-white dark:ring-zinc-900 shrink-0" />
               )}
             </button>
 
@@ -7698,7 +7686,9 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               data-testid="toolbar-tools-panel"
               onMouseEnter={openToolsPopover}
               onMouseLeave={scheduleCloseToolsPopover}
-              className={`absolute right-0 top-full pt-1.5 z-50 transition-all duration-150 ${
+              className={`absolute ${
+                embeddedInNotes ? 'right-0' : 'left-0'
+              } top-full pt-1.5 z-50 transition-all duration-150 ${
                 toolsPopoverPinned || toolsPopoverHovered || showColumnsMenu || showMilestonesMenu
                   ? 'opacity-100 pointer-events-auto translate-y-0'
                   : 'opacity-0 pointer-events-none -translate-y-1'
@@ -8285,6 +8275,17 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
               </div>
             </div>
           </div>
+          </div>
+          {!embeddedInNotes && (
+            <div
+              data-testid="planificacion-toolbar-right"
+              className={`flex items-center gap-2 min-w-0 flex-1 flex-nowrap ${
+                showTable && viewFormat !== 'table'
+                  ? `px-3 py-1 ${WORKSPACE_SHELL_TOKENS.rightHeaderBg} ${WORKSPACE_SHELL_TOKENS.headerBorderBottom}`
+                  : ''
+              }`}
+            />
+          )}
         </div>
       </div>
 
