@@ -68,11 +68,13 @@ import { getProjectAccent, PROJECT_ACCENT_COLORS } from '../../utils/themeTokens
 import { WORKSPACE_SHELL_TOKENS } from '../../utils/workspaceShellTokens';
 import {
   extractQueryHashtagKeys,
+  formatDeveloperSystemTag,
   getEffectiveNoteTags,
   matchesTagFilters,
   extractInlineHashtagsFromHtml,
   type TagOrigin,
 } from '../../utils/tagEngine';
+import type { Developer } from '../../types/gantt';
 import {
   EntityIdBadge,
   ProjectInlineTrailingBadges,
@@ -238,6 +240,7 @@ export interface NotionNotesSidebarProps {
   /** When true, renders Planning element notes as a collapsible section (collapsed by default) inside the Notes sidebar instead of a separate toggle button. */
   collapsiblePlanningSection?: boolean;
   hideTopModeControls?: boolean;
+  developers?: Developer[];
   initialTreeState?: NotesSidebarTreeState;
   onTreeStateChange?: (state: NotesSidebarTreeState) => void;
 }
@@ -337,6 +340,7 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   syncedTopSpacerPx = 0,
   collapsiblePlanningSection = false,
   hideTopModeControls = false,
+  developers = [],
   initialTreeState,
   onTreeStateChange,
 }) => {
@@ -937,7 +941,24 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
   const noCategoriesActive = Boolean(universalSearch && activeCategorySet.size === 0);
 
   const notesTagSuggestions = useMemo(() => {
-    const map = new Map<string, { tag: string; origins: TagOrigin[]; usageCount: number }>();
+    const map = new Map<
+      string,
+      { tag: string; isSystem?: boolean; isDeveloperTag?: boolean; origins: TagOrigin[]; usageCount: number }
+    >();
+    for (const dev of developers) {
+      const devTag = formatDeveloperSystemTag(dev.name);
+      if (!devTag) continue;
+      const key = devTag.toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, {
+          tag: devTag,
+          isSystem: true,
+          isDeveloperTag: true,
+          origins: ['system'],
+          usageCount: 0,
+        });
+      }
+    }
     const bump = (raw: string, origin: TagOrigin) => {
       const clean = String(raw || '').trim().replace(/^#+/, '');
       if (!clean) return;
@@ -968,9 +989,10 @@ export const NotionNotesSidebar: React.FC<NotionNotesSidebarProps> = ({
     }
     return Array.from(map.values()).sort((a, b) => {
       if (b.usageCount !== a.usageCount) return b.usageCount - a.usageCount;
+      if (Boolean(a.isSystem) !== Boolean(b.isSystem)) return a.isSystem ? -1 : 1;
       return a.tag.localeCompare(b.tag, 'es');
     });
-  }, [notes]);
+  }, [notes, developers]);
 
   const filteredUniversalResults = useMemo(() => {
     if (!universalSearch || noCategoriesActive) return [];

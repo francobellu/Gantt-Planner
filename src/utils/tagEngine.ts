@@ -1,4 +1,4 @@
-import type { GanttItem, GanttProject, Release } from '../types/gantt';
+import type { Developer, GanttItem, GanttProject, Release } from '../types/gantt';
 import type { FreeNote } from '../types/notes';
 import {
   buildLinkedNoteLookupMap,
@@ -20,9 +20,51 @@ export interface TagCatalogEntry {
   tag: string;
   key: string;
   isSystem: boolean;
+  isDeveloperTag?: boolean;
+  developerId?: string;
   origins: TagOrigin[];
   usageCount: number;
   usages: TagCatalogUsage[];
+}
+
+/**
+ * Converts a developer's display name into a valid, canonical system #hashtag label (without `#`).
+ * Spaces become `_`, disallowed punctuation is stripped, and leading non-letters get a `dev_` prefix.
+ * Examples: "Ana López" -> "Ana_López", "Franco" -> "Franco".
+ */
+export function formatDeveloperSystemTag(name?: string | null): string {
+  const cleaned = String(name || '')
+    .trim()
+    .replace(/^#+/, '')
+    .replace(/\s+/g, '_')
+    .replace(/[^A-Za-zÀ-ÿ0-9_-]/g, '')
+    .replace(/_+/g, '_')
+    .replace(/^[_-]+|[_-]+$/g, '');
+  if (!cleaned) return '';
+  return /^[A-Za-zÀ-ÿ]/.test(cleaned) ? cleaned : `dev_${cleaned}`;
+}
+
+/** Resolves deduplicated system tag labels for a project's assigned developerIds. */
+export function resolveProjectDeveloperTags(
+  developerIds?: readonly string[],
+  developers?: readonly Developer[]
+): string[] {
+  if (!developerIds?.length || !developers?.length) return [];
+  const devById = new Map(developers.map((d) => [d.id, d]));
+  const tags: string[] = [];
+  const seen = new Set<string>();
+  for (const id of developerIds) {
+    const dev = devById.get(id);
+    if (!dev) continue;
+    const tag = formatDeveloperSystemTag(dev.name);
+    if (!tag) continue;
+    const key = tag.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      tags.push(tag);
+    }
+  }
+  return tags;
 }
 
 /** Strips leading # chars and whitespace while preserving original casing. */
@@ -101,6 +143,8 @@ export function getUnifiedEntityTags(params: {
   structuredTags?: string[];
   descriptionOrNotes?: string;
   linkedNote?: FreeNote | null;
+  developerIds?: readonly string[];
+  developers?: readonly Developer[];
 }): string[] {
   const systemTag =
     params.entityType === 'release'
@@ -108,14 +152,25 @@ export function getUnifiedEntityTags(params: {
       : params.entityType === 'project'
       ? 'proyecto'
       : 'tarea';
+  const devSystemTags =
+    params.entityType === 'project'
+      ? resolveProjectDeveloperTags(params.developerIds, params.developers)
+      : [];
   const descInline = extractInlineHashtagsFromText(params.descriptionOrNotes);
   const noteStructured = params.linkedNote?.tags;
   const noteInline = extractInlineHashtagsFromHtml(params.linkedNote?.contentHtml);
-  return mergeTagsPreservingCase([systemTag], params.structuredTags, descInline, noteStructured, noteInline);
+  return mergeTagsPreservingCase(
+    [systemTag],
+    devSystemTags,
+    params.structuredTags,
+    descInline,
+    noteStructured,
+    noteInline
+  );
 }
 
 /**
- * Builds the full unified tag catalog across Releases, Projects, Tasks/Milestones, and Free Notes,
+ * Builds the full unified tag catalog across Releases, Projects, Tasks/Milestones, Free Notes, and Developers,
  * tracking each tag's origin(s) (system / structured / inline) and sorting by usage frequency descending.
  */
 export function collectUnifiedTagCatalog(params: {
@@ -123,11 +178,13 @@ export function collectUnifiedTagCatalog(params: {
   projects: readonly GanttProject[];
   items: readonly GanttItem[];
   notes: readonly FreeNote[];
+  developers?: readonly Developer[];
   selectedProjectIds?: readonly string[];
   hiddenReleaseIds?: readonly string[];
 }): TagCatalogEntry[] {
-  const { releases, projects, items, notes, selectedProjectIds, hiddenReleaseIds } = params;
+  const { releases, projects, items, notes, developers = [], selectedProjectIds, hiddenReleaseIds } = params;
   const linkedMap = buildLinkedNoteLookupMap(notes);
+  const devById = new Map(developers.map((d) => [d.id, d]));
   const selectedProjSet = new Set(
     selectedProjectIds && selectedProjectIds.length > 0
       ? selectedProjectIds
@@ -138,6 +195,37 @@ export function collectUnifiedTagCatalog(params: {
   const consumedNoteIds = new Set<string>();
 
   const catalog = new Map<string, TagCatalogEntry>();
+
+  const ensureDeveloperSystemTag = (dev: Developer): TagCatalogEntry | null => {
+    const label = formatDeveloperSystemTag(dev.name);
+    if (!label) return null;
+    const key = label.toLowerCase();
+    let entry = catalog.get(key);
+    if (!entry) {
+      entry = {
+        tag: label,
+        key,
+        isSystem: true,
+        isDeveloperTag: true,
+        developerId: dev.id,
+        origins: ['system'],
+        usageCount: 0,
+        usages: [],
+      };
+      catalog.set(key, entry);
+    } else {
+      entry.isSystem = true;
+      entry.isDeveloperTag = true;
+      if (!entry.developerId) entry.developerId = dev.id;
+      if (!entry.origins.includes('system')) entry.origins.unshift('system');
+    }
+    return entry;
+  };
+
+  // Register every catalog developer as a first-class system tag (even before assigned to a project)
+  for (const dev of developers) {
+    ensureDeveloperSystemTag(dev);
+  }
 
   const addEntry = (
     rawTag: string,
@@ -198,6 +286,15 @@ export function collectUnifiedTagCatalog(params: {
     const isHidden =
       !selectedProjSet.has(proj.id) || (proj.releaseId ? hiddenRelSet.has(proj.releaseId) : false);
     addEntry('proyecto', 'system', { kind: 'project', id: proj.id, label: proj.name, isHidden });
+    for (const devId of proj.developerIds || []) {
+      const dev = devById.get(devId);
+      if (!dev) continue;
+      const devTag = formatDeveloperSystemTag(dev.name);
+      if (devTag) {
+        ensureDeveloperSystemTag(dev);
+        addEntry(devTag, 'system', { kind: 'project', id: proj.id, label: proj.name, isHidden });
+      }
+    }
     for (const t of proj.tags || []) {
       addEntry(t, 'structured', { kind: 'project', id: proj.id, label: proj.name, isHidden });
     }

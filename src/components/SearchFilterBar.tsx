@@ -25,6 +25,7 @@ import type { TagOrigin } from '../utils/tagEngine';
 export interface SearchTagSuggestion {
   tag: string;
   isSystem?: boolean;
+  isDeveloperTag?: boolean;
   origins?: TagOrigin[];
   usageCount?: number;
 }
@@ -1519,7 +1520,12 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
               {filteredTagSuggestions.map((item, idx) => {
                 const isActive = idx === tagActiveIdx;
                 const originBadge = item.isSystem
-                  ? { label: 'Sistema', cls: 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800' }
+                  ? {
+                      label: item.isDeveloperTag ? 'Sistema · Dev' : 'Sistema',
+                      cls: item.isDeveloperTag
+                        ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800'
+                        : 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800',
+                    }
                   : item.origins?.includes('inline') && !item.origins?.includes('structured')
                   ? { label: 'Inline', cls: 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800' }
                   : item.origins?.includes('structured')

@@ -71,6 +71,7 @@ import {
   ComputedReleaseGroup,
   DependencyType,
   DEFAULT_TRUNCATE_CHAR_LIMIT,
+  Developer,
   FocusEntity,
   GanttItem,
   GanttProject,
@@ -404,6 +405,7 @@ interface GanttWorkspaceProps {
   persistedState?: Partial<GanttViewStateSnapshot>;
   onPersistState?: (snapshot: GanttViewStateSnapshot) => void;
   linkedNoteBridge?: LinkedNoteBridge;
+  developers?: Developer[];
   onUpdateRelease?: (release: Release) => void;
   ticketTypeRules?: TicketTypeRule[];
   externalCollapsedReleaseIds?: string[];
@@ -845,6 +847,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   persistedState,
   onPersistState,
   linkedNoteBridge,
+  developers = [],
   onUpdateRelease,
   ticketTypeRules,
   externalCollapsedReleaseIds,
@@ -949,21 +952,14 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   const availableTeams = useMemo(() => collectAvailableTeams(items), [items]);
   const availableTagCatalog = useMemo(() => {
     const notes = linkedNoteBridge?.notes || [];
-    if (notes.length === 0) {
-      return collectAllTags(projects, items, releases).map((tag) => ({
-        tag,
-        isSystem: tag === 'release' || tag === 'proyecto' || tag === 'tarea',
-        origins: undefined,
-        usageCount: undefined,
-      }));
-    }
     return collectUnifiedTagCatalog({
       releases,
       projects,
       items,
       notes,
+      developers,
     });
-  }, [projects, items, releases, linkedNoteBridge?.notes]);
+  }, [projects, items, releases, linkedNoteBridge?.notes, developers]);
   const availableTags = useMemo(
     () => availableTagCatalog.map((entry) => entry.tag),
     [availableTagCatalog]
@@ -4370,6 +4366,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       allowedItemIds: focusRelatedSets?.itemIds ?? null,
       allowedReleaseIds: focusRelatedSets?.releaseIds ?? null,
       freeNotes: linkedNoteBridge?.notes,
+      developers,
       criteria: {
         typeFilter: tableTypeFilter,
         releaseCode: tableReleaseFilter,
@@ -4396,6 +4393,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
     effectiveItems,
     hiddenReleaseIds,
     linkedNoteBridge?.notes,
+    developers,
     tableTypeFilter,
     tableReleaseFilter,
     tableTeamFilter,

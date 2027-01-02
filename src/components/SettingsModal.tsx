@@ -63,7 +63,7 @@ import {
 import { RELEASE_NOTES } from '../data/releaseNotes';
 import type { FreeNote, FreeNoteTemplate } from '../types/notes';
 import { FREE_NOTE_TEMPLATES } from '../utils/notesEngine';
-import { collectUnifiedTagCatalog } from '../utils/tagEngine';
+import { collectUnifiedTagCatalog, formatDeveloperSystemTag } from '../utils/tagEngine';
 import { ReleasesModal } from './ReleasesModal';
 import { PlanHistoryPage } from './PlanHistoryPage';
 import { HelpPage } from './HelpPage';
@@ -286,10 +286,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         projects,
         items,
         notes,
+        developers,
         selectedProjectIds,
         hiddenReleaseIds,
       }),
-    [releases, projects, items, notes, selectedProjectIds, hiddenReleaseIds]
+    [releases, projects, items, notes, developers, selectedProjectIds, hiddenReleaseIds]
   );
 
   if (!isOpen) return null;
@@ -2094,6 +2095,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                   <span className="font-bold text-xs text-[#0C0C09] dark:text-zinc-100">
                                     {dev.name}
                                   </span>
+                                  {formatDeveloperSystemTag(dev.name) && (
+                                    <span
+                                      data-testid={`settings-dev-system-tag-${dev.id}`}
+                                      title="Etiqueta de sistema generada automáticamente para este desarrollador"
+                                      className="px-1.5 py-0.5 rounded-[3px] bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 font-mono text-[10px] font-semibold"
+                                    >
+                                      #{formatDeveloperSystemTag(dev.name)}
+                                    </span>
+                                  )}
                                   {dev.role && (
                                     <span className="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-[10px] font-medium">
                                       {dev.role}
@@ -2191,7 +2201,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <span>Etiquetas unificadas</span>
                     </h3>
                     <p className="text-[11px] text-[#6B6B66] dark:text-zinc-400 mt-0.5">
-                      {customCount} personalizada(s) · {systemCount} de sistema (#release, #proyecto, #tarea). Incluye chips estructurados, #hashtags inline en notas/descripciones y elementos ocultos.
+                      {customCount} personalizada(s) · {systemCount} de sistema (#release, #proyecto, #tarea y desarrolladores). Incluye chips estructurados, #hashtags inline en notas/descripciones y elementos ocultos.
                     </p>
                   </div>
                   <div className="relative w-56">
@@ -2284,6 +2294,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                   {entry.isSystem && (
                                     <span className="px-1.5 py-0.5 rounded-[3px] bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 text-[10px] font-medium">
                                       Sistema
+                                    </span>
+                                  )}
+                                  {entry.isDeveloperTag && (
+                                    <span
+                                      data-testid={`settings-tag-dev-badge-${entry.tag}`}
+                                      title="Etiqueta de sistema de desarrollador (gestionar desde Ajustes → Desarrolladores)"
+                                      className="px-1.5 py-0.5 rounded-[3px] bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 text-[10px] font-medium"
+                                    >
+                                      Dev
                                     </span>
                                   )}
                                   {hasStructured && (

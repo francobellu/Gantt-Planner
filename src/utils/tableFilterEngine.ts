@@ -1,5 +1,6 @@
 import {
   ComputedGanttItem,
+  Developer,
   GanttProject,
   ProjectAlertLevel,
   ProjectPlatform,
@@ -229,6 +230,7 @@ export interface TableHierarchyFilterInput {
   allowedItemIds?: Set<string> | null;
   allowedReleaseIds?: Set<string> | null;
   freeNotes?: readonly FreeNote[];
+  developers?: readonly Developer[];
 }
 
 export interface FilteredReleaseMetrics {
@@ -277,6 +279,7 @@ export function evaluateTableHierarchyFilter(
     allowedItemIds = null,
     allowedReleaseIds = null,
     freeNotes,
+    developers,
   } = input;
   const linkedNotesMap = freeNotes ? buildLinkedNoteLookupMap(freeNotes) : undefined;
 
@@ -396,6 +399,8 @@ export function evaluateTableHierarchyFilter(
         structuredTags: pg.project.tags,
         descriptionOrNotes: pg.project.description,
         linkedNote: linkedProjNote,
+        developerIds: pg.project.developerIds,
+        developers,
       });
       const tagList =
         criteria.typeFilter === 'PROYECTO'

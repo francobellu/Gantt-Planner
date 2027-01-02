@@ -10,10 +10,23 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.80.9',
+    date: '02 Ene 2027 · 01:01',
+    title: 'Cada desarrollador funciona como etiqueta de sistema (#Nombre_Apellido)',
+    isLatest: true,
+    features: [
+      'Añade formatDeveloperSystemTag y resolveProjectDeveloperTags en tagEngine.ts para registrar cada desarrollador del catálogo como etiqueta de sistema de solo lectura (isSystem y isDeveloperTag)',
+      'integra el filtrado exacto por desarrollador en tableFilterEngine.ts y GanttWorkspace',
+      'muestra los tags automáticos de desarrolladores junto a #proyecto en el Inspector (RightSidePanel) excluyéndolos de duplicados',
+      'muestra badge Sistema · Dev en el autocompletado # de Planificación y Notas y en Ajustes → Etiquetas y Desarrolladores',
+      'sincroniza el renombrado automático del tag en todo el plan y notas al renombrar un desarrollador',
+      'añade test unitario y SSR',
+    ],
+  },
+  {
     version: '1.80.8',
     date: '02 Ene 2027 · 00:51',
     title: 'Añadir chevron desplegable a Privadas y quitar desplegable vacío en notas hoja',
-    isLatest: true,
     features: [
       'Iguala la cabecera Privadas de Notas con Fijadas añadiendo el icono ChevronRight rotativo, contador de elementos y botón + al pasar el cursor',
       'elimina el chevron desplegable y la fila Añadir subpágina en notas sin subpáginas (usando espaciador fijo de 18px para mantener los iconos alineados a 0px)',

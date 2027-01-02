@@ -61,6 +61,11 @@ import {
   wouldCreateCycle,
 } from '../utils/ganttEngine';
 import { getReleaseDateSpan } from '../utils/releaseEngine';
+import {
+  formatDeveloperSystemTag,
+  mergeTagsPreservingCase,
+  resolveProjectDeveloperTags,
+} from '../utils/tagEngine';
 import { CommitHistorySidebar } from './CommitHistorySidebar';
 import { StatusCommentsSection } from './StatusCommentsPanel';
 import {
@@ -422,8 +427,12 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
   }, [selectedTask, projects]);
 
   const allTags = useMemo(
-    () => collectAllTags(projects, items, releases),
-    [projects, items, releases]
+    () =>
+      mergeTagsPreservingCase(
+        collectAllTags(projects, items, releases),
+        developers.map((d) => formatDeveloperSystemTag(d.name))
+      ),
+    [projects, items, releases, developers]
   );
 
   const existingTeams = useMemo(() => {
@@ -2529,24 +2538,42 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                 </div>
 
                 {/* Project Tags / Etiquetas */}
+                {(() => {
+                  const projectDevSystemTags = resolveProjectDeveloperTags(
+                    selectedProject.developerIds,
+                    developers
+                  );
+                  return (
                 <div data-testid={`sidebar-project-tags-box-${selectedProject.id}`}>
-                  <div className="flex items-center justify-between gap-2 mb-1">
+                  <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
                     <label className="flex items-center gap-1 text-[10px] font-mono uppercase font-bold text-[#6B6B66] dark:text-zinc-400">
                       <Tag className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
                       <span>Etiquetas</span>
                     </label>
-                    <span
-                      data-testid={`sidebar-project-default-tag-${selectedProject.id}`}
-                      className="px-1.5 py-0.5 rounded-[3px] bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/80 text-indigo-700 dark:text-indigo-300 font-mono text-[10px] font-semibold"
-                      title="Etiqueta asignada por defecto a todos los proyectos"
-                    >
-                      #proyecto
-                    </span>
+                    <div className="flex items-center gap-1 flex-wrap justify-end">
+                      <span
+                        data-testid={`sidebar-project-default-tag-${selectedProject.id}`}
+                        className="px-1.5 py-0.5 rounded-[3px] bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/80 text-indigo-700 dark:text-indigo-300 font-mono text-[10px] font-semibold"
+                        title="Etiqueta de sistema asignada por defecto a todos los proyectos"
+                      >
+                        #proyecto
+                      </span>
+                      {projectDevSystemTags.map((devTag) => (
+                        <span
+                          key={devTag.toLowerCase()}
+                          data-testid={`sidebar-project-dev-tag-${devTag}`}
+                          className="px-1.5 py-0.5 rounded-[3px] bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800/80 text-teal-700 dark:text-teal-300 font-mono text-[10px] font-semibold"
+                          title="Etiqueta de sistema generada automáticamente desde los desarrolladores asignados"
+                        >
+                          #{devTag}
+                        </span>
+                      ))}
+                    </div>
                   </div>
                   <TagInput
                     tags={selectedProject.tags || []}
                     allTags={allTags}
-                    excludedTags={['proyecto']}
+                    excludedTags={['proyecto', ...projectDevSystemTags]}
                     onChange={(nextTags) =>
                       onUpdateProject({
                         ...selectedProject,
@@ -2557,6 +2584,8 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                     testIdPrefix={`sidebar-project-tags-${selectedProject.id}`}
                   />
                 </div>
+                  );
+                })()}
 
                 {/* Project Color Swatches */}
                 <div>

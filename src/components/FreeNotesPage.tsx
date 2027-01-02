@@ -48,6 +48,8 @@ import {
   saveFreeNoteTags,
   saveFreeNotesOrgMode,
 } from '../utils/notesEngine';
+import type { Developer } from '../types/gantt';
+import { formatDeveloperSystemTag, mergeTagsPreservingCase } from '../utils/tagEngine';
 import { NotionLiteEditor } from './NotionLiteEditor';
 import { NotionNotesSidebar } from './notes/NotionNotesSidebar';
 import { SubElementNotesSection } from './notes/LinkedNoteSeguimientoEditor';
@@ -133,6 +135,7 @@ export interface FreeNotesPageProps {
   onCreateLinkedNoteForEntity?: (doc: UniversalSearchDocument) => FreeNote;
   onOpenCalendar?: () => void;
   storageError?: string | null;
+  developers?: Developer[];
   persistedState?: Partial<FreeNotesViewStateSnapshot>;
   onPersistState?: (snapshot: FreeNotesViewStateSnapshot) => void;
 }
@@ -181,6 +184,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
   onCreateLinkedNoteForEntity,
   onOpenCalendar,
   storageError,
+  developers = [],
   persistedState,
   onPersistState,
 }) => {
@@ -1334,6 +1338,7 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
           initialTreeState={initialSidebarTreeState}
           onTreeStateChange={handleSidebarTreeStateChange}
           notes={scopedNotes}
+          developers={developers}
           filteredNotes={freeNotesOnly ? filteredNotes.filter((n) => !n.linkedEntity) : filteredNotes}
           activeNote={activeNote}
           searchQuery={searchQuery}
@@ -1538,7 +1543,10 @@ export const FreeNotesPage: React.FC<FreeNotesPageProps> = ({
                         className="w-24 px-1.5 py-0.5 text-[10px] font-mono rounded-[3px] border border-indigo-400 bg-white dark:bg-zinc-900 focus:outline-none"
                       />
                       <datalist id="free-notes-tags-datalist">
-                        {tagsList.map((t) => (
+                        {mergeTagsPreservingCase(
+                          tagsList,
+                          developers.map((d) => formatDeveloperSystemTag(d.name))
+                        ).map((t) => (
                           <option key={t} value={t} />
                         ))}
                       </datalist>

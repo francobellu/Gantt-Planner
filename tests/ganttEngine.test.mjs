@@ -4517,7 +4517,7 @@ test('Help page, version control v1.2.0, release selection on project creation, 
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version control consistency
-  assert.equal(pkg.version, '1.80.8', 'package.json version must be 1.9.2');
+  assert.equal(pkg.version, '1.80.9', 'package.json version must be 1.9.2');
   assert.ok(pkg.scripts['version:patch'], 'package.json must contain version:patch script');
   assert.ok(pkg.scripts['version:minor'], 'package.json must contain version:minor script');
   assert.ok(pkg.scripts['release:patch'], 'package.json must contain release:patch script');
@@ -5332,7 +5332,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
   // 1. Version Bump Verification
-  assert.equal(pkg.version, '1.80.8', 'package.json version must equal 1.9.2');
+  assert.equal(pkg.version, '1.80.9', 'package.json version must equal 1.9.2');
 
   // Verify scripts/bump-version.mjs works properly
   const bumpScript = await fs.readFile(path.resolve(__dirname, '../scripts/bump-version.mjs'), 'utf8');
@@ -5506,7 +5506,7 @@ test('Version 1.4.0, unclipped diagram project names, release hiding, focus mode
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // A. APP_VERSION equals 1.9.2
-    assert.equal(mod.APP_VERSION, '1.80.8', 'APP_VERSION must be 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.80.9', 'APP_VERSION must be 1.9.2');
 
     // A2. Excel Export Unit Test
     const sampleReleases = [
@@ -6030,8 +6030,8 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
 
-  // 1. Version Bump Verification v1.80.8
-  assert.equal(pkg.version, '1.80.8', 'package.json version must equal 1.9.2');
+  // 1. Version Bump Verification v1.80.9
+  assert.equal(pkg.version, '1.80.9', 'package.json version must equal 1.9.2');
 
   // 2. SSR Bundle verification for TaskFormModal, App Header, and sanitizeGanttItem
   const tmpFile = path.resolve(__dirname, `tmp_test59_bundle_${Date.now()}.mjs`);
@@ -6121,7 +6121,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.equal(mod.APP_VERSION, '1.80.8', 'mod.APP_VERSION must equal 1.9.2');
+    assert.equal(mod.APP_VERSION, '1.80.9', 'mod.APP_VERSION must equal 1.9.2');
 
     // sanitizeGanttItem preserves platform
     const sanitizedIos = mod.sanitizeGanttItem({
@@ -6185,7 +6185,7 @@ test('Header overflow more-menu, Task platform field in creation/edition modal, 
     }));
     assert.ok(settingsHtml.includes('data-testid="settings-version-badge"'), 'SettingsModal must contain settings-version-badge');
     assert.ok(settingsHtml.includes('data-testid="force-reload-btn"'), 'SettingsModal must contain force-reload-btn');
-    assert.ok(settingsHtml.includes('v1.80.8') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.80.8');
+    assert.ok(settingsHtml.includes('v1.80.9') && settingsHtml.includes('GanttFlow'), 'SettingsModal must display GanttFlow and v1.80.9');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
@@ -6321,14 +6321,14 @@ test('Test 61: Version button, compiled release notes modal and changelog across
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
 
     // 1. Check RELEASE_NOTES compiled data
-    assert.strictEqual(mod.APP_VERSION, '1.80.8');
+    assert.strictEqual(mod.APP_VERSION, '1.80.9');
     assert.ok(Array.isArray(mod.RELEASE_NOTES), 'RELEASE_NOTES must be an array');
     assert.ok(mod.RELEASE_NOTES.length >= 10, 'RELEASE_NOTES must have at least 10 releases');
 
     const latest = mod.RELEASE_NOTES[0];
-    assert.strictEqual(latest.version, '1.80.8', 'First release note must be 1.9.2');
+    assert.strictEqual(latest.version, '1.80.9', 'First release note must be 1.9.2');
     assert.strictEqual(latest.isLatest, true, 'First release note must be isLatest: true');
-    assert.ok(latest.features.length > 0, 'v1.80.8 must contain features');
+    assert.ok(latest.features.length > 0, 'v1.80.9 must contain features');
 
     // 2. Render App and verify version button exists in dropdown menu and is NOT duplicated in top header
     const appHtml = renderToString(React.createElement(mod.App));
@@ -8073,7 +8073,7 @@ test('Test 73: v1.9.0 project alert level (0-3), workspace toolbar alert filter,
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.80.8', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.80.9', 'APP_VERSION must be 1.9.2');
 
     // 1. Check sanitizeProject and describeProjectStateChanges for alertLevel
     const pSanitized0 = mod.sanitizeProject({ id: 'p-1', name: 'Proj 1', alertLevel: 0 });
@@ -8274,7 +8274,7 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
     const mod = await import(`${tmpFile}?t=${Date.now()}`);
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
-    assert.strictEqual(mod.APP_VERSION, '1.80.8', 'APP_VERSION must be 1.9.2');
+    assert.strictEqual(mod.APP_VERSION, '1.80.9', 'APP_VERSION must be 1.9.2');
 
     // 1. Verify description format: <descripción del proyecto si existe>\n\n* <nombre> <desc>
     const pWithDesc = {
@@ -8355,8 +8355,8 @@ test('Test 74: v1.9.1 unified platform & alert filters across all reports and bu
   }
 });
 
-// TEST 75: v1.80.8 Project locking, accidental move guard & unlock prompt modal
-test('Test 75: v1.80.8 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
+// TEST 75: v1.80.9 Project locking, accidental move guard & unlock prompt modal
+test('Test 75: v1.80.9 project locking, cascade/dependency protection, plan history badge, and unlock alert modal', async () => {
   const fs = await import('node:fs/promises');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -8367,7 +8367,7 @@ test('Test 75: v1.80.8 project locking, cascade/dependency protection, plan hist
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.resolve(__dirname, '../package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.80.8', 'package.json version must equal 1.9.2');
+  assert.strictEqual(pkg.version, '1.80.9', 'package.json version must equal 1.9.2');
 
   const tmpFile = path.resolve(__dirname, `tmp_test75_bundle_${Date.now()}.mjs`);
   try {
@@ -8429,9 +8429,9 @@ test('Test 75: v1.80.8 project locking, cascade/dependency protection, plan hist
     const { renderToString } = ReactDOMServer.default || ReactDOMServer;
 
     // 1. Version & release notes verification
-    assert.strictEqual(mod.APP_VERSION, '1.80.8', 'APP_VERSION must equal 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.80.8', 'Latest release note must be 1.9.2');
-    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.80.8 release note must be marked isLatest');
+    assert.strictEqual(mod.APP_VERSION, '1.80.9', 'APP_VERSION must equal 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].version, '1.80.9', 'Latest release note must be 1.9.2');
+    assert.strictEqual(mod.RELEASE_NOTES[0].isLatest, true, 'v1.80.9 release note must be marked isLatest');
 
     // 2. sanitizeProject, getLockedProjectForItem, describeProjectStateChanges
     const lockedProj = mod.sanitizeProject({
@@ -8628,7 +8628,7 @@ test('Test 75: v1.80.8 project locking, cascade/dependency protection, plan hist
   }
 });
 
-test('Test 76: v1.80.8 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
+test('Test 76: v1.80.9 automatic Free Slack calculation given successor tasks across engine, table badge, inspector sidebar and task modal', async () => {
   // 1. Engine calculation: FS dependency with multiple successors
   const testItems = [
     {
@@ -24159,5 +24159,181 @@ test('useTableKeyboardNavigation shared hierarchy helpers enforce identical rule
     assert.equal(nav.findParentNavIndex(planRows, 0), -1, 'release stays put');
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
+  }
+});
+
+test('developers act as first-class system tags across tagEngine, tableFilterEngine, and SettingsModal', async () => {
+  const fs = await import('node:fs/promises');
+  const esbuild = await import('esbuild');
+  const React = (await import('react')).default;
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { pathToFileURL } = await import('node:url');
+
+  const tmpTagFile = path.resolve(process.cwd(), '.tmp_dev_tags_engine.mjs');
+  const tmpFilterFile = path.resolve(process.cwd(), '.tmp_dev_tags_filter.mjs');
+  const tmpModalFile = path.resolve(process.cwd(), '.tmp_dev_tags_modal.mjs');
+  try {
+    await esbuild.build({
+      entryPoints: [path.resolve(process.cwd(), 'src/utils/tagEngine.ts')],
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      outfile: tmpTagFile,
+      packages: 'external',
+    });
+    const tagMod = await import(`${pathToFileURL(tmpTagFile).href}?t=${Date.now()}`);
+
+    assert.equal(tagMod.formatDeveloperSystemTag('Ana López'), 'Ana_López');
+    assert.equal(tagMod.formatDeveloperSystemTag('Franco'), 'Franco');
+    assert.equal(tagMod.formatDeveloperSystemTag('3D Artist'), 'dev_3D_Artist');
+
+    const developers = [
+      { id: 'd1', name: 'Ana López', role: 'iOS Lead' },
+      { id: 'd2', name: 'Carlos Ruiz', role: 'Backend' },
+    ];
+    const projects = [
+      { id: 'p1', name: 'Alpha', color: 'indigo', releaseId: 'r1', developerIds: ['d1'] },
+      { id: 'p2', name: 'Beta', color: 'teal', releaseId: 'r1', developerIds: ['d2'] },
+    ];
+    const notes = [
+      {
+        id: 'n1',
+        title: '1:1 Ana',
+        contentHtml: '<p>Seguimiento con #Ana_López</p>',
+        tags: [],
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+
+    const catalog = tagMod.collectUnifiedTagCatalog({
+      releases: [{ id: 'r1', code: '26.12.1', name: 'Rel 1' }],
+      projects,
+      items: [],
+      notes,
+      developers,
+    });
+    const anaEntry = catalog.find((e) => e.key === 'ana_lópez');
+    assert.ok(anaEntry, '#Ana_López appears in unified catalog');
+    assert.equal(anaEntry.isSystem, true);
+    assert.equal(anaEntry.isDeveloperTag, true);
+    assert.equal(anaEntry.usageCount, 2, 'Counts both assigned project and inline note');
+    assert.ok(anaEntry.origins.includes('system') && anaEntry.origins.includes('inline'));
+
+    // Unassigned developer also registers as a system tag with 0 usages
+    const catalogWithUnassigned = tagMod.collectUnifiedTagCatalog({
+      releases: [],
+      projects: [],
+      items: [],
+      notes: [],
+      developers,
+    });
+    const carlosEntry = catalogWithUnassigned.find((e) => e.key === 'carlos_ruiz');
+    assert.ok(carlosEntry && carlosEntry.isSystem && carlosEntry.isDeveloperTag && carlosEntry.usageCount === 0);
+
+    // Filter projects by developer system tag (#Ana_López) and OR (#Ana_López OR #Carlos_Ruiz)
+    await esbuild.build({
+      entryPoints: [path.resolve(process.cwd(), 'src/utils/tableFilterEngine.ts')],
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      outfile: tmpFilterFile,
+      packages: 'external',
+    });
+    const filterMod = await import(`${pathToFileURL(tmpFilterFile).href}?t=${Date.now()}`);
+    const baseCriteria = {
+      typeFilter: 'all',
+      releaseCode: 'all',
+      team: 'all',
+      tag: 'all',
+      tags: [],
+      tagMatchMode: 'and',
+      alertLevel: 'all',
+      platform: 'all',
+      searchQuery: '#Ana_López',
+      excludeQuery: '',
+      searchFields: {
+        name: true,
+        description: true,
+        statusComments: true,
+        assignee: true,
+        platform: true,
+        predecessors: true,
+        displayId: true,
+      },
+      showSubtasksOnFilter: false,
+      showParentsOnFilter: true,
+    };
+    const singleDevRes = filterMod.evaluateTableHierarchyFilter({
+      releases: [{ id: 'r1', code: '26.12.1', name: 'Rel 1' }],
+      projects,
+      items: [],
+      developers,
+      criteria: baseCriteria,
+    });
+    assert.deepEqual(Array.from(singleDevRes.directlyMatchedProjectIds), ['p1']);
+
+    const orDevRes = filterMod.evaluateTableHierarchyFilter({
+      releases: [{ id: 'r1', code: '26.12.1', name: 'Rel 1' }],
+      projects,
+      items: [],
+      developers,
+      criteria: { ...baseCriteria, searchQuery: '#Ana_López OR #Carlos_Ruiz' },
+    });
+    assert.equal(orDevRes.directlyMatchedProjectIds.has('p1'), true);
+    assert.equal(orDevRes.directlyMatchedProjectIds.has('p2'), true);
+
+    // SettingsModal renders #Ana_López with Sistema + Dev badges and read-only (no rename/delete in Etiquetas)
+    await esbuild.build({
+      entryPoints: [path.resolve(process.cwd(), 'src/components/SettingsModal.tsx')],
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      outfile: tmpModalFile,
+      packages: 'external',
+      jsx: 'automatic',
+    });
+    const modalMod = await import(`${pathToFileURL(tmpModalFile).href}?t=${Date.now()}`);
+    const tagsHtml = renderToStaticMarkup(
+      React.createElement(modalMod.SettingsModal, {
+        isOpen: true,
+        onClose: () => {},
+        initialCategory: 'tags',
+        truncateCharLimit: 37,
+        onChangeTruncateCharLimit: () => {},
+        hiddenReleaseCount: 0,
+        releases: [],
+        projects,
+        items: [],
+        notes,
+        developers,
+        onRenameTagAcrossPlan: () => {},
+        onDeleteTagAcrossPlan: () => {},
+      })
+    );
+    assert.ok(tagsHtml.includes('data-testid="settings-tag-row-Ana_López"'), 'Developer system tag row renders');
+    assert.ok(tagsHtml.includes('data-testid="settings-tag-dev-badge-Ana_López"'), 'Dev badge renders');
+    assert.ok(!tagsHtml.includes('data-testid="settings-tag-delete-Ana_López"'), 'Developer system tag is read-only in Etiquetas');
+
+    const devsHtml = renderToStaticMarkup(
+      React.createElement(modalMod.SettingsModal, {
+        isOpen: true,
+        onClose: () => {},
+        initialCategory: 'developers',
+        truncateCharLimit: 37,
+        onChangeTruncateCharLimit: () => {},
+        hiddenReleaseCount: 0,
+        releases: [],
+        projects,
+        items: [],
+        developers,
+      })
+    );
+    assert.ok(devsHtml.includes('data-testid="settings-dev-system-tag-d1"'), 'System tag preview pill renders in Desarrolladores');
+    assert.ok(devsHtml.includes('#Ana_López'), 'Formatted system tag displays in Desarrolladores');
+  } finally {
+    await fs.unlink(tmpTagFile).catch(() => {});
+    await fs.unlink(tmpFilterFile).catch(() => {});
+    await fs.unlink(tmpModalFile).catch(() => {});
   }
 });

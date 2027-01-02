@@ -38,6 +38,7 @@ import {
   ArrowVisibility,
   ComputedGanttItem,
   DEFAULT_TRUNCATE_CHAR_LIMIT,
+  Developer,
   FocusEntity,
   FreeNotesViewStateSnapshot,
   GanttItem,
@@ -211,7 +212,12 @@ import {
   serializeBackupPayload,
 } from './utils/backupExportEngine';
 import { ReleasesModal } from './components/ReleasesModal';
-import { cleanTagLabel, normalizeTagKey, transformInlineTagInHtml } from './utils/tagEngine';
+import {
+  cleanTagLabel,
+  formatDeveloperSystemTag,
+  normalizeTagKey,
+  transformInlineTagInHtml,
+} from './utils/tagEngine';
 import { SettingsCategory, SettingsModal } from './components/SettingsModal';
 import { ContextualHelpModal } from './components/ContextualHelpModal';
 import { ReleaseNotesModal } from './components/ReleaseNotesModal';
@@ -4397,6 +4403,21 @@ export function App({
     [releases, effectiveProjects, items, freeNotes.notes, freeNotes.bulkUpsertNotes]
   );
 
+  const handleUpdateDeveloperWithTagSync = useCallback(
+    (id: string, patch: Partial<Omit<Developer, 'id'>>) => {
+      const prevDev = developersStore.developers.find((d) => d.id === id);
+      developersStore.updateDeveloper(id, patch);
+      if (prevDev && patch.name !== undefined) {
+        const oldTag = formatDeveloperSystemTag(prevDev.name);
+        const nextTag = formatDeveloperSystemTag(patch.name);
+        if (oldTag && nextTag && oldTag.toLowerCase() !== nextTag.toLowerCase()) {
+          handleRenameTagAcrossPlan(oldTag, nextTag);
+        }
+      }
+    },
+    [developersStore, handleRenameTagAcrossPlan]
+  );
+
   const handleUpdateProject = (updatedProj: GanttProject) => {
     const prevProj = effectiveProjects.find((p) => p.id === updatedProj.id);
     const onlyUpdatedFlagChanged =
@@ -5701,6 +5722,7 @@ export function App({
       onPersistState={(snap) => handlePersistGanttViewStateForTab(workspaceTabs.activeTab.id, snap)}
       onUpdateRelease={handleUpdateRelease}
       linkedNoteBridge={linkedNoteBridge}
+      developers={developersStore.developers}
       ticketTypeRules={ticketTypeRules}
       externalCollapsedReleaseIds={collapsedReleaseIds}
       onChangeCollapsedReleaseIds={setCollapsedReleaseIds}
@@ -6253,6 +6275,7 @@ export function App({
           <FreeNotesPage
             key={workspaceTabs.activeTabId}
             freeNotesOnly
+            developers={developersStore.developers}
             initialEnabledCategories={['notes']}
             notes={freeNotes.notes}
             activeNoteId={activeTabNoteId}
@@ -6763,7 +6786,7 @@ export function App({
       <SettingsModal
         developers={developersStore.developers}
         onCreateDeveloper={developersStore.createDeveloper}
-        onUpdateDeveloper={developersStore.updateDeveloper}
+        onUpdateDeveloper={handleUpdateDeveloperWithTagSync}
         onDeleteDeveloper={handleDeleteDeveloperWithCleanup}
         isOpen={showSettingsModal}
         onClose={() => setShowSettingsModal(false)}
