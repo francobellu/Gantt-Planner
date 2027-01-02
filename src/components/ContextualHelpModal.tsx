@@ -21,7 +21,7 @@ export type ContextualHelpSection =
 export interface ContextualHelpModalProps {
   isOpen: boolean;
   onClose: () => void;
-  currentView: 'gantt' | 'history' | 'help' | 'notes' | 'calendar';
+  currentView: 'gantt' | 'history' | 'help' | 'notes' | 'calendar' | 'search';
   viewFormat: UnifiedViewFormat;
   onOpenFullHelp?: () => void;
 }
@@ -41,7 +41,7 @@ interface SectionDoc {
 }
 
 export function resolveContextualHelpSection(
-  currentView: 'gantt' | 'history' | 'help' | 'notes' | 'calendar',
+  currentView: 'gantt' | 'history' | 'help' | 'notes' | 'calendar' | 'search',
   viewFormat: UnifiedViewFormat
 ): ContextualHelpSection {
   if (currentView === 'notes') return 'notes';

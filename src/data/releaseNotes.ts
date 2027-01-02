@@ -10,10 +10,21 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.82.0',
+    date: '02 Ene 2027 · 01:53',
+    title: 'Nueva pantalla de Búsqueda Universal (Planificación y Notas)',
+    isLatest: true,
+    features: [
+      'Añade la pantalla dedicada Buscar en el selector superior (Planificación | Notas | Calendario | Buscar) activable con ⌘F / Ctrl+F, ⌘⇧F o la tecla B',
+      'Panel izquierdo unificado con buscador avanzado, autocompletado de etiquetas # y dos secciones planas colapsables (Planificación sin jerarquía con badge y popover de ocurrencias + Notas libres)',
+      'Panel derecho con detalle completo de planificación (ProjectDetailView) o editor de nota libre idéntico a Notas con banner de navegación de coincidencias (F3 / ⌘G)',
+      'Amplía SearchFilterBar con ámbito por defecto configurable (todos los campos en Buscar) y truncado seguro de chips largos',
+    ],
+  },
+  {
     version: '1.81.0',
     date: '02 Ene 2027 · 01:23',
     title: 'Resaltado híbrido de ocurrencias de búsqueda en Planificación y salto a Detalle',
-    isLatest: true,
     features: [
       'Nuevo motor planSearchHighlights.ts y componentes SearchHighlightText y RowSearchMatchBadge (PlanSearchMatchOverlay.tsx) que resaltan términos de texto libre y #tags inline en amarillo dentro de celdas visibles (Nombre, Código, Equipo y Seguimiento centrado en el match con contador 1/N)',
       'muestra chip híbrido de contexto (Seg.: término ×N) cuando la coincidencia está en una columna oculta en Dividida/Gantt y badge compacto en Vista Tabla',

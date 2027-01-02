@@ -152,6 +152,7 @@ import { resolveTabSearchQuery, useWorkspaceTabs } from './hooks/useWorkspaceTab
 import { PlanHistoryPage } from './components/PlanHistoryPage';
 import { HelpPage } from './components/HelpPage';
 import { FreeNotesPage } from './components/FreeNotesPage';
+import { UniversalSearchPage } from './components/UniversalSearchPage';
 import { LinkedEntityNotePane } from './components/notes/LinkedEntityNotePane';
 import { ProjectDetailView } from './components/notes/ProjectDetailView';
 import { useDevelopers } from './hooks/useDevelopers';
@@ -424,7 +425,7 @@ function loadInitialWorkspaceState(
 }
 
 interface PersistedPageViewStates {
-  lastView?: 'gantt' | 'history' | 'help' | 'reports' | 'projects' | 'notes' | 'calendar';
+  lastView?: 'gantt' | 'history' | 'help' | 'reports' | 'projects' | 'notes' | 'calendar' | 'search';
   gantt?: GanttViewStateSnapshot;
   history?: PlanHistoryViewStateSnapshot;
   help?: HelpViewStateSnapshot;
@@ -473,7 +474,7 @@ export function App({
   initialRightSidebarTab = 'commits',
 }: {
   initialScenarioId?: string;
-  initialView?: 'gantt' | 'history' | 'projects' | 'reports' | 'help' | 'notes' | 'calendar';
+  initialView?: 'gantt' | 'history' | 'projects' | 'reports' | 'help' | 'notes' | 'calendar' | 'search';
   initialSelectedProjectIds?: string[];
   initialShowTable?: boolean;
   initialProjectMenuOpen?: boolean;
@@ -543,13 +544,13 @@ export function App({
     workspaceTabs.updateTabLayout(workspaceTabs.activeTab.id, { showTable: resolved });
   };
 
-  const [currentView, setCurrentView] = useState<'gantt' | 'history' | 'help' | 'notes' | 'calendar'>(() => {
+  const [currentView, setCurrentView] = useState<'gantt' | 'history' | 'help' | 'notes' | 'calendar' | 'search'>(() => {
     if (initialView) {
-      if (initialView === 'history' || initialView === 'help' || initialView === 'notes' || initialView === 'calendar') return initialView;
+      if (initialView === 'history' || initialView === 'help' || initialView === 'notes' || initialView === 'calendar' || initialView === 'search') return initialView;
       return 'gantt';
     }
     const raw = pageViewStateRef.current.lastView;
-    if (raw === 'history' || raw === 'help' || raw === 'calendar') return raw;
+    if (raw === 'history' || raw === 'help' || raw === 'calendar' || raw === 'search') return raw;
     return workspaceTabs.activeTab.pageView === 'notes' ? 'notes' : 'gantt';
   });
   const [calendarFocusedDate, setCalendarFocusedDate] = useState<string | null>(null);
@@ -558,15 +559,15 @@ export function App({
   currentViewRef.current = currentView;
   const [universalSearchActive, setUniversalSearchActive] = useState(false);
   const [universalSearchFocusSeq, setUniversalSearchFocusSeq] = useState(0);
-  const previousViewBeforeSearchRef = useRef<'gantt' | 'history' | 'help' | 'notes' | 'calendar' | null>(null);
+  const previousViewBeforeSearchRef = useRef<'gantt' | 'history' | 'help' | 'notes' | 'calendar' | 'search' | null>(null);
   const universalSearchActiveRef = useRef(universalSearchActive);
   universalSearchActiveRef.current = universalSearchActive;
 
   const openUniversalSearch = useCallback(() => {
-    if (!universalSearchActiveRef.current) {
+    if (currentViewRef.current !== 'search') {
       previousViewBeforeSearchRef.current = currentViewRef.current;
     }
-    setCurrentView('notes');
+    setCurrentView('search');
     setUniversalSearchActive(true);
     setUniversalSearchFocusSeq((s) => s + 1);
   }, []);
@@ -576,7 +577,7 @@ export function App({
     if (
       returnToPrevious &&
       previousViewBeforeSearchRef.current &&
-      previousViewBeforeSearchRef.current !== 'notes'
+      previousViewBeforeSearchRef.current !== 'search'
     ) {
       setCurrentView(previousViewBeforeSearchRef.current);
     }
@@ -607,7 +608,7 @@ export function App({
   }, [showExcelMenu]);
 
   const navigateToView = (
-    nextView: 'gantt' | 'history' | 'help' | 'reports' | 'projects' | 'notes' | 'calendar'
+    nextView: 'gantt' | 'history' | 'help' | 'reports' | 'projects' | 'notes' | 'calendar' | 'search'
   ) => {
     if (nextView === 'reports') {
       beforeViewFormatChangeRef.current?.();
@@ -618,11 +619,12 @@ export function App({
       setCurrentView('gantt');
       return;
     }
-    const normalized: 'gantt' | 'history' | 'help' | 'notes' | 'calendar' =
+    const normalized: 'gantt' | 'history' | 'help' | 'notes' | 'calendar' | 'search' =
       nextView === 'history' ||
       nextView === 'help' ||
       nextView === 'notes' ||
-      nextView === 'calendar'
+      nextView === 'calendar' ||
+      nextView === 'search'
         ? nextView
         : 'gantt';
     if (normalized === 'notes' || normalized === 'gantt') {
@@ -2213,13 +2215,14 @@ export function App({
         return;
       }
 
-      // Universal Search (Notational Velocity style): Cmd+Shift+F (Mac) / Ctrl+Shift+F (Win/Linux) + Alt+Shift+F fallback
+      // Universal Search: Cmd+F / Ctrl+F (plus Cmd+Shift+F / Ctrl+Shift+F / Alt+Shift+F)
       if (
-        (((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey) ||
+        (((e.metaKey || e.ctrlKey) && !e.altKey) ||
           (e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey)) &&
         e.key.toLowerCase() === 'f'
       ) {
         e.preventDefault();
+        setShowSettingsModal(false);
         openUniversalSearch();
         return;
       }
@@ -2309,7 +2312,11 @@ export function App({
             setShowSettingsModal(false);
             setUniversalSearchActive(false);
             navigateToViewRef.current('calendar');
-          } else if (keyLower === 't' && currentViewRef.current !== 'notes') {
+          } else if (keyLower === 'b') {
+            e.preventDefault();
+            setShowSettingsModal(false);
+            openUniversalSearch();
+          } else if (keyLower === 't' && currentViewRef.current !== 'notes' && currentViewRef.current !== 'search') {
             e.preventDefault();
             setShowSettingsModal(false);
             togglePrimaryViewRef.current();
@@ -2576,7 +2583,7 @@ export function App({
   // In-session Back / Forward navigation history across views, tabs, and notes
   type NavHistoryEntry = {
     tabId: string;
-    view: 'gantt' | 'history' | 'help' | 'notes' | 'calendar';
+    view: 'gantt' | 'history' | 'help' | 'notes' | 'calendar' | 'search';
     viewFormat: UnifiedViewFormat;
     noteId: string | null;
   };
@@ -5778,7 +5785,9 @@ export function App({
   return (
     <div
       className={`${
-        currentView === 'gantt' || currentView === 'notes' ? 'h-screen overflow-hidden' : 'min-h-screen'
+        currentView === 'gantt' || currentView === 'notes' || currentView === 'search'
+          ? 'h-screen overflow-hidden'
+          : 'min-h-screen'
       } flex flex-col bg-[#F4F4F1] dark:bg-[#0C0C09] text-[#0C0C09] dark:text-[#F4F4F1] selection:bg-indigo-500/20 selection:text-inherit dark:selection:bg-indigo-400/35 relative font-sans`}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
@@ -5908,6 +5917,26 @@ export function App({
                   {calendarEntries.length}
                 </span>
               )}
+            </button>
+
+            <button
+              type="button"
+              data-testid="header-search-btn"
+              aria-pressed={currentView === 'search'}
+              onClick={() => openUniversalSearch()}
+              className={`h-7 flex items-center gap-1.5 px-2.5 rounded-[4px] text-xs font-semibold transition cursor-pointer shrink-0 ${
+                currentView === 'search'
+                  ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
+                  : 'text-[#6B6B66] dark:text-zinc-400 hover:text-[#0C0C09] dark:hover:text-zinc-100 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800/70'
+              }`}
+              title="Abrir Búsqueda Universal en Planificación y Notas (⌘F / B)"
+            >
+              <Search
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  currentView === 'search' ? 'text-current' : 'text-amber-500'
+                }`}
+              />
+              <span>Buscar</span>
             </button>
           </div>
 
@@ -6402,6 +6431,42 @@ export function App({
             onPersistState={(snap) =>
               handlePersistFreeNotesViewStateForTab(workspaceTabs.activeTab.id, snap)
             }
+          />
+        ) : currentView === 'search' ? (
+          <UniversalSearchPage
+            releases={releases}
+            projects={effectiveProjects}
+            items={computedItems}
+            notes={freeNotes.notes}
+            developers={developersStore.developers}
+            hiddenReleaseIds={hiddenReleaseIds}
+            focusSeq={universalSearchFocusSeq}
+            mentionCandidates={noteMentionCandidates}
+            liveEntityIds={liveEntityIds}
+            onUpdateProject={handleUpdateProject}
+            onUpdateItems={handleUpdateItems}
+            onCreateDeveloper={developersStore.createDeveloper}
+            onCreateTaskInProject={(projectId) => handleCreateTaskDirect(projectId)}
+            onUpdateNote={handleUpdateNoteWithEntitySync}
+            onDuplicateNote={freeNotes.duplicateNote}
+            onDeleteNote={freeNotes.deleteNote}
+            onTogglePinNote={freeNotes.togglePinNote}
+            onEnsureLinkedNote={freeNotes.ensureLinkedNote}
+            onOpenPlanningEntity={(target, fmt) => {
+              setUniversalSearchActive(false);
+              setSelectedEntity(target);
+              if (fmt) {
+                switchViewFormat(fmt);
+                setShowTable(true);
+              } else {
+                navigateToView('gantt');
+              }
+            }}
+            onOpenNoteInNotesPage={(noteId) => {
+              setUniversalSearchActive(false);
+              handleSelectNoteForTab(noteId);
+              navigateToView('notes');
+            }}
           />
         ) : currentView === 'help' ? (
           <HelpPage

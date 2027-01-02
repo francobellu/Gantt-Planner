@@ -50,6 +50,16 @@ export const DEFAULT_GANTT_SEARCH_FIELDS: GanttSearchFieldsConfig = {
   displayId: false,
 };
 
+export const ALL_GANTT_SEARCH_FIELDS: GanttSearchFieldsConfig = {
+  name: true,
+  description: true,
+  statusComments: true,
+  assignee: true,
+  platform: true,
+  predecessors: true,
+  displayId: true,
+};
+
 export const SEARCH_FIELD_LABELS: Record<keyof GanttSearchFieldsConfig, string> = {
   name: 'Nombre',
   description: 'Descripción / Notas',
@@ -62,16 +72,23 @@ export const SEARCH_FIELD_LABELS: Record<keyof GanttSearchFieldsConfig, string> 
 
 export type UnifiedRowTypeFilter = 'all' | 'RELEASE' | 'PROYECTO' | 'TAREA' | 'HITO';
 
-export function isDefaultSearchFields(fields: GanttSearchFieldsConfig): boolean {
+export function areSearchFieldsEqual(
+  a: GanttSearchFieldsConfig,
+  b: GanttSearchFieldsConfig
+): boolean {
   return (
-    fields.name &&
-    !fields.description &&
-    !fields.statusComments &&
-    !fields.assignee &&
-    !fields.platform &&
-    !fields.predecessors &&
-    !fields.displayId
+    a.name === b.name &&
+    a.description === b.description &&
+    a.statusComments === b.statusComments &&
+    a.assignee === b.assignee &&
+    a.platform === b.platform &&
+    a.predecessors === b.predecessors &&
+    a.displayId === b.displayId
   );
+}
+
+export function isDefaultSearchFields(fields: GanttSearchFieldsConfig): boolean {
+  return areSearchFieldsEqual(fields, DEFAULT_GANTT_SEARCH_FIELDS);
 }
 
 export interface SearchFilterColumnOption {
@@ -120,6 +137,7 @@ export interface SearchFilterBarProps {
   excludeQuery?: string;
   onChangeExcludeQuery?: (value: string) => void;
   searchFields: GanttSearchFieldsConfig;
+  defaultSearchFields?: GanttSearchFieldsConfig;
   onChangeSearchFields: (next: GanttSearchFieldsConfig) => void;
   selectedType: UnifiedRowTypeFilter;
   onChangeSelectedType: (next: UnifiedRowTypeFilter) => void;
@@ -197,6 +215,7 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
   excludeQuery = '',
   onChangeExcludeQuery,
   searchFields,
+  defaultSearchFields = DEFAULT_GANTT_SEARCH_FIELDS,
   onChangeSearchFields,
   selectedType,
   onChangeSelectedType,
@@ -487,7 +506,7 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
 
   // Count non-query active criteria for the Gmail sliders badge
   let activeCriteriaCount = 0;
-  if (!isDefaultSearchFields(searchFields)) activeCriteriaCount += 1;
+  if (!areSearchFieldsEqual(searchFields, defaultSearchFields)) activeCriteriaCount += 1;
   if (showTypeFilter && selectedType !== 'all') activeCriteriaCount += 1;
   if (selectedPlatform !== 'all') activeCriteriaCount += 1;
   if (selectedAlert !== 'all') activeCriteriaCount += 1;
@@ -603,11 +622,15 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
 
   // Active chips summary
   const activeChips: { key: string; label: string; onRemove: () => void }[] = [];
-  if (!isDefaultSearchFields(searchFields)) {
+  if (!areSearchFieldsEqual(searchFields, defaultSearchFields)) {
+    const label =
+      activeSearchFieldKeys.length === Object.keys(SEARCH_FIELD_LABELS).length
+        ? 'en:Todos'
+        : `en:${activeSearchFieldKeys.map((k) => SEARCH_FIELD_LABELS[k].split(' ')[0]).join(',')}`;
     activeChips.push({
       key: 'fields',
-      label: `en:${activeSearchFieldKeys.map((k) => SEARCH_FIELD_LABELS[k].split(' ')[0]).join(',')}`,
-      onRemove: () => onChangeSearchFields({ ...DEFAULT_GANTT_SEARCH_FIELDS }),
+      label,
+      onRemove: () => onChangeSearchFields({ ...defaultSearchFields }),
     });
   }
   if (showTypeFilter && selectedType !== 'all') {
@@ -1610,18 +1633,19 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
       {!hideActiveChips && activeChips.length > 0 && (
         <div
           data-testid={`${testIdPrefix}-active-filter-chips`}
-          className="flex items-center gap-1 flex-wrap"
+          className="flex items-center gap-1 flex-wrap max-w-full min-w-0"
         >
           {activeChips.map((chip) => (
             <span
               key={chip.key}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-mono text-[10px] h-6"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-mono text-[10px] h-6 max-w-full min-w-0"
+              title={chip.label}
             >
-              <span>{chip.label}</span>
+              <span className="truncate">{chip.label}</span>
               <button
                 type="button"
                 onClick={chip.onRemove}
-                className="hover:text-rose-600 cursor-pointer"
+                className="hover:text-rose-600 cursor-pointer shrink-0"
                 title="Quitar criterio"
               >
                 <X className="w-2.5 h-2.5" />
