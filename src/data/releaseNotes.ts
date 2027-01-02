@@ -10,10 +10,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.84.2',
+    date: '02 Ene 2027 · 12:13',
+    title: 'Oculta pestaña Conflictos/Warnings en Panel derecho durante vista Detalle',
+    isLatest: true,
+    features: [
+      'Añade prop hideWarningsTab a RightSidePanel.tsx y la activa desde App.tsx cuando la vista es Detalle, dejando solo Cambios y Commits en el panel derecho (con fallback automático a Cambios)',
+    ],
+  },
+  {
     version: '1.84.1',
     date: '02 Ene 2027 · 12:11',
     title: 'Selector superior de páginas con estilo underline tabs',
-    isLatest: true,
     features: [
       'Cambia header-page-selector (Planificación, Notas, Calendario y Buscar) en App.tsx a pestañas planas con línea inferior activa (border-b-2) para aligerar la barra superior',
     ],

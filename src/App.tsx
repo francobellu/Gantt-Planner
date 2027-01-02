@@ -6632,6 +6632,7 @@ export function App({
             linkedNoteBridge={linkedNoteBridge}
             hideDuplicateSeguimientoEditor={currentView === 'gantt' && viewFormat === 'notes'}
             hideDetailsTab={currentView === 'gantt' && viewFormat === 'notes'}
+            hideWarningsTab={currentView === 'gantt' && viewFormat === 'notes'}
             onToggleProjectLock={(proj) => {
               if (proj.locked) {
                 setAppLockedAlert({

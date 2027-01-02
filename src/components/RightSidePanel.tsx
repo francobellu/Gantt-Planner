@@ -156,6 +156,8 @@ interface RightSidePanelProps {
   hideDuplicateSeguimientoEditor?: boolean;
   /** Hides the Detalles tab completely when Detalle (ProjectDetailView) is active, keeping Cambios, Commits & Warnings */
   hideDetailsTab?: boolean;
+  /** Hides the Warnings/Conflictos tab when Detalle (ProjectDetailView) is active */
+  hideWarningsTab?: boolean;
   developers?: Developer[];
   onCreateDeveloper?: (input: { name: string; role?: string; team?: string; email?: string }) => Developer | null;
 }
@@ -240,6 +242,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
   linkedNoteBridge,
   hideDuplicateSeguimientoEditor = false,
   hideDetailsTab = false,
+  hideWarningsTab = false,
   developers = [],
   onCreateDeveloper,
 }) => {
@@ -271,13 +274,18 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
   const warningsPanelRef = useRef<HTMLDivElement | null>(null);
 
   const effectiveTab: RightSidebarTab =
-    hideDetailsTab && activeTab === 'details' ? 'changes' : activeTab;
+    (hideDetailsTab && activeTab === 'details') || (hideWarningsTab && activeTab === 'warnings')
+      ? 'changes'
+      : activeTab;
 
   useEffect(() => {
-    if (hideDetailsTab && activeTab === 'details') {
+    if (
+      (hideDetailsTab && activeTab === 'details') ||
+      (hideWarningsTab && activeTab === 'warnings')
+    ) {
       onChangeTab('changes');
     }
-  }, [hideDetailsTab, activeTab, onChangeTab]);
+  }, [hideDetailsTab, hideWarningsTab, activeTab, onChangeTab]);
 
   useEffect(() => {
     if (effectiveTab !== 'warnings' || !focusedWarningTarget || typeof window === 'undefined') return;
@@ -776,7 +784,7 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
             ) : null}
           </button>
 
-          {(() => {
+          {!hideWarningsTab && (() => {
             const totalWarnings = conflictItems.length + duplicateAlerts.length;
             const hasConflicts = conflictItems.length > 0;
             const hasDuplicates = duplicateAlerts.length > 0;
@@ -788,14 +796,14 @@ export const RightSidePanel: React.FC<RightSidePanelProps> = ({
                 aria-label="Warnings"
                 onClick={() => onChangeTab('warnings')}
                 className={`flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-[4px] text-xs font-semibold transition cursor-pointer ${
-                  activeTab === 'warnings'
+                  effectiveTab === 'warnings'
                     ? 'bg-[#0C0C09] text-white dark:bg-zinc-100 dark:text-[#0C0C09]'
                     : 'text-[#6B6B66] dark:text-zinc-400 hover:bg-black/5 dark:hover:bg-white/10'
                 }`}
               >
                 <AlertTriangle
                   className={`w-4 h-4 shrink-0 ${
-                    activeTab !== 'warnings'
+                    effectiveTab !== 'warnings'
                       ? hasConflicts
                         ? 'text-rose-500'
                         : hasDuplicates
