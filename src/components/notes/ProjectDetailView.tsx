@@ -52,6 +52,8 @@ import {
 import type { SearchPositiveTerm } from '../../utils/universalSearchEngine';
 import { DeveloperMultiSelect } from '../DeveloperMultiSelect';
 import { getDeveloperInitials } from '../../hooks/useDevelopers';
+import { AndroidIcon, AppleIosIcon } from '../PlatformIcons';
+import { ALERT_LEVEL_CONFIG } from '../../utils/themeTokens';
 import { NotionLiteEditor } from '../NotionLiteEditor';
 import { SearchHighlightText } from '../PlanSearchMatchOverlay';
 import { SearchContextBanner } from './SearchContextBanner';
@@ -198,10 +200,12 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
   const allCatalogTagNames = useMemo(() => tagCatalog.map((e) => e.tag), [tagCatalog]);
   const [addingTag, setAddingTag] = useState(false);
   const [tagDraft, setTagDraft] = useState('');
-  const [colorMenuOpen, setColorMenuOpen] = useState(false);
+  const [openPropPopover, setOpenPropPopover] = useState<
+    'color' | 'platform' | 'release' | 'alert' | null
+  >(null);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');
-  const colorPopoverRef = useRef<HTMLDivElement | null>(null);
+  const propBarRef = useRef<HTMLDivElement | null>(null);
   const [sectionsExpanded, setSectionsExpanded] = useState<Record<DetailSectionKey, boolean>>(() =>
     loadDetailSectionsState()
   );
@@ -254,22 +258,22 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
 
   useEffect(() => {
     setHoveredSubtaskPopup(null);
-    setColorMenuOpen(false);
+    setOpenPropPopover(null);
     setEditingTitle(false);
   }, [selectedEntity?.id, selectedEntity?.type]);
 
   useEffect(() => {
-    if (!colorMenuOpen) return;
+    if (!openPropPopover) return;
     const handleOutside = (e: MouseEvent) => {
-      if (colorPopoverRef.current && !colorPopoverRef.current.contains(e.target as Node)) {
-        setColorMenuOpen(false);
+      if (propBarRef.current && !propBarRef.current.contains(e.target as Node)) {
+        setOpenPropPopover(null);
       }
     };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        setColorMenuOpen(false);
+        setOpenPropPopover(null);
       }
     };
     document.addEventListener('mousedown', handleOutside);
@@ -278,7 +282,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
       document.removeEventListener('mousedown', handleOutside);
       window.removeEventListener('keydown', handleEsc, true);
     };
-  }, [colorMenuOpen]);
+  }, [openPropPopover]);
 
   const resolvedProject = useMemo(() => {
     if (!selectedEntity || selectedEntity.type !== 'project') return undefined;
@@ -930,26 +934,68 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
               const activeColorObj =
                 PROJECT_COLORS.find((opt) => opt.value === resolvedProject.color) ||
                 PROJECT_COLORS[0];
+              const activeReleaseObj = releases.find((r) => r.id === resolvedProject.releaseId);
+              const activeAlertCfg =
+                ALERT_LEVEL_CONFIG[(resolvedProject.alertLevel ?? 0) as ProjectAlertLevel] ||
+                ALERT_LEVEL_CONFIG[0];
+              const platformOptions: Array<{
+                value: ProjectPlatform | '';
+                label: string;
+                icons: React.ReactNode;
+              }> = [
+                {
+                  value: 'iOS/Android',
+                  label: 'iOS/Android',
+                  icons: (
+                    <span className="inline-flex items-center gap-0.5 shrink-0">
+                      <AppleIosIcon className="w-3.5 h-3.5 text-[#0C0C09] dark:text-zinc-100" />
+                      <AndroidIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    </span>
+                  ),
+                },
+                {
+                  value: 'iOS',
+                  label: 'iOS',
+                  icons: (
+                    <AppleIosIcon className="w-3.5 h-3.5 text-[#0C0C09] dark:text-zinc-100 shrink-0" />
+                  ),
+                },
+                {
+                  value: 'Android',
+                  label: 'Android',
+                  icons: (
+                    <AndroidIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  ),
+                },
+                { value: '', label: 'Sin plat.', icons: null },
+              ];
+              const activePlatformOpt =
+                platformOptions.find((o) => o.value === (resolvedProject.platform || '')) ||
+                platformOptions[platformOptions.length - 1];
+
               return (
                 <div
+                  ref={propBarRef}
                   data-testid="project-detail-properties-body"
                   className="rounded-[8px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8]/60 dark:bg-zinc-900/40 p-2.5 flex flex-wrap items-center gap-1.5 text-xs"
                 >
                   {/* Color swatch popover */}
-                  <div ref={colorPopoverRef} className="relative">
+                  <div className="relative">
                     <button
                       type="button"
                       data-testid="detail-color-picker-btn"
                       title={`Color: ${resolvedProject.color || activeColorObj.value}`}
                       aria-label="Cambiar color del proyecto"
-                      aria-expanded={colorMenuOpen}
-                      onClick={() => setColorMenuOpen((v) => !v)}
+                      aria-expanded={openPropPopover === 'color'}
+                      onClick={() =>
+                        setOpenPropPopover((prev) => (prev === 'color' ? null : 'color'))
+                      }
                       className="h-7 px-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 inline-flex items-center gap-1 cursor-pointer transition"
                     >
                       <span className={`w-3.5 h-3.5 rounded-full ${activeColorObj.bg}`} />
                       <ChevronDown className="w-3 h-3 text-[#6B6B66] dark:text-zinc-400" />
                     </button>
-                    {colorMenuOpen && (
+                    {openPropPopover === 'color' && (
                       <div
                         data-testid="detail-color-picker-popover"
                         className="absolute left-0 top-full mt-1.5 z-50 p-2 rounded-[8px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg grid grid-cols-5 gap-1.5 w-[144px]"
@@ -960,7 +1006,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                             type="button"
                             onClick={() => {
                               onUpdateProject({ ...resolvedProject, color: opt.value });
-                              setColorMenuOpen(false);
+                              setOpenPropPopover(null);
                             }}
                             className={`w-5 h-5 rounded-full ${opt.bg} cursor-pointer transition ${
                               resolvedProject.color === opt.value
@@ -975,67 +1021,176 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                     )}
                   </div>
 
-                  {/* Plataforma */}
-                  <select
-                    data-testid="detail-project-platform-select"
-                    aria-label="Plataforma"
-                    title="Plataforma"
-                    value={resolvedProject.platform || ''}
-                    onChange={(e) =>
-                      onUpdateProject({
-                        ...resolvedProject,
-                        platform: (e.target.value || undefined) as ProjectPlatform | undefined,
-                      })
-                    }
-                    className="h-7 px-2 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[11px] cursor-pointer outline-none focus:border-indigo-400"
-                  >
-                    <option value="">Sin plat.</option>
-                    <option value="iOS">iOS</option>
-                    <option value="Android">Android</option>
-                    <option value="iOS/Android">iOS/Android</option>
-                  </select>
+                  {/* Plataforma dropdown with existing icons */}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      data-testid="detail-project-platform-select"
+                      aria-label="Plataforma"
+                      title="Plataforma"
+                      aria-expanded={openPropPopover === 'platform'}
+                      onClick={() =>
+                        setOpenPropPopover((prev) => (prev === 'platform' ? null : 'platform'))
+                      }
+                      className="h-7 px-2 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 inline-flex items-center gap-1.5 text-[11px] cursor-pointer transition"
+                    >
+                      {activePlatformOpt.icons}
+                      <span>{activePlatformOpt.label}</span>
+                      <ChevronDown className="w-3 h-3 text-[#6B6B66] dark:text-zinc-400 shrink-0" />
+                    </button>
+                    {openPropPopover === 'platform' && (
+                      <div
+                        data-testid="detail-platform-popover"
+                        className="absolute left-0 top-full mt-1.5 z-50 min-w-[140px] py-1 rounded-[8px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg"
+                      >
+                        {platformOptions.map((opt) => {
+                          const isSelected = (resolvedProject.platform || '') === opt.value;
+                          return (
+                            <button
+                              key={opt.value || 'none'}
+                              type="button"
+                              onClick={() => {
+                                onUpdateProject({
+                                  ...resolvedProject,
+                                  platform: (opt.value || undefined) as ProjectPlatform | undefined,
+                                });
+                                setOpenPropPopover(null);
+                              }}
+                              className={`w-full px-2.5 py-1.5 text-left text-[11px] inline-flex items-center gap-2 cursor-pointer transition ${
+                                isSelected
+                                  ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-200 font-semibold'
+                                  : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
+                              }`}
+                            >
+                              {opt.icons || <span className="w-3.5 h-3.5 shrink-0" />}
+                              <span>{opt.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
 
-                  {/* Release */}
-                  <select
-                    data-testid="detail-project-release-select"
-                    aria-label="Release"
-                    title="Release"
-                    value={resolvedProject.releaseId || ''}
-                    onChange={(e) =>
-                      onUpdateProject({
-                        ...resolvedProject,
-                        releaseId: e.target.value || undefined,
-                      })
-                    }
-                    className="h-7 px-2 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[11px] font-mono cursor-pointer outline-none focus:border-indigo-400 max-w-[130px]"
-                  >
-                    <option value="">Sin release</option>
-                    {releases.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.code}
-                      </option>
-                    ))}
-                  </select>
+                  {/* Release dropdown with 🚀 tag icon */}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      data-testid="detail-project-release-select"
+                      aria-label="Release"
+                      title="Release"
+                      aria-expanded={openPropPopover === 'release'}
+                      onClick={() =>
+                        setOpenPropPopover((prev) => (prev === 'release' ? null : 'release'))
+                      }
+                      className="h-7 px-2 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 inline-flex items-center gap-1 text-[11px] font-mono cursor-pointer transition max-w-[155px]"
+                    >
+                      {activeReleaseObj ? (
+                        <span className="text-[11px] leading-none shrink-0" aria-hidden="true">
+                          🚀
+                        </span>
+                      ) : null}
+                      <span className="truncate">
+                        {activeReleaseObj ? activeReleaseObj.code : 'Sin release'}
+                      </span>
+                      <ChevronDown className="w-3 h-3 text-[#6B6B66] dark:text-zinc-400 shrink-0" />
+                    </button>
+                    {openPropPopover === 'release' && (
+                      <div
+                        data-testid="detail-release-popover"
+                        className="absolute left-0 top-full mt-1.5 z-50 min-w-[165px] max-h-56 overflow-y-auto py-1 rounded-[8px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onUpdateProject({ ...resolvedProject, releaseId: undefined });
+                            setOpenPropPopover(null);
+                          }}
+                          className={`w-full px-2.5 py-1.5 text-left text-[11px] inline-flex items-center gap-1.5 cursor-pointer transition ${
+                            !resolvedProject.releaseId
+                              ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-200 font-semibold'
+                              : 'text-[#6B6B66] dark:text-zinc-400 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
+                          }`}
+                        >
+                          <span>Sin release</span>
+                        </button>
+                        {releases.map((r) => {
+                          const isSelected = resolvedProject.releaseId === r.id;
+                          return (
+                            <button
+                              key={r.id}
+                              type="button"
+                              onClick={() => {
+                                onUpdateProject({ ...resolvedProject, releaseId: r.id });
+                                setOpenPropPopover(null);
+                              }}
+                              className={`w-full px-2.5 py-1.5 text-left text-[11px] font-mono inline-flex items-center gap-1.5 cursor-pointer transition ${
+                                isSelected
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 font-semibold'
+                                  : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
+                              }`}
+                            >
+                              <span className="text-[11px] leading-none shrink-0" aria-hidden="true">
+                                🚀
+                              </span>
+                              <span className="truncate">{r.code}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
 
-                  {/* Nivel alerta */}
-                  <select
-                    data-testid="detail-project-alert-select"
-                    aria-label="Nivel de alerta"
-                    title="Nivel de alerta"
-                    value={resolvedProject.alertLevel ?? 0}
-                    onChange={(e) =>
-                      onUpdateProject({
-                        ...resolvedProject,
-                        alertLevel: Number(e.target.value) as ProjectAlertLevel,
-                      })
-                    }
-                    className="h-7 px-2 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[11px] cursor-pointer outline-none focus:border-indigo-400"
-                  >
-                    <option value={0}>0 · Normal</option>
-                    <option value={1}>1 · Baja</option>
-                    <option value={2}>2 · Media</option>
-                    <option value={3}>3 · Alta</option>
-                  </select>
+                  {/* Nivel alerta dropdown with existing dot/color badges */}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      data-testid="detail-project-alert-select"
+                      aria-label="Nivel de alerta"
+                      title={activeAlertCfg.title}
+                      aria-expanded={openPropPopover === 'alert'}
+                      onClick={() =>
+                        setOpenPropPopover((prev) => (prev === 'alert' ? null : 'alert'))
+                      }
+                      className={`h-7 px-2 rounded-[5px] border inline-flex items-center gap-1.5 text-[11px] font-mono font-bold cursor-pointer transition ${activeAlertCfg.className}`}
+                    >
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${activeAlertCfg.dotColor}`}
+                      />
+                      <span>{activeAlertCfg.label}</span>
+                      <ChevronDown className="w-3 h-3 opacity-70 shrink-0" />
+                    </button>
+                    {openPropPopover === 'alert' && (
+                      <div
+                        data-testid="detail-alert-popover"
+                        className="absolute left-0 top-full mt-1.5 z-50 min-w-[140px] py-1 rounded-[8px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg"
+                      >
+                        {([0, 1, 2, 3] as ProjectAlertLevel[]).map((lvl) => {
+                          const cfg = ALERT_LEVEL_CONFIG[lvl];
+                          const isSelected = (resolvedProject.alertLevel ?? 0) === lvl;
+                          return (
+                            <button
+                              key={lvl}
+                              type="button"
+                              onClick={() => {
+                                onUpdateProject({ ...resolvedProject, alertLevel: lvl });
+                                setOpenPropPopover(null);
+                              }}
+                              className={`w-full px-2.5 py-1.5 text-left text-[11px] font-mono inline-flex items-center gap-2 cursor-pointer transition ${
+                                isSelected
+                                  ? 'bg-indigo-50 dark:bg-indigo-950/60 font-bold text-[#0C0C09] dark:text-zinc-100'
+                                  : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
+                              }`}
+                            >
+                              <span
+                                className={`w-2 h-2 rounded-full shrink-0 ${cfg.dotColor}`}
+                              />
+                              <span>{cfg.title}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
 
                   {/* Actualizado */}
                   <button
@@ -1103,26 +1258,67 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
               const activeTaskColorObj =
                 PROJECT_COLORS.find((opt) => opt.value === resolvedTask.color) ||
                 PROJECT_COLORS[0];
+              const activeTaskAlertCfg =
+                ALERT_LEVEL_CONFIG[(resolvedTask.alertLevel ?? 0) as ProjectAlertLevel] ||
+                ALERT_LEVEL_CONFIG[0];
+              const taskPlatformOptions: Array<{
+                value: ProjectPlatform | '';
+                label: string;
+                icons: React.ReactNode;
+              }> = [
+                {
+                  value: 'iOS/Android',
+                  label: 'iOS/Android',
+                  icons: (
+                    <span className="inline-flex items-center gap-0.5 shrink-0">
+                      <AppleIosIcon className="w-3.5 h-3.5 text-[#0C0C09] dark:text-zinc-100" />
+                      <AndroidIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    </span>
+                  ),
+                },
+                {
+                  value: 'iOS',
+                  label: 'iOS',
+                  icons: (
+                    <AppleIosIcon className="w-3.5 h-3.5 text-[#0C0C09] dark:text-zinc-100 shrink-0" />
+                  ),
+                },
+                {
+                  value: 'Android',
+                  label: 'Android',
+                  icons: (
+                    <AndroidIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  ),
+                },
+                { value: '', label: 'Sin plat.', icons: null },
+              ];
+              const activeTaskPlatformOpt =
+                taskPlatformOptions.find((o) => o.value === (resolvedTask.platform || '')) ||
+                taskPlatformOptions[taskPlatformOptions.length - 1];
+
               return (
                 <div
+                  ref={propBarRef}
                   data-testid="project-detail-properties-body"
                   className="rounded-[8px] border border-[#E2E2DC] dark:border-zinc-800 bg-[#FAFAF8]/60 dark:bg-zinc-900/40 p-2.5 flex flex-wrap items-center gap-1.5 text-xs"
                 >
                   {/* Color swatch popover */}
-                  <div ref={colorPopoverRef} className="relative">
+                  <div className="relative">
                     <button
                       type="button"
                       data-testid="detail-color-picker-btn"
                       title={`Color: ${resolvedTask.color || activeTaskColorObj.value}`}
                       aria-label="Cambiar color de la tarea"
-                      aria-expanded={colorMenuOpen}
-                      onClick={() => setColorMenuOpen((v) => !v)}
+                      aria-expanded={openPropPopover === 'color'}
+                      onClick={() =>
+                        setOpenPropPopover((prev) => (prev === 'color' ? null : 'color'))
+                      }
                       className="h-7 px-1.5 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 inline-flex items-center gap-1 cursor-pointer transition"
                     >
                       <span className={`w-3.5 h-3.5 rounded-full ${activeTaskColorObj.bg}`} />
                       <ChevronDown className="w-3 h-3 text-[#6B6B66] dark:text-zinc-400" />
                     </button>
-                    {colorMenuOpen && (
+                    {openPropPopover === 'color' && (
                       <div
                         data-testid="detail-color-picker-popover"
                         className="absolute left-0 top-full mt-1.5 z-50 p-2 rounded-[8px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg grid grid-cols-5 gap-1.5 w-[144px]"
@@ -1137,7 +1333,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                                   it.id === resolvedTask.id ? { ...it, color: opt.value } : it
                                 )
                               );
-                              setColorMenuOpen(false);
+                              setOpenPropPopover(null);
                             }}
                             className={`w-5 h-5 rounded-full ${opt.bg} cursor-pointer transition ${
                               resolvedTask.color === opt.value
@@ -1172,54 +1368,119 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                     <option value="milestone">Hito</option>
                   </select>
 
-                  {/* Plataforma */}
-                  <select
-                    aria-label="Plataforma"
-                    title="Plataforma"
-                    value={resolvedTask.platform || ''}
-                    onChange={(e) =>
-                      onUpdateItems(
-                        items.map((it) =>
-                          it.id === resolvedTask.id
-                            ? {
-                                ...it,
-                                platform: (e.target.value || undefined) as
-                                  | ProjectPlatform
-                                  | undefined,
-                              }
-                            : it
-                        )
-                      )
-                    }
-                    className="h-7 px-2 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[11px] cursor-pointer outline-none focus:border-indigo-400"
-                  >
-                    <option value="">Sin plat.</option>
-                    <option value="iOS">iOS</option>
-                    <option value="Android">Android</option>
-                    <option value="iOS/Android">iOS/Android</option>
-                  </select>
+                  {/* Plataforma dropdown with existing icons */}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      data-testid="detail-task-platform-select"
+                      aria-label="Plataforma"
+                      title="Plataforma"
+                      aria-expanded={openPropPopover === 'platform'}
+                      onClick={() =>
+                        setOpenPropPopover((prev) => (prev === 'platform' ? null : 'platform'))
+                      }
+                      className="h-7 px-2 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800 inline-flex items-center gap-1.5 text-[11px] cursor-pointer transition"
+                    >
+                      {activeTaskPlatformOpt.icons}
+                      <span>{activeTaskPlatformOpt.label}</span>
+                      <ChevronDown className="w-3 h-3 text-[#6B6B66] dark:text-zinc-400 shrink-0" />
+                    </button>
+                    {openPropPopover === 'platform' && (
+                      <div
+                        data-testid="detail-platform-popover"
+                        className="absolute left-0 top-full mt-1.5 z-50 min-w-[140px] py-1 rounded-[8px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg"
+                      >
+                        {taskPlatformOptions.map((opt) => {
+                          const isSelected = (resolvedTask.platform || '') === opt.value;
+                          return (
+                            <button
+                              key={opt.value || 'none'}
+                              type="button"
+                              onClick={() => {
+                                onUpdateItems(
+                                  items.map((it) =>
+                                    it.id === resolvedTask.id
+                                      ? {
+                                          ...it,
+                                          platform: (opt.value || undefined) as
+                                            | ProjectPlatform
+                                            | undefined,
+                                        }
+                                      : it
+                                  )
+                                );
+                                setOpenPropPopover(null);
+                              }}
+                              className={`w-full px-2.5 py-1.5 text-left text-[11px] inline-flex items-center gap-2 cursor-pointer transition ${
+                                isSelected
+                                  ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-200 font-semibold'
+                                  : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
+                              }`}
+                            >
+                              {opt.icons || <span className="w-3.5 h-3.5 shrink-0" />}
+                              <span>{opt.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
 
-                  {/* Nivel alerta */}
-                  <select
-                    aria-label="Nivel de alerta"
-                    title="Nivel de alerta"
-                    value={resolvedTask.alertLevel ?? 0}
-                    onChange={(e) =>
-                      onUpdateItems(
-                        items.map((it) =>
-                          it.id === resolvedTask.id
-                            ? { ...it, alertLevel: Number(e.target.value) as ProjectAlertLevel }
-                            : it
-                        )
-                      )
-                    }
-                    className="h-7 px-2 rounded-[5px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[11px] cursor-pointer outline-none focus:border-indigo-400"
-                  >
-                    <option value={0}>0 · Normal</option>
-                    <option value={1}>1 · Baja</option>
-                    <option value={2}>2 · Media</option>
-                    <option value={3}>3 · Alta</option>
-                  </select>
+                  {/* Nivel alerta dropdown with existing dot/color badges */}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      data-testid="detail-task-alert-select"
+                      aria-label="Nivel de alerta"
+                      title={activeTaskAlertCfg.title}
+                      aria-expanded={openPropPopover === 'alert'}
+                      onClick={() =>
+                        setOpenPropPopover((prev) => (prev === 'alert' ? null : 'alert'))
+                      }
+                      className={`h-7 px-2 rounded-[5px] border inline-flex items-center gap-1.5 text-[11px] font-mono font-bold cursor-pointer transition ${activeTaskAlertCfg.className}`}
+                    >
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${activeTaskAlertCfg.dotColor}`}
+                      />
+                      <span>{activeTaskAlertCfg.label}</span>
+                      <ChevronDown className="w-3 h-3 opacity-70 shrink-0" />
+                    </button>
+                    {openPropPopover === 'alert' && (
+                      <div
+                        data-testid="detail-alert-popover"
+                        className="absolute left-0 top-full mt-1.5 z-50 min-w-[140px] py-1 rounded-[8px] border border-[#E2E2DC] dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg"
+                      >
+                        {([0, 1, 2, 3] as ProjectAlertLevel[]).map((lvl) => {
+                          const cfg = ALERT_LEVEL_CONFIG[lvl];
+                          const isSelected = (resolvedTask.alertLevel ?? 0) === lvl;
+                          return (
+                            <button
+                              key={lvl}
+                              type="button"
+                              onClick={() => {
+                                onUpdateItems(
+                                  items.map((it) =>
+                                    it.id === resolvedTask.id ? { ...it, alertLevel: lvl } : it
+                                  )
+                                );
+                                setOpenPropPopover(null);
+                              }}
+                              className={`w-full px-2.5 py-1.5 text-left text-[11px] font-mono inline-flex items-center gap-2 cursor-pointer transition ${
+                                isSelected
+                                  ? 'bg-indigo-50 dark:bg-indigo-950/60 font-bold text-[#0C0C09] dark:text-zinc-100'
+                                  : 'text-[#0C0C09] dark:text-zinc-200 hover:bg-[#F4F4F1] dark:hover:bg-zinc-800'
+                              }`}
+                            >
+                              <span
+                                className={`w-2 h-2 rounded-full shrink-0 ${cfg.dotColor}`}
+                              />
+                              <span>{cfg.title}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
 
                   {/* Fechas & Progreso */}
                   <input

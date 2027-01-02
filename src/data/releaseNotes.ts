@@ -10,10 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.84.6',
+    date: '02 Ene 2027 · 12:31',
+    title: 'Usa iconos existentes en selectores de Propiedades (Plataforma, Release y Alerta)',
+    isLatest: true,
+    features: [
+      'Reemplaza los selects nativos de Plataforma, Release y Nivel de alerta en Detalle por desplegables compactos con AppleIosIcon/AndroidIcon, icono 🚀 de tags de release y badges de ALERT_LEVEL_CONFIG',
+      'Unifica el estado de popovers de Propiedades con cierre por Escape en fase capture sin deseleccionar el elemento',
+    ],
+  },
+  {
     version: '1.84.5',
     date: '02 Ene 2027 · 12:28',
     title: 'Corrige contador de Desarrolladores y muestra chips al colapsar',
-    isLatest: true,
     features: [
       'Filtra IDs huérfanos o duplicados en el contador de Desarrolladores de la vista Detalle para coincidir con el selector',
       'Muestra los chips de desarrolladores asignados inline en la cabecera cuando la sección está colapsada',
